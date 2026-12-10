@@ -102,10 +102,13 @@ class WebHandler(Base):
     def route(self):
         url = urlsplit(self.path)
         q = {k:v[0] for k,v in parse_qs(url.query).items()}
+        core = {'/api/files/Sequences': ['Test Sequence.fseq'], '/api/files/Logs': ['fpp_plugin_manager.log'],
+                '/api/settings/mode': dict(mode='remote'), '/api/plugin': ['clock-plugin-fpp']}
+        if url.path in core: return self.send(core[url.path])
         if url.path == '/tests/shell.css': return self.send((ROOT/'tests/shell.css').read_bytes(), 'text/css')
         if url.path == '/index.php':
             return self.send(shell('<div id="playerStatusTop"><div class="playerStatusRow">Player Status: Idle</div></div>', True), 'text/html')
-        if q.get('page') == 'api.php':
+        if q.get('page') == 'clock-api.php':
             request = json.loads(self.body()) if self.command == 'POST' else dict(action=q.get('action', 'get'))
             try:
                 if CLOCK is not None:

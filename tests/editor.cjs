@@ -9,11 +9,18 @@ const path = require('node:path');
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',d=>d.accept());
-  const api='http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=api.php&nopage=1';
+  const api='http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=clock-api.php&nopage=1';
   const call=async(action,extra={})=>{const r=await context.request.post(api,{data:{action,...extra}});const result=await r.json();assert.equal(result.ok,true,result.error);return result.data;};
   const fpp=async()=>await (await context.request.get('http://127.0.0.1:9800/fixture/fpp')).json();
   async function until(fn,timeout=8000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Condition timed out');}
   try{
+    // These routes live outside the clock. FPP must still serve them after it
+    // auto-includes the plugin's reserved api.php without a local $settings.
+    for(const route of ['/api/files/Sequences','/api/files/Logs','/api/settings/mode','/api/plugin']){
+      const response=await context.request.get('http://127.0.0.1:9801'+route);
+      assert.equal(response.status(),200,'Core API must remain available: '+route);
+      await response.json();
+    }
     await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');
     await page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));
     await page.locator('#tc-model').selectOption('LED Panels');

@@ -52,7 +52,7 @@ class Clock:
             weather = self.current_weather()
             return dict(config=copy.deepcopy(self.config), status=copy.deepcopy(self.state),
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.0.0')
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.0.1')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:

@@ -4,7 +4,7 @@
   function init(){
     if(document.getElementById('tc-status'))return;
     const anchor=document.querySelector('#playerStatusTop .playerStatusRow')||document.querySelector('#remoteModeInfo .statusTable');if(!anchor)return;
-    const api='plugin.php?plugin=clock-plugin-fpp&page=api.php&nopage=1';
+    const api='plugin.php?plugin=clock-plugin-fpp&page=clock-api.php&nopage=1';
     const box=document.createElement('section');box.id='tc-status';box.hidden=true;box.setAttribute('aria-label','Turtle Clock');
     const title=document.createElement('strong'),detail=document.createElement('span'),link=document.createElement('a'),stop=document.createElement('button');
     title.textContent='◷ Turtle Clock';link.textContent='Panel designer';link.href='plugin.php?_menu=status&plugin=clock-plugin-fpp&page=editor.php';stop.type='button';stop.textContent='Stop clock';box.append(title,detail,link,stop);anchor.insertAdjacentElement('afterend',box);

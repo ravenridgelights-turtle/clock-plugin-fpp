@@ -2,6 +2,29 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Recovery for version 1.0.0
+
+**Version 1.0.0 has a critical API-loading bug. Use 1.0.1 or later.** FPP
+auto-includes a plugin's root `api.php` during every core API request. The old
+clock handler returned an empty 403 and exited in that scope, blocking file
+lists, settings, configuration and Plugin Manager. Empty lists in this failure
+do not establish that sequences/configuration were deleted.
+
+On an affected player, open **Help → SSH Shell** (port 4200), log in to the
+player, and rename only the faulty clock file. For the standard media location:
+
+```sh
+sudo mv /home/fpp/media/plugins/clock-plugin-fpp/api.php /home/fpp/media/plugins/clock-plugin-fpp/api.php.disabled
+```
+
+Refresh FPP and verify that file lists/settings work again. No reboot, output
+reset or sequence removal is required by this fix. Once core APIs work, use
+Plugin Manager's **Reinstall** for Turtle Clock to install the corrected version.
+If the media directory was relocated, use that plugin directory in the command.
+The corrected root `api.php` contains declarations only; the clock's standalone
+page handler is `clock-api.php`. Regression checks cover this discovery scope
+and unrelated sequence/log/settings/plugin requests with the plugin present.
+
 ## Install by URL
 
 Paste this into **Content Setup → Plugin Manager**:

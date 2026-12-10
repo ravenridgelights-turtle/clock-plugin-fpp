@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const API='plugin.php?plugin=clock-plugin-fpp&page=api.php&nopage=1';
+  const API='plugin.php?plugin=clock-plugin-fpp&page=clock-api.php&nopage=1';
   const $=id=>document.getElementById('tc-'+id),clone=v=>JSON.parse(JSON.stringify(v));
   const labels={clock:'Clock / time',date:'Date',weekday:'Day of week',weekdays:'Weekday strip',temperature:'Temperature',weather:'Weather text',icon:'Weather icon',humidity:'Humidity',wind:'Wind speed',countdown:'Countdown',text:'Custom text',line:'Divider',rectangle:'Border'};
   const fonts={pixel:'Pixel 5 × 7',compact:'Compact 3 × 5',bold:'Bold pixel',dots:'Dot matrix',seven:'Seven segment',sans:'Sans serif',mono:'Monospace',serif:'Serif'};

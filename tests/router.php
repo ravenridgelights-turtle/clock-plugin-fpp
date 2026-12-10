@@ -3,8 +3,19 @@
 $root = dirname(__DIR__);
 $settings = [];
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+// Reproduce FPP's reserved-file include scope on EVERY request, including core
+// file/settings/plugin endpoints. The old handler exited with 403 right here.
+function tcFixtureDiscoverApi()
+{
+    require_once dirname(__DIR__).'/api.php';
+}
+tcFixtureDiscoverApi();
+if ($path === '/api/files/Sequences') { header('Content-Type: application/json'); echo '["Test Sequence.fseq"]'; return; }
+if ($path === '/api/files/Logs') { header('Content-Type: application/json'); echo '["fpp_plugin_manager.log"]'; return; }
+if ($path === '/api/settings/mode') { header('Content-Type: application/json'); echo '{"mode":"remote"}'; return; }
+if ($path === '/api/plugin') { header('Content-Type: application/json'); echo '["clock-plugin-fpp"]'; return; }
 if ($path === '/tests/shell.css') { header('Content-Type: text/css'); readfile(__DIR__.'/shell.css'); return; }
-if (($_GET['page'] ?? '') === 'api.php') { require $root.'/api.php'; return; }
+if (($_GET['page'] ?? '') === 'clock-api.php') { require $root.'/clock-api.php'; return; }
 if (($_GET['page'] ?? '') === 'font.php') { require $root.'/font.php'; return; }
 if (isset($_GET['file']) && strpos($_GET['file'], 'assets/') === 0 && strpos($_GET['file'], '..') === false) {
     $file = $root.'/'.$_GET['file'];

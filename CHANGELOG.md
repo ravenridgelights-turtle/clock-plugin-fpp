@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.1
+
+- Critical fix: the reserved root api.php now contains declarations only. FPP
+  auto-includes it inside core API discovery on every request. Version 1.0.0
+  incorrectly handled a request there and exited with an empty HTTP 403,
+  blocking FPP file lists, configuration, settings and plugin management.
+- Move the actual clock request handler to clock-api.php and update all callers.
+- Cover FPP's include scope and unrelated core file/settings/plugin requests in
+  regression checks, including when the clock service is not running.
+- Version 1.0.0 installations can recover core APIs by renaming the plugin's
+  api.php to api.php.disabled. This preserves sequences and configuration.
+
 ## 1.0.0
 
 - Initial panel widget designer for FPP 10.5 and later.
