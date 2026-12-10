@@ -133,6 +133,18 @@ class ClockBehavior(unittest.TestCase):
         self.clock.tick()
         self.assertEqual(self.fpp.plays, ['New Year'])
 
+    def test_countdown_releases_clock_for_entire_triggered_playback(self):
+        self.countdown()
+        self.clock.config['pauseDuringPlayback'] = False
+        self.clock.tick()
+        self.timestamp += 2
+        self.clock.tick()
+        self.fpp.current = dict(status=1, status_name='playing')
+        self.timestamp += 10
+        self.clock.tick()
+        self.assertEqual(self.clock.state['state'], 'paused')
+        self.assertEqual(len(self.fpp.frames), 1)
+
     def test_missed_target_is_not_replayed_after_stop(self):
         self.countdown()
         self.clock.enabled(False)
@@ -186,6 +198,14 @@ class LayoutAndRendering(unittest.TestCase):
         c = default_config()
         c['widgets'].append(c['widgets'][0])
         with self.assertRaises(ValueError): validate(c)
+
+    def test_black_text_and_transparent_boxes_preserve_layer_colors(self):
+        c = default_config()
+        c.update(background='#ffff00', brightness=100)
+        c['widgets'] = [widget('text', 0, 0, 30, 10, text='A', color='#000000')]
+        im = render(validate(c), 1796940000)
+        self.assertTrue(any(im.getpixel((x, y)) == (0, 0, 0) for x in range(30) for y in range(10)))
+        self.assertEqual(im.getpixel((127, 63)), (255, 255, 0))
 
     def test_countdown_uses_chosen_zone_and_dst(self):
         dt = target_date('2026-12-25T18:00:00', 'America/New_York')

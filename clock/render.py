@@ -95,7 +95,7 @@ def text_image(text, font, color, dark):
     text = text[:500]
     if font == 'seven':
         widths = [4 if ch in ':.' else 6 if ch == ' ' else 10 for ch in text]
-        im = Image.new('RGB', (max(1, sum(widths) + len(text) - 1), 18))
+        im = Image.new('RGBA', (max(1, sum(widths) + len(text) - 1), 18))
         draw = ImageDraw.Draw(im)
         x = 0
         for ch, width in zip(text, widths):
@@ -117,7 +117,7 @@ def text_image(text, font, color, dark):
     widths = [len(glyph_set.get(ch, glyph_set['?'])[0]) for ch in text]
     magnify = 3 if font == 'dots' else 1
     bold = 1 if font == 'bold' else 0
-    im = Image.new('RGB', (max(1, sum(widths) + max(0, len(text)-1) + bold) * magnify, height * magnify))
+    im = Image.new('RGBA', (max(1, sum(widths) + max(0, len(text)-1) + bold) * magnify, height * magnify))
     draw = ImageDraw.Draw(im)
     x = 0
     for ch, width in zip(text, widths):
@@ -145,7 +145,7 @@ def paint_text(im, text, w):
             size = max(1, int(size*width/f.getlength(text)))
             f = ttf(font, size)
         box = f.getbbox(text)
-        base = Image.new('RGB', (max(1, math.ceil(f.getlength(text))), max(1, box[3]-box[1])))
+        base = Image.new('RGBA', (max(1, math.ceil(f.getlength(text))), max(1, box[3]-box[1])))
         ImageDraw.Draw(base).text((0, -box[1]), text, fill=color, font=f)
     else:
         base = text_image(text, font, color, dark)
@@ -157,12 +157,12 @@ def paint_text(im, text, w):
     bw, bh = max(1, math.floor(base.width*factor)), max(1, math.floor(base.height*factor))
     base = base.resize((bw, bh), Image.Resampling.NEAREST if font not in FONT_FILES else Image.Resampling.LANCZOS)
     x = 0 if w.get('align') == 'left' else width-bw if w.get('align') == 'right' else (width-bw)//2
-    im.paste(base, (x, (height-bh)//2), base.convert('L').point(lambda v: 255 if v else 0))
+    im.alpha_composite(base, (x, (height-bh)//2))
 
 
 def paint_icon(im, w, weather):
     icon = condition(weather.get('code'), weather.get('isDay', True))[1]
-    source = Image.new('RGB', (16, 16))
+    source = Image.new('RGBA', (16, 16))
     d = ImageDraw.Draw(source)
     color, accent = rgb(w['color']), rgb(w.get('accent', '#ffcf4a'))
     if icon in ('sun', 'partly'):
@@ -172,7 +172,7 @@ def paint_icon(im, w, weather):
             d.line((a, b), fill=accent)
     if icon == 'moon':
         d.ellipse((3, 1, 13, 12), fill=accent)
-        d.ellipse((7, 0, 15, 9), fill=(0, 0, 0))
+        d.ellipse((7, 0, 15, 9), fill=(0, 0, 0, 0))
     if icon in ('partly', 'cloud', 'rain', 'snow', 'storm', 'fog'):
         d.ellipse((1, 6, 8, 12), fill=color)
         d.ellipse((5, 4, 12, 12), fill=color)
@@ -190,7 +190,7 @@ def paint_icon(im, w, weather):
     factor = min(im.width/16, im.height/16)
     size = (max(1, int(16*factor)), max(1, int(16*factor)))
     source = source.resize(size, Image.Resampling.NEAREST)
-    im.paste(source, ((im.width-size[0])//2, (im.height-size[1])//2))
+    im.alpha_composite(source, ((im.width-size[0])//2, (im.height-size[1])//2))
 
 
 def render(config, timestamp=None, weather=None):
@@ -199,13 +199,13 @@ def render(config, timestamp=None, weather=None):
     weather = weather or {}
     im = Image.new('RGB', (config['width'], config['height']), rgb(config['background']))
     for w in config['widgets']:
-        tile = Image.new('RGB', (w['w'], w['h']), rgb(w['background']) if w.get('background') else rgb(config['background']))
+        tile = Image.new('RGBA', (w['w'], w['h']), rgb(w['background'])+(255,) if w.get('background') else (0, 0, 0, 0))
         d = ImageDraw.Draw(tile)
         kind = w['type']
         if kind == 'weekdays':
             for index, name in enumerate(('MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN')):
                 y0, y1 = index*tile.height//7, (index+1)*tile.height//7
-                row = Image.new('RGB', (tile.width, max(1, y1-y0-1)))
+                row = Image.new('RGBA', (tile.width, max(1, y1-y0-1)))
                 paint_text(row, name, dict(w, color=w['color'] if index == now.weekday() else w['dimColor']))
                 tile.paste(row, (0, y0))
         elif kind == 'icon':
@@ -231,17 +231,13 @@ def render(config, timestamp=None, weather=None):
             parts = text.split(':')
             gap, cw = 2, max(1, (tile.width-(len(parts)-1)*2)//len(parts))
             for i, part in enumerate(parts):
-                card = Image.new('RGB', (cw, tile.height), rgb(w['dimColor']))
+                card = Image.new('RGBA', (cw, tile.height), rgb(w['dimColor'])+(255,))
                 paint_text(card, part, w)
                 ImageDraw.Draw(card).line((0, tile.height//2, cw-1, tile.height//2), fill=rgb(w.get('background') or config['background']))
                 tile.paste(card, (i*(cw+gap), 0))
         else:
             paint_text(tile, content(w, now, weather, config['timezone']), w)
-        if w.get('background'):
-            im.paste(tile, (w['x'], w['y']))
-        else:
-            # Transparent widget boxes preserve objects below them, including deliberate black backgrounds.
-            im.paste(tile, (w['x'], w['y']), tile.convert('L').point(lambda v: 255 if v else 0))
+        im.paste(tile, (w['x'], w['y']), tile)
     if config['brightness'] < 100:
         im = im.point([round(i*config['brightness']/100) for i in range(256)]*3)
     return im

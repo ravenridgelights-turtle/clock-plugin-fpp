@@ -36,6 +36,7 @@ class Clock:
         self.next_weather = 0
         self.weather_generation = 0
         self.hold_until = 0
+        self.trigger_waiting = False
         self.last_tick = self.now()
         self.state = dict(state='stopped', message='Clock is off.', model=self.config['model'],
                           frames=0, updated=self.now(), error='', weatherError='')
@@ -139,6 +140,7 @@ class Clock:
             try:
                 self.release_owned()
                 self.hold_until = now + 3
+                self.trigger_waiting = True
                 result = self.fpp.play(w)
                 record.update(state='fired', message='FPP accepted the playback command.', result=str(result)[:240])
                 logging.info('Countdown %s: playback command accepted', w['id'])
@@ -195,7 +197,9 @@ class Clock:
             busy = playback_busy(status)
             self.process_events(now, busy)
             self.last_tick = now
-            if (busy and self.config['pauseDuringPlayback']) or now < self.hold_until:
+            if self.trigger_waiting and not busy and now >= self.hold_until:
+                self.trigger_waiting = False
+            if (busy and (self.config['pauseDuringPlayback'] or self.trigger_waiting)) or now < self.hold_until:
                 self.release_owned()
                 self.set_state('paused', 'FPP is playing or testing. The clock will return when idle.')
                 return
@@ -268,7 +272,7 @@ class Clock:
         if action == 'status':
             with self.lock:
                 upcoming = [w for w in self.config['widgets'] if w['trigger'] and self.events.get(w['id'], {}).get('state') == 'armed']
-                upcoming.sort(key=lambda w: w['target'])
+                upcoming.sort(key=lambda w: target_date(w['target'], self.config['timezone']).timestamp())
                 return dict(enabled=self.config['enabled'], status=copy.deepcopy(self.state),
                             nextCountdown=dict(name=upcoming[0]['name'], target=upcoming[0]['target']) if upcoming else None)
         if action == 'validate':
