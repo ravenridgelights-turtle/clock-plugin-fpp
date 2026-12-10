@@ -1,0 +1,186 @@
+"""Local integration fixture: real daemon, documented FPP API mock, and web shell.
+
+Use --php to exercise the actual PHP bridge. Without PHP, the web fixture forwards
+the same JSON socket protocol so browser/editor and daemon checks can still run.
+This is a development fixture, never installed or started on FPP.
+"""
+import argparse
+import base64
+import json
+import mimetypes
+import os
+import re
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+STATE = dict(status=dict(fppd='running', status=0, status_name='idle'),
+             model=dict(Name='LED Panels', Type='Channel', StartChannel=1, ChannelCount=24576,
+                        width=128, height=64, isActive=0, effectRunning=False), frames=0, commands=[], paths=[])
+CONTROL = ''
+CLOCK = None
+
+
+def shell(body, status=False):
+    scripts = ('<script defer src="plugin.php?file=assets/status.js"></script>' if status else '')
+    return ('<!DOCTYPE html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<link rel="stylesheet" href="tests/shell.css">'
+            '<link rel="stylesheet" href="plugin.php?file=assets/status.css">'+scripts+
+            '</head><body><header>FPP 10.5 <span>POCKETSCROLLER · Turtle Clock development fixture</span></header>'
+            '<div class="shell-content">'+body+'</div></body></html>').encode()
+
+
+class Base(BaseHTTPRequestHandler):
+    def log_message(self, *_): pass
+
+    def send(self, value, kind='application/json', code=200):
+        body = value if isinstance(value, bytes) else json.dumps(value).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', kind)
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def body(self):
+        return self.rfile.read(int(self.headers.get('Content-Length', 0)))
+
+
+class FppHandler(Base):
+    def do_GET(self):
+        path = unquote(urlsplit(self.path).path)
+        STATE['paths'].append(['GET', self.path])
+        if path == '/api/fppd/status': return self.send(STATE['status'])
+        if path == '/api/overlays/models': return self.send([STATE['model']])
+        if path == '/api/overlays/model/LED Panels': return self.send(STATE['model'])
+        if path == '/api/overlays/model/LED Panels/clear': return self.send(dict(Status='OK'))
+        if path == '/api/sequence': return self.send(['New Year', 'Test Sequence'])
+        if path == '/api/playlists': return self.send(['Christmas Show'])
+        if path == '/api/channel/output/co-other':
+            return self.send(dict(channelOutputs=[dict(type='LEDPanelMatrix', enabled=1, panelWidth=64, panelHeight=32,
+                                                        ledPanelsLayout='2x2', startChannel=1, channelCount=24576)]))
+        if path == '/fixture/fpp': return self.send(STATE)
+        return self.send(dict(error='Not found: '+path), code=404)
+
+    def do_PUT(self):
+        path = unquote(urlsplit(self.path).path)
+        STATE['paths'].append(['PUT', self.path])
+        raw = self.body()
+        if path.endswith('/data'):
+            if len(raw) != 128*64*3: return self.send(dict(error='Wrong RGB length'), code=400)
+            STATE['frames'] += 1
+            STATE['model']['isActive'] = 1
+        elif path.endswith('/state'):
+            STATE['model']['isActive'] = json.loads(raw)['State']
+        return self.send(dict(Status='OK'))
+
+    def do_POST(self):
+        body = json.loads(self.body())
+        if self.path == '/fixture/fpp':
+            for key in ('status', 'model'):
+                if key in body: STATE[key].update(body[key])
+            return self.send(STATE)
+        if self.path == '/api/command':
+            STATE['commands'].append(body)
+            STATE['status'].update(status=1, status_name='playing', current_sequence=body['args'][0])
+            return self.send('Playlist Starting')
+        self.send(dict(error='Not found'), code=404)
+
+
+class WebHandler(Base):
+    def do_GET(self): self.route()
+    def do_POST(self): self.route()
+
+    def route(self):
+        url = urlsplit(self.path)
+        q = {k:v[0] for k,v in parse_qs(url.query).items()}
+        if url.path == '/tests/shell.css': return self.send((ROOT/'tests/shell.css').read_bytes(), 'text/css')
+        if url.path == '/index.php':
+            return self.send(shell('<div id="playerStatusTop"><div class="playerStatusRow">Player Status: Idle</div></div>', True), 'text/html')
+        if q.get('page') == 'api.php':
+            request = json.loads(self.body()) if self.command == 'POST' else dict(action=q.get('action', 'get'))
+            try:
+                if CLOCK is not None:
+                    return self.send(dict(ok=True, data=CLOCK.dispatch(request)))
+                with socket.socket(socket.AF_UNIX) as sock:
+                    sock.settimeout(20)
+                    sock.connect(CONTROL)
+                    sock.sendall(json.dumps(request).encode()+b'\n')
+                    result = sock.makefile('rb').readline()
+                return self.send(result, code=200 if json.loads(result)['ok'] else 400)
+            except Exception as e:
+                return self.send(dict(ok=False, error=str(e)), code=503)
+        if q.get('page') == 'font.php':
+            font = {'sans':'DejaVuSans.ttf', 'mono':'DejaVuSansMono.ttf', 'serif':'DejaVuSerif.ttf'}.get(q.get('font'))
+            if font: return self.send((Path('/usr/share/fonts/truetype/dejavu')/font).read_bytes(), 'font/ttf')
+        file = q.get('file')
+        if file and file.startswith('assets/') and '..' not in file:
+            return self.send((ROOT/file).read_bytes(), mimetypes.guess_type(file)[0] or 'application/octet-stream')
+        html = (ROOT/'editor.php').read_text()
+        html = re.sub(r'<\?php[\s\S]*?\?>', '', html)
+        html = html.replace('<?= $tcAsset ?>', 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;file=')
+        self.send(shell(html), 'text/html')
+
+
+def main():
+    global CONTROL, CLOCK
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--php', action='store_true')
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='turtle-clock-tests-') as tmp:
+        root = Path(tmp)
+        (root/'logs').mkdir()
+        CONTROL = str(root/'run/control.sock')
+        env = dict(os.environ, TURTLE_CLOCK_SOCKET=CONTROL, PYTHONPATH=str(ROOT))
+        fpp = ThreadingHTTPServer(('127.0.0.1', 9800), FppHandler)
+        threading.Thread(target=fpp.serve_forever, daemon=True).start()
+        daemon = None
+        clock_thread = None
+        if args.php:
+            daemon = subprocess.Popen([sys.executable, '-m', 'clock.service', '--data', str(root/'data'),
+                                       '--run', str(root/'run'), '--logs', str(root/'logs'), '--fpp-url', 'http://127.0.0.1:9800'], cwd=ROOT, env=env)
+        else:
+            # Some hosted development sandboxes prohibit AF_UNIX sockets. Exercise
+            # the same Clock loop/dispatcher in-process here; CI uses the real PHP/socket path.
+            sys.path.insert(0, str(ROOT))
+            from clock.service import Clock
+            from clock.fpp import FPP
+            CLOCK = Clock(root/'data', root/'run', FPP('http://127.0.0.1:9800'))
+            clock_thread = threading.Thread(target=CLOCK.loop, daemon=True)
+            clock_thread.start()
+        php = None
+        web = None
+        stopped = threading.Event()
+        signal.signal(signal.SIGTERM, lambda *_: stopped.set())
+        signal.signal(signal.SIGINT, lambda *_: stopped.set())
+        try:
+            if args.php:
+                php = subprocess.Popen(['php', '-S', '127.0.0.1:9801', 'tests/router.php'], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                web = ThreadingHTTPServer(('127.0.0.1', 9801), WebHandler)
+                threading.Thread(target=web.serve_forever, daemon=True).start()
+            deadline = time.monotonic()+10
+            while args.php and not Path(CONTROL).exists() and time.monotonic()<deadline: time.sleep(.05)
+            print('Fixture ready: http://127.0.0.1:9801 · '+('PHP bridge' if args.php else 'Python web fixture'), flush=True)
+            stopped.wait()
+        finally:
+            if daemon:
+                daemon.terminate()
+                daemon.wait(timeout=8)
+            if CLOCK:
+                CLOCK.running = False
+                clock_thread.join(timeout=8)
+            if php: php.terminate(); php.wait(timeout=5)
+            if web: web.shutdown()
+            fpp.shutdown()
+
+
+if __name__ == '__main__': main()

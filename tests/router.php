@@ -1,0 +1,22 @@
+<?php
+// PHP's built-in test server; this file is never included by installed FPP.
+$root = dirname(__DIR__);
+$settings = [];
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if ($path === '/tests/shell.css') { header('Content-Type: text/css'); readfile(__DIR__.'/shell.css'); return; }
+if (($_GET['page'] ?? '') === 'api.php') { require $root.'/api.php'; return; }
+if (($_GET['page'] ?? '') === 'font.php') { require $root.'/font.php'; return; }
+if (isset($_GET['file']) && strpos($_GET['file'], 'assets/') === 0 && strpos($_GET['file'], '..') === false) {
+    $file = $root.'/'.$_GET['file'];
+    $types = ['js'=>'text/javascript', 'css'=>'text/css', 'json'=>'application/json'];
+    header('Content-Type: '.($types[pathinfo($file, PATHINFO_EXTENSION)] ?? 'text/plain'));
+    readfile($file); return;
+}
+?>
+<!DOCTYPE html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="tests/shell.css"><link rel="stylesheet" href="plugin.php?file=assets/status.css"></head><body><header>FPP 10.5 <span>POCKETSCROLLER · Turtle Clock development fixture</span></header><div class="shell-content">
+<?php
+if ($path === '/index.php') {
+    echo '<div id="playerStatusTop"><div class="playerStatusRow">Player Status: Idle</div></div><script defer src="plugin.php?file=assets/status.js"></script>';
+} else { require $root.'/editor.php'; }
+?>
+</div></body></html>

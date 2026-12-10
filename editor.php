@@ -1,0 +1,94 @@
+<?php
+if (!isset($settings)) { http_response_code(403); exit; }
+$tcVersion = trim(file_get_contents(__DIR__ . '/VERSION'));
+$tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlencode($tcVersion) . '&amp;file=';
+?>
+<link rel="stylesheet" href="<?= $tcAsset ?>assets/editor.css">
+<div id="turtle-clock" class="tc-app">
+  <div class="tc-toolbar">
+    <div><strong class="fs-4">Panel designer</strong><div class="small text-body-secondary">Turtle Clock · FPP 10.5+ · <span id="tc-dimensions">Detecting panels…</span></div></div>
+    <div class="tc-actions">
+      <span id="tc-unsaved" class="text-warning" hidden>Unsaved changes</span>
+      <button type="button" id="tc-save" class="btn btn-primary">Save layout</button>
+      <button type="button" id="tc-start" class="btn btn-success">Start clock</button>
+      <button type="button" id="tc-stop" class="btn btn-outline-danger">Stop</button>
+    </div>
+  </div>
+  <div id="tc-message" role="status" class="alert alert-secondary py-2">Loading clock service…</div>
+  <details class="tc-settings border rounded p-3 mb-3" open>
+    <summary class="fw-semibold">Panel and clock settings</summary>
+    <div class="tc-settings-grid mt-3">
+      <label>Overlay model<select id="tc-model" class="form-select"></select></label>
+      <div class="align-self-end"><button type="button" id="tc-detect" class="btn btn-outline-secondary">Refresh panel detection</button></div>
+      <label>Time zone<input id="tc-timezone" class="form-control" placeholder="system or America/New_York"></label>
+      <label>Clock brightness <span id="tc-brightness-value"></span><input id="tc-brightness" type="range" min="1" max="100" class="form-range"></label>
+      <label>Panel background<input id="tc-background" type="color" class="form-control form-control-color"></label>
+      <label class="tc-check"><input id="tc-pause" type="checkbox" class="form-check-input"> Pause during sequences, playlists, tests and bridge input</label>
+    </div>
+    <p class="small text-body-secondary mb-0 mt-2">Panel dimensions and names come from FPP. Wiring, rotations and hardware brightness stay in FPP’s Panels tab. Clock brightness can only dim that setting.</p>
+    <p id="tc-detect-warning" class="small text-warning mb-0 mt-2" hidden></p>
+  </details>
+  <div class="tc-workspace">
+    <aside class="tc-library border rounded p-3">
+      <h2 class="h6">Add a widget</h2>
+      <p class="small text-body-secondary">Tap to add, or drag onto the panel.</p>
+      <div id="tc-palette" class="tc-palette"></div>
+      <hr><label class="w-100">Starter layout<select id="tc-preset" class="form-select mt-1"><option value="bank">Bank wall clock</option><option value="modern">Modern weather</option><option value="flip">Flip clock</option><option value="analog">Analog clock</option><option value="countdown">Countdown</option><option value="blank">Blank canvas</option></select></label>
+      <button type="button" id="tc-apply-preset" class="btn btn-outline-secondary w-100 mt-2">Apply layout</button>
+      <p class="small text-body-secondary mt-2 mb-0">Replaces the editor layout. Save to apply it to the panels.</p>
+    </aside>
+    <main class="tc-center">
+      <div class="tc-preview-tools">
+        <label class="tc-check fw-semibold"><input id="tc-show-preview" type="checkbox" class="form-check-input" checked> Show preview</label>
+        <label class="tc-check"><input id="tc-grid" type="checkbox" class="form-check-input"> Pixel grid</label>
+        <label class="tc-check"><input id="tc-sample" type="checkbox" class="form-check-input"> Sample weather</label>
+      </div>
+      <div id="tc-preview-wrap" class="tc-preview-wrap border rounded">
+        <div id="tc-stage" class="tc-stage" aria-label="Panel preview. Select a widget to move or resize it.">
+          <canvas id="tc-canvas" width="128" height="64" aria-label="Live panel preview"></canvas>
+          <div id="tc-bounds" class="tc-bounds"></div>
+        </div>
+        <p id="tc-preview-caption" class="small text-body-secondary mb-0 mt-3">Live preview · drag a widget to move it; drag its corner to resize.</p>
+      </div>
+      <div id="tc-preview-off" class="border rounded p-4 text-body-secondary" hidden>Preview is off. Preview rendering and requests are stopped. Your panel clock keeps running.</div>
+      <div class="tc-actions mt-3">
+        <button type="button" id="tc-undo" class="btn btn-outline-secondary" disabled>Undo</button>
+        <button type="button" id="tc-redo" class="btn btn-outline-secondary" disabled>Redo</button>
+        <button type="button" id="tc-output-preview" class="btn btn-outline-secondary">Check output preview</button>
+        <button type="button" id="tc-export" class="btn btn-outline-secondary">Export layout</button>
+        <label class="btn btn-outline-secondary mb-0">Import layout<input id="tc-import" type="file" accept=".json,application/json" hidden></label>
+      </div>
+      <div id="tc-actual-wrap" class="border rounded p-3 mt-3" hidden><strong>Background renderer preview</strong><p class="small text-body-secondary">Uses your current editor layout and actual weather data. This is one frame; the panels are unchanged.</p><img id="tc-actual" alt="Output frame from the FPP clock renderer"><button id="tc-actual-close" type="button" class="btn btn-sm btn-outline-secondary mt-2">Close</button></div>
+      <section class="border rounded p-3 mt-3"><h2 class="h6">Widgets and layers</h2><p class="small text-body-secondary">Later widgets draw over earlier ones. Select one here when boxes overlap.</p><div id="tc-layers"></div></section>
+    </main>
+    <aside class="tc-inspector border rounded p-3">
+      <h2 class="h6">Widget settings</h2><div id="tc-properties"><p class="text-body-secondary">Select a widget.</p></div>
+    </aside>
+  </div>
+  <details class="border rounded p-3 mt-3">
+    <summary class="fw-semibold">Weather location</summary>
+    <div class="tc-settings-grid mt-3">
+      <label class="tc-check"><input id="tc-weather-enabled" type="checkbox" class="form-check-input"> Enable weather</label>
+      <label>Temperature<select id="tc-units" class="form-select"><option value="fahrenheit">Fahrenheit · mph</option><option value="celsius">Celsius · km/h</option></select></label>
+      <label>City or postal code<input id="tc-city" class="form-control" placeholder="Jefferson, GA"></label>
+      <div class="align-self-end"><button type="button" id="tc-search" class="btn btn-outline-secondary">Find location</button></div>
+    </div>
+    <div id="tc-locations" class="mt-2"></div>
+    <div class="tc-settings-grid mt-2">
+      <label>Location name<input id="tc-location-label" class="form-control"></label>
+      <label>Latitude<input id="tc-latitude" type="number" min="-90" max="90" step="any" class="form-control"></label>
+      <label>Longitude<input id="tc-longitude" type="number" min="-180" max="180" step="any" class="form-control"></label>
+    </div>
+    <button type="button" id="tc-refresh-weather" class="btn btn-outline-secondary mt-2">Refresh saved weather location</button>
+    <p class="small text-body-secondary mb-0 mt-2">Optional weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, under CC BY 4.0. Your chosen coordinates are sent only when weather is enabled; city searches send the search text. Updates run every ten minutes while the clock is on. Stale readings disappear after one hour.</p>
+  </details>
+  <details class="border rounded p-3 mt-3">
+    <summary class="fw-semibold">Countdown trigger status and help</summary>
+    <div id="tc-events" class="mt-2"></div>
+    <p class="small text-body-secondary mt-2">Add a countdown widget, choose its date/time, select a sequence or playlist, and enable “Run at zero.” Saving arms it once. Clock time and target time use the selected time zone. Keep the clock on for the trigger to run. Targets missed while stopped or offline are not replayed. Triggers run on a one-second timer; use FPP’s scheduler for show-critical timing.</p>
+    <p class="small text-body-secondary">A sequence action plays a lights-only .fseq. Use a playlist for synchronized music/video. “Skip if FPP is busy” protects current playback. “Replace current playback” intentionally starts the countdown’s selection instead.</p>
+    <p class="small text-body-secondary mb-0">Text widgets support {time}, {date}, {weekday}, {temp}, {weather}, {humidity}, {wind}, and {ampm}. Pixel fonts use uppercase; installed sans, mono, and serif fonts preserve case. Log: plugin-clock-plugin-fpp.log in FPP’s log viewer.</p>
+  </details>
+</div>
+<script defer src="<?= $tcAsset ?>assets/renderer.js"></script>
+<script defer src="<?= $tcAsset ?>assets/editor.js"></script>

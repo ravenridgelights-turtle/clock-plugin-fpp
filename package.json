@@ -1,0 +1,7 @@
+{
+  "name": "turtle-clock-fpp-tests",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {"test": "node tests/editor.cjs"},
+  "devDependencies": {"playwright": "1.62.1"}
+}
