@@ -63,12 +63,31 @@ class FPP:
         return self.request('/api/command', {'command': 'Start Playlist',
                             'args': [name, 'false', 'false', 'false'], 'multisyncCommand': False}, 'POST')
 
+    def panel_outputs(self):
+        # FPP 10.5's Panels tab saves channeloutputs.json. "co-other" is the
+        # separate Other Outputs tab and may not exist on a panel-only player.
+        # The first route resolves FPP's channelOutputsJSON setting; the second
+        # is the public config-file API for the same file, never a disk read.
+        last_missing = None
+        for path in ('/api/channel/output/channelOutputsJSON', '/api/configfile/channeloutputs.json'):
+            try:
+                data = self.request(path)
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                last_missing = e
+                continue
+            if not isinstance(data, dict) or not isinstance(data.get('channelOutputs'), list):
+                raise RuntimeError('FPP returned an invalid panel output configuration.')
+            return data
+        raise last_missing
+
     def discover(self):
         models = self.models()
         warnings = []
         panels = []
         try:
-            outputs = self.request('/api/channel/output/co-other')
+            outputs = self.panel_outputs()
             panels = panel_matrices(outputs)
         except Exception as e:
             warnings.append('Panel settings could not be read: ' + str(e))

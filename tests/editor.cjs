@@ -23,6 +23,10 @@ const path = require('node:path');
     }
     await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');
     await page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));
+    const detected=await call('discover');
+    assert.deepEqual(detected.warnings,[],'Panel-only FPP must not produce an Other Outputs 404 warning');
+    assert.equal(detected.panels[0].width,128);assert.equal(detected.panels[0].height,64);
+    assert.equal(detected.models[0].panel.channelCount,24576,'Panel settings must match the live overlay');
     await page.locator('#tc-model').selectOption('LED Panels');
     await page.locator('#tc-sample').check();
     await page.locator('.tc-widget[data-id="clock"]').click();

@@ -1,5 +1,16 @@
 # Changes
 
+## 1.0.3
+
+- Read the Panels tab's channeloutputs.json through FPP's channelOutputsJSON
+  API, with its config-file API as a 404 fallback. The prior lookup incorrectly
+  requested co-other, which belongs to Other Outputs and may not exist on a
+  panel-only PocketScroller, causing the yellow panel-settings 404 warning.
+- Keep live overlay names/dimensions authoritative and match panel metadata by
+  start channel and channel count. No FPP output settings are changed.
+- Test panel-only players without co-other, config-file fallback, unavailable
+  optional panel configuration, denied reads and live model dimensions.
+
 ## 1.0.2
 
 - Fix the service startup failure reported in the install log: WorkingDirectory

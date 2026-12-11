@@ -64,7 +64,9 @@ class FppHandler(Base):
         if path == '/api/overlays/model/LED Panels/clear': return self.send(dict(Status='OK'))
         if path == '/api/sequence': return self.send(['New Year', 'Test Sequence'])
         if path == '/api/playlists': return self.send(['Christmas Show'])
-        if path == '/api/channel/output/co-other':
+        # Match FPP's Panels tab. co-other intentionally returns 404 here:
+        # a panel-only PocketScroller need not have an Other Outputs file.
+        if path in ('/api/channel/output/channelOutputsJSON', '/api/configfile/channeloutputs.json'):
             return self.send(dict(channelOutputs=[dict(type='LEDPanelMatrix', enabled=1, panelWidth=64, panelHeight=32,
                                                         ledPanelsLayout='2x2', startChannel=1, channelCount=24576)]))
         if path == '/fixture/fpp': return self.send(STATE)

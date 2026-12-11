@@ -52,6 +52,11 @@ Open **Status/Control → Turtle Clock**. Installation starts the small control 
 
 If no overlay appears, open FPP's **Pixel Overlay Models**, enable **Create Overlays Automatically From Outputs**, save, and restart FPP if requested. Refresh panel detection in the clock editor. Panel wiring, physical rotations and hardware brightness remain controlled in FPP's Panels tab.
 
+Version 1.0.3 reads the actual Panels configuration (`channeloutputs.json`)
+through FPP's public APIs. Earlier versions incorrectly looked in Other Outputs
+(`co-other`), causing a 404 warning on panel-only players even when the live
+overlay was detected correctly. Save your current layout before updating.
+
 ## Widgets, fonts and styles
 
 Every widget has an independently resizable box. Layers can be selected, reordered, duplicated or deleted; undo/redo and JSON layout import/export are included.
