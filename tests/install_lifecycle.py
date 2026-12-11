@@ -1,0 +1,114 @@
+"""Isolated CI install/start/reinstall/uninstall with a real systemd manager.
+
+Run as root on the disposable GitHub runner, never on an FPP player. Only a
+new fixture tree is populated; the plugin's own unit/hooks run as on FPP.
+"""
+import json
+import os
+import shlex
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(args, **kw):
+    kw.setdefault('check', True)
+    kw.setdefault('text', True)
+    return subprocess.run(args, **kw)
+
+
+def rpc(request):
+    # FPP's Apache account is fpp. Test the real group/socket permissions too.
+    code = '''import json,socket,sys
+with socket.socket(socket.AF_UNIX) as s:
+ s.settimeout(4)
+ s.connect('/run/clock-plugin-fpp/control.sock')
+ s.sendall(sys.argv[1].encode()+b'\\n')
+ response=json.loads(s.makefile('rb').readline())
+ assert response['ok'],response
+ print(json.dumps(response['data']))
+'''
+    result = run(['runuser', '-u', 'fpp', '--', '/usr/bin/python3', '-c', code, json.dumps(request)], capture_output=True)
+    return json.loads(result.stdout)
+
+
+def ready():
+    deadline = time.monotonic()+12
+    last = None
+    while time.monotonic() < deadline:
+        try:
+            run(['systemctl', 'is-active', '--quiet', 'clock-plugin-fpp.service'], capture_output=True)
+            return rpc(dict(action='get'))
+        except Exception as e:
+            last = e
+            time.sleep(.2)
+    run(['systemctl', 'status', '--no-pager', 'clock-plugin-fpp.service'], check=False)
+    raise RuntimeError('Installed clock service did not become ready') from last
+
+
+def main():
+    if os.geteuid() != 0:
+        raise SystemExit('This disposable-runner lifecycle test requires root.')
+    if subprocess.run(['id', '-u', 'fpp'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        run(['useradd', '--system', '--user-group', '--home-dir', '/home/fpp', '--create-home', 'fpp'])
+    # PrivateTmp=true in the production service: keep its fixture outside /tmp.
+    with tempfile.TemporaryDirectory(prefix='turtle-clock-install-', dir='/var/lib') as tmp:
+        fixture = Path(tmp)
+        fixture.chmod(0o755)
+        media = fixture/'media'
+        plugin = media/'plugins/clock-plugin-fpp'
+        plugin.mkdir(parents=True)
+        archive = subprocess.Popen(['git', 'archive', 'HEAD'], cwd=ROOT, stdout=subprocess.PIPE)
+        run(['tar', '-x', '-C', str(plugin)], stdin=archive.stdout)
+        archive.stdout.close()
+        if archive.wait() != 0:
+            raise RuntimeError('Could not prepare tracked plugin files.')
+        scripts = fixture/'core/scripts'
+        scripts.mkdir(parents=True)
+        (scripts/'common').write_text('MEDIADIR='+shlex.quote(str(media))+'\nLOGDIR="${MEDIADIR}/logs"\n')
+        env = dict(os.environ, FPPDIR=str(scripts.parent))
+        sentinels = {'sequences/keep.fseq': b'original sequence fixture',
+                     'config/co-other.json': b'{"original-panels":true}',
+                     'config/co-bbbStrings.json': b'{"original-strings":true}'}
+        for relative, data in sentinels.items():
+            path = media/relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        def hook(name, **extra):
+            run(['bash', str(plugin/'scripts'/name)], env=dict(env, **extra))
+        def intact():
+            for relative, data in sentinels.items():
+                assert (media/relative).read_bytes() == data, relative+' changed'
+        try:
+            hook('fpp_install.sh')
+            initial = ready()
+            assert not initial['config']['enabled']
+            assert initial['status']['state'] == 'stopped'
+            rpc(dict(action='save', config=initial['config']))
+            intact()
+            hook('preStop.sh')
+            assert subprocess.run(['systemctl', 'is-active', '--quiet', 'clock-plugin-fpp.service']).returncode != 0
+            hook('postStart.sh')
+            ready()
+            hook('fpp_install.sh')  # idempotent update
+            ready()
+            hook('fpp_uninstall.sh', FPP_PLUGIN_REINSTALL='1')
+            assert (media/'plugindata/clock-plugin-fpp/layout.json').exists()
+            intact()
+            hook('fpp_install.sh')
+            assert not ready()['config']['enabled']
+            hook('fpp_uninstall.sh')
+            assert not (media/'plugindata/clock-plugin-fpp').exists()
+            assert not Path('/etc/systemd/system/clock-plugin-fpp.service').exists()
+            intact()
+            hook('fpp_uninstall.sh')  # removal is idempotent
+            print('PASS: real systemd install/start/hooks/reinstall/uninstall; core sequences and output settings preserved.')
+        finally:
+            hook('fpp_uninstall.sh')
+
+
+if __name__ == '__main__':
+    main()

@@ -1,12 +1,21 @@
 #!/usr/bin/python3
 """Generate a systemd unit with correctly quoted relocated media paths."""
 import sys
+from pathlib import PurePosixPath
 
 
 def quote(value):
     if any(c in value for c in ('\n', '\r', '\0')):
         raise ValueError('Invalid installation path.')
     return '"' + value.replace('\\', '\\\\').replace('"', '\\"').replace('%', '%%') + '"'
+
+
+def directory(value):
+    # WorkingDirectory is a single path, not an ExecStart argv item. systemd
+    # retains surrounding quotes here, then rejects the result as non-absolute.
+    if not PurePosixPath(value).is_absolute() or any(c in value for c in ('\n', '\r', '\0')):
+        raise ValueError('Working directory must be an absolute path.')
+    return value.replace('%', '%%')
 
 
 plugin, data, logs = sys.argv[1:]
@@ -18,7 +27,7 @@ After=network.target
 Type=simple
 User=fpp
 Group=fpp
-WorkingDirectory=''' + quote(plugin) + '''
+WorkingDirectory=''' + directory(plugin) + '''
 ExecStart=/usr/bin/python3 -m clock.service --data ''' + quote(data) + ' --logs ' + quote(logs) + '''
 Restart=on-failure
 RestartSec=3

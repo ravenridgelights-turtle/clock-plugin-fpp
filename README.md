@@ -4,7 +4,7 @@ A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and lat
 
 ## Recovery for version 1.0.0
 
-**Version 1.0.0 has a critical API-loading bug. Use 1.0.1 or later.** FPP
+**Version 1.0.0 has a critical API-loading bug. Use 1.0.2 or later.** FPP
 auto-includes a plugin's root `api.php` during every core API request. The old
 clock handler returned an empty 403 and exited in that scope, blocking file
 lists, settings, configuration and Plugin Manager. Empty lists in this failure
@@ -24,6 +24,11 @@ If the media directory was relocated, use that plugin directory in the command.
 The corrected root `api.php` contains declarations only; the clock's standalone
 page handler is `clock-api.php`. Regression checks cover this discovery scope
 and unrelated sequence/log/settings/plugin requests with the plugin present.
+
+Versions 1.0.0–1.0.1 also generated an invalid systemd WorkingDirectory line,
+so their service could fail to start with “bad unit file setting” and leave an
+empty clock log. Version 1.0.2 corrects that path and validates the generated
+unit with systemd-analyze before enabling it.
 
 ## Install by URL
 

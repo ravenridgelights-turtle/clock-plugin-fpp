@@ -17,7 +17,7 @@ jobs:
           npm install --ignore-scripts
           npx playwright install --with-deps chromium
           sudo apt-get update -qq
-          sudo apt-get install -y php-cli fonts-dejavu-core
+          sudo apt-get install -y php-cli python3-pil fonts-dejavu-core
       - name: Python behavior, syntax and PHP bridge checks
         run: |
           python -m unittest discover -s tests -v
@@ -25,6 +25,8 @@ jobs:
           find . -name '*.php' -not -path './node_modules/*' -print0 | xargs -0 -n1 php -l
           for file in assets/*.js tests/*.cjs; do node --check "$file"; done
           for file in scripts/*.sh; do bash -n "$file"; done
+      - name: Real systemd installation lifecycle with preserved FPP files
+        run: sudo /usr/bin/python3 tests/install_lifecycle.py
       - name: Browser and daemon integration with real PHP bridge
         run: |
           python tests/server.py --php &

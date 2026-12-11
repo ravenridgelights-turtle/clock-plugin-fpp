@@ -15,6 +15,8 @@ touch "$clock_logs/plugin-clock-plugin-fpp.log"
 chown fpp:fpp "$clock_logs/plugin-clock-plugin-fpp.log"
 chmod 0660 "$clock_logs/plugin-clock-plugin-fpp.log"
 /usr/bin/python3 "$PLUGIN_DIR/scripts/unit.py" "$PLUGIN_DIR" "$clock_data" "$clock_logs" > /etc/systemd/system/clock-plugin-fpp.service
+# Fail with systemd's exact parse diagnostic, before attempting to enable/start.
+systemd-analyze verify --man=no /etc/systemd/system/clock-plugin-fpp.service
 systemctl daemon-reload
 systemctl enable clock-plugin-fpp.service
 systemctl restart clock-plugin-fpp.service

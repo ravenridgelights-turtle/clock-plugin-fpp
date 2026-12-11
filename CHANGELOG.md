@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.2
+
+- Fix the service startup failure reported in the install log: WorkingDirectory
+  takes a single unquoted path. Quoting it like an ExecStart argument made
+  systemd treat the quotation mark as the first path character and reject it.
+- Validate the generated unit with systemd-analyze before enabling/starting it.
+- Add tests using systemd's real parser for standard and relocated media paths.
+- Includes the FPP-wide API-discovery fix from 1.0.1. Update/reinstall to 1.0.2
+  after disabling the faulty 1.0.0 API handler.
+
 ## 1.0.1
 
 - Critical fix: the reserved root api.php now contains declarations only. FPP
