@@ -58,7 +58,7 @@ const path = require('node:path');
     await page.locator('#tc-show-preview').check();
     // Every pixel font uses the same bitmap masks in the browser and daemon.
     saved=await call('get');
-    for(const font of ['bold','seven','sevenSolid','pixel24x32']){
+    for(const font of ['pixel','compact','bold','dots','seven','sevenSolid','pixel8x8','pixel8x12','pixel8x16','pixel10x16','pixel12x20','pixel16x24','pixel16x24bold','pixel24x32','pixel24x32bold']){
       const c={...saved.config,brightness:100,background:'#000000',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'font_comparison',type:'text',font,text:'12:31',x:23,y:1,w:75,h:49,fontSize:0,color:'#42a5ff',dimColor:'#17283d',background:''}]};
       const native=await call('preview',{config:c});
       const mismatch=await page.evaluate(async({c,png})=>{

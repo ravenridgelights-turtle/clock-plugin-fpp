@@ -22,6 +22,8 @@ def main():
     path = ROOT/'assets/glyphs.json'
     glyphs = json.loads(path.read_text())
     glyphs['metrics'] = dict(pixel=dict(w=5, h=7), compact=dict(w=3, h=5))
+    for name, h, w in [('pixel',7,5), ('compact',5,3)]:
+        glyphs[name]['·'] = [''.join('1' if y==h//2 and x==w//2 else '0' for x in range(w)) for y in range(h)]
     for key, width, height, bold in FACES:
         filename = FONT_DIR/('DejaVuSansMono-Bold.ttf' if bold else 'DejaVuSansMono.ttf')
         size = height*2

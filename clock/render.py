@@ -92,6 +92,15 @@ def ttf(name, size):
     return ImageFont.truetype(FONT_FILES[name], size)
 
 
+def pixel_resize(im, size):
+    # Define nearest-neighbor sampling at pixel centers, nudged away from
+    # floating-point boundary ties. Pillow's resize otherwise accumulates a
+    # rounding error at some non-integer scales (for example 48 -> 75).
+    width, height = size
+    return im.transform(size, Image.Transform.AFFINE,
+                        (im.width/width, 0, 1e-7, 0, im.height/height, 1e-7), Image.Resampling.NEAREST)
+
+
 def text_image(text, font, color, dark):
     text = text[:1800]
     if font in ('seven', 'sevenSolid'):
@@ -118,7 +127,7 @@ def text_image(text, font, color, dark):
                     draw.rectangle((x+1, y, x+2, y+1), fill=color)
             elif ch != ' ':
                 small = text_image(ch, 'pixel', color, dark)
-                im.paste(small.resize((width, 14), Image.Resampling.NEAREST), (x, 2))
+                im.paste(pixel_resize(small, (width, 14)), (x, 2))
             x += width + 1
         return im
     glyph_set = GLYPHS.get(font, GLYPHS['pixel'])
@@ -166,7 +175,7 @@ def paint_text(im, text, w):
     if font not in FONT_FILES and font not in ('seven', 'sevenSolid') and factor >= 1:
         factor = max(1, math.floor(factor))
     bw, bh = max(1, math.floor(base.width*factor)), max(1, math.floor(base.height*factor))
-    base = base.resize((bw, bh), Image.Resampling.NEAREST if font not in FONT_FILES else Image.Resampling.LANCZOS)
+    base = pixel_resize(base, (bw, bh)) if font not in FONT_FILES else base.resize((bw, bh), Image.Resampling.LANCZOS)
     x = 0 if w.get('align') == 'left' else width-bw if w.get('align') == 'right' else (width-bw)//2
     im.alpha_composite(base, (x, (height-bh)//2))
 
@@ -226,7 +235,7 @@ def ticker_strip(text, font, font_size, height, color, dark):
             factor = math.floor(factor)
         text = text[:min(1800, max(1, int(max_width/(char_width*factor))))]
         base = text_image(text, font, rgb(color), rgb(dark))
-        base = base.resize((max(1, min(max_width, int(base.width*factor))), max(1, int(gh*factor))), Image.Resampling.NEAREST)
+        base = pixel_resize(base, (max(1, min(max_width, int(base.width*factor))), max(1, int(gh*factor))))
     if base.height > height:
         base = base.resize((max(1, int(base.width*height/base.height)), height), Image.Resampling.LANCZOS)
     return base

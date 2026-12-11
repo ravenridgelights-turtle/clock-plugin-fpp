@@ -37,7 +37,7 @@
   }
   function schedulePreview(){
     if(!config||!$('show-preview').checked||document.hidden||disposed){clearInterval(timer);timer=null;timerRate=0;return;}
-    const moving=config.widgets.some(w=>w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')),rate=moving?(config.animationFPS||5):1;
+    const moving=config.widgets.some(w=>w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')),rate=moving?(config.animationFPS||2):1;
     if(timer&&timerRate===rate)return;clearInterval(timer);timerRate=rate;timer=setInterval(draw,1000/rate);
   }
   async function previewToggle(){

@@ -89,14 +89,14 @@ The live editor preview runs in **your browser**, without sending frames to the 
 
 Runtime design:
 
-- Still layouts use at most **one frame per second**, with unchanged-frame suppression. A normal clock without seconds typically sends only one frame each minute. Moving tickers and marquees use **2 or 5 fps**, selectable in Panel and clock settings, with at most four moving widgets. Static content between moving layers is cached so layer order is preserved. Prefer 2 fps for lighter load; scrolling is visibly stepped at this rate.
+- Still layouts use at most **one frame per second**, with unchanged-frame suppression. A normal clock without seconds typically sends only one frame each minute. Moving tickers and marquees use **2 or 5 fps**, selectable in Panel and clock settings, with at most four moving widgets. **2 fps is the default** to favor lighter player load. Static content between moving layers is cached so layer order is preserved. Prefer 2 fps for lighter load; scrolling is visibly stepped at this rate.
 - Clock canvas is 128 × 64 by default; no video stream, WebGL, browser process, third-party UI framework or per-pixel API requests on the player.
 - Polls FPP playback once per second while enabled and only the selected overlay model every two seconds. A stopped clock makes no playback/model polls.
 - Weather requests run off the rendering thread every **ten minutes** while enabled. Failed requests back off; cached readings disappear after an hour.
 - Low scheduling priority, **CPUQuota=15% of one CPU**, MemoryHigh=96 MiB and MemoryMax=160 MiB. These are service limits, not claims about measured PocketBeagle consumption.
 - Layouts and trigger outcomes are written only when changed; no per-second SD-card state file writes. Short-lived ownership state is kept in `/run`.
 
-Development-host reference only: the 128 × 64 bank starter rendered in approximately **1.3 ms per frame** and the standalone rendering test peaked around **17 MiB RSS**. PocketBeagle v2 hardware measurements remain to be made. Prefer pixel fonts, no seconds, and no unnecessary widgets for the lightest layout.
+Development-host reference only: the 128 × 64 bank starter rendered in approximately **1.3 ms per frame**; a cached ticker plus marquee composited in about **0.4 ms per frame**. The standalone reference process peaked around **19 MiB RSS**. PocketBeagle v2 hardware measurements remain to be made. Prefer pixel fonts, no seconds, and no unnecessary widgets for the lightest layout.
 
 ## Tune To, tickers, images and borders
 

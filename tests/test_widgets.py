@@ -41,7 +41,7 @@ class WidgetTests(unittest.TestCase):
         for k in ('backgroundImage', 'backgroundFit', 'backgroundOpacity', 'animationFPS'):
             c.pop(k)
         c = validate(c)
-        self.assertEqual(c['animationFPS'], 5)
+        self.assertEqual(c['animationFPS'], 2)
         self.assertEqual(c['widgets'][0]['weekdayMode'], 'all')
         c['widgets'] = [widget(kind, 0, 0, 128, 64, id=kind) for kind in ('ticker', 'tune', 'image', 'marquee')]
         c = validate(c)
@@ -128,6 +128,17 @@ class WidgetTests(unittest.TestCase):
             self.assertEqual(im.getpixel((30,5)), (255,0,0), 'Later static widget must cover moving text')
         c['widgets'].reverse()
         self.assertNotEqual(render(validate(c), 1796940000).tobytes(), compose(plan).tobytes())
+
+    def test_save_waits_for_model_check_before_resuming_animation(self):
+        fpp = FakeFPP()
+        clock = Clock(self.root/'data',self.root/'run',fpp)
+        c = dict(default_config(),enabled=True,model='LED Panels',widgets=[widget('ticker',0,0,128,12,text='HELLO')])
+        clock.configure(c);clock.tick();count=len(fpp.frames)
+        clock.configure(dict(c,widgets=[widget('ticker',0,0,128,12,text='NEW TEXT')]))
+        clock.animate()
+        self.assertEqual(len(fpp.frames),count, 'New layout waits for the next control/model check')
+        clock.tick()
+        self.assertIsNotNone(clock.render_plan)
 
     def test_tickers_scroll_and_strips_have_bounded_pixel_area(self):
         c = dict(default_config(), widgets=[widget('ticker',0,0,128,12,text='WELCOME TO FINCH LANDING')])

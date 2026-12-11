@@ -13,9 +13,9 @@
 - Expand to eighteen fonts, including nine larger bitmap faces up to 24x32,
   a proper 7x9 bold font with open counters/spacing, and joined seven-segment digits.
 - Fix dark segments overwriting lit beveled tips. Browser and native renderer
-  now share exact pixel segment masks. Text-height limit rises to 2048 pixels.
+  now share exact pixel segment masks and deterministic pixel-center scaling. Text-height limit rises to 2048 pixels.
 - Cache static layer runs between moving widgets to preserve overlap order.
-  Animation is capped at 2 or 5 fps; FPP playback polling stays once per second.
+  Animation defaults to 2 fps, with a 5 fps option; FPP playback polling stays once per second.
   Four moving widgets maximum; CPU/memory limits are unchanged.
 - Replace the app icon with a turtle whose segmented shell is an analog clock.
 - Includes the 1.0.3 Panels configuration lookup fix; no core FPP files are changed.

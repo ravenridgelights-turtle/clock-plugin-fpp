@@ -4,6 +4,9 @@ Run as root on the disposable GitHub runner, never on an FPP player. Only a
 new fixture tree is populated; the plugin's own unit/hooks run as on FPP.
 """
 import json
+import base64
+import io
+from PIL import Image
 import os
 import shlex
 import subprocess
@@ -71,7 +74,8 @@ def main():
         (scripts/'common').write_text('MEDIADIR='+shlex.quote(str(media))+'\nLOGDIR="${MEDIADIR}/logs"\n')
         env = dict(os.environ, FPPDIR=str(scripts.parent))
         sentinels = {'sequences/keep.fseq': b'original sequence fixture',
-                     'config/co-other.json': b'{"original-panels":true}',
+                     'config/channeloutputs.json': b'{"original-panels":true}',
+                     'config/co-other.json': b'{"original-other":true}',
                      'config/co-bbbStrings.json': b'{"original-strings":true}'}
         for relative, data in sentinels.items():
             path = media/relative
@@ -87,6 +91,10 @@ def main():
             initial = ready()
             assert not initial['config']['enabled']
             assert initial['status']['state'] == 'stopped'
+            stream = io.BytesIO()
+            Image.new('RGB', (2,2), '#32ab77').save(stream, 'PNG')
+            uploaded = rpc(dict(action='upload_image', data=base64.b64encode(stream.getvalue()).decode(), name='Keep background'))
+            initial['config']['backgroundImage'] = uploaded['id']
             rpc(dict(action='save', config=initial['config']))
             intact()
             hook('preStop.sh')
@@ -99,13 +107,16 @@ def main():
             assert (media/'plugindata/clock-plugin-fpp/layout.json').exists()
             intact()
             hook('fpp_install.sh')
-            assert not ready()['config']['enabled']
+            restored = ready()
+            assert not restored['config']['enabled']
+            assert restored['config']['backgroundImage'] == uploaded['id']
+            assert restored['images'][0]['id'] == uploaded['id']
             hook('fpp_uninstall.sh')
             assert not (media/'plugindata/clock-plugin-fpp').exists()
             assert not Path('/etc/systemd/system/clock-plugin-fpp.service').exists()
             intact()
             hook('fpp_uninstall.sh')  # removal is idempotent
-            print('PASS: real systemd install/start/hooks/reinstall/uninstall; core sequences and output settings preserved.')
+            print('PASS: real systemd install/start/hooks/reinstall/uninstall; local images, core sequences and output settings preserved.')
         finally:
             hook('fpp_uninstall.sh')
 

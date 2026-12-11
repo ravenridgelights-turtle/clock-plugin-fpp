@@ -2,7 +2,6 @@
 (() => {
   'use strict';
   const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.1.0')+'&';
-  const segments={a:[[2,0],[7,0],[8,1],[7,2],[2,2],[1,1]],b:[[8,2],[9,3],[9,7],[8,8],[7,7],[7,3]],c:[[8,9],[9,10],[9,14],[8,15],[7,14],[7,10]],d:[[2,15],[7,15],[8,16],[7,17],[2,17],[1,16]],e:[[1,9],[2,10],[2,14],[1,15],[0,14],[0,10]],f:[[1,2],[2,3],[2,7],[1,8],[0,7],[0,3]],g:[[2,7],[7,7],[8,8],[7,9],[2,9],[1,8]]};
   const digits=Object.fromEntries(['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'].map((v,i)=>[String(i),v]));
   const surface=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c;};
   const ctx=c=>{const x=c.getContext('2d');x.imageSmoothingEnabled=false;return x;};
@@ -91,14 +90,24 @@
           }
         }else if(':.'.includes(ch)){
           d.fillStyle=color;for(const y of ch===':'?[5,12]:[15])d.fillRect(x+1,y,2,2);
-        }else if(ch!==' '){d.drawImage(bitmap(ch,'pixel',color,dark),x,2,widths[i],14);}
+        }else if(ch!==' '){d.drawImage(nearest(bitmap(ch,'pixel',color,dark),widths[i],14),x,2);}
         x+=widths[i]+1;
       });return c;
     }
     if(!glyphs[font]||['pixel','compact'].includes(font))text=text.toUpperCase();const set=glyphs[font]||glyphs.pixel,h=glyphs.metrics?.[font]?.h||7,mag=font==='dots'?3:1,bold=0;
     const chars=Array.from(text,ch=>set[ch]||set['?']);const width=chars.reduce((n,rows)=>n+rows[0].length,0)+Math.max(0,text.length-1)+bold;
     const c=surface(width*mag,h*mag),d=ctx(c);d.fillStyle=color;let x=0;
-    for(const rows of chars){rows.forEach((row,y)=>Array.from(row).forEach((bit,i)=>{if(bit!=='1')return;if(font==='dots'){d.beginPath();d.ellipse((x+i)*3+.5,y*3+.5,1,1,0,0,Math.PI*2);d.fill();}else d.fillRect(x+i,y,1+bold,1);}));x+=rows[0].length+1;}return c;
+    for(const rows of chars){rows.forEach((row,y)=>Array.from(row).forEach((bit,i)=>{if(bit!=='1')return;if(font==='dots'){d.fillRect((x+i)*3,y*3,2,2);}else d.fillRect(x+i,y,1+bold,1);}));x+=rows[0].length+1;}return c;
+  }
+  function nearest(base,width,height){
+    width=Math.max(1,width);height=Math.max(1,height);
+    const canvas=surface(width,height),out=ctx(canvas),source=ctx(base).getImageData(0,0,base.width,base.height).data,pixels=out.createImageData(width,height);
+    const xx=Array.from({length:width},(_,x)=>Math.min(base.width-1,Math.floor((x+.5)*base.width/width+1e-7)));
+    for(let y=0;y<height;y++){
+      const sy=Math.min(base.height-1,Math.floor((y+.5)*base.height/height+1e-7))*base.width;
+      for(let x=0;x<width;x++){const from=(sy+xx[x])*4,to=(y*width+x)*4;for(let k=0;k<4;k++)pixels.data[to+k]=source[from+k];}
+    }
+    out.putImageData(pixels,0,0);return canvas;
   }
   function paintText(c,t,w){
     const font=w.font||'pixel';let base;
@@ -111,7 +120,8 @@
     if(!['sans','mono','serif','seven','sevenSolid'].includes(font)&&scale>=1)scale=Math.max(1,Math.floor(scale));
     const bw=Math.max(1,Math.floor(base.width*scale)),bh=Math.max(1,Math.floor(base.height*scale));
     const x=w.align==='left'?0:w.align==='right'?c.width-bw:Math.floor((c.width-bw)/2);
-    ctx(c).drawImage(base,x,Math.floor((c.height-bh)/2),bw,bh);
+    if(!['sans','mono','serif'].includes(font))ctx(c).drawImage(nearest(base,bw,bh),x,Math.floor((c.height-bh)/2));
+    else ctx(c).drawImage(base,x,Math.floor((c.height-bh)/2),bw,bh);
   }
   function icon(c,w,weather){
     const name=condition(weather.code,weather.isDay)[1],base=surface(16,16),d=ctx(base);
@@ -157,7 +167,7 @@
         const gh=['seven','sevenSolid'].includes(w.font)?18:w.font==='dots'?21:(glyphs.metrics?.[w.font]?.h||7),charWidth=['seven','sevenSolid'].includes(w.font)?11:w.font==='dots'?18:(glyphs.metrics?.[w.font]?.w||6)+1;
         let factor=height/gh;if(!['seven','sevenSolid'].includes(w.font)&&factor>=1)factor=Math.floor(factor);
         t=t.slice(0,Math.min(1800,Math.max(1,Math.floor(maxWidth/(charWidth*factor)))));
-        const raw=bitmap(t,w.font,w.color,w.dimColor);base=surface(Math.min(maxWidth,Math.floor(raw.width*factor)),Math.floor(gh*factor));ctx(base).drawImage(raw,0,0,base.width,base.height);
+        const raw=bitmap(t,w.font,w.color,w.dimColor);base=nearest(raw,Math.min(maxWidth,Math.floor(raw.width*factor)),Math.max(1,Math.floor(gh*factor)));
       }
       if(stripCache.size>=8)stripCache.delete(stripCache.keys().next().value);stripCache.set(key,base);
     }
