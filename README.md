@@ -64,14 +64,18 @@ Every widget has an independently resizable box. Layers can be selected, reorder
 | Widgets | Options |
 | --- | --- |
 | Clock/time | 12/24-hour, optional seconds, digital, flip or analog style |
-| Weekday | Full weekday name or seven-day highlighted strip |
+| Weekday / weekday strip | Today only or all seven days; full or abbreviated names; active/inactive colors |
 | Date | MM/DD, DD/MM, YYYY-MM-DD or MON DD |
 | Weather | Temperature, condition text, icon, humidity and wind |
 | Countdown | Target date/time, four formats, custom text at zero, optional sequence/playlist action |
 | Text | Custom wording and live value templates |
+| Tune To | Editable label, station/frequency and band; stacked or inline; independent label/accent color |
+| Scrolling ticker | Custom show text/templates or ESPN scores; NFL/NBA/NHL leagues and team filters; direction, gap, speed |
+| Image | Uploaded PNG/JPEG/WebP normalized locally; resize, fit/crop/stretch, opacity and layer position |
+| Marquee border | Chase, blink or solid; one to six custom colors; bulb length/gap, border thickness and speed |
 | Dividers/borders | Resizable lines and outlined rectangles |
 
-Font styles: **Pixel 5 × 7, Compact 3 × 5, Bold Pixel, Dot Matrix, Seven Segment, Sans Serif, Monospace and Serif**. The three typefaces use Debian's local DejaVu fonts; nothing is fetched from a font CDN. The seven-segment font is available to any widget, although ordinary fonts suit words better. Pixel fonts use uppercase and support the bundled basic Latin characters, digits and common symbols; DejaVu supports a broader character set.
+There are **18 font choices**: the original Pixel 5 × 7, Compact 3 × 5, a corrected Bold Pixel 7 × 9, Dot Matrix, beveled Seven Segment, joined Seven Segment, Sans Serif, Monospace, Serif, plus Pixel 8 × 8, 8 × 12, narrow 8 × 16, 10 × 16, 12 × 20, 16 × 24, bold 16 × 24, 24 × 32 and bold 24 × 32. Pixel dimensions describe the native glyph grid, not a maximum display size. All fonts scale with the widget; text height can be set up to 2048 pixels, or left at **0 = fit**. Large canvases are limited to 262,144 total pixels (for example 1024 × 256). The three typefaces use Debian's local DejaVu fonts; nothing is fetched from a font CDN. The seven-segment font is available to any widget, although ordinary fonts suit words better. The original small pixel fonts use uppercase; the larger bitmap faces include mixed-case basic Latin, digits and common symbols; DejaVu supports a broader character set.
 
 Starter layouts: **Bank wall clock, Modern weather, Flip clock, Analog clock, Countdown and Blank canvas**. Starters scale to your selected model. Imported layouts are validated before preview and remain unapplied until saved.
 
@@ -85,7 +89,7 @@ The live editor preview runs in **your browser**, without sending frames to the 
 
 Runtime design:
 
-- At most **one rendered/sent frame per second**, with unchanged-frame suppression. A normal clock without seconds typically sends only one frame each minute.
+- Still layouts use at most **one frame per second**, with unchanged-frame suppression. A normal clock without seconds typically sends only one frame each minute. Moving tickers and marquees use **2 or 5 fps**, selectable in Panel and clock settings, with at most four moving widgets. Static content between moving layers is cached so layer order is preserved. Prefer 2 fps for lighter load; scrolling is visibly stepped at this rate.
 - Clock canvas is 128 × 64 by default; no video stream, WebGL, browser process, third-party UI framework or per-pixel API requests on the player.
 - Polls FPP playback once per second while enabled and only the selected overlay model every two seconds. A stopped clock makes no playback/model polls.
 - Weather requests run off the rendering thread every **ten minutes** while enabled. Failed requests back off; cached readings disappear after an hour.
@@ -93,6 +97,20 @@ Runtime design:
 - Layouts and trigger outcomes are written only when changed; no per-second SD-card state file writes. Short-lived ownership state is kept in `/run`.
 
 Development-host reference only: the 128 × 64 bank starter rendered in approximately **1.3 ms per frame** and the standalone rendering test peaked around **17 MiB RSS**. PocketBeagle v2 hardware measurements remain to be made. Prefer pixel fonts, no seconds, and no unnecessary widgets for the lightest layout.
+
+## Tune To, tickers, images and borders
+
+Add **Tune To station**, enter a label (for example TUNE TO), frequency (89.3) and band (FM). Choose stacked or inline layout, then resize it like any other widget. To keep it visible during show playback, clear **Pause during sequences...** for this clock layout when you intend to cover the selected model.
+
+Add **Scrolling ticker** for custom light-show information. Choose Custom text and enter your message; text templates also work. Speed is in panel pixels per second, and direction/gap are adjustable. For sports, choose **ESPN scores**, enable NFL, NBA and/or NHL, click **Load teams**, and check favorite teams. No team picks means all teams in that league. The message field can prepend custom show information to sports scores. **Refresh ESPN scores** works with the current editor selections, even before saving, and respects the same two-minute request limit.
+
+Scoreboards are shared per league, so multiple widgets/team choices do not multiply network requests. Scores refresh at most every two minutes while a saved sports ticker is on. Team lists are cached for seven days. Upcoming games are shown in the selected time zone when ESPN supplies them in the current scoreboard. If a selected team is absent from that scoreboard, the ticker says so; it does not invent a game. Unavailable data expires after ten minutes and an error appears in the editor. ESPN's public endpoint is an external dependency and may change. The plugin is not affiliated with ESPN.
+
+Open **Images and backgrounds** and upload PNG, JPEG or WebP artwork. The browser reduces it to at most 65,536 pixels (max edge 1024); the player validates and normalizes it to PNG, strips metadata and stores it locally. There are no remote image URLs. Choose an image in Panel and clock settings to cover the entire display, with background color underneath, or add an Image widget. Use **Widgets and layers** to put text/clocks in front of images. Cover crops, Contain fits with transparent space, and Stretch fills the box. Opacity can blend the image over the selected background. Up to 24 images are stored; unused ones can be removed from the library. Export includes referenced images and import sends them individually, keeping large bundles out of the control socket.
+
+Add **Marquee border** and resize it around the display or an individual widget. Choose chasing bulbs, blinking bulbs or a solid multicolor frame, then set colors, thickness, bulb length/gap and speed. Put it later in the layer list to appear above a background image. Prefer one moving ticker/border and 2 fps for the lightest animated layout.
+
+**Show preview** also stops all ticker/marquee preview animation and image/font loading when unchecked. It controls the browser preview; running panel animations continue until the clock is stopped. A changed layout must be saved to change the physical panels.
 
 ## Playback and countdown actions
 
@@ -113,10 +131,10 @@ The daemon checks time once per second. This is best-effort countdown timing, wi
 ## Data, updates and troubleshooting
 
 - Update through Plugin Manager as with your other plugins.
-- Layout, weather cache and one-shot outcomes: `<media>/plugindata/clock-plugin-fpp/`.
+- Layout, local images, sports/weather caches and one-shot outcomes: `<media>/plugindata/clock-plugin-fpp/`.
 - Single runtime log: **plugin-clock-plugin-fpp.log**, in FPP's configured logs directory and log viewer.
 - Service: `clock-plugin-fpp.service`. It follows FPP start/stop hooks and releases the owned overlay on shutdown.
-- Reinstall preserves layout and countdown outcomes. A normal uninstall removes this plugin's data, service and runtime files. Export a layout first if you want to retain it across removal.
+- Reinstall preserves layout, images and countdown outcomes. A normal uninstall removes this plugin's data, service and runtime files. Export a layout first if you want to retain it across removal.
 - “Panel size changed”: refresh detection and save the resized layout.
 - “Another overlay owns this model”: stop that overlay/effect before starting the clock on the same model.
 - “Clock service is offline”: inspect the plugin log and Plugin Manager installation output. Required packages are `python3-pil` and `fonts-dejavu-core`, declared for FPP to install.
@@ -131,8 +149,8 @@ python3 -m compileall -q clock scripts
 node --check assets/editor.js
 ```
 
-The GitHub workflow also checks PHP/shell syntax and runs browser integration against the **real PHP bridge, Unix socket daemon and a mock of FPP's documented APIs**. It exercises detection, movement/resizing, fonts/colors, preview off, native frame submission, Status controls, playback pause/resume, one-shot commands and mobile layouts. These simulated integration tests do not establish physical-panel compatibility or PocketBeagle resource usage.
+The GitHub workflow also checks PHP/shell syntax and runs browser integration against the **real PHP bridge, Unix socket daemon and a mock of FPP's documented APIs**. It exercises detection, movement/resizing, fonts/colors, preview off, native frame submission, Status controls, playback pause/resume, one-shot commands and mobile layouts. Additional checks cover image upload/export/import, Tune To, weekday options, ESPN team filters/cache/outages, animation pacing, and exact native/browser pixel font masks. These simulated integration tests do not establish physical-panel compatibility or PocketBeagle resource usage.
 
 For local browser development, `python3 tests/server.py` serves a test shell on loopback port 9801 and the FPP mock on port 9800. `--php` uses a local PHP interpreter and the actual socket bridge. Run `npm install`, install Playwright Chromium, and `npm test` in another terminal. Development fixtures are never launched by the installed plugin.
 
-Code is GPL-2.0-or-later. DejaVu fonts and Pillow are installed separately under their own licenses.
+Code is GPL-2.0-or-later. Bundled pixel font derivatives are generated from DejaVu Mono; their license is in assets/PIXEL_FONT_LICENSE.txt. Font generation is a development-only tool (tools/build_pixel_fonts.py); it never runs on the player. DejaVu fonts and Pillow are installed separately under their own licenses.

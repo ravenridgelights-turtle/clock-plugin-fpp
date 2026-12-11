@@ -69,6 +69,14 @@ class FppHandler(Base):
         if path in ('/api/channel/output/channelOutputsJSON', '/api/configfile/channeloutputs.json'):
             return self.send(dict(channelOutputs=[dict(type='LEDPanelMatrix', enabled=1, panelWidth=64, panelHeight=32,
                                                         ledPanelsLayout='2x2', startChannel=1, channelCount=24576)]))
+        if path.startswith('/espn/'):
+            league = path.split('/')[-2]
+            teams = [{'id':'1','displayName':'Atlanta Fixture Team','abbreviation':'ATL'}, {'id':'23','displayName':'Pittsburgh Fixture Team','abbreviation':'PIT'}]
+            if path.endswith('/teams'):
+                return self.send(dict(sports=[dict(leagues=[dict(teams=[dict(team=t) for t in teams])])]))
+            return self.send(dict(events=[dict(id='fixture_'+league, date='2026-12-11T22:00:00Z',
+                status=dict(type=dict(state='in', shortDetail='Q2 04:20')), competitions=[dict(competitors=[
+                    dict(homeAway='away', team=teams[0], score='14'), dict(homeAway='home', team=teams[1], score='21')])])]))
         if path == '/fixture/fpp': return self.send(STATE)
         return self.send(dict(error='Not found: '+path), code=404)
 
@@ -123,6 +131,11 @@ class WebHandler(Base):
                 return self.send(result, code=200 if json.loads(result)['ok'] else 400)
             except Exception as e:
                 return self.send(dict(ok=False, error=str(e)), code=503)
+        if q.get('page') == 'image.php':
+            ident = q.get('image', '')
+            if not re.fullmatch(r'[a-f0-9]{32}', ident): return self.send(b'', code=404)
+            try: return self.send((CLOCK.images.root/(ident+'.png')).read_bytes(), 'image/png')
+            except OSError: return self.send(b'', code=404)
         if q.get('page') == 'font.php':
             font = {'sans':'DejaVuSans.ttf', 'mono':'DejaVuSansMono.ttf', 'serif':'DejaVuSerif.ttf'}.get(q.get('font'))
             if font: return self.send((Path('/usr/share/fonts/truetype/dejavu')/font).read_bytes(), 'font/ttf')
@@ -131,6 +144,7 @@ class WebHandler(Base):
             return self.send((ROOT/file).read_bytes(), mimetypes.guess_type(file)[0] or 'application/octet-stream')
         html = (ROOT/'editor.php').read_text()
         html = re.sub(r'<\?php[\s\S]*?\?>', '', html)
+        html = html.replace('<?= htmlspecialchars($tcVersion, ENT_QUOTES) ?>', (ROOT/'VERSION').read_text().strip())
         html = html.replace('<?= $tcAsset ?>', 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;file=')
         self.send(shell(html), 'text/html')
 
@@ -144,21 +158,22 @@ def main():
         root = Path(tmp)
         (root/'logs').mkdir()
         CONTROL = str(root/'run/control.sock')
-        env = dict(os.environ, TURTLE_CLOCK_SOCKET=CONTROL, PYTHONPATH=str(ROOT))
+        env = dict(os.environ, TURTLE_CLOCK_SOCKET=CONTROL, TURTLE_CLOCK_DATA=str(root/'data'), PYTHONPATH=str(ROOT))
         fpp = ThreadingHTTPServer(('127.0.0.1', 9800), FppHandler)
         threading.Thread(target=fpp.serve_forever, daemon=True).start()
         daemon = None
         clock_thread = None
         if args.php:
             daemon = subprocess.Popen([sys.executable, '-m', 'clock.service', '--data', str(root/'data'),
-                                       '--run', str(root/'run'), '--logs', str(root/'logs'), '--fpp-url', 'http://127.0.0.1:9800'], cwd=ROOT, env=env)
+                                       '--run', str(root/'run'), '--logs', str(root/'logs'), '--fpp-url', 'http://127.0.0.1:9800', '--espn-url', 'http://127.0.0.1:9800/espn'], cwd=ROOT, env=env)
         else:
             # Some hosted development sandboxes prohibit AF_UNIX sockets. Exercise
             # the same Clock loop/dispatcher in-process here; CI uses the real PHP/socket path.
             sys.path.insert(0, str(ROOT))
             from clock.service import Clock
             from clock.fpp import FPP
-            CLOCK = Clock(root/'data', root/'run', FPP('http://127.0.0.1:9800'))
+            from clock.sports import Sports
+            CLOCK = Clock(root/'data', root/'run', FPP('http://127.0.0.1:9800'), sports=Sports(root/'data/sports.json', base='http://127.0.0.1:9800/espn'))
             clock_thread = threading.Thread(target=CLOCK.loop, daemon=True)
             clock_thread.start()
         php = None

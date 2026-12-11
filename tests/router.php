@@ -16,6 +16,7 @@ if ($path === '/api/settings/mode') { header('Content-Type: application/json'); 
 if ($path === '/api/plugin') { header('Content-Type: application/json'); echo '["clock-plugin-fpp"]'; return; }
 if ($path === '/tests/shell.css') { header('Content-Type: text/css'); readfile(__DIR__.'/shell.css'); return; }
 if (($_GET['page'] ?? '') === 'clock-api.php') { require $root.'/clock-api.php'; return; }
+if (($_GET['page'] ?? '') === 'image.php') { require $root.'/image.php'; return; }
 if (($_GET['page'] ?? '') === 'font.php') { require $root.'/font.php'; return; }
 if (isset($_GET['file']) && strpos($_GET['file'], 'assets/') === 0 && strpos($_GET['file'], '..') === false) {
     $file = $root.'/'.$_GET['file'];

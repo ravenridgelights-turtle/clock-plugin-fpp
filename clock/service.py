@@ -14,20 +14,27 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import (atomic_json, default_config, event_signature, read_json,
+from .config import (animated, atomic_json, default_config, event_signature, read_json,
                      system_zone, target_date, validate)
 from .fpp import FPP, geometry, playback_busy
-from .render import render
+from .images import Images
+from .sports import Sports
+from .render import compose, prepare, render
 from . import weather as weather_api
 
 
 class Clock:
-    def __init__(self, data, run, fpp=None, now=time.time):
+    def __init__(self, data, run, fpp=None, now=time.time, sports=None, monotonic=time.monotonic):
         self.data, self.run, self.fpp, self.now = Path(data), Path(run), fpp or FPP(), now
         self.data.mkdir(parents=True, exist_ok=True)
         self.run.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
         self.config = validate(read_json(self.data/'layout.json', default_config()))
+        self.images = Images(self.data/'images')
+        self.sports = sports or Sports(self.data/'sports.json', now=now)
+        self.monotonic = monotonic
+        self.animation_start = monotonic()
+        self.last_frame_at = -float('inf')
         self.events = read_json(self.data/'events.json', {})
         # This lease lives only in /run, survives a service crash/restart, and never a reboot.
         self.owned = read_json(self.run/'owner.json', {}).get('model', '')
@@ -39,11 +46,12 @@ class Clock:
         self.trigger_waiting = False
         self.last_tick = self.now()
         self.state = dict(state='stopped', message='Clock is off.', model=self.config['model'],
-                          frames=0, updated=self.now(), error='', weatherError='')
+                          frames=0, updated=self.now(), error='', weatherError='', sportsError='')
         self.running = True
         self.last_error = ''
         self.frame_key = None
         self.frame_cache = None
+        self.render_plan = None
         self.model_cache = None
         self.model_checked = 0
 
@@ -52,7 +60,9 @@ class Clock:
             weather = self.current_weather()
             return dict(config=copy.deepcopy(self.config), status=copy.deepcopy(self.state),
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.0.3')
+                        images=self.images.list(), sports=self.sports.current(),
+                        animationTime=self.monotonic()-self.animation_start,
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.1.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -86,6 +96,7 @@ class Clock:
                 self.next_weather = 0
             self.events, self.config = events, candidate
             self.frame_key = None
+            self.render_plan = None
             self.model_cache = None
             self.last_tick = self.now()
         return self.snapshot()
@@ -220,30 +231,62 @@ class Clock:
                 atomic_json(self.run/'owner.json', {})
                 self.set_state('waiting', 'Another overlay owns this model. Stop it to display the clock.')
                 return
-            fast = any((w['type'] == 'countdown' and w['target'] and target_date(w['target'], self.config['timezone']).timestamp() > now)
-                       or (w['type'] == 'clock' and w.get('seconds')) for w in self.config['widgets'])
-            key = (int(now) if fast else int(now)//60, json.dumps(self.current_weather(), sort_keys=True))
-            changed = self.frame_key != key
-            if changed:
-                frame = render(self.config, now, self.current_weather())
-                changed = self.frame_cache is None or frame.tobytes() != self.frame_cache.tobytes()
-                self.frame_cache, self.frame_key = frame, key
-            if changed or self.owned != name or not model.get('isActive'):
-                self.fpp.frame(name, self.frame_cache)
-                self.model_cache = dict(model, isActive=1)
-                self.state['frames'] += 1
+            self.output_frame(now, force=self.owned != name or not model.get('isActive'))
             if self.owned != name:
                 self.owned = name
                 atomic_json(self.run/'owner.json', dict(model=name))
             self.set_state('running', 'Clock is displaying on ' + name + '.')
 
+    def output_frame(self, now, force=False, refresh=True):
+        moving = any(animated(w) for w in self.config['widgets'])
+        stale = False
+        if refresh:
+            fast = any((w['type'] == 'countdown' and w['target'] and target_date(w['target'], self.config['timezone']).timestamp() > now)
+                       or (w['type'] == 'clock' and w.get('seconds')) for w in self.config['widgets'])
+            weather, scores = self.current_weather(), self.sports.current()
+            key = (int(now) if fast else int(now)//60, json.dumps(weather, sort_keys=True), json.dumps(scores, sort_keys=True))
+            stale = self.frame_key != key or self.render_plan is None
+            if stale:
+                self.render_plan = prepare(self.config, now, weather, scores, self.images)
+                self.frame_key = key
+        at = self.monotonic()
+        # A single gate covers control ticks and animation ticks, so neither can
+        # double-send at the edge of a second. Playback checks remain once/sec.
+        if moving and not force and at-self.last_frame_at < 1/self.config['animationFPS']-.001:
+            return
+        if not stale and not moving and not force:
+            return
+        frame = compose(self.render_plan, at-self.animation_start)
+        changed = self.frame_cache is None or frame.tobytes() != self.frame_cache.tobytes()
+        if changed or force:
+            self.fpp.frame(self.config['model'], frame)
+            self.model_cache = dict(self.model_cache, isActive=1)
+            self.state['frames'] += 1
+        self.frame_cache = frame
+        self.last_frame_at = at
+
+    def animate(self):
+        with self.lock:
+            if self.config['enabled'] and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and self.owned == self.config['model'] and any(animated(w) for w in self.config['widgets']):
+                # Weather, feed snapshots and static text update on the control
+                # tick. Animation only composites cached layers and moving tiles.
+                self.output_frame(self.now(), refresh=False)
+
     def loop(self):
         logging.info('Clock service started')
         try:
+            next_control = 0
             while self.running:
-                start = time.monotonic()
+                start = self.monotonic()
                 try:
-                    self.tick()
+                    if start >= next_control:
+                        next_control = start+1
+                        self.tick()
+                        self.refresh_weather()
+                        self.sports.refresh(self.config)
+                        self.state['sportsError'] = self.sports.error()
+                    else:
+                        self.animate()
                     self.last_error = ''
                 except Exception as e:
                     with self.lock:
@@ -251,12 +294,12 @@ class Clock:
                     if str(e) != self.last_error:
                         logging.warning('Clock: %s', e)
                         self.last_error = str(e)
-                self.refresh_weather()
-                # Use monotonic pacing; wall clock corrections never cause a busy loop.
-                delay = max(.05, 1-(time.monotonic()-start))
-                deadline = time.monotonic()+delay
-                while self.running and time.monotonic() < deadline:
-                    time.sleep(min(.1, max(0, deadline-time.monotonic())))
+                moving = self.config['enabled'] and self.state['state'] == 'running' and any(animated(w) for w in self.config['widgets'])
+                interval = 1/self.config['animationFPS'] if moving else 1
+                delay = max(.02, min(interval-(self.monotonic()-start), next_control-self.monotonic()))
+                deadline = self.monotonic()+delay
+                while self.running and self.monotonic() < deadline:
+                    time.sleep(min(.1, max(0, deadline-self.monotonic())))
         finally:
             try:
                 with self.lock:
@@ -288,9 +331,23 @@ class Clock:
         if action == 'weather':
             self.refresh_weather(True)
             return self.snapshot()
+        if action == 'teams':
+            return self.sports.team_list(request.get('league', ''))
+        if action == 'sports':
+            c = validate(request.get('config', self.config))
+            requested = self.sports.refresh(c, True)
+            return dict(requested=requested, scores=self.sports.current(), error=self.sports.error())
+        if action == 'upload_image':
+            return self.images.upload(request.get('data'), request.get('name', 'Image'))
+        if action == 'export_image':
+            return self.images.export(request.get('id', ''))
+        if action == 'delete_image':
+            with self.lock:
+                self.images.remove(request.get('id', ''), self.config)
+                return self.images.list()
         if action == 'preview':
             c = validate(request.get('config', self.config))
-            frame = render(c, self.now(), self.current_weather())
+            frame = render(c, self.now(), self.current_weather(), self.sports.current(), self.images, self.monotonic()-self.animation_start)
             stream = io.BytesIO()
             frame.save(stream, 'PNG')
             return dict(png=base64.b64encode(stream.getvalue()).decode())
@@ -301,12 +358,14 @@ class Handler(socketserver.StreamRequestHandler):
     def handle(self):
         self.connection.settimeout(20)
         try:
-            line = self.rfile.readline(128*1024+1)
-            if len(line) > 128*1024:
+            line = self.rfile.readline(512*1024+1)
+            if len(line) > 512*1024:
                 raise ValueError('Request too large.')
             request = json.loads(line)
             if not isinstance(request, dict):
                 raise ValueError('Invalid request.')
+            if len(line) > 128*1024 and request.get('action') != 'upload_image':
+                raise ValueError('Layout request too large.')
             result = dict(ok=True, data=self.server.clock.dispatch(request))
         except Exception as e:
             result = dict(ok=False, error=str(e)[:400])
@@ -327,13 +386,14 @@ def main():
     parser.add_argument('--run', default='/run/clock-plugin-fpp')
     parser.add_argument('--logs', required=True)
     parser.add_argument('--fpp-url', default='http://127.0.0.1')
+    parser.add_argument('--espn-url', default='https://site.api.espn.com/apis/site/v2/sports')
     args = parser.parse_args()
     Path(args.run).mkdir(parents=True, exist_ok=True)
     lease = open(Path(args.run)/'service.lock', 'w')
     fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
     handler = logging.handlers.WatchedFileHandler(Path(args.logs)/'plugin-clock-plugin-fpp.log')
     logging.basicConfig(level=logging.INFO, handlers=[handler], format='%(asctime)s %(levelname)s %(message)s')
-    clock = Clock(args.data, args.run, FPP(args.fpp_url))
+    clock = Clock(args.data, args.run, FPP(args.fpp_url), sports=Sports(Path(args.data)/'sports.json', base=args.espn_url))
     path = Path(args.run)/'control.sock'
     path.unlink(missing_ok=True)
     server = Server(str(path), Handler)

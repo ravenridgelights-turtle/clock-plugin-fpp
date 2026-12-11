@@ -2,26 +2,59 @@
   "repoName": "clock-plugin-fpp",
   "name": "Turtle Clock",
   "author": "ravenridgelights-turtle",
-  "description": "A light panel clock and widget designer for FPP 10.5+. Drag and resize clocks, dates, weather, text and countdowns; choose eight fonts and digital, seven-segment, flip or analog looks. Background operation, optional browser preview, Status controls and one-shot sequence/playlist countdown triggers.",
+  "description": "A panel clock and drag-and-drop widget designer for FPP 10.5+. Clocks, weather, countdowns, Tune To, custom/ESPN sports tickers, images, layered backgrounds and colored marquee borders. Eighteen fonts, optional browser preview, Status controls and one-shot sequence/playlist triggers.",
   "homeURL": "https://github.com/ravenridgelights-turtle/clock-plugin-fpp",
   "srcURL": "https://github.com/ravenridgelights-turtle/clock-plugin-fpp.git",
   "bugURL": "https://github.com/ravenridgelights-turtle/clock-plugin-fpp/issues",
-  "iconURL": "https://raw.githubusercontent.com/ravenridgelights-turtle/clock-plugin-fpp/main/icon.png",
+  "iconURL": "https://raw.githubusercontent.com/ravenridgelights-turtle/clock-plugin-fpp/main/icon.png?v=1.1.0",
   "allowUpdates": 1,
   "releaseNotesStyle": "gitHistory",
-  "dependencies": {"packages": ["python3-pil", "fonts-dejavu-core"]},
-  "versions": [{"minFPPVersion": "10.5", "maxFPPVersion": "0", "branch": "main", "sha": ""}],
+  "dependencies": {
+    "packages": [
+      "python3-pil",
+      "fonts-dejavu-core"
+    ]
+  },
+  "versions": [
+    {
+      "minFPPVersion": "10.5",
+      "maxFPPVersion": "0",
+      "branch": "main",
+      "sha": ""
+    }
+  ],
   "privacy": {
-    "summary": "Displays local clock widgets on an FPP overlay model. Weather is optional. No telemetry, public listener or cloud rendering.",
+    "summary": "Displays local clock widgets, images and optional ESPN sports tickers on an FPP overlay model. Weather and sports are optional. No telemetry, public listener or cloud rendering.",
     "sends": [
-      {"to": "https://api.open-meteo.com", "what": "The weather coordinates and units you choose, plus normal web request information", "why": "Fetch weather every ten minutes while enabled, or on an explicit refresh", "alwaysOn": false},
-      {"to": "https://geocoding-api.open-meteo.com", "what": "The city or postal code you search and normal web request information", "why": "Find a weather location only when you press Find location", "alwaysOn": false}
+      {
+        "to": "https://api.open-meteo.com",
+        "what": "The weather coordinates and units you choose, plus normal web request information",
+        "why": "Fetch weather every ten minutes while enabled, or on an explicit refresh",
+        "alwaysOn": false
+      },
+      {
+        "to": "https://geocoding-api.open-meteo.com",
+        "what": "The city or postal code you search and normal web request information",
+        "why": "Find a weather location only when you press Find location",
+        "alwaysOn": false
+      },
+      {
+        "to": "https://site.api.espn.com",
+        "what": "The NFL, NBA or NHL league being requested and normal web request information; selected team filters stay local",
+        "why": "Fetch shared scoreboards at most every two minutes per league while a sports ticker is enabled, or on explicit refresh; team lists are loaded on request and cached for a week",
+        "alwaysOn": false
+      }
     ],
     "collects": [],
     "sensors": [],
     "remoteAccess": "none",
-    "systemChanges": [{"kind": "service", "what": "Adds clock-plugin-fpp.service, a low-priority Python renderer with a private Unix control socket and CPU/memory limits. Uninstall removes it."}],
+    "systemChanges": [
+      {
+        "kind": "service",
+        "what": "Adds clock-plugin-fpp.service, a low-priority Python renderer with a private Unix control socket and CPU/memory limits. Uninstall removes it."
+      }
+    ],
     "closedCode": false,
-    "other": "Saves layouts, chosen weather coordinates, cached weather and one-shot trigger outcomes locally in plugindata/clock-plugin-fpp. Logs to the FPP logs directory. Clock is initially off, weather is initially disabled, and triggers are opt-in. Status controls use FPP menu hooks; core files, panel wiring and output configuration are not modified. Reinstall preserves settings and fired-event records; a normal uninstall removes plugin data. The browser preview stops when unchecked or hidden. Runtime clock frames are limited to one per second, with unchanged frames suppressed. Install uses the declared Debian Pillow and DejaVu font packages; no CDN fonts or pip downloads. Weather data is attributed to Open-Meteo under CC BY 4.0. Uses FPP's public local API for panel configuration, overlays, playback status and explicitly armed countdown actions. Countdown actions can skip busy playback or replace it when that policy is selected. This plugin is not registered in FPP's public plugin catalog."
+    "other": "Saves layouts, chosen weather coordinates, cached weather/sports, normalized uploaded images and one-shot trigger outcomes locally in plugindata/clock-plugin-fpp. Logs to the FPP logs directory. Clock is initially off, weather is initially disabled, and triggers are opt-in. Status controls use FPP menu hooks; core files, panel wiring and output configuration are not modified. Reinstall preserves settings, images and fired-event records; a normal uninstall removes plugin data. The browser preview stops when unchecked or hidden. Still layouts are limited to one frame per second, with unchanged frames suppressed. Tickers and moving marquee borders use a selectable cap of two or five frames per second, with up to four moving widgets. Static content is cached between updates. Install uses the declared Debian Pillow and DejaVu font packages; no CDN fonts or pip downloads. Weather data is attributed to Open-Meteo under CC BY 4.0. Uses FPP's public local API for panel configuration, overlays, playback status and explicitly armed countdown actions. Countdown actions can skip busy playback or replace it when that policy is selected. This plugin is not registered in FPP's public plugin catalog. Images are resized in the browser before upload (up to 65536 pixels each, 24 images total), normalized to local PNGs without metadata, and served only from this plugin data directory. Fonts are local; included bitmap derivatives carry the DejaVu license. ESPN data is optional; cached scores expire after ten minutes of unavailability. This plugin is not affiliated with ESPN."
   }
 }

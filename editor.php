@@ -4,7 +4,7 @@ $tcVersion = trim(file_get_contents(__DIR__ . '/VERSION'));
 $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlencode($tcVersion) . '&amp;file=';
 ?>
 <link rel="stylesheet" href="<?= $tcAsset ?>assets/editor.css">
-<div id="turtle-clock" class="tc-app">
+<div id="turtle-clock" class="tc-app" data-version="<?= htmlspecialchars($tcVersion, ENT_QUOTES) ?>">
   <div class="tc-toolbar">
     <div><strong class="fs-4">Panel designer</strong><div class="small text-body-secondary">Turtle Clock · FPP 10.5+ · <span id="tc-dimensions">Detecting panels…</span></div></div>
     <div class="tc-actions">
@@ -22,7 +22,11 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <div class="align-self-end"><button type="button" id="tc-detect" class="btn btn-outline-secondary">Refresh panel detection</button></div>
       <label>Time zone<input id="tc-timezone" class="form-control" placeholder="system or America/New_York"></label>
       <label>Clock brightness <span id="tc-brightness-value"></span><input id="tc-brightness" type="range" min="1" max="100" class="form-range"></label>
-      <label>Panel background<input id="tc-background" type="color" class="form-control form-control-color"></label>
+      <label>Background color<input id="tc-background" type="color" class="form-control form-control-color"></label>
+      <label>Background image<select id="tc-background-image" class="form-select"></select></label>
+      <label>Background image fit<select id="tc-background-fit" class="form-select"><option value="cover">Fill / crop</option><option value="contain">Fit inside</option><option value="stretch">Stretch</option></select></label>
+      <label>Background image opacity<input id="tc-background-opacity" class="form-control" type="number" min="0" max="100"></label>
+      <label>Animation rate<select id="tc-animation-fps" class="form-select"><option value="2">2 fps · lighter load</option><option value="5">5 fps · smoother</option></select></label>
       <label class="tc-check"><input id="tc-pause" type="checkbox" class="form-check-input"> Pause during sequences, playlists, tests and bridge input</label>
     </div>
     <p class="small text-body-secondary mb-0 mt-2">Panel dimensions and names come from FPP. Wiring, rotations and hardware brightness stay in FPP’s Panels tab. Clock brightness can only dim that setting.</p>
@@ -65,6 +69,18 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <h2 class="h6">Widget settings</h2><div id="tc-properties"><p class="text-body-secondary">Select a widget.</p></div>
     </aside>
   </div>
+  <details class="border rounded p-3 mt-3" id="tc-image-library">
+    <summary class="fw-semibold">Images and backgrounds</summary>
+    <p class="small text-body-secondary mt-2">Upload a PNG, JPEG or WebP. Your browser reduces it to at most 65,536 pixels before sending it to the player. Images stay on this FPP. Use an image as the whole display background, or add an Image widget and move it in the layer list. Later widgets appear on top.</p>
+    <label class="btn btn-outline-secondary mb-2">Upload image<input id="tc-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
+    <span id="tc-upload-status" role="status" class="small"></span>
+    <div id="tc-images"></div>
+    <p class="small text-body-secondary mb-0 mt-2">Up to 24 small images. Export layout includes its images; reinstall keeps them. Remove images from the saved layout before deleting them here.</p>
+  </details>
+  <details class="border rounded p-3 mt-3">
+    <summary class="fw-semibold">Sports ticker information</summary>
+    <p class="small text-body-secondary mt-2 mb-0">Add a Scrolling ticker and choose ESPN scores. Select NFL, NBA or NHL, then load each team list to choose your favorites. No team picks means all teams in that league. Current scoreboards include live and final scores plus upcoming games when ESPN supplies them. Scoreboards are cached for two minutes per league; unavailable data expires after ten minutes. ESPN is an independent data source; this plugin is not affiliated with ESPN.</p>
+  </details>
   <details class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Weather location</summary>
     <div class="tc-settings-grid mt-3">

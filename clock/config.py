@@ -11,8 +11,12 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 TYPES = ('clock', 'date', 'weekday', 'weekdays', 'temperature', 'weather', 'icon',
-         'humidity', 'wind', 'countdown', 'text', 'line', 'rectangle')
-FONTS = ('pixel', 'compact', 'bold', 'dots', 'seven', 'sans', 'mono', 'serif')
+         'humidity', 'wind', 'countdown', 'text', 'line', 'rectangle',
+         'ticker', 'tune', 'image', 'marquee')
+LEAGUES = {'nfl': 'football/nfl', 'nba': 'basketball/nba', 'nhl': 'hockey/nhl'}
+PIXEL_FONTS = ('pixel8x8', 'pixel8x12', 'pixel8x16', 'pixel10x16', 'pixel12x20',
+               'pixel16x24', 'pixel16x24bold', 'pixel24x32', 'pixel24x32bold')
+FONTS = ('pixel', 'compact', 'bold', 'dots', 'seven', 'sevenSolid', 'sans', 'mono', 'serif') + PIXEL_FONTS
 FONT_FILES = dict(sans='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
                   mono='/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
                   serif='/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf')
@@ -57,6 +61,7 @@ def widget(kind, x, y, w, h, **kw):
 def default_config():
     return dict(version=1, enabled=False, model='', width=128, height=64,
                 timezone='system', brightness=70, background='#000000', pauseDuringPlayback=True,
+                backgroundImage='', backgroundFit='cover', backgroundOpacity=100, animationFPS=5,
                 weather=dict(enabled=False, latitude=None, longitude=None, label='', units='fahrenheit'),
                 widgets=[
                     widget('weekdays', 1, 1, 19, 62),
@@ -82,6 +87,24 @@ def color(v, optional=False):
     return v.lower()
 
 
+def image_id(value):
+    if value == '':
+        return ''
+    if not isinstance(value, str) or not re.fullmatch(r'[a-f0-9]{32}', value):
+        raise ValueError('Choose an uploaded image.')
+    return value
+
+
+def choice(value, options, name):
+    if value not in options:
+        raise ValueError('Invalid ' + name + '.')
+    return value
+
+
+def animated(w):
+    return w['type'] == 'ticker' or (w['type'] == 'marquee' and w.get('marqueeStyle', 'chase') != 'solid')
+
+
 def validate(raw):
     if not isinstance(raw, dict):
         raise ValueError('The layout must be a JSON object.')
@@ -98,6 +121,10 @@ def validate(raw):
     zone(c['timezone'])
     c['brightness'] = number(raw.get('brightness', 70), 1, 100, 'Brightness', True)
     c['background'] = color(raw.get('background', '#000000'))
+    c['backgroundImage'] = image_id(raw.get('backgroundImage', ''))
+    c['backgroundFit'] = choice(raw.get('backgroundFit', 'cover'), ('cover', 'contain', 'stretch'), 'background fit')
+    c['backgroundOpacity'] = number(raw.get('backgroundOpacity', 100), 0, 100, 'Background opacity', True)
+    c['animationFPS'] = choice(raw.get('animationFPS', 5), (2, 5), 'animation frame rate')
     c['pauseDuringPlayback'] = bool(raw.get('pauseDuringPlayback', True))
     weather = raw.get('weather', {})
     if not isinstance(weather, dict):
@@ -132,7 +159,7 @@ def validate(raw):
                  text=str(v.get('text', ''))[:500], locked=bool(v.get('locked', False)),
                  font=v.get('font', 'pixel'), align=v.get('align', 'center'),
                  style=v.get('style', 'digital'),
-                 fontSize=number(v.get('fontSize', 0), 0, 256, 'Text height', True))
+                 fontSize=number(v.get('fontSize', 0), 0, 2048, 'Text height', True))
         if w['font'] not in FONTS or w['align'] not in ('left', 'center', 'right'):
             raise ValueError('Invalid font or text alignment.')
         if w['style'] not in ('digital', 'flip', 'analog'):
@@ -159,7 +186,51 @@ def validate(raw):
             raise ValueError('Choose a sequence or playlist name, without a path.')
         if w['trigger'] and (not dt or not w['sequence']):
             raise ValueError('A sequence trigger needs a target date and a sequence or playlist.')
+        if w['type'] in ('weekday', 'weekdays'):
+            w['weekdayMode'] = choice(v.get('weekdayMode', 'all' if w['type'] == 'weekdays' else 'current'),
+                                      ('current', 'all'), 'weekday display')
+            w['weekdayFormat'] = choice(v.get('weekdayFormat', 'short' if w['type'] == 'weekdays' else 'long'),
+                                        ('short', 'long'), 'weekday name')
+        if w['type'] == 'tune':
+            w['label'] = str(v.get('label', 'TUNE TO'))[:60]
+            w['station'] = str(v.get('station', '89.3'))[:30]
+            w['band'] = str(v.get('band', 'FM'))[:20]
+            w['tuneLayout'] = choice(v.get('tuneLayout', 'stacked'), ('stacked', 'inline'), 'Tune To layout')
+        if w['type'] == 'ticker':
+            w['source'] = choice(v.get('source', 'custom'), ('custom', 'espn'), 'ticker source')
+            w['direction'] = choice(v.get('direction', 'left'), ('left', 'right'), 'ticker direction')
+            w['speed'] = number(v.get('speed', 10), 1, 40, 'Scroll speed', True)
+            w['gap'] = number(v.get('gap', 24), 4, 256, 'Ticker gap', True)
+            leagues = v.get('leagues', ['nfl'])
+            if not isinstance(leagues, list) or not leagues or any(k not in LEAGUES for k in leagues):
+                raise ValueError('Choose NFL, NBA or NHL for the sports ticker.')
+            w['leagues'] = list(dict.fromkeys(leagues))
+            teams = v.get('teams', {})
+            if not isinstance(teams, dict):
+                raise ValueError('Invalid team selection.')
+            w['teams'] = {}
+            for league in LEAGUES:
+                entries = teams.get(league, [])
+                if not isinstance(entries, list) or len(entries) > 40 or any(not isinstance(t, str) or not re.fullmatch(r'[0-9]{1,8}', t) for t in entries):
+                    raise ValueError('Choose teams from the league list.')
+                w['teams'][league] = list(dict.fromkeys(entries))
+        if w['type'] == 'image':
+            w['image'] = image_id(v.get('image', ''))
+            w['fit'] = choice(v.get('fit', 'contain'), ('contain', 'cover', 'stretch'), 'image fit')
+            w['opacity'] = number(v.get('opacity', 100), 0, 100, 'Image opacity', True)
+        if w['type'] == 'marquee':
+            w['marqueeStyle'] = choice(v.get('marqueeStyle', 'chase'), ('chase', 'blink', 'solid'), 'marquee style')
+            palette = v.get('palette', ['#ff3b4e', '#ffe55c', '#42a5ff'])
+            if not isinstance(palette, list) or not 1 <= len(palette) <= 6:
+                raise ValueError('Choose one to six marquee colors.')
+            w['palette'] = [color(c) for c in palette]
+            w['speed'] = number(v.get('speed', 8), 1, 40, 'Marquee speed', True)
+            w['bulbSize'] = number(v.get('bulbSize', 2), 1, 16, 'Bulb size', True)
+            w['bulbGap'] = number(v.get('bulbGap', 1), 0, 16, 'Bulb gap', True)
+            w['thickness'] = number(v.get('thickness', 1), 1, 8, 'Border thickness', True)
         c['widgets'].append(w)
+    if sum(animated(w) for w in c['widgets']) > 4:
+        raise ValueError('Use up to four moving tickers or marquee borders per layout to limit player load.')
     return c
 
 

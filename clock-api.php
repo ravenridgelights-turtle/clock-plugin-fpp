@@ -22,9 +22,12 @@ try {
         if (($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '') === 'cross-site') {
             http_response_code(403); throw new RuntimeException('Cross-site requests are not allowed.');
         }
-        $raw = file_get_contents('php://input', false, null, 0, 131073);
-        if (strlen($raw) > 131072) { http_response_code(413); throw new RuntimeException('Layout is too large.'); }
+        $raw = file_get_contents('php://input', false, null, 0, 524289);
+        if (strlen($raw) > 524288) { http_response_code(413); throw new RuntimeException('Request is too large.'); }
         $request = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
+        if (strlen($raw) > 131072 && ($request['action'] ?? '') !== 'upload_image') {
+            http_response_code(413); throw new RuntimeException('Layout is too large.');
+        }
     } else {
         $readAction = $_GET['action'] ?? 'get';
         if (!in_array($readAction, ['get', 'status'], true)) { throw new RuntimeException('Invalid read action.'); }

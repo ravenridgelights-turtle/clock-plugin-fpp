@@ -8,7 +8,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .config import FONT_FILES, target_date, zone
+from .config import FONT_FILES, animated, target_date, zone
+from .sports import ticker_text
 from .weather import condition
 
 GLYPHS = json.loads((Path(__file__).parent.parent / 'assets/glyphs.json').read_text())
@@ -65,8 +66,8 @@ def content(w, now, weather, tz):
     if kind == 'date':
         return {'MM/DD': now.strftime('%m/%d'), 'DD/MM': now.strftime('%d/%m'),
                 'YYYY-MM-DD': now.strftime('%Y-%m-%d'), 'MON DD': now.strftime('%b %d').upper()}.get(w.get('format'), now.strftime('%m/%d'))
-    if kind == 'weekday':
-        return now.strftime('%A').upper()
+    if kind in ('weekday', 'weekdays'):
+        return now.strftime('%a' if w.get('weekdayFormat') == 'short' else '%A').upper()
     if kind == 'temperature':
         return weather_value(weather, 'temp', '°' + ('C' if weather.get('units') == 'celsius' else 'F'))
     if kind == 'humidity':
@@ -92,8 +93,8 @@ def ttf(name, size):
 
 
 def text_image(text, font, color, dark):
-    text = text[:500]
-    if font == 'seven':
+    text = text[:1800]
+    if font in ('seven', 'sevenSolid'):
         widths = [4 if ch in ':.' else 6 if ch == ' ' else 10 for ch in text]
         im = Image.new('RGBA', (max(1, sum(widths) + len(text) - 1), 18))
         draw = ImageDraw.Draw(im)
@@ -101,8 +102,17 @@ def text_image(text, font, color, dark):
         for ch, width in zip(text, widths):
             if ch in DIGITS or ch == '-':
                 active = DIGITS.get(ch, 'g')
-                for key, points in SEGMENTS.items():
-                    draw.polygon([(a+x, b) for a, b in points], fill=color if key in active else dark)
+                masks = GLYPHS['solidSegments' if font == 'sevenSolid' else 'segments']
+                # Paint every unlit segment first. A later dark segment must not
+                # erase a lit segment where their beveled tips share a pixel.
+                for lit in (False, True):
+                    for key, rows in masks.items():
+                        if (key in active) != lit:
+                            continue
+                        for yy, row in enumerate(rows):
+                            for xx, bit in enumerate(row):
+                                if bit == '1':
+                                    draw.point((x+xx, yy), fill=color if lit else dark)
             elif ch in ':.':
                 for y in ([5, 12] if ch == ':' else [15]):
                     draw.rectangle((x+1, y, x+2, y+1), fill=color)
@@ -111,12 +121,13 @@ def text_image(text, font, color, dark):
                 im.paste(small.resize((width, 14), Image.Resampling.NEAREST), (x, 2))
             x += width + 1
         return im
-    glyph_set = GLYPHS['compact' if font == 'compact' else 'pixel']
-    height = 5 if font == 'compact' else 7
-    text = text.upper()
+    glyph_set = GLYPHS.get(font, GLYPHS['pixel'])
+    height = GLYPHS['metrics'].get(font, {}).get('h', 7)
+    if font not in GLYPHS or font in ('pixel', 'compact'):
+        text = text.upper()
     widths = [len(glyph_set.get(ch, glyph_set['?'])[0]) for ch in text]
     magnify = 3 if font == 'dots' else 1
-    bold = 1 if font == 'bold' else 0
+    bold = 0
     im = Image.new('RGBA', (max(1, sum(widths) + max(0, len(text)-1) + bold) * magnify, height * magnify))
     draw = ImageDraw.Draw(im)
     x = 0
@@ -139,7 +150,7 @@ def paint_text(im, text, w):
     color, dark = rgb(w['color']), rgb(w.get('dimColor', '#17283d'))
     font = w.get('font', 'pixel')
     if font in FONT_FILES:
-        size = min(256, w.get('fontSize') or height)
+        size = min(2048, w.get('fontSize') or height)
         f = ttf(font, max(1, size))
         if text and f.getlength(text) > width:
             size = max(1, int(size*width/f.getlength(text)))
@@ -152,7 +163,7 @@ def paint_text(im, text, w):
     factor = min(width / base.width, height / base.height)
     if w.get('fontSize'):
         factor = min(factor, w['fontSize'] / base.height)
-    if font not in FONT_FILES and font != 'seven' and factor >= 1:
+    if font not in FONT_FILES and font not in ('seven', 'sevenSolid') and factor >= 1:
         factor = max(1, math.floor(factor))
     bw, bh = max(1, math.floor(base.width*factor)), max(1, math.floor(base.height*factor))
     base = base.resize((bw, bh), Image.Resampling.NEAREST if font not in FONT_FILES else Image.Resampling.LANCZOS)
@@ -193,51 +204,178 @@ def paint_icon(im, w, weather):
     im.alpha_composite(source, ((im.width-size[0])//2, (im.height-size[1])//2))
 
 
-def render(config, timestamp=None, weather=None):
+@lru_cache(maxsize=8)
+def ticker_strip(text, font, font_size, height, color, dark):
+    """Cache height-fitted text, bounded to 256K pixels per moving strip."""
+    height = max(1, min(128, height, font_size or height))
+    max_width = min(16384, 262144//height)
+    if font in FONT_FILES:
+        f = ttf(font, height)
+        # Trim before allocation; a user cannot create an unbounded text raster.
+        text = text[:min(1800, max_width)]
+        while text and f.getlength(text) > max_width:
+            text = text[:max(0, int(len(text)*max_width/f.getlength(text))-1)]
+        box = f.getbbox(text)
+        base = Image.new('RGBA', (max(1, math.ceil(f.getlength(text))), max(1, box[3]-box[1])))
+        ImageDraw.Draw(base).text((0, -box[1]), text, font=f, fill=rgb(color))
+    else:
+        gh = 18 if font in ('seven', 'sevenSolid') else 21 if font == 'dots' else GLYPHS['metrics'].get(font, {}).get('h', 7)
+        char_width = 11 if font in ('seven', 'sevenSolid') else 18 if font == 'dots' else GLYPHS['metrics'].get(font, {}).get('w', 6)+1
+        factor = height/gh
+        if font not in ('seven', 'sevenSolid') and factor >= 1:
+            factor = math.floor(factor)
+        text = text[:min(1800, max(1, int(max_width/(char_width*factor))))]
+        base = text_image(text, font, rgb(color), rgb(dark))
+        base = base.resize((max(1, min(max_width, int(base.width*factor))), max(1, int(gh*factor))), Image.Resampling.NEAREST)
+    if base.height > height:
+        base = base.resize((max(1, int(base.width*height/base.height)), height), Image.Resampling.LANCZOS)
+    return base
+
+
+def paint_ticker(tile, w, text, elapsed):
+    strip = ticker_strip(text or ' ', w['font'], w['fontSize'], tile.height, w['color'], w['dimColor'])
+    period = strip.width+w['gap']
+    offset = int(max(0, elapsed)*w['speed']) % period
+    x = -offset if w['direction'] == 'left' else offset-period
+    y = (tile.height-strip.height)//2
+    while x < tile.width:
+        tile.alpha_composite(strip, (x, y))
+        x += period
+
+
+def paint_marquee(tile, w, elapsed):
+    width, height = tile.size
+    perimeter = ([(x, 0) for x in range(width)] + [(width-1, y) for y in range(1, height)] +
+                 ([(x, height-1) for x in range(width-2, -1, -1)] if height > 1 else []) +
+                 ([(0, y) for y in range(height-2, 0, -1)] if width > 1 else []))
+    style = w['marqueeStyle']
+    phase = int(max(0, elapsed)*w['speed'])
+    if style == 'blink' and phase % 2:
+        return
+    unit = w['bulbSize'] + (0 if style == 'solid' else w['bulbGap'])
+    colors = [rgb(c) for c in w['palette']]
+    thickness = min(w['thickness'], max(1, min(width, height)//2))
+    d = ImageDraw.Draw(tile)
+    for i, (x, y) in enumerate(perimeter):
+        pos = i+(phase if style == 'chase' else 0)
+        if style != 'solid' and pos % unit >= w['bulbSize']:
+            continue
+        color = colors[(pos//unit) % len(colors)]
+        if y == 0:
+            d.line((x, 0, x, thickness-1), fill=color)
+        elif x == width-1:
+            d.line((width-thickness, y, width-1, y), fill=color)
+        elif y == height-1:
+            d.line((x, height-thickness, x, height-1), fill=color)
+        else:
+            d.line((0, y, thickness-1, y), fill=color)
+
+
+def paint_widget(config, w, now, weather, scores, images, elapsed=0):
+    tile = Image.new('RGBA', (w['w'], w['h']), rgb(w['background'])+(255,) if w.get('background') else (0, 0, 0, 0))
+    d = ImageDraw.Draw(tile)
+    kind = w['type']
+    if kind in ('weekday', 'weekdays') and w.get('weekdayMode', 'all' if kind == 'weekdays' else 'current') == 'all':
+        names = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
+        for index, name in enumerate(names):
+            y0, y1 = index*tile.height//7, (index+1)*tile.height//7
+            row = Image.new('RGBA', (tile.width, max(1, y1-y0-1)))
+            paint_text(row, (name[:3] if w.get('weekdayFormat', 'short') == 'short' else name).upper(),
+                       dict(w, color=w['color'] if index == now.weekday() else w['dimColor']))
+            tile.alpha_composite(row, (0, y0))
+    elif kind == 'ticker':
+        text = ticker_text(w, scores, config['timezone']) if w['source'] == 'espn' else content(dict(w, type='text'), now, weather, config['timezone'])
+        paint_ticker(tile, w, text, elapsed)
+    elif kind == 'marquee':
+        paint_marquee(tile, w, elapsed)
+    elif kind == 'image':
+        source = images.fitted(w['image'], tile.width, tile.height, w['fit'], w['opacity']) if images else None
+        if source is not None:
+            tile.alpha_composite(source)
+    elif kind == 'tune':
+        station = (w['station']+' '+w['band']).strip()
+        if w['tuneLayout'] == 'inline':
+            paint_text(tile, (w['label']+' '+station).strip(), w)
+        else:
+            h = max(1, tile.height//3)
+            label = Image.new('RGBA', (tile.width, h))
+            paint_text(label, w['label'], dict(w, color=w['accent']))
+            tile.alpha_composite(label)
+            value = Image.new('RGBA', (tile.width, max(1, tile.height-h-1)))
+            paint_text(value, station, w)
+            tile.alpha_composite(value, (0, h+1))
+    elif kind == 'icon':
+        paint_icon(tile, w, weather)
+    elif kind == 'line':
+        d.rectangle((0, 0, tile.width-1, tile.height-1), fill=rgb(w['color']))
+    elif kind == 'rectangle':
+        d.rectangle((0, 0, tile.width-1, tile.height-1), outline=rgb(w['color']))
+    elif kind == 'clock' and w.get('style') == 'analog':
+        cx, cy = (tile.width-1)/2, (tile.height-1)/2
+        r = max(1, min(cx, cy)-1)
+        d.ellipse((cx-r, cy-r, cx+r, cy+r), outline=rgb(w['dimColor']))
+        for i in range(12):
+            a = i*math.pi/6
+            d.point((round(cx+math.sin(a)*(r-1)), round(cy-math.cos(a)*(r-1))), fill=rgb(w['color']))
+        for value, radius, c in [(now.hour%12+now.minute/60, r*.53, w['color']),
+                                  (now.minute/5+now.second/300, r*.8, w['color'])] + (
+                                      [(now.second/5, r*.9, w['accent'])] if w.get('seconds') else []):
+            a = value*math.pi/6
+            d.line((cx, cy, round(cx+math.sin(a)*radius), round(cy-math.cos(a)*radius)), fill=rgb(c))
+    elif kind == 'clock' and w.get('style') == 'flip':
+        text = content(w, now, weather, config['timezone'])
+        parts = text.split(':')
+        gap, cw = 2, max(1, (tile.width-(len(parts)-1)*2)//len(parts))
+        for i, part in enumerate(parts):
+            card = Image.new('RGBA', (cw, tile.height), rgb(w['dimColor'])+(255,))
+            paint_text(card, part, w)
+            ImageDraw.Draw(card).line((0, tile.height//2, cw-1, tile.height//2), fill=rgb(w.get('background') or config['background']))
+            tile.paste(card, (i*(cw+gap), 0))
+    else:
+        paint_text(tile, content(w, now, weather, config['timezone']), w)
+    return tile
+
+
+def prepare(config, timestamp=None, weather=None, scores=None, images=None):
+    """Flatten static runs between moving widgets, preserving exact layer order."""
     now = datetime.fromtimestamp(timestamp, timezone.utc) if timestamp is not None else datetime.now(timezone.utc)
     now = now.astimezone(zone(config['timezone']))
-    weather = weather or {}
-    im = Image.new('RGB', (config['width'], config['height']), rgb(config['background']))
+    weather, scores = weather or {}, scores or {}
+    size = (config['width'], config['height'])
+    background = Image.new('RGBA', size, rgb(config['background'])+(255,))
+    source = images.fitted(config['backgroundImage'], *size, config['backgroundFit'], config['backgroundOpacity']) if images and config.get('backgroundImage') else None
+    if source is not None:
+        background.alpha_composite(source)
+    layers, group = [], background
     for w in config['widgets']:
-        tile = Image.new('RGBA', (w['w'], w['h']), rgb(w['background'])+(255,) if w.get('background') else (0, 0, 0, 0))
-        d = ImageDraw.Draw(tile)
-        kind = w['type']
-        if kind == 'weekdays':
-            for index, name in enumerate(('MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN')):
-                y0, y1 = index*tile.height//7, (index+1)*tile.height//7
-                row = Image.new('RGBA', (tile.width, max(1, y1-y0-1)))
-                paint_text(row, name, dict(w, color=w['color'] if index == now.weekday() else w['dimColor']))
-                tile.paste(row, (0, y0))
-        elif kind == 'icon':
-            paint_icon(tile, w, weather)
-        elif kind == 'line':
-            d.rectangle((0, 0, tile.width-1, tile.height-1), fill=rgb(w['color']))
-        elif kind == 'rectangle':
-            d.rectangle((0, 0, tile.width-1, tile.height-1), outline=rgb(w['color']))
-        elif kind == 'clock' and w.get('style') == 'analog':
-            cx, cy = (tile.width-1)/2, (tile.height-1)/2
-            r = max(1, min(cx, cy)-1)
-            d.ellipse((cx-r, cy-r, cx+r, cy+r), outline=rgb(w['dimColor']))
-            for i in range(12):
-                a = i*math.pi/6
-                d.point((round(cx+math.sin(a)*(r-1)), round(cy-math.cos(a)*(r-1))), fill=rgb(w['color']))
-            for value, radius, c in [(now.hour%12+now.minute/60, r*.53, w['color']),
-                                      (now.minute/5+now.second/300, r*.8, w['color'])] + (
-                                          [(now.second/5, r*.9, w['accent'])] if w.get('seconds') else []):
-                a = value*math.pi/6
-                d.line((cx, cy, round(cx+math.sin(a)*radius), round(cy-math.cos(a)*radius)), fill=rgb(c))
-        elif kind == 'clock' and w.get('style') == 'flip':
-            text = content(w, now, weather, config['timezone'])
-            parts = text.split(':')
-            gap, cw = 2, max(1, (tile.width-(len(parts)-1)*2)//len(parts))
-            for i, part in enumerate(parts):
-                card = Image.new('RGBA', (cw, tile.height), rgb(w['dimColor'])+(255,))
-                paint_text(card, part, w)
-                ImageDraw.Draw(card).line((0, tile.height//2, cw-1, tile.height//2), fill=rgb(w.get('background') or config['background']))
-                tile.paste(card, (i*(cw+gap), 0))
+        if animated(w):
+            if group is not None:
+                layers.append(group)
+                group = None
+            layers.append(w)
         else:
-            paint_text(tile, content(w, now, weather, config['timezone']), w)
-        im.paste(tile, (w['x'], w['y']), tile)
+            if group is None:
+                group = Image.new('RGBA', size)
+            group.alpha_composite(paint_widget(config, w, now, weather, scores, images), (w['x'], w['y']))
+    if group is not None:
+        layers.append(group)
+    return dict(config=config, now=now, weather=weather, scores=scores, images=images, layers=layers)
+
+
+def compose(plan, elapsed=0):
+    config = plan['config']
+    frame = Image.new('RGBA', (config['width'], config['height']))
+    for layer in plan['layers']:
+        if isinstance(layer, dict):
+            tile = paint_widget(config, layer, plan['now'], plan['weather'], plan['scores'], plan['images'], elapsed)
+            frame.alpha_composite(tile, (layer['x'], layer['y']))
+        else:
+            frame.alpha_composite(layer)
+    im = frame.convert('RGB')
     if config['brightness'] < 100:
         im = im.point([round(i*config['brightness']/100) for i in range(256)]*3)
     return im
+
+
+def render(config, timestamp=None, weather=None, scores=None, images=None, animation_time=0):
+    return compose(prepare(config, timestamp, weather, scores, images), animation_time)

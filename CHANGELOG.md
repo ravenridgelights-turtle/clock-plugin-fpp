@@ -1,5 +1,25 @@
 # Changes
 
+## 1.1.0
+
+- Add Tune To station widgets with editable label, frequency, band, layout and colors.
+- Add scrolling custom-text and ESPN score tickers, NFL/NBA/NHL league and team
+  selectors, shared two-minute score caches, seven-day team caches and stale-feed expiry.
+- Add local image upload, per-widget images, whole-display image backgrounds,
+  fit/crop/stretch and opacity, and image-inclusive layout export/import.
+- Add chase, blink and solid marquee borders with one to six custom colors,
+  bulb length/gap, border thickness and speed controls.
+- Both weekday widgets now offer today only/all seven days and full/short names.
+- Expand to eighteen fonts, including nine larger bitmap faces up to 24x32,
+  a proper 7x9 bold font with open counters/spacing, and joined seven-segment digits.
+- Fix dark segments overwriting lit beveled tips. Browser and native renderer
+  now share exact pixel segment masks. Text-height limit rises to 2048 pixels.
+- Cache static layer runs between moving widgets to preserve overlap order.
+  Animation is capped at 2 or 5 fps; FPP playback polling stays once per second.
+  Four moving widgets maximum; CPU/memory limits are unchanged.
+- Replace the app icon with a turtle whose segmented shell is an analog clock.
+- Includes the 1.0.3 Panels configuration lookup fix; no core FPP files are changed.
+
 ## 1.0.3
 
 - Read the Panels tab's channeloutputs.json through FPP's channelOutputsJSON

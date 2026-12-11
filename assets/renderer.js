@@ -1,7 +1,7 @@
-/* Turtle Clock browser preview. No frame uploads, video, WebGL or animation loop. */
+/* Turtle Clock browser preview. Capped browser-only animation; no frame uploads, video or WebGL. */
 (() => {
   'use strict';
-  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&';
+  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.1.0')+'&';
   const segments={a:[[2,0],[7,0],[8,1],[7,2],[2,2],[1,1]],b:[[8,2],[9,3],[9,7],[8,8],[7,7],[7,3]],c:[[8,9],[9,10],[9,14],[8,15],[7,14],[7,10]],d:[[2,15],[7,15],[8,16],[7,17],[2,17],[1,16]],e:[[1,9],[2,10],[2,14],[1,15],[0,14],[0,10]],f:[[1,2],[2,3],[2,7],[1,8],[0,7],[0,3]],g:[[2,7],[7,7],[8,8],[7,9],[2,9],[1,8]]};
   const digits=Object.fromEntries(['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'].map((v,i)=>[String(i),v]));
   const surface=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c;};
@@ -9,7 +9,19 @@
   const pad=n=>String(n).padStart(2,'0');
   let glyphs;
   let ready;
-  const fontLoads=new Map();
+  const fontLoads=new Map(),imageLoads=new Map(),images=new Map(),stripCache=new Map();
+  const imageURL=id=>API+'page=image.php&image='+encodeURIComponent(id);
+  async function loadImages(config){
+    const ids=[config.backgroundImage,...config.widgets.filter(w=>w.type==='image').map(w=>w.image)].filter(Boolean);
+    await Promise.all([...new Set(ids)].map(id=>{if(!imageLoads.has(id))imageLoads.set(id,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{images.set(id,im);resolve();};im.onerror=()=>reject(new Error('Could not load an uploaded image.'));im.src=imageURL(id);}));return imageLoads.get(id);}));
+  }
+  function image(c,id,fit,opacity=100){
+    const im=images.get(id);if(!im)return;
+    const b=ctx(c);b.save();b.globalAlpha=opacity/100;
+    let width=c.width,height=c.height;
+    if(fit!=='stretch'){const factor=(fit==='cover'?Math.max:Math.min)(c.width/im.width,c.height/im.height);width=im.width*factor;height=im.height*factor;}
+    b.drawImage(im,Math.floor((c.width-width)/2),Math.floor((c.height-height)/2),Math.round(width),Math.round(height));b.restore();
+  }
   async function loadFonts(config){
     await Promise.all([...new Set(config.widgets.map(w=>w.font))].filter(n=>['sans','mono','serif'].includes(n)).map(name=>{
       if(!fontLoads.has(name))fontLoads.set(name,(async()=>{const font=new FontFace('TC-'+name,'url("'+API+'page=font.php&font='+name+'")');await font.load();document.fonts.add(font);})());
@@ -47,7 +59,7 @@
     switch(w.type){
       case 'clock':return (w.hour24?pad(p.hour):String(p.hour%12||12))+':'+pad(p.minute)+(w.seconds?':'+pad(p.second):'');
       case 'date':return w.format==='DD/MM'?pad(p.day)+'/'+pad(p.month):w.format==='YYYY-MM-DD'?p.year+'-'+pad(p.month)+'-'+pad(p.day):w.format==='MON DD'?['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][p.month-1]+' '+pad(p.day):pad(p.month)+'/'+pad(p.day);
-      case 'weekday':return p.weekday.toUpperCase();
+      case 'weekday':case 'weekdays':return (w.weekdayFormat==='short'?p.weekday.slice(0,3):p.weekday).toUpperCase();
       case 'temperature':return value(weather,'temp','°'+(weather.units==='celsius'?'C':'F'));
       case 'humidity':return value(weather,'humidity','%');
       case 'wind':return value(weather,'wind',weather.units==='celsius'?'KPH':'MPH');
@@ -68,12 +80,14 @@
     }
   }
   function bitmap(text,font,color,dark){
-    if(font==='seven'){
+    if(['seven','sevenSolid'].includes(font)){
       const widths=Array.from(text,ch=>':.'.includes(ch)?4:ch===' '?6:10);const c=surface(widths.reduce((a,b)=>a+b,0)+text.length-1,18),d=ctx(c);let x=0;
       Array.from(text).forEach((ch,i)=>{
         if(digits[ch]||ch==='-'){
-          const active=digits[ch]||'g';for(const [key,points] of Object.entries(segments)){
-            d.fillStyle=active.includes(key)?color:dark;d.beginPath();points.forEach(([a,b],j)=>j?d.lineTo(x+a,b):d.moveTo(x+a,b));d.closePath();d.fill();
+          const active=digits[ch]||'g',masks=glyphs[font==='sevenSolid'?'solidSegments':'segments'];
+          for(const lit of [false,true])for(const [key,rows] of Object.entries(masks)){
+            if(active.includes(key)!==lit)continue;d.fillStyle=lit?color:dark;
+            rows.forEach((row,yy)=>Array.from(row).forEach((bit,xx)=>{if(bit==='1')d.fillRect(x+xx,yy,1,1);}));
           }
         }else if(':.'.includes(ch)){
           d.fillStyle=color;for(const y of ch===':'?[5,12]:[15])d.fillRect(x+1,y,2,2);
@@ -81,7 +95,7 @@
         x+=widths[i]+1;
       });return c;
     }
-    text=text.toUpperCase();const set=glyphs[font==='compact'?'compact':'pixel'],h=font==='compact'?5:7,mag=font==='dots'?3:1,bold=font==='bold'?1:0;
+    if(!glyphs[font]||['pixel','compact'].includes(font))text=text.toUpperCase();const set=glyphs[font]||glyphs.pixel,h=glyphs.metrics?.[font]?.h||7,mag=font==='dots'?3:1,bold=0;
     const chars=Array.from(text,ch=>set[ch]||set['?']);const width=chars.reduce((n,rows)=>n+rows[0].length,0)+Math.max(0,text.length-1)+bold;
     const c=surface(width*mag,h*mag),d=ctx(c);d.fillStyle=color;let x=0;
     for(const rows of chars){rows.forEach((row,y)=>Array.from(row).forEach((bit,i)=>{if(bit!=='1')return;if(font==='dots'){d.beginPath();d.ellipse((x+i)*3+.5,y*3+.5,1,1,0,0,Math.PI*2);d.fill();}else d.fillRect(x+i,y,1+bold,1);}));x+=rows[0].length+1;}return c;
@@ -89,12 +103,12 @@
   function paintText(c,t,w){
     const font=w.font||'pixel';let base;
     if(['sans','mono','serif'].includes(font)){
-      const size=Math.min(256,w.fontSize||c.height),tmp=ctx(surface(1,1));tmp.font=size+'px "TC-'+font+'"';
+      const size=Math.min(2048,w.fontSize||c.height),tmp=ctx(surface(1,1));tmp.font=size+'px "TC-'+font+'"';
       const m=tmp.measureText(t),top=Math.ceil(m.actualBoundingBoxAscent||size*.8),bottom=Math.ceil(m.actualBoundingBoxDescent||0);
       base=surface(Math.ceil(m.width),top+bottom);const b=ctx(base);b.font=tmp.font;b.fillStyle=w.color;b.textBaseline='alphabetic';b.fillText(t,0,top);
     }else base=bitmap(t,font,w.color,w.dimColor||'#17283d');
     let scale=Math.min(c.width/base.width,c.height/base.height);if(w.fontSize)scale=Math.min(scale,w.fontSize/base.height);
-    if(!['sans','mono','serif','seven'].includes(font)&&scale>=1)scale=Math.max(1,Math.floor(scale));
+    if(!['sans','mono','serif','seven','sevenSolid'].includes(font)&&scale>=1)scale=Math.max(1,Math.floor(scale));
     const bw=Math.max(1,Math.floor(base.width*scale)),bh=Math.max(1,Math.floor(base.height*scale));
     const x=w.align==='left'?0:w.align==='right'?c.width-bw:Math.floor((c.width-bw)/2);
     ctx(c).drawImage(base,x,Math.floor((c.height-bh)/2),bw,bh);
@@ -115,15 +129,69 @@
     if(name==='unknown')paintText(base,'?',{...w,font:'pixel',fontSize:0});
     const size=Math.max(1,Math.floor(Math.min(c.width,c.height)));ctx(c).drawImage(base,Math.floor((c.width-size)/2),Math.floor((c.height-size)/2),size,size);
   }
-  function draw(canvas,config,timestamp,weather,timezone){
+  function sportsText(w,scores,timezone){
+    const entries=[];
+    for(const league of w.leagues||['nfl']){
+      const label=league.toUpperCase();if(!Object.hasOwn(scores,league)){entries.push(label+' · ESPN UNAVAILABLE');continue;}
+      const selected=new Set(w.teams?.[league]||[]),games=scores[league].filter(g=>!selected.size||selected.has(g.home.id)||selected.has(g.away.id));
+      if(!games.length)entries.push(label+' · NO GAMES IN CURRENT SCOREBOARD'+(selected.size?' FOR SELECTED TEAMS':''));
+      for(const g of games.slice(0,40)){
+        if(g.state==='pre'){
+          let when=g.detail;try{const p=parts(Date.parse(g.date),timezone);when=p.weekday.slice(0,3)+' '+pad(p.month)+'/'+pad(p.day)+' '+(p.hour%12||12)+':'+pad(p.minute)+(p.hour<12?'AM':'PM');}catch(_){}
+          entries.push(label+' '+g.away.abbreviation+' @ '+g.home.abbreviation+' · '+when);
+        }else entries.push(label+' '+g.away.abbreviation+' '+g.away.score+' - '+g.home.abbreviation+' '+g.home.score+' · '+g.detail);
+      }
+    }
+    if(w.text)entries.unshift(w.text);return entries.join('   |   ').slice(0,1800);
+  }
+  function ticker(c,w,t,elapsed){
+    const height=Math.max(1,Math.min(128,c.height,w.fontSize||c.height)),maxWidth=Math.min(16384,Math.floor(262144/height));
+    const key=JSON.stringify([t,w.font,w.fontSize,height,w.color,w.dimColor]);let base=stripCache.get(key);
+    if(!base){
+      if(['sans','mono','serif'].includes(w.font)){
+        const b=ctx(surface(1,1));b.font=height+'px "TC-'+w.font+'"';t=t.slice(0,Math.min(1800,maxWidth));
+        while(t&&b.measureText(t).width>maxWidth)t=t.slice(0,Math.max(0,Math.floor(t.length*maxWidth/b.measureText(t).width)-1));
+        const m=b.measureText(t),top=Math.ceil(m.actualBoundingBoxAscent||height*.8),bottom=Math.ceil(m.actualBoundingBoxDescent||0);
+        base=surface(Math.ceil(m.width),Math.min(height,top+bottom));const d=ctx(base);d.font=b.font;d.fillStyle=w.color;d.fillText(t,0,top);
+      }else{
+        const gh=['seven','sevenSolid'].includes(w.font)?18:w.font==='dots'?21:(glyphs.metrics?.[w.font]?.h||7),charWidth=['seven','sevenSolid'].includes(w.font)?11:w.font==='dots'?18:(glyphs.metrics?.[w.font]?.w||6)+1;
+        let factor=height/gh;if(!['seven','sevenSolid'].includes(w.font)&&factor>=1)factor=Math.floor(factor);
+        t=t.slice(0,Math.min(1800,Math.max(1,Math.floor(maxWidth/(charWidth*factor)))));
+        const raw=bitmap(t,w.font,w.color,w.dimColor);base=surface(Math.min(maxWidth,Math.floor(raw.width*factor)),Math.floor(gh*factor));ctx(base).drawImage(raw,0,0,base.width,base.height);
+      }
+      if(stripCache.size>=8)stripCache.delete(stripCache.keys().next().value);stripCache.set(key,base);
+    }
+    const period=base.width+(w.gap||24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
+    let x=w.direction==='right'?offset-period:-offset;
+    while(x<c.width){ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));x+=period;}
+  }
+  function marquee(c,w,elapsed){
+    const b=ctx(c),points=[];for(let x=0;x<c.width;x++)points.push([x,0]);for(let y=1;y<c.height;y++)points.push([c.width-1,y]);
+    if(c.height>1)for(let x=c.width-2;x>=0;x--)points.push([x,c.height-1]);if(c.width>1)for(let y=c.height-2;y>0;y--)points.push([0,y]);
+    const style=w.marqueeStyle||'chase',phase=Math.floor(Math.max(0,elapsed)*(w.speed||8));if(style==='blink'&&phase%2)return;
+    const size=w.bulbSize||2,unit=size+(style==='solid'?0:(w.bulbGap??1)),colors=w.palette||[w.color],thickness=Math.min(w.thickness||1,Math.max(1,Math.floor(Math.min(c.width,c.height)/2)));
+    points.forEach(([x,y],i)=>{const pos=i+(style==='chase'?phase:0);if(style!=='solid'&&pos%unit>=size)return;b.fillStyle=colors[Math.floor(pos/unit)%colors.length];
+      if(y===0)b.fillRect(x,0,1,thickness);else if(x===c.width-1)b.fillRect(c.width-thickness,y,thickness,1);else if(y===c.height-1)b.fillRect(x,c.height-thickness,1,thickness);else b.fillRect(0,y,thickness,1);
+    });
+  }
+  function draw(canvas,config,timestamp,weather,timezone,scores={},elapsed=0){
     if(!glyphs)return;
     const p=parts(timestamp,timezone);canvas.width=config.width;canvas.height=config.height;const d=ctx(canvas);d.fillStyle=config.background;d.fillRect(0,0,canvas.width,canvas.height);
+    if(config.backgroundImage)image(canvas,config.backgroundImage,config.backgroundFit,config.backgroundOpacity);
     for(const w of config.widgets){
       const c=surface(w.w,w.h),b=ctx(c);if(w.background){b.fillStyle=w.background;b.fillRect(0,0,c.width,c.height);}
-      if(w.type==='weekdays'){
+      if(['weekday','weekdays'].includes(w.type)&&(w.weekdayMode||(w.type==='weekdays'?'all':'current'))==='all'){
         const active=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].indexOf(p.weekday);
-        ['MON','TUE','WED','THU','FRI','SAT','SUN'].forEach((t,i)=>{const y=Math.floor(i*c.height/7),row=surface(c.width,Math.max(1,Math.floor((i+1)*c.height/7)-y-1));paintText(row,t,{...w,color:i===active?w.color:w.dimColor});b.drawImage(row,0,y);});
-      }else if(w.type==='icon')icon(c,w,weather);
+        ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].forEach((name,i)=>{const y=Math.floor(i*c.height/7),row=surface(c.width,Math.max(1,Math.floor((i+1)*c.height/7)-y-1));paintText(row,(w.weekdayFormat==='long'?name:name.slice(0,3)).toUpperCase(),{...w,color:i===active?w.color:w.dimColor});b.drawImage(row,0,y);});
+      }else if(w.type==='ticker')ticker(c,w,w.source==='espn'?sportsText(w,scores,timezone):text({...w,type:'text'},p,weather,timestamp,timezone),elapsed);
+      else if(w.type==='image')image(c,w.image,w.fit,w.opacity);
+      else if(w.type==='marquee')marquee(c,w,elapsed);
+      else if(w.type==='tune'){
+        const station=((w.station||'')+' '+(w.band||'')).trim();
+        if(w.tuneLayout==='inline')paintText(c,((w.label||'')+' '+station).trim(),w);
+        else{const h=Math.max(1,Math.floor(c.height/3)),label=surface(c.width,h),value=surface(c.width,Math.max(1,c.height-h-1));paintText(label,w.label||'',{...w,color:w.accent});b.drawImage(label,0,0);paintText(value,station,w);b.drawImage(value,0,h+1);}
+      }
+      else if(w.type==='icon')icon(c,w,weather);
       else if(w.type==='line'){b.fillStyle=w.color;b.fillRect(0,0,c.width,c.height);}
       else if(w.type==='rectangle'){b.strokeStyle=w.color;b.strokeRect(.5,.5,c.width-1,c.height-1);}
       else if(w.type==='clock'&&w.style==='analog'){
@@ -139,5 +207,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,loadFonts,draw,parts,targetMillis,text};
+  window.TurtleRenderer={load,loadFonts,loadImages,imageURL,draw,parts,targetMillis,text,sportsText};
 })();
