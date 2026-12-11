@@ -5,13 +5,14 @@ import io
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone
 from pathlib import Path
 
 from PIL import Image
 from clock.config import FONTS, animated, default_config, validate, widget
 from clock.images import Images
-from clock.render import GLYPHS, DIGITS, compose, content, prepare, render, text_image, ticker_strip
+from clock.render import GLYPHS, DIGITS, compose, content, prepare, render, text_image, ticker_strip, ticker_layout
 from clock.service import Clock
 from clock.sports import Sports, games_from, ticker_text
 from test_clock import FakeFPP
@@ -148,6 +149,16 @@ class WidgetTests(unittest.TestCase):
             strip = ticker_strip('SPORTS '*500, font, 2048, 2048, '#ffffff', '#111111')
             self.assertLessEqual(strip.width*strip.height, 262144)
 
+    def test_large_font_ticker_keeps_the_end_of_long_messages_in_bounded_chunks(self):
+        text=('WELCOME TO FINCH LANDING · '*150)+'LAST SCORE NHL PIT 3 - NYR 2 FINAL'
+        for font in FONTS:
+            chunks,total,height=ticker_layout(text,font,128,128)
+            self.assertEqual(''.join(chunk[0] for chunk in chunks),text,font)
+            self.assertGreater(total,128)
+            self.assertTrue(all(width*height<=262144 for _,_,width in chunks),font)
+            last=ticker_strip(chunks[-1][0],font,128,128,'#ffffff','#111111')
+            self.assertIsNotNone(last.getbbox(),font)
+
     def test_marquee_custom_colors_and_moving_widget_limit(self):
         c = dict(default_config(), widgets=[widget('marquee',0,0,128,64,palette=['#ff0000','#00ff00'])])
         c = validate(c)
@@ -178,6 +189,27 @@ class WidgetTests(unittest.TestCase):
         monotonic[0] += 1;clock.animate()
         self.assertEqual(len(fpp.frames), count)
         self.assertEqual(clock.state['state'], 'paused')
+
+
+    def test_loop_paces_from_render_time_after_slow_initial_model_read(self):
+        fpp = FakeFPP();elapsed=[0.0];sent=[];polls=[]
+        original_model,original_frame=fpp.model,fpp.frame
+        def model(name):
+            if not sent: elapsed[0]+=.08
+            return original_model(name)
+        def frame(name,im):
+            sent.append(elapsed[0]);original_frame(name,im)
+        fpp.model=model;fpp.frame=frame;fpp.status=lambda:polls.append(elapsed[0]) or fpp.current
+        clock=Clock(self.root/'data',self.root/'run',fpp,now=lambda:1000+elapsed[0],monotonic=lambda:elapsed[0])
+        clock.configure(dict(default_config(),enabled=True,model='LED Panels',animationFPS=2,
+                             widgets=[widget('ticker',0,0,128,12,text='FINCH LANDING')]))
+        def pause(seconds):
+            elapsed[0]+=seconds
+            if elapsed[0]>=1.7: clock.running=False
+        with patch('clock.service.time.sleep',side_effect=pause): clock.loop()
+        self.assertEqual(len(sent),4,sent)
+        self.assertTrue(all(.49<=b-a<=.51 for a,b in zip(sent,sent[1:])),sent)
+        self.assertEqual(len(polls),2)
 
 
 class SportsTests(unittest.TestCase):

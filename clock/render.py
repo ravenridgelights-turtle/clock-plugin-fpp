@@ -216,7 +216,7 @@ def paint_icon(im, w, weather):
 @lru_cache(maxsize=8)
 def ticker_strip(text, font, font_size, height, color, dark):
     """Cache height-fitted text, bounded to 256K pixels per moving strip."""
-    height = max(1, min(128, height, font_size or height))
+    height = max(1, min(512, height, font_size or height))
     max_width = min(16384, 262144//height)
     if font in FONT_FILES:
         f = ttf(font, height)
@@ -241,14 +241,57 @@ def ticker_strip(text, font, font_size, height, color, dark):
     return base
 
 
+@lru_cache(maxsize=8)
+def ticker_layout(text, font, font_size, height):
+    """A virtual line of small chunks: long messages are never cropped to RAM."""
+    text = (text or ' ')[:6000]
+    height = max(1, min(512, height, font_size or height))
+    max_width = min(16384, 262144//height)
+    if font in FONT_FILES:
+        f = ttf(font, height)
+        advance = max(1, math.ceil(max(f.getlength(ch) for ch in set(text)))+2)
+        spacing = 0
+        def width(value):
+            return max(1, math.ceil(f.getlength(value)))
+    else:
+        seven = font in ('seven', 'sevenSolid')
+        gh = 18 if seven else 21 if font == 'dots' else GLYPHS['metrics'].get(font, {}).get('h', 7)
+        mag = 3 if font == 'dots' else 1
+        factor = height/gh
+        if not seven and factor >= 1:
+            factor = math.floor(factor)
+        glyphs = GLYPHS.get(font, GLYPHS['pixel'])
+        def char_width(ch):
+            if seven:
+                return 4 if ch in ':.' else 6 if ch == ' ' else 10
+            if font not in GLYPHS or font in ('pixel', 'compact'):
+                ch = ch.upper()
+            return len(glyphs.get(ch, glyphs['?'])[0])
+        advance = max(1, math.ceil((max(char_width(ch) for ch in set(text))+1)*mag*factor))
+        spacing = max(1, int(mag*factor))
+        def width(value):
+            return max(1, int((sum(char_width(ch) for ch in value)+len(value)-1)*mag*factor))
+    chunk_chars = max(1, min(1800, max_width//advance))
+    chunks, x = [], 0
+    for i in range(0, len(text), chunk_chars):
+        value = text[i:i+chunk_chars]
+        size = min(max_width, width(value))
+        chunks.append((value, x, size))
+        x += size+spacing
+    return tuple(chunks), max(1, x-spacing), height
+
+
 def paint_ticker(tile, w, text, elapsed):
-    strip = ticker_strip(text or ' ', w['font'], w['fontSize'], tile.height, w['color'], w['dimColor'])
-    period = strip.width+w['gap']
+    chunks, total, height = ticker_layout(text, w['font'], w['fontSize'], tile.height)
+    period = total+w['gap']
     offset = int(max(0, elapsed)*w['speed']) % period
     x = -offset if w['direction'] == 'left' else offset-period
-    y = (tile.height-strip.height)//2
     while x < tile.width:
-        tile.alpha_composite(strip, (x, y))
+        for value, start, width in chunks:
+            left = x+start
+            if left < tile.width and left+width > 0:
+                strip = ticker_strip(value, w['font'], w['fontSize'], height, w['color'], w['dimColor'])
+                tile.alpha_composite(strip, (left, (tile.height-strip.height)//2))
         x += period
 
 

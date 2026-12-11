@@ -70,7 +70,7 @@
     settings();layers();properties();draw();
   }
   function newWidget(type,x=0,y=0){
-    const sizes={clock:[76,36],date:[38,10],weekday:[60,9],weekdays:[19,62],temperature:[30,12],weather:[60,9],icon:[16,16],humidity:[25,10],wind:[32,10],countdown:[100,16],text:[70,10],line:[60,1],rectangle:[40,24],ticker:[128,9],tune:[100,40],image:[40,32],marquee:[128,64]};
+    const sizes={clock:[76,36],date:[38,10],weekday:[60,9],weekdays:[19,62],temperature:[30,12],weather:[60,9],icon:[16,16],humidity:[25,10],wind:[32,10],countdown:[100,16],text:[70,10],line:[60,1],rectangle:[40,24],ticker:[config.width,9],tune:[100,40],image:[40,32],marquee:[config.width,config.height]};
     const size=sizes[type]||[30,10];return {id:'w_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),type,name:labels[type],x,y,w:Math.min(size[0],config.width-x),h:Math.min(size[1],config.height-y),font:type==='clock'?'seven':'pixel',fontSize:0,color:'#42a5ff',accent:'#ffcf4a',dimColor:'#17283d',background:'',align:'center',text:type==='text'?'YOUR TEXT':type==='ticker'?'WELCOME TO FINCH LANDING · TUNE TO 89.3 FM':'',style:'digital',hour24:false,seconds:false,format:type==='countdown'?'dhms':'MM/DD',target:'',doneText:'00:00:00',trigger:false,sequence:'',actionType:'sequence',busyPolicy:'skip',locked:false,weekdayMode:type==='weekdays'?'all':'current',weekdayFormat:type==='weekdays'?'short':'long',label:'TUNE TO',station:'89.3',band:'FM',tuneLayout:'stacked',source:'custom',leagues:['nfl'],teams:{nfl:[],nba:[],nhl:[]},speed:type==='marquee'?8:10,direction:'left',gap:24,image:'',fit:'contain',opacity:100,marqueeStyle:'chase',palette:['#ff3b4e','#ffe55c','#42a5ff'],bulbSize:2,bulbGap:1,thickness:1};
   }
   function addWidget(type,x=0,y=0){if(config.widgets.length>=40){message('A layout supports up to 40 widgets.',true);return;}if(['ticker','marquee'].includes(type)&&config.widgets.filter(w=>w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')).length>=4){message('Use up to four moving widgets per layout.',true);return;}checkpoint();const w=newWidget(type,x,y);config.widgets.push(w);selected=w.id;changed();layers();properties();bounds();}
@@ -185,7 +185,7 @@
     const wrap=$('properties');wrap.replaceChildren();const w=current();if(!w){wrap.append(element('p','text-body-secondary','Select a widget from the preview or layer list.'));return;}
     const grid=element('div','tc-prop-grid');wrap.append(grid);field(grid,w,'name','Widget name','text',null,true);
     for(const [key,title] of [['x','X pixel'],['y','Y pixel'],['w','Width'],['h','Height']])field(grid,w,key,title,'number');
-    field(grid,w,'font','Font style','text',fonts,true);field(grid,w,'fontSize','Text height (0 = fit)','number',null,true);
+    field(grid,w,'font','Font style','text',fonts,true);field(grid,w,'fontSize',w.type==='ticker'?'Text height (0 = fit; ticker max 512)':'Text height (0 = fit)','number',null,true);
     field(grid,w,'align','Text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
     field(grid,w,'color',w.type==='weekdays'?'Active weekday color':'Text / primary color','color');field(grid,w,'accent','Accent / sun color','color');field(grid,w,'dimColor','Inactive / dial color','color');
     const transparent=element('label','tc-check tc-wide'),transparentInput=element('input','form-check-input');transparentInput.type='checkbox';transparentInput.checked=!w.background;transparent.append(transparentInput,document.createTextNode('Transparent widget background'));grid.append(transparent);

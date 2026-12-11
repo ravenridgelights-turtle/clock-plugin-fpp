@@ -8,7 +8,7 @@
   const pad=n=>String(n).padStart(2,'0');
   let glyphs;
   let ready;
-  const fontLoads=new Map(),imageLoads=new Map(),images=new Map(),stripCache=new Map();
+  const fontLoads=new Map(),imageLoads=new Map(),images=new Map(),stripCache=new Map(),layoutCache=new Map();
   const imageURL=id=>API+'page=image.php&image='+encodeURIComponent(id);
   async function loadImages(config){
     const ids=[config.backgroundImage,...config.widgets.filter(w=>w.type==='image').map(w=>w.image)].filter(Boolean);
@@ -23,7 +23,7 @@
   }
   async function loadFonts(config){
     await Promise.all([...new Set(config.widgets.map(w=>w.font))].filter(n=>['sans','mono','serif'].includes(n)).map(name=>{
-      if(!fontLoads.has(name))fontLoads.set(name,(async()=>{const font=new FontFace('TC-'+name,'url("'+API+'page=font.php&font='+name+'")');await font.load();document.fonts.add(font);})());
+      if(!fontLoads.has(name))fontLoads.set(name,(async()=>{const font=new FontFace('TC-'+name,'url("'+API+'page=font.php&font='+name+'")');await font.load();document.fonts.add(font);stripCache.clear();layoutCache.clear();})());
       return fontLoads.get(name);
     }));
   }
@@ -80,7 +80,7 @@
   }
   function bitmap(text,font,color,dark){
     if(['seven','sevenSolid'].includes(font)){
-      const widths=Array.from(text,ch=>':.'.includes(ch)?4:ch===' '?6:10);const c=surface(widths.reduce((a,b)=>a+b,0)+text.length-1,18),d=ctx(c);let x=0;
+      const widths=Array.from(text,ch=>':.'.includes(ch)?4:ch===' '?6:10);const c=surface(widths.reduce((a,b)=>a+b,0)+Array.from(text).length-1,18),d=ctx(c);let x=0;
       Array.from(text).forEach((ch,i)=>{
         if(digits[ch]||ch==='-'){
           const active=digits[ch]||'g',masks=glyphs[font==='sevenSolid'?'solidSegments':'segments'];
@@ -95,7 +95,7 @@
       });return c;
     }
     if(!glyphs[font]||['pixel','compact'].includes(font))text=text.toUpperCase();const set=glyphs[font]||glyphs.pixel,h=glyphs.metrics?.[font]?.h||7,mag=font==='dots'?3:1,bold=0;
-    const chars=Array.from(text,ch=>set[ch]||set['?']);const width=chars.reduce((n,rows)=>n+rows[0].length,0)+Math.max(0,text.length-1)+bold;
+    const chars=Array.from(text,ch=>set[ch]||set['?']);const width=chars.reduce((n,rows)=>n+rows[0].length,0)+Math.max(0,Array.from(text).length-1)+bold;
     const c=surface(width*mag,h*mag),d=ctx(c);d.fillStyle=color;let x=0;
     for(const rows of chars){rows.forEach((row,y)=>Array.from(row).forEach((bit,i)=>{if(bit!=='1')return;if(font==='dots'){d.fillRect((x+i)*3,y*3,2,2);}else d.fillRect(x+i,y,1+bold,1);}));x+=rows[0].length+1;}return c;
   }
@@ -152,10 +152,25 @@
         }else entries.push(label+' '+g.away.abbreviation+' '+g.away.score+' - '+g.home.abbreviation+' '+g.home.score+' · '+g.detail);
       }
     }
-    if(w.text)entries.unshift(w.text);return entries.join('   |   ').slice(0,1800);
+    if(w.text)entries.unshift(w.text);return entries.join('   |   ').slice(0,6000);
   }
-  function ticker(c,w,t,elapsed){
-    const height=Math.max(1,Math.min(128,c.height,w.fontSize||c.height)),maxWidth=Math.min(16384,Math.floor(262144/height));
+  function tickerLayout(t,w,height){
+    const chars=Array.from(t||' ').slice(0,6000);t=chars.join('');height=Math.max(1,Math.min(512,height,w.fontSize||height));
+    const key=JSON.stringify([t,w.font,w.fontSize,height]);if(layoutCache.has(key))return layoutCache.get(key);
+    const maxWidth=Math.min(16384,Math.floor(262144/height));let advance,spacing,width;
+    if(['sans','mono','serif'].includes(w.font)){
+      const b=ctx(surface(1,1));b.font=height+'px "TC-'+w.font+'"';advance=Math.max(1,Math.ceil(Math.max(...Array.from(new Set(t),ch=>b.measureText(ch).width)))+2);spacing=0;width=value=>Math.max(1,Math.ceil(b.measureText(value).width));
+    }else{
+      const seven=['seven','sevenSolid'].includes(w.font),gh=seven?18:w.font==='dots'?21:(glyphs.metrics?.[w.font]?.h||7),mag=w.font==='dots'?3:1,set=glyphs[w.font]||glyphs.pixel;
+      let factor=height/gh;if(!seven&&factor>=1)factor=Math.floor(factor);
+      const cw=ch=>{if(seven)return ':.'.includes(ch)?4:ch===' '?6:10;if(!glyphs[w.font]||['pixel','compact'].includes(w.font))ch=ch.toUpperCase();return (set[ch]||set['?'])[0].length;};
+      advance=Math.max(1,Math.ceil((Math.max(...Array.from(new Set(t),cw))+1)*mag*factor));spacing=Math.max(1,Math.floor(mag*factor));width=value=>Math.max(1,Math.floor((Array.from(value).reduce((sum,ch)=>sum+cw(ch),0)+Array.from(value).length-1)*mag*factor));
+    }
+    const chunkChars=Math.max(1,Math.min(1800,Math.floor(maxWidth/advance))),chunks=[];let x=0;
+    for(let i=0;i<chars.length;i+=chunkChars){const value=chars.slice(i,i+chunkChars).join(''),size=Math.min(maxWidth,width(value));chunks.push({value,start:x,width:size});x+=size+spacing;}
+    const result={chunks,total:Math.max(1,x-spacing),height,maxWidth};if(layoutCache.size>=8)layoutCache.delete(layoutCache.keys().next().value);layoutCache.set(key,result);return result;
+  }
+  function tickerStrip(t,w,height,maxWidth){
     const key=JSON.stringify([t,w.font,w.fontSize,height,w.color,w.dimColor]);let base=stripCache.get(key);
     if(!base){
       if(['sans','mono','serif'].includes(w.font)){
@@ -171,9 +186,12 @@
       }
       if(stripCache.size>=8)stripCache.delete(stripCache.keys().next().value);stripCache.set(key,base);
     }
-    const period=base.width+(w.gap||24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
+    return base;
+  }
+  function ticker(c,w,t,elapsed){
+    const layout=tickerLayout(t,w,c.height),period=layout.total+(w.gap||24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
     let x=w.direction==='right'?offset-period:-offset;
-    while(x<c.width){ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));x+=period;}
+    while(x<c.width){for(const chunk of layout.chunks){const left=x+chunk.start;if(left<c.width&&left+chunk.width>0){const base=tickerStrip(chunk.value,w,layout.height,layout.maxWidth);ctx(c).drawImage(base,left,Math.floor((c.height-base.height)/2));}}x+=period;}
   }
   function marquee(c,w,elapsed){
     const b=ctx(c),points=[];for(let x=0;x<c.width;x++)points.push([x,0]);for(let y=1;y<c.height;y++)points.push([c.width-1,y]);

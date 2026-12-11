@@ -110,7 +110,7 @@ Open **Images and backgrounds** and upload PNG, JPEG or WebP artwork. The browse
 
 Add **Marquee border** and resize it around the display or an individual widget. Choose chasing bulbs, blinking bulbs or a solid multicolor frame, then set colors, thickness, bulb length/gap and speed. Put it later in the layer list to appear above a background image. Prefer one moving ticker/border and 2 fps for the lightest animated layout.
 
-**Show preview** also stops all ticker/marquee preview animation and image/font loading when unchecked. It controls the browser preview; running panel animations continue until the clock is stopped. A changed layout must be saved to change the physical panels.
+**Show preview** also stops all ticker/marquee preview animation and prevents new preview image/font loads when unchecked. It controls the browser preview; running panel animations continue until the clock is stopped. Moving text is split into bounded cached chunks so long scoreboards still scroll in full at large font sizes (ticker glyph height up to 512). A changed layout must be saved to change the physical panels.
 
 ## Playback and countdown actions
 

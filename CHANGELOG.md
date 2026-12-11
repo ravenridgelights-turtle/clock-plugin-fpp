@@ -16,6 +16,7 @@
   now share exact pixel segment masks and deterministic pixel-center scaling. Text-height limit rises to 2048 pixels.
 - Cache static layer runs between moving widgets to preserve overlap order.
   Animation defaults to 2 fps, with a 5 fps option; FPP playback polling stays once per second.
+  Long ticker text uses bounded cached chunks rather than cropping at large font sizes.
   Four moving widgets maximum; CPU/memory limits are unchanged.
 - Replace the app icon with a turtle whose segmented shell is an analog clock.
 - Includes the 1.0.3 Panels configuration lookup fix; no core FPP files are changed.

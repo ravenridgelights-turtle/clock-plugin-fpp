@@ -163,4 +163,4 @@ def ticker_text(w, scores, tz):
     if w.get('text'):
         entries.insert(0, w['text'])
     # Fixed upper bound also limits the cached raster strip.
-    return '   |   '.join(entries)[:1800]
+    return '   |   '.join(entries)[:6000]

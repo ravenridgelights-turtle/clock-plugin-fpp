@@ -294,9 +294,12 @@ class Clock:
                     if str(e) != self.last_error:
                         logging.warning('Clock: %s', e)
                         self.last_error = str(e)
-                moving = self.config['enabled'] and self.state['state'] == 'running' and any(animated(w) for w in self.config['widgets'])
-                interval = 1/self.config['animationFPS'] if moving else 1
-                delay = max(.02, min(interval-(self.monotonic()-start), next_control-self.monotonic()))
+                moving = self.config['enabled'] and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and any(animated(w) for w in self.config['widgets'])
+                # Pace from the last rendered frame, rather than the start of
+                # the control tick: preparing a new layout can take time, and
+                # waking early would repeatedly miss the animation rate gate.
+                deadline_at = min(next_control, self.last_frame_at+1/self.config['animationFPS']) if moving else next_control
+                delay = max(.01, deadline_at-self.monotonic())
                 deadline = self.monotonic()+delay
                 while self.running and self.monotonic() < deadline:
                     time.sleep(min(.1, max(0, deadline-self.monotonic())))

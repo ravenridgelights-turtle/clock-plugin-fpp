@@ -107,6 +107,7 @@ const path = require('node:path');
     await page.locator('#tc-import').setInputFiles(exported);await until(async()=>(await page.locator('#tc-message').textContent()).includes('imported'));
     await page.locator('#tc-show-preview').uncheck();const offCount=await page.evaluate(()=>window.drawCount);await page.waitForTimeout(1300);assert.equal(await page.evaluate(()=>window.drawCount),offCount,'Animated preview stops too');
     await page.locator('#tc-show-preview').check();
+    await page.locator('#tc-animation-fps').selectOption('5');
     await page.locator('#tc-start').click();await until(async()=>(await call('get')).status.state==='running');
     const rateStart=await fpp();await page.waitForTimeout(1100);const rateEnd=await fpp();assert.ok(rateEnd.frames-rateStart.frames<=6,'Animation capped at 5 fps');
     assert.ok(rateEnd.frames-rateStart.frames>1,'Ticker produces moving panel frames');
