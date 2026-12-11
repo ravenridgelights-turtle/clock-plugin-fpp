@@ -108,7 +108,9 @@ class Clock:
             self.config['enabled'] = value
             self.last_tick = self.now()
             atomic_json(self.data/'layout.json', self.config)
-            if not value:
+            if value:
+                self.set_state('starting', 'Clock is starting. Waiting for the next FPP check.')
+            else:
                 self.release_owned()
                 self.set_state('stopped', 'Clock is off. Countdown triggers are paused.')
         return self.snapshot()

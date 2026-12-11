@@ -264,7 +264,7 @@
     try{const data=await api('get');updateLive(data);if(config)config.enabled=data.config.enabled;imageLibrary();draw();}catch(e){message(e.message,true);}finally{pollBusy=false;if(!disposed&&!document.hidden)pollTimer=setTimeout(poll,8000);}
   }
   function wire(){
-    $('save').addEventListener('click',()=>action(save));$('start').addEventListener('click',()=>action(async()=>{await save();const data=await api('start');config.enabled=true;updateLive(data);}));
+    $('save').addEventListener('click',()=>action(save));$('start').addEventListener('click',()=>action(async()=>{await save();const data=await api('start');config.enabled=true;updateLive(data);clearTimeout(pollTimer);pollTimer=setTimeout(poll,1200);}));
     $('stop').addEventListener('click',()=>action(async()=>{const data=await api('stop');config.enabled=false;updateLive(data);}));
     $('detect').addEventListener('click',()=>action(detect));$('show-preview').addEventListener('change',()=>action(previewToggle));$('grid').addEventListener('change',bounds);$('sample').addEventListener('change',draw);
     $('model').addEventListener('change',()=>{checkpoint();const m=catalog.models.find(x=>x.name===$('model').value);if(m){config.model=m.name;scaleLayout(m.width,m.height);changed();properties();bounds();}});
