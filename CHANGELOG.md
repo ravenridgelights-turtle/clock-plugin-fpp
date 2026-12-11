@@ -18,6 +18,8 @@
   Animation defaults to 2 fps, with a 5 fps option; FPP playback polling stays once per second.
   Long ticker text uses bounded cached chunks rather than cropping at large font sizes.
   Four moving widgets maximum; CPU/memory limits are unchanged.
+- Show the running clock card outside FPP’s mode panels, so it stays visible
+  in Remote and Player modes even though both panels exist in the DOM.
 - Replace the app icon with a turtle whose segmented shell is an analog clock.
 - Includes the 1.0.3 Panels configuration lookup fix; no core FPP files are changed.
 

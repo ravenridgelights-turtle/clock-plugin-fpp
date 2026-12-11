@@ -117,7 +117,10 @@ class WebHandler(Base):
         if url.path in core: return self.send(core[url.path])
         if url.path == '/tests/shell.css': return self.send((ROOT/'tests/shell.css').read_bytes(), 'text/css')
         if url.path == '/index.php':
-            return self.send(shell('<div id="playerStatusTop"><div class="playerStatusRow">Player Status: Idle</div></div>', True), 'text/html')
+            remote = q.get('mode') == 'remote'
+            body = ('<div id="programControl"><div id="remoteModeInfo" style="display:'+('block' if remote else 'none')+'"><div class="statusTable">Remote Status: Idle</div></div>'
+                    '<div id="playerModeInfo" style="display:'+('none' if remote else 'block')+'"><div id="playerStatusTop"><div class="playerStatusRow">Player Status: Idle</div></div></div></div>')
+            return self.send(shell(body, True), 'text/html')
         if q.get('page') == 'clock-api.php':
             request = json.loads(self.body()) if self.command == 'POST' else dict(action=q.get('action', 'get'))
             try:
@@ -139,6 +142,7 @@ class WebHandler(Base):
         if q.get('page') == 'font.php':
             font = {'sans':'DejaVuSans.ttf', 'mono':'DejaVuSansMono.ttf', 'serif':'DejaVuSerif.ttf'}.get(q.get('font'))
             if font: return self.send((Path('/usr/share/fonts/truetype/dejavu')/font).read_bytes(), 'font/ttf')
+        if q.get('file') == 'icon.png': return self.send((ROOT/'icon.png').read_bytes(), 'image/png')
         file = q.get('file')
         if file and file.startswith('assets/') and '..' not in file:
             return self.send((ROOT/file).read_bytes(), mimetypes.guess_type(file)[0] or 'application/octet-stream')

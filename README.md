@@ -47,7 +47,7 @@ Open **Status/Control → Turtle Clock**. Installation starts the small control 
 1. Choose your panel's overlay model. The plugin reads FPP's panel configuration and live overlay names and dimensions. The pictured 2 × 2 arrangement of 64 × 32 panels is **128 × 64 pixels**, normally called **LED Panels**.
 2. Choose a starter layout, or add widgets. Move and resize each widget in the preview; its inspector also accepts exact pixel coordinates and dimensions. Use arrow keys to nudge a selected widget, or Shift + arrow for ten pixels.
 3. Set each widget's font, text height, alignment, primary color, accent color, inactive color and optional background. **Text height 0** fits text into the widget. Changing the box size also resizes fitted text. Lock a widget when finished positioning it.
-4. Click **Save layout**, then **Start clock**. The renderer runs independently after the editor/browser closes. A compact clock panel appears on FPP's main Status page while enabled, with an editor link and Stop button.
+4. Click **Save layout**, then **Start clock**. The renderer runs independently after the editor/browser closes. A compact clock panel appears on FPP's main Status page in Player and Remote modes while enabled, with an editor link and Stop button.
 5. Optional: enable weather, find a city/postal code or enter coordinates, save, and refresh. No weather API key is required for the Open-Meteo noncommercial service used here.
 
 If no overlay appears, open FPP's **Pixel Overlay Models**, enable **Create Overlays Automatically From Outputs**, save, and restart FPP if requested. Refresh panel detection in the clock editor. Panel wiring, physical rotations and hardware brightness remain controlled in FPP's Panels tab.

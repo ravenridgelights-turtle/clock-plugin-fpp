@@ -122,6 +122,16 @@ const path = require('node:path');
     const statusPage=await context.newPage();await statusPage.goto('http://127.0.0.1:9801/index.php');
     await statusPage.locator('#tc-status').waitFor({state:'visible'});
     assert.match(await statusPage.locator('#tc-status').textContent(),/LED Panels/);
+    const remotePage=await context.newPage();await remotePage.goto('http://127.0.0.1:9801/index.php?mode=remote');
+    await remotePage.locator('#tc-status').waitFor({state:'visible'});
+    assert.equal(await remotePage.locator('#playerModeInfo').isVisible(),false,'Real FPP keeps a hidden Player panel in Remote mode');
+    assert.equal(await remotePage.locator('#remoteModeInfo').isVisible(),true);
+    assert.equal(await remotePage.locator('#playerModeInfo #tc-status').count(),0,'Status card must not be inside a hidden mode');
+    assert.match(await remotePage.locator('#tc-status').textContent(),/running/);
+    await remotePage.getByRole('button',{name:'Stop clock',exact:true}).click();
+    await until(async()=>!(await call('get')).config.enabled);await call('start');await until(async()=>(await call('get')).status.state==='running');
+    await remotePage.close();
+
     await context.request.post('http://127.0.0.1:9800/fixture/fpp',{data:{status:{status:1,status_name:'playing',current_sequence:'Show.fseq'}}});
     await until(async()=>(await call('get')).status.state==='paused');
     assert.equal((await fpp()).model.isActive,0,'Playback must release the panel overlay');
@@ -148,8 +158,8 @@ const path = require('node:path');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'No horizontal scroll at '+width+'px');
     }
     await page.screenshot({path:path.join(__dirname,'../docs/panel-designer-mobile.png'),fullPage:true});
-    await statusPage.locator('button').filter({hasText:'Stop clock'}).click();
+    await call('stop');
     assert.deepEqual(errors,[],'Browser runtime errors');
-    console.log('PASS: detect, drag, resize, 18 fonts, pixel mask parity, Tune To, images/import/export, weekday options, ESPN teams, capped animation, colors, saved settings, renderer preview, preview off, live output, status panel, playback pause/resume, one-shot command, 390/320px light theme.');
+    console.log('PASS: detect, drag, resize, 18 fonts, pixel mask parity, Tune To, images/import/export, weekday options, ESPN teams, capped animation, colors, saved settings, renderer preview, preview off, live output, Player/Remote status cards and Stop control, playback pause/resume, one-shot command, 390/320px light theme.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

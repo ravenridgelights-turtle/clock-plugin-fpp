@@ -18,6 +18,7 @@ if ($path === '/tests/shell.css') { header('Content-Type: text/css'); readfile(_
 if (($_GET['page'] ?? '') === 'clock-api.php') { require $root.'/clock-api.php'; return; }
 if (($_GET['page'] ?? '') === 'image.php') { require $root.'/image.php'; return; }
 if (($_GET['page'] ?? '') === 'font.php') { require $root.'/font.php'; return; }
+if (($_GET['file'] ?? '') === 'icon.png') { header('Content-Type: image/png'); readfile($root.'/icon.png'); return; }
 if (isset($_GET['file']) && strpos($_GET['file'], 'assets/') === 0 && strpos($_GET['file'], '..') === false) {
     $file = $root.'/'.$_GET['file'];
     $types = ['js'=>'text/javascript', 'css'=>'text/css', 'json'=>'application/json'];
@@ -28,7 +29,8 @@ if (isset($_GET['file']) && strpos($_GET['file'], 'assets/') === 0 && strpos($_G
 <!DOCTYPE html><html lang="en" data-bs-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="tests/shell.css"><link rel="stylesheet" href="plugin.php?file=assets/status.css"></head><body><header>FPP 10.5 <span>POCKETSCROLLER · Turtle Clock development fixture</span></header><div class="shell-content">
 <?php
 if ($path === '/index.php') {
-    echo '<div id="playerStatusTop"><div class="playerStatusRow">Player Status: Idle</div></div><script defer src="plugin.php?file=assets/status.js"></script>';
+    $remote = ($_GET['mode'] ?? '') === 'remote';
+    echo '<div id="programControl"><div id="remoteModeInfo" style="display:'.($remote?'block':'none').'"><div class="statusTable">Remote Status: Idle</div></div><div id="playerModeInfo" style="display:'.($remote?'none':'block').'"><div id="playerStatusTop"><div class="playerStatusRow">Player Status: Idle</div></div></div><div id="bridgeModeInfo" style="display:none">Bridge Status</div></div><script defer src="plugin.php?file=assets/status.js"></script>';
 } else { require $root.'/editor.php'; }
 ?>
 </div></body></html>
