@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import logging.handlers
+import math
 import os
 import signal
 import socketserver
@@ -44,6 +45,10 @@ class Clock:
         self.weather_generation = 0
         self.hold_until = 0
         self.trigger_waiting = False
+        # On an enabled service restart, observe a full idle period before
+        # displaying again; the restart might fall in a gap between songs.
+        self.resume_pending = self.config['enabled'] and self.config['pauseDuringPlayback']
+        self.idle_since = None
         self.last_tick = self.now()
         self.state = dict(state='stopped', message='Clock is off.', model=self.config['model'],
                           frames=0, updated=self.now(), error='', weatherError='', sportsError='')
@@ -62,7 +67,7 @@ class Clock:
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
                         images=self.images.list(), sports=self.sports.current(),
                         animationTime=self.monotonic()-self.animation_start,
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.1.0')
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.1.1')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -94,6 +99,8 @@ class Clock:
             if self.config['weather'] != candidate['weather']:
                 self.weather_generation += 1
                 self.next_weather = 0
+            if self.config['pauseDuringPlayback'] and not candidate['pauseDuringPlayback']:
+                self.resume_pending, self.idle_since = False, None
             self.events, self.config = events, candidate
             self.frame_key = None
             self.render_plan = None
@@ -111,6 +118,7 @@ class Clock:
             if value:
                 self.set_state('starting', 'Clock is starting. Waiting for the next FPP check.')
             else:
+                self.resume_pending, self.idle_since = False, None
                 self.release_owned()
                 self.set_state('stopped', 'Clock is off. Countdown triggers are paused.')
         return self.snapshot()
@@ -124,6 +132,9 @@ class Clock:
         if live and not live.get('effectRunning'):
             self.fpp.release(name)
         self.owned = ''
+        # The cached active state belonged to our old lease, not another
+        # overlay. Re-read it before trying to acquire the model again.
+        self.model_cache = None
         atomic_json(self.run/'owner.json', {})
 
     def set_state(self, state, message, error=''):
@@ -197,6 +208,7 @@ class Clock:
         now = self.now()
         with self.lock:
             if not self.config['enabled']:
+                self.resume_pending, self.idle_since = False, None
                 if self.owned:
                     self.release_owned()
                 self.last_tick = now
@@ -205,6 +217,9 @@ class Clock:
             try:
                 status = self.fpp.status()
             except Exception:
+                # An unavailable status cannot count as observed idle time.
+                self.resume_pending = self.config['pauseDuringPlayback'] or self.trigger_waiting
+                self.idle_since = None
                 self.release_owned()
                 raise
             busy = playback_busy(status)
@@ -213,15 +228,27 @@ class Clock:
             if self.trigger_waiting and not busy and now >= self.hold_until:
                 self.trigger_waiting = False
             if (busy and (self.config['pauseDuringPlayback'] or self.trigger_waiting)) or now < self.hold_until:
+                self.resume_pending, self.idle_since = True, None
                 self.release_owned()
-                self.set_state('paused', 'FPP is playing or testing. The clock will return when idle.')
+                self.set_state('paused', 'FPP is playing or testing. The clock will return after the configured idle delay.')
                 return
+            if self.resume_pending:
+                at = self.monotonic()
+                if self.idle_since is None:
+                    self.idle_since = at
+                remaining = self.config['returnDelay'] - max(0, at-self.idle_since)
+                if remaining > 0:
+                    self.release_owned()
+                    self.set_state('paused', f'Playback ended. Clock returns after {math.ceil(remaining)} more seconds idle.')
+                    return
+                self.resume_pending, self.idle_since = False, None
             name = self.config['model']
             if self.owned and self.owned != name:
                 self.release_owned()
-            if self.model_cache is None or now-self.model_checked >= 2 or self.model_cache.get('Name') != name:
+            model_time = self.monotonic()
+            if self.model_cache is None or model_time-self.model_checked >= 2 or self.model_cache.get('Name') != name:
                 self.model_cache = self.fpp.model(name)
-                self.model_checked = now
+                self.model_checked = model_time
             model = self.model_cache
             if model is None:
                 raise RuntimeError('Overlay model not found. Enable auto-created overlay models in FPP, then refresh the editor.')

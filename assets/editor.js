@@ -53,7 +53,7 @@
     config.width=width;config.height=height;
   }
   function settings(){
-    for(const [id,key] of [['timezone','timezone'],['brightness','brightness'],['background','background'],['background-fit','backgroundFit'],['background-opacity','backgroundOpacity'],['animation-fps','animationFPS']])$(id).value=config[key];
+    for(const [id,key] of [['timezone','timezone'],['brightness','brightness'],['background','background'],['background-fit','backgroundFit'],['background-opacity','backgroundOpacity'],['animation-fps','animationFPS'],['return-delay','returnDelay']])$(id).value=config[key];
     imageOptions($('background-image'),config.backgroundImage);$('pause').checked=config.pauseDuringPlayback;$('weather-enabled').checked=config.weather.enabled;$('units').value=config.weather.units;
     $('latitude').value=config.weather.latitude??'';$('longitude').value=config.weather.longitude??'';$('location-label').value=config.weather.label;
     $('model').replaceChildren();for(const m of catalog.models){const o=element('option','',m.name+' · '+m.width+' × '+m.height+(m.panel?' · panels':''));o.value=m.name;$('model').append(o);}
@@ -268,8 +268,8 @@
     $('stop').addEventListener('click',()=>action(async()=>{const data=await api('stop');config.enabled=false;updateLive(data);}));
     $('detect').addEventListener('click',()=>action(detect));$('show-preview').addEventListener('change',()=>action(previewToggle));$('grid').addEventListener('change',bounds);$('sample').addEventListener('change',draw);
     $('model').addEventListener('change',()=>{checkpoint();const m=catalog.models.find(x=>x.name===$('model').value);if(m){config.model=m.name;scaleLayout(m.width,m.height);changed();properties();bounds();}});
-    for(const [id,key,checkbox] of [['timezone','timezone'],['brightness','brightness'],['background','background'],['pause','pauseDuringPlayback',true],['background-image','backgroundImage'],['background-fit','backgroundFit'],['background-opacity','backgroundOpacity'],['animation-fps','animationFPS']]){
-      $(id).addEventListener('focus',checkpoint);$(id).addEventListener('input',()=>{config[key]=checkbox?$(id).checked:['brightness','background-opacity','animation-fps'].includes(id)?Number($(id).value):$(id).value;changed();if(id==='timezone')properties();});
+    for(const [id,key,checkbox] of [['timezone','timezone'],['brightness','brightness'],['background','background'],['pause','pauseDuringPlayback',true],['background-image','backgroundImage'],['background-fit','backgroundFit'],['background-opacity','backgroundOpacity'],['animation-fps','animationFPS'],['return-delay','returnDelay']]){
+      $(id).addEventListener('focus',checkpoint);$(id).addEventListener('input',()=>{config[key]=checkbox?$(id).checked:['brightness','background-opacity','animation-fps','return-delay'].includes(id)?Number($(id).value):$(id).value;changed();if(id==='timezone')properties();});
     }
     for(const [id,key] of [['weather-enabled','enabled'],['units','units'],['latitude','latitude'],['longitude','longitude'],['location-label','label']]){
       $(id).addEventListener('focus',checkpoint);$(id).addEventListener('input',()=>{config.weather[key]=id==='weather-enabled'?$(id).checked:['latitude','longitude'].includes(id)?($(id).value===''?null:Number($(id).value)):$(id).value;changed();});

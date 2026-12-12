@@ -114,7 +114,11 @@ Add **Marquee border** and resize it around the display or an individual widget.
 
 ## Playback and countdown actions
 
-By default the clock releases its overlay during sequences, playlists, media, testing or bridge input, then returns when FPP is idle. It waits for other active overlays instead of stopping another plugin's effects. Turn off “Pause during playback” only when you intend the clock to cover the selected model during playback.
+By default the clock releases its overlay during sequences, playlists, media, testing or bridge input, then returns after FPP stays idle for the configured return delay. It waits for other active overlays instead of stopping another plugin's effects. Turn off “Pause during playback” only when you intend the clock to cover the selected model during playback.
+
+**Return delay (seconds)** is in **Panel and clock settings**, beside the playback-pause checkbox. It defaults to **10 seconds**, including when updating an older layout. Set 0 for immediate return, or choose up to 600 seconds. Keep **Pause during sequences, playlists, tests and bridge input** checked and save the layout. After a song stops, the whole layout stays hidden until the player has been continuously idle for the full delay. A new song restarts the wait, so the clock stays out of short gaps. This also works on MultiSync Remotes using their own sequence status. The editor and main Status card report the remaining idle wait.
+
+The delay uses the existing once-per-second playback check and a monotonic clock; clock/time-zone adjustments cannot fast-forward it. An unavailable playback status does not count as idle. A saved, enabled clock also observes the delay after its service restarts, protecting song gaps during an update/restart. A manual Start from off while FPP is idle still displays immediately. No panel frames are rendered or sent while waiting. Countdown actions remain armed and checked while only the display is paused.
 
 For a countdown action:
 
@@ -149,7 +153,7 @@ python3 -m compileall -q clock scripts
 node --check assets/editor.js
 ```
 
-The GitHub workflow also checks PHP/shell syntax and runs browser integration against the **real PHP bridge, Unix socket daemon and a mock of FPP's documented APIs**. It exercises detection, movement/resizing, fonts/colors, preview off, native frame submission, Status controls, playback pause/resume, one-shot commands and mobile layouts. Additional checks cover image upload/export/import, Tune To, weekday options, ESPN team filters/cache/outages, animation pacing, and exact native/browser pixel font masks. These simulated integration tests do not establish physical-panel compatibility or PocketBeagle resource usage.
+The GitHub workflow also checks PHP/shell syntax and runs browser integration against the **real PHP bridge, Unix socket daemon and a mock of FPP's documented APIs**. It exercises detection, movement/resizing, fonts/colors, preview off, native frame submission, Status controls, playback pause/return delay across song gaps, one-shot commands and mobile layouts. Additional checks cover image upload/export/import, Tune To, weekday options, ESPN team filters/cache/outages, animation pacing, and exact native/browser pixel font masks. These simulated integration tests do not establish physical-panel compatibility or PocketBeagle resource usage.
 
 For local browser development, `python3 tests/server.py` serves a test shell on loopback port 9801 and the FPP mock on port 9800. `--php` uses a local PHP interpreter and the actual socket bridge. Run `npm install`, install Playwright Chromium, and `npm test` in another terminal. Development fixtures are never launched by the installed plugin.
 

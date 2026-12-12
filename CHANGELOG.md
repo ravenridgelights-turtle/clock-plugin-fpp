@@ -1,5 +1,23 @@
 # Changes
 
+## 1.1.1
+
+- Add Return delay (seconds) under Panel and clock settings: defaults to 10,
+  adjustable from 0 (immediate) to 600 seconds. Existing layouts get the default.
+- Keep the entire layout and its animations off the overlay until FPP stays idle
+  for the full delay. Every new song, sequence, test or bridge input restarts it.
+  Works with the local playback status on both Players and MultiSync Remotes.
+- Use monotonic elapsed time so clock corrections cannot shorten the delay.
+  Missing playback status does not count as idle; enabled service restarts also
+  observe the delay to avoid appearing between songs during a restart.
+- Show the remaining idle wait on the editor and main Status card. Manual Start
+  from off on an idle player remains immediate. Armed countdown actions continue
+  to be checked while only the display is waiting.
+- Re-read model state after releasing the clock's overlay lease, preventing stale
+  active state from making the clock wait for an overlay it already released.
+- Uses the existing once-per-second playback checks; no additional polls, timers,
+  rendering or per-second disk writes while waiting.
+
 ## 1.1.0
 
 - Add Tune To station widgets with editable label, frequency, band, layout and colors.

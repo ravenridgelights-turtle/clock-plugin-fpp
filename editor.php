@@ -28,6 +28,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <label>Background image opacity<input id="tc-background-opacity" class="form-control" type="number" min="0" max="100"></label>
       <label>Animation rate<select id="tc-animation-fps" class="form-select"><option value="2">2 fps · lighter load</option><option value="5">5 fps · smoother</option></select></label>
       <label class="tc-check"><input id="tc-pause" type="checkbox" class="form-check-input"> Pause during sequences, playlists, tests and bridge input</label>
+      <label>Return delay (seconds)<input id="tc-return-delay" type="number" min="0" max="600" step="1" class="form-control" aria-describedby="tc-return-delay-help"><span id="tc-return-delay-help" class="small text-body-secondary d-block mt-1">Wait after playback ends. Each new song restarts the delay. 0 = immediate return.</span></label>
     </div>
     <p class="small text-body-secondary mb-0 mt-2">Panel dimensions and names come from FPP. Wiring, rotations and hardware brightness stay in FPP’s Panels tab. Clock brightness can only dim that setting.</p>
     <p id="tc-detect-warning" class="small text-warning mb-0 mt-2" hidden></p>

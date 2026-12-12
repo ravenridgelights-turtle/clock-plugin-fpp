@@ -53,7 +53,7 @@ class ClockBehavior(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.fpp = FakeFPP()
         self.timestamp = 1796940000.0
-        self.clock = Clock(self.root/'data', self.root/'run', self.fpp, lambda: self.timestamp)
+        self.clock = Clock(self.root/'data', self.root/'run', self.fpp, lambda: self.timestamp, monotonic=lambda: self.timestamp)
         c = default_config()
         c.update(model='LED Panels', enabled=True, timezone='America/New_York')
         self.clock.configure(c)
@@ -79,6 +79,10 @@ class ClockBehavior(unittest.TestCase):
         self.assertEqual(self.fpp.releases, ['LED Panels'])
         self.fpp.current = dict(status=0, status_name='idle')
         self.timestamp += 3
+        self.clock.tick()
+        self.assertEqual(self.clock.state['state'], 'paused')
+        self.assertEqual(len(self.fpp.frames), 1)
+        self.timestamp += 10
         self.clock.tick()
         self.assertEqual(self.clock.state['state'], 'running')
         self.assertEqual(len(self.fpp.frames), 2)

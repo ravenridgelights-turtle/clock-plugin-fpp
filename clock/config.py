@@ -60,7 +60,7 @@ def widget(kind, x, y, w, h, **kw):
 
 def default_config():
     return dict(version=1, enabled=False, model='', width=128, height=64,
-                timezone='system', brightness=70, background='#000000', pauseDuringPlayback=True,
+                timezone='system', brightness=70, background='#000000', pauseDuringPlayback=True, returnDelay=10,
                 backgroundImage='', backgroundFit='cover', backgroundOpacity=100, animationFPS=2,
                 weather=dict(enabled=False, latitude=None, longitude=None, label='', units='fahrenheit'),
                 widgets=[
@@ -126,6 +126,7 @@ def validate(raw):
     c['backgroundOpacity'] = number(raw.get('backgroundOpacity', 100), 0, 100, 'Background opacity', True)
     c['animationFPS'] = choice(raw.get('animationFPS', 2), (2, 5), 'animation frame rate')
     c['pauseDuringPlayback'] = bool(raw.get('pauseDuringPlayback', True))
+    c['returnDelay'] = number(raw.get('returnDelay', 10), 0, 600, 'Return delay', True)
     weather = raw.get('weather', {})
     if not isinstance(weather, dict):
         raise ValueError('Invalid weather settings.')
