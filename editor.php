@@ -38,7 +38,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <h2 class="h6">Add a widget</h2>
       <p class="small text-body-secondary">Tap to add, or drag onto the panel.</p>
       <div id="tc-palette" class="tc-palette"></div>
-      <hr><label class="w-100">Starter layout<select id="tc-preset" class="form-select mt-1"><option value="bank">Bank wall clock</option><option value="modern">Modern weather</option><option value="flip">Flip clock</option><option value="analog">Analog clock</option><option value="countdown">Countdown</option><option value="blank">Blank canvas</option></select></label>
+      <hr><label class="w-100">Starter layout<select id="tc-preset" class="form-select mt-1"><option value="bank">Bank wall clock</option><option value="modern">Modern weather</option><option value="flip">Flip clock</option><option value="analog">Analog clock</option><option value="countdown">Christmas countdown</option><option value="countdown-newyear">New Year countdown</option><option value="countdown-halloween">Halloween countdown</option><option value="blank">Blank canvas</option></select></label>
       <button type="button" id="tc-apply-preset" class="btn btn-outline-secondary w-100 mt-2">Apply layout</button>
       <p class="small text-body-secondary mt-2 mb-0">Replaces the editor layout. Save to apply it to the panels.</p>
     </aside>

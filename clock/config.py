@@ -178,6 +178,18 @@ def validate(raw):
         w['target'] = dt.isoformat() if dt else ''
         w['doneText'] = str(v.get('doneText', '00:00:00'))[:100]
         w['trigger'] = bool(v.get('trigger', False)) and w['type'] == 'countdown'
+        if w['type'] == 'countdown':
+            w['countdownPreset'] = choice(v.get('countdownPreset','custom'),('custom','christmas','newyear','halloween'),'holiday preset')
+            w['countdownStyle'] = choice(v.get('countdownStyle','plain'),('plain','card','badge'),'countdown style')
+            w['countdownDays'] = choice(v.get('countdownDays','duration'),('calendar','duration'),'countdown day counting')
+            w['countdownTitle'] = str(v.get('countdownTitle',{'christmas':'CHRISTMAS','newyear':'NEW YEAR','halloween':'HALLOWEEN'}.get(w['countdownPreset'],'COUNTDOWN')))[:60]
+            w['countdownIconMode'] = choice(v.get('countdownIconMode','event'),('event','month','custom','none'),'countdown icon')
+            w['countdownIcon'] = str(v.get('countdownIcon',''))[:32]
+            if any(ord(ch)<32 for ch in w['countdownTitle']+w['countdownIcon']):
+                raise ValueError('Use a single line for the countdown title and icon.')
+            w['countdownLabelFont'] = choice(v.get('countdownLabelFont','pixel'),FONTS,'countdown label font')
+            w['repeatYearly'] = bool(v.get('repeatYearly',False)) and w['countdownPreset']!='custom' and not w['trigger']
+
         w['sequence'] = str(v.get('sequence', ''))[:240]
         w['actionType'] = v.get('actionType', 'sequence')
         w['busyPolicy'] = v.get('busyPolicy', 'skip')

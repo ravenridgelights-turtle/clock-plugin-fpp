@@ -31,8 +31,8 @@
       const weather=$('sample').checked?{temp:72,humidity:61,wind:4,code:2,isDay:true,units:config.weather.units}:live.weather||{};
       const nextImages=[config.backgroundImage,...config.widgets.map(w=>w.image||'')].join(',');
       if(imageKey!==nextImages){imageKey=nextImages;window.TurtleRenderer.loadImages(config).then(draw).catch(e=>message(e.message,true));}
-      const nextEmoji=JSON.stringify(config.widgets.map(w=>['text','label','station','band','doneText'].map(key=>w[key]||'')));
-      if(emojiKey!==nextEmoji){emojiKey=nextEmoji;window.TurtleRenderer.loadEmoji(config).then(draw).catch(e=>message(e.message,true));}
+      const nextEmoji=window.TurtleRenderer.parts(now(),tz()).month+'|'+JSON.stringify(config.widgets.map(w=>['text','label','station','band','doneText','countdownIcon','countdownTitle','countdownIconMode','countdownPreset','countdownStyle'].map(key=>w[key]||'')));
+      if(emojiKey!==nextEmoji){emojiKey=nextEmoji;window.TurtleRenderer.loadEmoji(config,now(),tz()).then(draw).catch(e=>message(e.message,true));}
       window.TurtleRenderer.draw($('canvas'),config,now(),weather,tz(),live.sports||{},performance.now()/1000+animationOffset);bounds();
       $('preview-caption').textContent=($('sample').checked?'Sample weather · ':'Live preview · ')+config.width+' × '+config.height+' · Drag to move; drag the corner to resize.';
     }catch(e){message('Preview: '+e.message,true);}
@@ -72,8 +72,8 @@
     settings();layers();properties();draw();
   }
   function newWidget(type,x=0,y=0){
-    const sizes={clock:[76,36],date:[38,10],weekday:[60,9],weekdays:[19,62],temperature:[30,12],weather:[60,9],icon:[16,16],humidity:[25,10],wind:[32,10],countdown:[100,16],text:[70,10],line:[60,1],rectangle:[40,24],ticker:[config.width,9],tune:[100,40],image:[40,32],marquee:[config.width,config.height]};
-    const size=sizes[type]||[30,10];return {id:'w_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),type,name:labels[type],x,y,w:Math.min(size[0],config.width-x),h:Math.min(size[1],config.height-y),font:type==='clock'?'seven':'pixel',fontSize:0,color:'#42a5ff',accent:'#ffcf4a',dimColor:'#17283d',background:'',align:'center',text:type==='text'?'YOUR TEXT':type==='ticker'?'WELCOME TO FINCH LANDING · TUNE TO 89.3 FM':'',style:'digital',hour24:false,seconds:false,format:type==='countdown'?'dhms':'MM/DD',target:'',doneText:'00:00:00',trigger:false,sequence:'',actionType:'sequence',busyPolicy:'skip',locked:false,weekdayMode:type==='weekdays'?'all':'current',weekdayFormat:type==='weekdays'?'short':'long',label:'TUNE TO',station:'89.3',band:'FM',tuneLayout:'stacked',source:'custom',leagues:['nfl'],teams:{nfl:[],nba:[],nhl:[]},speed:type==='marquee'?8:10,direction:'left',gap:24,image:'',fit:'contain',opacity:100,marqueeStyle:'chase',palette:['#ff3b4e','#ffe55c','#42a5ff'],bulbSize:2,bulbGap:1,thickness:1};
+    const sizes={clock:[76,36],date:[38,10],weekday:[60,9],weekdays:[19,62],temperature:[30,12],weather:[60,9],icon:[16,16],humidity:[25,10],wind:[32,10],countdown:[100,32],text:[70,10],line:[60,1],rectangle:[40,24],ticker:[config.width,9],tune:[100,40],image:[40,32],marquee:[config.width,config.height]};
+    const size=sizes[type]||[30,10];return {id:'w_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),type,name:labels[type],x,y,w:Math.min(size[0],config.width-x),h:Math.min(size[1],config.height-y),font:['clock','countdown'].includes(type)?'seven':'pixel',fontSize:0,color:'#42a5ff',accent:'#ffcf4a',dimColor:'#17283d',background:'',align:'center',text:type==='text'?'YOUR TEXT':type==='ticker'?'WELCOME TO FINCH LANDING · TUNE TO 89.3 FM':'',style:'digital',hour24:false,seconds:false,format:type==='countdown'?'days':'MM/DD',target:'',doneText:'00:00:00',trigger:false,sequence:'',actionType:'sequence',busyPolicy:'skip',locked:false,weekdayMode:type==='weekdays'?'all':'current',weekdayFormat:type==='weekdays'?'short':'long',label:'TUNE TO',station:'89.3',band:'FM',tuneLayout:'stacked',source:'custom',leagues:['nfl'],teams:{nfl:[],nba:[],nhl:[]},speed:type==='marquee'?8:10,direction:'left',gap:24,image:'',fit:'contain',opacity:100,marqueeStyle:'chase',palette:['#ff3b4e','#ffe55c','#42a5ff'],bulbSize:2,bulbGap:1,thickness:1,countdownPreset:'custom',countdownStyle:'card',countdownDays:'calendar',countdownTitle:'COUNTDOWN',countdownIconMode:'event',countdownIcon:'',countdownLabelFont:'pixel',repeatYearly:false};
   }
   function addWidget(type,x=0,y=0){if(config.widgets.length>=40){message('A layout supports up to 40 widgets.',true);return;}if(['ticker','marquee'].includes(type)&&config.widgets.filter(w=>w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')).length>=4){message('Use up to four moving widgets per layout.',true);return;}checkpoint();const w=newWidget(type,x,y);config.widgets.push(w);selected=w.id;changed();layers();properties();bounds();}
   function palette(){for(const [kind,title] of Object.entries(labels)){const b=element('button','btn btn-outline-secondary',title);b.type='button';b.draggable=true;b.dataset.type=kind;b.addEventListener('click',()=>addWidget(kind));b.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',kind));$('palette').append(b);}}
@@ -120,7 +120,7 @@
     });
     label.append(input);grid.append(label);return input;
   }
-  function check(container,w,key,title,rebuild=false){const label=element('label','tc-check'),input=element('input','form-check-input');input.type='checkbox';input.checked=!!w[key];input.addEventListener('change',()=>{checkpoint();w[key]=input.checked;changed();if(rebuild)properties();bounds();});label.append(input,document.createTextNode(title));container.append(label);}
+  function check(container,w,key,title,rebuild=false){const label=element('label','tc-check'),input=element('input','form-check-input');input.type='checkbox';input.dataset.prop=key;input.checked=!!w[key];input.addEventListener('change',()=>{checkpoint();w[key]=input.checked;changed();if(rebuild)properties();bounds();});label.append(input,document.createTextNode(title));container.append(label);return input;}
   function imageOptions(select,value){
     select.replaceChildren();const none=element('option','', 'None · use background color');none.value='';select.append(none);
     for(const im of live.images||[]){const o=element('option','',im.name+' · '+im.width+' × '+im.height);o.value=im.id;select.append(o);}
@@ -188,9 +188,9 @@
     const wrap=$('properties');wrap.replaceChildren();const w=current();if(!w){wrap.append(element('p','text-body-secondary','Select a widget from the preview or layer list.'));return;}
     const grid=element('div','tc-prop-grid');wrap.append(grid);field(grid,w,'name','Widget name','text',null,true);
     for(const [key,title] of [['x','X pixel'],['y','Y pixel'],['w','Width'],['h','Height']])field(grid,w,key,title,'number');
-    field(grid,w,'font','Font style','text',fonts,true);field(grid,w,'fontSize',w.type==='ticker'?'Text height (0 = fit; ticker max 512)':'Text height (0 = fit)','number',null,true);
+    field(grid,w,'font','Font style','text',fonts,true);field(grid,w,'fontSize',w.type==='ticker'?'Text height (0 = fit; ticker max 512)':w.type==='countdown'?'Number height (0 = fit)':'Text height (0 = fit)','number',null,true);
     field(grid,w,'align','Text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
-    field(grid,w,'color',w.type==='weekdays'?'Active weekday color':'Text / primary color','color');field(grid,w,'accent','Accent / sun color','color');field(grid,w,'dimColor','Inactive / dial color','color');
+    field(grid,w,'color',w.type==='weekdays'?'Active weekday color':w.type==='countdown'?'Number / time color':'Text / primary color','color');field(grid,w,'accent',w.type==='countdown'?'Title / caption color':'Accent / sun color','color');field(grid,w,'dimColor','Inactive / dial color','color');
     const transparent=element('label','tc-check tc-wide'),transparentInput=element('input','form-check-input');transparentInput.type='checkbox';transparentInput.checked=!w.background;transparent.append(transparentInput,document.createTextNode('Transparent widget background'));grid.append(transparent);
     transparentInput.addEventListener('change',()=>{checkpoint();w.background=transparentInput.checked?'':'#000000';changed();properties();});
     if(w.background)field(grid,w,'background','Widget background','color');
@@ -224,10 +224,35 @@
     if(w.type==='clock'){field(grid,w,'style','Clock style','text',{digital:'Digital (chosen font)',flip:'Flip clock',analog:'Analog dial'},true);check(wrap,w,'hour24','24-hour clock');check(wrap,w,'seconds','Show seconds (one frame per second)');}
     if(w.type==='date')field(grid,w,'format','Date format','text',{'MM/DD':'12/25','DD/MM':'25/12','YYYY-MM-DD':'2026-12-25','MON DD':'DEC 25'},true);
     if(w.type==='countdown'){
-      field(grid,w,'target','Target date/time · '+tz(),'datetime-local',null,true);
-      field(grid,w,'format','Countdown format','text',{dhms:'Days + HH:MM:SS',hms:'Total HH:MM:SS',days:'Whole days',compact:'Compact'},true);
+      const oldPreset=w.countdownPreset||'custom';
+      const presetChoice=field(grid,w,'countdownPreset','Holiday / event','text',{custom:'Custom date',christmas:'Christmas · December 25',newyear:'New Year · January 1',halloween:'Halloween · October 31'},true);
+      presetChoice.addEventListener('change',()=>action(async()=>{
+        if(presetChoice.value==='custom'){w.repeatYearly=false;changed();properties();return;}
+        const preset=presetChoice.value;presetChoice.disabled=true;
+        try{const values=await api('countdown_preset',{preset,timezone:config.timezone});if(!config.widgets.includes(w))return;Object.assign(w,values);if(w.trigger)w.repeatYearly=false;
+          if(!w.locked){w.h=Math.min(config.height-w.y,Math.max(w.h,32));w.w=Math.min(config.width-w.x,Math.max(w.w,100));}
+          changed();layers();properties();bounds();
+        }catch(e){w.countdownPreset=oldPreset;properties();throw e;}finally{presetChoice.disabled=false;}
+      }));
+      const style=field(grid,w,'countdownStyle','Countdown appearance','text',{plain:'Classic timer',card:'Holiday card · icon, title and large number',badge:'Compact badge · icon and two lines'},true);style.addEventListener('change',properties);
+      if(w.countdownStyle!=='plain'){
+        field(grid,w,'countdownTitle','Event title','text',null,true);
+        const mode=field(grid,w,'countdownIconMode','Icon','text',{event:'Holiday / event icon',month:'Current month’s icon',custom:'Custom emoji',none:'No icon'},true);mode.addEventListener('change',properties);
+        if(w.countdownIconMode==='custom')field(grid,w,'countdownIcon','Icon / emoji (Windows: Win + .)','text',null,true);
+        field(grid,w,'countdownLabelFont','Title / caption font','text',fonts,true);
+        wrap.append(element('p','small text-body-secondary mt-2','Holiday cards work best around 100 × 32 pixels or larger. Compact badge fits a shorter box. Drag to resize everything together.'));
+      }
+      if(w.countdownPreset!=='custom'){
+        if(w.trigger)w.repeatYearly=false;
+        const repeat=check(wrap,w,'repeatYearly','Repeat every year (display only)',true);repeat.disabled=w.trigger;
+      }
+      if(w.repeatYearly&&!w.trigger){const stamp=window.TurtleRenderer.countdownTarget(w,now(),tz());wrap.append(element('p','small text-body-secondary','Automatic target: '+new Intl.DateTimeFormat('en-US',{timeZone:tz(),dateStyle:'medium',timeStyle:'short'}).format(stamp)+' · '+tz()));}
+      if(!w.repeatYearly||w.trigger||w.countdownPreset==='custom')field(grid,w,'target','Target date/time · '+tz(),'datetime-local',null,true);
+      const countdownFormat=field(grid,w,'format','Countdown value','text',{dhms:'Days + HH:MM:SS',hms:'Total HH:MM:SS',days:'Days only (card supplies the label)',compact:'Compact'},true);countdownFormat.addEventListener('change',properties);
+      if(w.format==='days')field(grid,w,'countdownDays','Count days by','text',{calendar:'Calendar dates · Dec 12 to Dec 25 = 13',duration:'Complete 24-hour periods'},true);
       field(grid,w,'doneText','Text at zero','text',null,true);check(wrap,w,'trigger','Run a sequence / playlist at zero',true);
       if(w.trigger){
+        wrap.append(element('p','small text-body-secondary mt-2','Playback uses the fixed target date and runs once. Yearly display rollover is disabled while the action is enabled.'));
         const g=element('div','tc-prop-grid');wrap.append(g);const kind=field(g,w,'actionType','Play','text',{sequence:'Sequence (.fseq)',playlist:'Playlist (music/video)'},true);kind.addEventListener('change',()=>{w.sequence='';properties();});
         const entries=Object.fromEntries([['','Choose…'],...(w.actionType==='playlist'?catalog.playlists:catalog.sequences).map(name=>[name,name])]);field(g,w,'sequence','Selection','text',entries,true);
         field(g,w,'busyPolicy','If FPP is busy','text',{skip:'Skip · preserve playback',replace:'Replace current playback'},true);
@@ -238,7 +263,9 @@
     const buttons=element('div','tc-actions mt-3');
     for(const [title,fn] of [['Duplicate',()=>{if(config.widgets.length>=40)throw new Error('A layout supports up to 40 widgets.');if((w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid'))&&config.widgets.filter(a=>a.type==='ticker'||(a.type==='marquee'&&a.marqueeStyle!=='solid')).length>=4)throw new Error('Use up to four moving widgets per layout.');checkpoint();const copy=clone(w);copy.id=newWidget(w.type).id;copy.name+=' copy';copy.x=Math.min(config.width-copy.w,copy.x+2);copy.y=Math.min(config.height-copy.h,copy.y+2);copy.trigger=false;config.widgets.push(copy);selected=copy.id;}],['Delete',()=>{checkpoint();config.widgets=config.widgets.filter(a=>a.id!==w.id);selected='';}]]){const b=element('button','btn btn-outline-secondary',title);b.type='button';b.addEventListener('click',()=>action(()=>{fn();changed();layers();properties();bounds();}));buttons.append(b);}wrap.append(buttons);
   }
-  function preset(kind){
+  async function preset(kind){
+    const holiday={countdown:'christmas','countdown-newyear':'newyear','countdown-halloween':'halloween'}[kind];
+    const holidayValues=holiday?await api('countdown_preset',{preset:holiday,timezone:config.timezone}):null;
     checkpoint();const width=config.width,height=config.height;config.width=128;config.height=64;config.widgets=[];
     function put(type,x,y,w,h,extra={}){const a={...newWidget(type,x,y),x,y,w,h,...extra};config.widgets.push(a);}
     if(kind==='bank'){
@@ -249,8 +276,8 @@
       put('clock',3,3,122,43,{style:'flip',font:'mono',color:'#ffffff',dimColor:'#173149'});put('text',4,53,85,8,{text:'{weekday} {ampm}'});put('temperature',93,52,32,9);
     }else if(kind==='analog'){
       put('clock',1,1,62,62,{style:'analog',seconds:true,color:'#ffffff'});put('weekday',67,5,58,9);put('date',66,21,60,10,{format:'MON DD'});put('icon',71,39,19,19);put('temperature',91,40,35,15);
-    }else if(kind==='countdown'){
-      put('text',2,2,124,10,{text:'COUNTDOWN TO CHRISTMAS',color:'#ffcf4a'});put('countdown',2,19,124,25,{format:'dhms'});put('clock',4,53,52,9,{font:'pixel'});put('date',82,53,42,9);
+    }else if(holiday){
+      put('countdown',2,2,124,47,holidayValues);put('clock',4,53,52,9,{font:'pixel'});put('date',72,53,52,9,{format:'MON DD'});
     }
     scaleLayout(width,height);selected=config.widgets[0]?.id||'';changed();layers();properties();bounds();
   }
@@ -279,7 +306,7 @@
     }
     $('search').addEventListener('click',()=>action(async()=>{const results=await api('search',{query:$('city').value});$('locations').replaceChildren();if(!results.length)$('locations').textContent='No matches. Try a nearby city or enter coordinates.';for(const place of results){const b=element('button','btn btn-outline-secondary m-1',place.label);b.type='button';b.addEventListener('click',()=>{checkpoint();Object.assign(config.weather,place);changed();settings();$('locations').replaceChildren();});$('locations').append(b);}}));
     $('refresh-weather').addEventListener('click',()=>action(async()=>{await save();await api('weather');message('Weather refresh requested for the saved location.');}));
-    $('apply-preset').addEventListener('click',()=>preset($('preset').value));
+    $('apply-preset').addEventListener('click',()=>action(()=>preset($('preset').value)));
     $('undo').addEventListener('click',()=>{if(!undo.length)return;redo.push(clone(config));config=undo.pop();selected='';changed();settings();layers();properties();bounds();historyButtons();});
     $('redo').addEventListener('click',()=>{if(!redo.length)return;undo.push(clone(config));config=redo.pop();selected='';changed();settings();layers();properties();bounds();historyButtons();});
     $('output-preview').addEventListener('click',()=>action(async()=>{if(!$('show-preview').checked)return;const generation=previewGeneration;const r=await api('preview',{config});if(!$('show-preview').checked||generation!==previewGeneration)return;$('actual').src='data:image/png;base64,'+r.png;$('actual-wrap').hidden=false;}));

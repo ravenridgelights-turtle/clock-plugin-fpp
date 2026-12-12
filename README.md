@@ -67,7 +67,7 @@ Every widget has an independently resizable box. Layers can be selected, reorder
 | Weekday / weekday strip | Today only or all seven days; full or abbreviated names; active/inactive colors |
 | Date | MM/DD, DD/MM, YYYY-MM-DD or MON DD |
 | Weather | Temperature, condition text, icon, humidity and wind |
-| Countdown | Target date/time, four formats, custom text at zero, optional sequence/playlist action |
+| Countdown | Christmas, New Year, Halloween or custom date; card/badge/classic; icons, calendar days, annual display and optional one-shot action |
 | Text | Custom wording and live value templates |
 | Tune To | Editable label, station/frequency and band; stacked or inline; independent label/accent color |
 | Scrolling ticker | Custom show text/templates or ESPN scores; NFL/NBA/NHL leagues and team filters; direction, gap, speed |
@@ -77,7 +77,7 @@ Every widget has an independently resizable box. Layers can be selected, reorder
 
 There are **18 font choices**: the original Pixel 5 × 7, Compact 3 × 5, a corrected Bold Pixel 7 × 9, Dot Matrix, beveled Seven Segment, joined Seven Segment, Sans Serif, Monospace, Serif, plus Pixel 8 × 8, 8 × 12, narrow 8 × 16, 10 × 16, 12 × 20, 16 × 24, bold 16 × 24, 24 × 32 and bold 24 × 32. Pixel dimensions describe the native glyph grid, not a maximum display size. All fonts scale with the widget; text height can be set up to 2048 pixels, or left at **0 = fit**. Large canvases are limited to 262,144 total pixels (for example 1024 × 256). The three typefaces use Debian's local DejaVu fonts; nothing is fetched from a font CDN. The seven-segment font is available to any widget, although ordinary fonts suit words better. The original small pixel fonts use uppercase; the larger bitmap faces include mixed-case basic Latin, digits and common symbols; DejaVu supports a broader character set.
 
-Starter layouts: **Bank wall clock, Modern weather, Flip clock, Analog clock, Countdown and Blank canvas**. Starters scale to your selected model. Imported layouts are validated before preview and remain unapplied until saved.
+Starter layouts: **Bank wall clock, Modern weather, Flip clock, Analog clock, Christmas countdown, New Year countdown, Halloween countdown and Blank canvas**. Starters scale to your selected model. Imported layouts are validated before preview and remain unapplied until saved.
 
 Text templates: `{time}`, `{date}`, `{weekday}`, `{temp}`, `{weather}`, `{humidity}`, `{wind}` and `{ampm}`.
 
@@ -145,6 +145,42 @@ Add **Marquee border** and resize it around the display or an individual widget.
 
 **Show preview** also stops all ticker/marquee preview animation and prevents new preview image/font loads when unchecked. It controls the browser preview; running panel animations continue until the clock is stopped. Moving text is split into bounded cached chunks so long scoreboards still scroll in full at large font sizes (ticker glyph height up to 512). A changed layout must be saved to change the physical panels.
 
+## Holiday countdown cards
+
+Add a **Countdown** widget and choose **Holiday / event → Christmas, New Year
+or Halloween**. Each preset supplies the next holiday date in your chosen time
+zone, a matching tree/fireworks/pumpkin icon, colors and a greeting at zero.
+Christmas, New Year and Halloween starter layouts also include a small clock
+and date below the card.
+
+**Holiday card** places the holiday name above a large number, with **DAYS TO
+GO** underneath and an icon beside it. **Compact badge** uses two lines for a
+shorter space. **Classic timer** retains the original plain timer. All parts
+scale with the widget. Around 100 × 32 pixels or larger suits a card; larger
+panels can use larger boxes. Set the number font/height, title/caption font,
+number color, title color and background in Widget settings.
+
+Choose **Holiday / event icon**, **Current month's icon**, **Custom emoji** or
+**No icon**. Monthly icons change with the current month in the clock's time
+zone. A custom date can have its own event title and icon, too. The artwork uses
+the existing bundled offline emoji; these cards add no network feed or package.
+
+**Calendar dates** makes December 12 to December 25 read **13 DAYS TO GO**, even
+late in the evening. **Complete 24-hour periods** retains the older duration
+count. The four timer formats remain available. The default yearly display
+shows its greeting for the holiday, then counts toward next year's date from
+the following day. Clear **Repeat every year (display only)** to set a fixed
+date and time. Existing layouts remain classic timers unless you change them.
+
+![Christmas, New Year and Halloween countdown cards](docs/panel-designer-holidays.png)
+
+Yearly rollover affects the display only. Enabling a sequence/playlist action
+disables yearly rollover and exposes the fixed target date/time. Review that
+date, choose the sequence/playlist and save to arm one playback attempt. Changing
+the card's title, icon, font or color does not rearm an already completed action.
+Days-only cards use cached rendering and update at the target second without
+redrawing every second. Preview Off and the service resource limits still apply.
+
 ## Playback and countdown actions
 
 By default the clock releases its overlay during sequences, playlists, media, testing or bridge input, then returns after FPP stays idle for the configured return delay. It waits for other active overlays instead of stopping another plugin's effects. Turn off “Pause during playback” only when you intend the clock to cover the selected model during playback.
@@ -186,7 +222,7 @@ python3 -m compileall -q clock scripts
 node --check assets/editor.js
 ```
 
-The GitHub workflow also checks PHP/shell syntax and runs browser integration against the **real PHP bridge, Unix socket daemon and a mock of FPP's documented APIs**. It exercises detection, movement/resizing, fonts/colors, preview off, native frame submission, Status controls, playback pause/return delay across song gaps, one-shot commands and mobile layouts. Additional checks cover image upload/export/import, Tune To, weekday options, ESPN team filters/cache/outages, animation pacing, and exact native/browser pixel font masks. These simulated integration tests do not establish physical-panel compatibility or PocketBeagle resource usage.
+The GitHub workflow also checks PHP/shell syntax and runs browser integration against the **real PHP bridge, Unix socket daemon and a mock of FPP's documented APIs**. It exercises detection, movement/resizing, fonts/colors, preview off, native frame submission, Status controls, playback pause/return delay across song gaps, one-shot commands and mobile layouts. Additional checks cover image upload/export/import, Tune To, weekday options, ESPN team filters/cache/outages, animation pacing, exact native/browser pixel font masks, holiday cards/badges, monthly icons, calendar/DST dates and annual display without recurring playback. These simulated integration tests do not establish physical-panel compatibility or PocketBeagle resource usage.
 
 For local browser development, `python3 tests/server.py` serves a test shell on loopback port 9801 and the FPP mock on port 9800. `--php` uses a local PHP interpreter and the actual socket bridge. Run `npm install`, install Playwright Chromium, and `npm test` in another terminal. Development fixtures are never launched by the installed plugin.
 

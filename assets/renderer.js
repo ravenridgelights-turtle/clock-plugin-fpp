@@ -56,9 +56,10 @@
     if(plain)result.push([plain,false]);return memo(emojiRunCache,t,result);
   }
   function hasEmoji(t){return !!emojiMeta&&emojiRuns(t).some(run=>run[1]);}
-  async function loadEmoji(config){
+  async function loadEmoji(config,timestamp=Date.now(),timezone='UTC'){
     await load();const sheets=new Set();
-    for(const w of config.widgets)for(const key of ['text','label','station','band','doneText'])for(const token of emojiTokens(w[key]||'')){const def=emojiDefs.get(token);if(def)sheets.add(def[0]);}
+    for(const w of config.widgets)for(const key of ['text','label','station','band','doneText','countdownIcon','countdownTitle'])for(const token of emojiTokens(w[key]||'')){const def=emojiDefs.get(token);if(def)sheets.add(def[0]);}
+    for(const w of config.widgets)if(w.type==='countdown'&&w.countdownStyle!=='plain')for(const token of emojiTokens(countdownIcon(w,parts(timestamp,timezone)))){const def=emojiDefs.get(token);if(def)sheets.add(def[0]);}
     await Promise.all([...sheets].map(index=>{if(!emojiLoads.has(index))emojiLoads.set(index,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{emojiSheets.set(index,im);stripCache.clear();layoutCache.clear();resolve();};im.onerror=()=>reject(new Error('Could not load bundled emoji artwork. Refresh the page after updating.'));im.src=API+'file=assets/emoji/'+emojiMeta.sheets[index].file;}));return emojiLoads.get(index);}));
   }
   function emojiSprite(token,height){
@@ -112,6 +113,45 @@
     if([95,96,99].includes(code))return ['STORM','storm'];if([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code))return ['RAIN','rain'];
     return ['UNKNOWN','unknown'];
   }
+  const holidays={christmas:{title:'CHRISTMAS',month:12,day:25,icon:'🎄'},newyear:{title:'NEW YEAR',month:1,day:1,icon:'🎆'},halloween:{title:'HALLOWEEN',month:10,day:31,icon:'🎃'}};
+  const monthIcons=['❄️','❤️','🍀','🌷','🌼','☀️','🎆','🌻','🍂','🎃','🦃','🎄'];
+  function countdownTarget(w,timestamp,timezone){
+    const event=holidays[w.countdownPreset];
+    if(w.repeatYearly&&!w.trigger&&event){
+      const p=parts(timestamp,timezone);let year=p.year;if(p.month>event.month||(p.month===event.month&&p.day>event.day))year++;
+      return targetMillis(year+'-'+pad(event.month)+'-'+pad(event.day)+'T00:00:00',timezone);
+    }
+    return targetMillis(w.target,timezone);
+  }
+  function countdownIcon(w,p){const mode=w.countdownIconMode||'event';return mode==='none'?'':mode==='month'?monthIcons[p.month-1]:mode==='custom'?(w.countdownIcon||''):(holidays[w.countdownPreset]?.icon||w.countdownIcon||'📅');}
+  function countdownData(w,p,timestamp,timezone){
+    const target=countdownTarget(w,timestamp,timezone),result={title:w.countdownTitle??holidays[w.countdownPreset]?.title??'COUNTDOWN',icon:countdownIcon(w,p),target,done:false,value:'SET DATE',unit:'CHOOSE A TARGET',days:null};
+    if(!Number.isFinite(target))return result;
+    let seconds=Math.max(0,Math.ceil((target-timestamp)/1000));const durationDays=Math.floor(seconds/86400),left=seconds%86400,h=Math.floor(left/3600),m=Math.floor(left%3600/60),s=left%60;
+    let days=durationDays;
+    if(w.countdownDays==='calendar'){const q=parts(target,timezone);days=Math.max(0,Math.round((Date.UTC(q.year,q.month-1,q.day)-Date.UTC(p.year,p.month-1,p.day))/86400000));}
+    result.days=days;result.done=seconds===0;
+    if(!seconds){result.value=w.doneText??'00:00:00';result.unit='';}
+    else if(w.format==='days'){result.value=String(days);result.unit=days===1?'DAY TO GO':'DAYS TO GO';}
+    else if(w.format==='hms'){result.value=pad(durationDays*24+h)+':'+pad(m)+':'+pad(s);result.unit='HRS : MIN : SEC';}
+    else if(w.format==='compact'){result.value=durationDays?durationDays+'D '+pad(h)+'H':pad(h)+':'+pad(m)+':'+pad(s);result.unit='TIME TO GO';}
+    else{result.value=durationDays+'D '+pad(h)+':'+pad(m)+':'+pad(s);result.unit='DAYS · HRS : MIN : SEC';}
+    return result;
+  }
+  function countdownCard(c,w,p,timestamp,timezone){
+    const data=countdownData(w,p,timestamp,timezone);if(c.width<10||c.height<10){paintText(c,data.value,w);return;}
+    const b=ctx(c),padSize=1,gap=c.height>=24?2:1;let x=padSize,width=Math.max(1,c.width-2*padSize);
+    if(data.icon&&width>=24){const size=Math.max(1,Math.min(c.height-2*padSize,Math.floor(width/3))),picture=surface(size,Math.max(1,c.height-2*padSize));paintText(picture,data.icon,{...w,font:'pixel',fontSize:0,align:'center'});b.drawImage(picture,padSize,padSize);x+=size+gap;width=Math.max(1,width-size-gap);}
+    const height=Math.max(1,c.height-2*padSize),label={...w,font:w.countdownLabelFont||'pixel',fontSize:0,color:w.accent||w.color,align:'center'};
+    const row=(t,y,h,settings)=>{const tile=surface(width,Math.max(1,h));paintText(tile,t,settings);b.drawImage(tile,x,y);};
+    let titleHeight=w.countdownStyle==='card'?Math.max(1,Math.floor(height/5)):Math.max(1,Math.floor((height-1)/2));if(!data.title)titleHeight=0;
+    if(titleHeight)row(data.title,padSize,titleHeight,label);
+    const top=padSize+titleHeight+(titleHeight?1:0),available=Math.max(1,c.height-padSize-top);
+    if(data.done){const words=data.value.trim().split(/\s+/),mid=Math.max(1,Math.floor(words.length/2));const lines=(words.length>1&&available>=12?[words.slice(0,mid).join(' '),words.slice(mid).join(' ')]:[data.value]).filter(Boolean);
+      lines.forEach((line,i)=>row(line,top+Math.floor(i*available/lines.length),Math.max(1,Math.floor((i+1)*available/lines.length)-Math.floor(i*available/lines.length)),{...label,color:w.color}));
+    }else if(w.countdownStyle==='badge'){const value=w.format==='days'&&data.days!==null?data.value+(data.days===1?' DAY':' DAYS'):data.value;row(value,top,available,w);}
+    else{const footer=data.unit?Math.max(1,Math.floor(available/4)):0;row(data.value,top,Math.max(1,available-footer-(footer?1:0)),w);if(footer)row(data.unit,c.height-padSize-footer,footer,label);}
+  }
   function value(w,key,suffix=''){return (w[key]==null?'--':Math.round(w[key]))+suffix;}
   function text(w,p,weather,now,tz){
     switch(w.type){
@@ -123,12 +163,7 @@
       case 'wind':return value(weather,'wind',weather.units==='celsius'?'KPH':'MPH');
       case 'weather':return weather.code==null?'NO WEATHER':condition(weather.code,weather.isDay)[0];
       case 'countdown':{
-        const target=targetMillis(w.target,tz);if(!Number.isFinite(target))return 'SET DATE';
-        let s=Math.max(0,Math.ceil((target-now)/1000));if(!s)return w.doneText||'00:00:00';
-        const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);s%=60;
-        if(w.format==='days')return d+'D';if(w.format==='hms')return pad(d*24+h)+':'+pad(m)+':'+pad(s);
-        if(w.format==='compact')return d?d+'D '+pad(h)+'H':pad(h)+':'+pad(m)+':'+pad(s);
-        return d+'D '+pad(h)+':'+pad(m)+':'+pad(s);
+        const data=countdownData(w,p,now,tz);return !Number.isFinite(data.target)||data.done?data.value:w.format==='days'?data.days+'D':data.value;
       }
       case 'text':{
         const tokens={time:text({type:'clock'},p,weather,now,tz),date:pad(p.month)+'/'+pad(p.day)+'/'+p.year,weekday:p.weekday,temp:text({type:'temperature'},p,weather,now,tz),humidity:value(weather,'humidity','%'),wind:text({type:'wind'},p,weather,now,tz),weather:text({type:'weather'},p,weather,now,tz),ampm:p.hour<12?'AM':'PM'};
@@ -278,7 +313,8 @@
       if(['weekday','weekdays'].includes(w.type)&&(w.weekdayMode||(w.type==='weekdays'?'all':'current'))==='all'){
         const active=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].indexOf(p.weekday);
         ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].forEach((name,i)=>{const y=Math.floor(i*c.height/7),row=surface(c.width,Math.max(1,Math.floor((i+1)*c.height/7)-y-1));paintText(row,(w.weekdayFormat==='long'?name:name.slice(0,3)).toUpperCase(),{...w,color:i===active?w.color:w.dimColor});b.drawImage(row,0,y);});
-      }else if(w.type==='ticker')ticker(c,w,w.source==='espn'?sportsText(w,scores,timezone):text({...w,type:'text'},p,weather,timestamp,timezone),elapsed);
+      }else if(w.type==='countdown'&&(w.countdownStyle||'plain')!=='plain')countdownCard(c,w,p,timestamp,timezone);
+      else if(w.type==='ticker')ticker(c,w,w.source==='espn'?sportsText(w,scores,timezone):text({...w,type:'text'},p,weather,timestamp,timezone),elapsed);
       else if(w.type==='image')image(c,w.image,w.fit,w.opacity);
       else if(w.type==='marquee')marquee(c,w,elapsed);
       else if(w.type==='tune'){
@@ -302,5 +338,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,imageURL,draw,parts,targetMillis,text,sportsText,emojiTokens};
+  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,imageURL,draw,parts,targetMillis,text,sportsText,emojiTokens,countdownData,countdownTarget};
 })();

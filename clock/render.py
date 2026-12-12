@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .config import FONT_FILES, animated, target_date, zone
 from .sports import ticker_text
 from . import emoji
+from . import countdown as countdown_api
 from .weather import condition
 
 GLYPHS = json.loads((Path(__file__).parent.parent / 'assets/glyphs.json').read_text())
@@ -39,23 +40,10 @@ def weather_value(weather, key, suffix=''):
 
 
 def countdown(w, now, tz):
-    target = target_date(w.get('target', ''), tz)
-    if target is None:
-        return 'SET DATE'
-    remaining = max(0, math.ceil(target.timestamp() - now.timestamp()))
-    if remaining == 0:
-        return w.get('doneText', '00:00:00')
-    days, remaining = divmod(remaining, 86400)
-    hours, remaining = divmod(remaining, 3600)
-    minutes, seconds = divmod(remaining, 60)
-    f = w.get('format', 'dhms')
-    if f == 'days':
-        return f'{days}D'
-    if f == 'hms':
-        return f'{days * 24 + hours:02}:{minutes:02}:{seconds:02}'
-    if f == 'compact':
-        return f'{days}D {hours:02}H' if days else f'{hours:02}:{minutes:02}:{seconds:02}'
-    return f'{days}D {hours:02}:{minutes:02}:{seconds:02}'
+    data = countdown_api.describe(w,now,tz)
+    if data['target'] is None or data['done']:
+        return data['value']
+    return str(data['days'])+'D' if w.get('format') == 'days' else data['value']
 
 
 def content(w, now, weather, tz):
@@ -432,6 +420,50 @@ def paint_marquee(tile, w, elapsed):
             d.line((0, y, thickness-1, y), fill=color)
 
 
+def paint_countdown(tile, w, now, tz):
+    data = countdown_api.describe(w,now,tz)
+    if tile.width < 10 or tile.height < 10:
+        paint_text(tile,data['value'],w)
+        return
+    pad, gap = 1, 2 if tile.height >= 24 else 1
+    x, width = pad, max(1,tile.width-2*pad)
+    if data['icon'] and width >= 24:
+        size = max(1,min(tile.height-2*pad,width//3))
+        picture = Image.new('RGBA',(size,max(1,tile.height-2*pad)))
+        paint_text(picture,data['icon'],dict(w,font='pixel',fontSize=0,align='center'))
+        tile.alpha_composite(picture,(pad,pad))
+        x += size+gap
+        width = max(1,width-size-gap)
+    height = max(1,tile.height-2*pad)
+    label = dict(w,font=w.get('countdownLabelFont','pixel'),fontSize=0,color=w.get('accent',w['color']),align='center')
+    def row(text,y,h,settings):
+        canvas = Image.new('RGBA',(width,max(1,h)))
+        paint_text(canvas,text,settings)
+        tile.alpha_composite(canvas,(x,y))
+    title_height = max(1,height//5) if w.get('countdownStyle') == 'card' else max(1,(height-1)//2)
+    if not data['title']:
+        title_height = 0
+    if title_height:
+        row(data['title'],pad,title_height,label)
+    top = pad+title_height+(1 if title_height else 0)
+    available = max(1,tile.height-pad-top)
+    if data['done']:
+        words = data['value'].split()
+        lines = [' '.join(words[:max(1,len(words)//2)]),' '.join(words[max(1,len(words)//2):])] if len(words)>1 and available>=12 else [data['value']]
+        lines = [line for line in lines if line]
+        for i,line in enumerate(lines):
+            y = top+i*available//len(lines)
+            row(line,y,max(1,(i+1)*available//len(lines)-i*available//len(lines)),dict(label,color=w['color']))
+    elif w.get('countdownStyle') == 'badge':
+        value = data['value']+(' DAY' if data['days']==1 else ' DAYS') if w.get('format')=='days' and data['days'] is not None else data['value']
+        row(value,top,available,w)
+    else:
+        footer = max(1,available//4) if data['unit'] else 0
+        row(data['value'],top,max(1,available-footer-(1 if footer else 0)),w)
+        if footer:
+            row(data['unit'],tile.height-pad-footer,footer,label)
+
+
 def paint_widget(config, w, now, weather, scores, images, elapsed=0):
     tile = Image.new('RGBA', (w['w'], w['h']), rgb(w['background'])+(255,) if w.get('background') else (0, 0, 0, 0))
     d = ImageDraw.Draw(tile)
@@ -444,6 +476,8 @@ def paint_widget(config, w, now, weather, scores, images, elapsed=0):
             paint_text(row, (name[:3] if w.get('weekdayFormat', 'short') == 'short' else name).upper(),
                        dict(w, color=w['color'] if index == now.weekday() else w['dimColor']))
             tile.alpha_composite(row, (0, y0))
+    elif kind == 'countdown' and w.get('countdownStyle','plain') != 'plain':
+        paint_countdown(tile,w,now,config['timezone'])
     elif kind == 'ticker':
         text = ticker_text(w, scores, config['timezone']) if w['source'] == 'espn' else content(dict(w, type='text'), now, weather, config['timezone'])
         paint_ticker(tile, w, text, elapsed)

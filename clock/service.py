@@ -16,12 +16,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import (animated, atomic_json, default_config, event_signature, read_json,
-                     system_zone, target_date, validate)
+                     system_zone, target_date, validate, zone)
 from .fpp import FPP, geometry, playback_busy
 from .images import Images
 from .sports import Sports
 from .render import compose, prepare, render
 from . import weather as weather_api
+from . import countdown as countdown_api
 
 
 class Clock:
@@ -67,7 +68,7 @@ class Clock:
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
                         images=self.images.list(), sports=self.sports.current(),
                         animationTime=self.monotonic()-self.animation_start,
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.2.0')
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.3.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -270,10 +271,14 @@ class Clock:
         moving = any(animated(w) for w in self.config['widgets'])
         stale = False
         if refresh:
-            fast = any((w['type'] == 'countdown' and w['target'] and target_date(w['target'], self.config['timezone']).timestamp() > now)
-                       or (w['type'] == 'clock' and w.get('seconds')) for w in self.config['widgets'])
+            local_now = datetime.fromtimestamp(now,timezone.utc).astimezone(zone(self.config['timezone']))
+            goals = [(w,countdown_api.target(w,local_now,self.config['timezone'])) for w in self.config['widgets'] if w['type']=='countdown']
+            fast = any(w.get('format')!='days' and goal and goal.timestamp()>now for w,goal in goals) or any(w['type']=='clock' and w.get('seconds') for w in self.config['widgets'])
             weather, scores = self.current_weather(), self.sports.current()
-            key = (int(now) if fast else int(now)//60, json.dumps(weather, sort_keys=True), json.dumps(scores, sort_keys=True))
+            # A days-only card needs a new frame at arrival, including a target
+            # with seconds, without re-rendering the whole card each second.
+            arrivals = tuple((w['id'],bool(goal and goal.timestamp()<=now)) for w,goal in goals)
+            key = (int(now) if fast else int(now)//60, arrivals, json.dumps(weather, sort_keys=True), json.dumps(scores, sort_keys=True))
             stale = self.frame_key != key or self.render_plan is None
             if stale:
                 self.render_plan = prepare(self.config, now, weather, scores, self.images)
@@ -363,6 +368,8 @@ class Clock:
         if action == 'weather':
             self.refresh_weather(True)
             return self.snapshot()
+        if action == 'countdown_preset':
+            return countdown_api.preset_values(request.get('preset',''),self.now(),request.get('timezone',self.config['timezone']))
         if action == 'teams':
             return self.sports.team_list(request.get('league', ''))
         if action == 'sports':

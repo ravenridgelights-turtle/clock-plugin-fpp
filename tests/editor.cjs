@@ -2,6 +2,7 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 (async()=>{
   const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
@@ -89,6 +90,83 @@ const path = require('node:path');
       },{c:emojiConfig,png:native.png});
       assert.equal(mismatch,0,'Snowman/tree color artwork must match the native renderer: '+font);
     }
+    // Fixed timestamps cover calendar days, local midnight, holiday greetings,
+    // annual rollover and all monthly icons with exact native/browser pixels.
+    const holidayCases=[];
+    for(const [preset,date] of [['christmas','2026-12-25'],['newyear','2027-01-01'],['halloween','2026-10-31']]){
+      const values=await call('countdown_preset',{preset,timezone:'America/New_York'});
+      for(const style of ['card','badge'])for(const font of ['pixel','seven'])for(const done of [false,true]){
+        const timestamp=Date.parse(date+'T17:00:00Z')-(done?0:13*86400000);
+        const w={...saved.config.widgets[1],...values,id:'holiday_compare',type:'countdown',x:2,y:2,w:124,h:47,font,fontSize:0,countdownStyle:style};
+        holidayCases.push({label:preset+'/'+style+'/'+font+'/'+done,timestamp,config:{...saved.config,brightness:100,timezone:'America/New_York',background:'#000000',backgroundImage:'',widgets:[w]}});
+      }
+    }
+    const base=structuredClone(holidayCases[0]);
+    for(let month=1;month<=12;month++){
+      const c=structuredClone(base.config);c.widgets[0].countdownIconMode='month';
+      holidayCases.push({label:'monthly icon '+month,timestamp:Date.parse('2026-'+String(month).padStart(2,'0')+'-01T04:59:59Z'),config:c});
+    }
+    for(const [label,changes,timestamp] of [
+      ['new year rollover',{},'2027-01-02T05:00:00Z'],
+      ['calendar DST',{countdownPreset:'custom',repeatYearly:false,target:'2027-03-15T04:00:00Z'},'2027-03-14T04:30:00Z'],
+      ['fixed seconds',{repeatYearly:false,target:'2026-12-25T17:00:01Z',format:'hms'},'2026-12-25T17:00:00Z'],
+      ['custom icon',{countdownIconMode:'custom',countdownIcon:'☃️'},'2026-12-12T17:00:00Z'],
+      ['no icon',{countdownIconMode:'none'},'2026-12-12T17:00:00Z'],
+      ['no target',{countdownPreset:'custom',repeatYearly:false,target:''},'2026-12-12T17:00:00Z'],
+      ['empty greeting',{repeatYearly:false,target:'2026-12-25T17:00:00Z',doneText:''},'2026-12-25T17:00:00Z'],
+      ['tiny box',{w:8,h:8},'2026-12-12T17:00:00Z'],
+    ]){
+      const c=structuredClone(base.config);Object.assign(c.widgets[0],changes);holidayCases.push({label,timestamp:Date.parse(timestamp),config:c});
+    }
+    const large=structuredClone(base);large.label='large panel';large.config.width=512;large.config.height=128;Object.assign(large.config.widgets[0],{x:0,y:0,w:512,h:128});holidayCases.push(large);
+    const holidayExpected=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`
+import base64,io,json,sys
+from datetime import datetime,timezone
+from clock.config import validate,zone
+from clock.countdown import describe
+from clock.render import render
+results=[]
+for case in json.load(sys.stdin):
+    c=validate(case['config']); stamp=case['timestamp']/1000
+    data=describe(c['widgets'][0],datetime.fromtimestamp(stamp,timezone.utc).astimezone(zone(c['timezone'])),c['timezone'])
+    data['target']=data['target'].timestamp()*1000 if data['target'] else None
+    out=io.BytesIO();render(c,stamp).save(out,'PNG')
+    results.append(dict(data=data,png=base64.b64encode(out.getvalue()).decode()))
+json.dump(results,sys.stdout)
+`],{input:JSON.stringify(holidayCases),encoding:'utf8',cwd:path.join(__dirname,'..'),maxBuffer:4*1024*1024}));
+    for(let i=0;i<holidayCases.length;i++){
+      const test=holidayCases[i],expected=holidayExpected[i];
+      const result=await page.evaluate(async({test,expected})=>{
+        const c=test.config;await TurtleRenderer.loadEmoji(c,test.timestamp,c.timezone);
+        const data=TurtleRenderer.countdownData(c.widgets[0],TurtleRenderer.parts(test.timestamp,c.timezone),test.timestamp,c.timezone);if(!Number.isFinite(data.target))data.target=null;
+        const im=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='data:image/png;base64,'+expected.png;});
+        const native=document.createElement('canvas');native.width=c.width;native.height=c.height;native.getContext('2d').drawImage(im,0,0);
+        const actual=document.createElement('canvas');TurtleRenderer.draw(actual,c,test.timestamp,{},c.timezone);
+        const a=actual.getContext('2d').getImageData(0,0,c.width,c.height).data,b=native.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        let pixels=0;for(let j=0;j<a.length;j+=4)if(Math.abs(a[j]-b[j])>2||Math.abs(a[j+1]-b[j+1])>2||Math.abs(a[j+2]-b[j+2])>2)pixels++;return {data,pixels};
+      },{test,expected});
+      assert.deepEqual(result.data,expected.data,'Holiday dates/content: '+test.label);
+      assert.equal(result.pixels,0,'Holiday preview matches native panel frame: '+test.label);
+    }
+    await page.locator('[data-type="countdown"]').click();
+    for(const preset of ['christmas','newyear','halloween']){
+      await page.locator('[data-prop="countdownPreset"]').selectOption(preset);
+      await until(async()=>(await page.locator('[data-prop="countdownTitle"]').inputValue())==={christmas:'CHRISTMAS',newyear:'NEW YEAR',halloween:'HALLOWEEN'}[preset]);
+      assert.equal(await page.locator('[data-prop="countdownStyle"]').inputValue(),'card');
+      assert.equal(await page.locator('[data-prop="repeatYearly"]').isChecked(),true);
+      assert.equal(await page.locator('[data-prop="target"]').count(),0);
+    }
+    await page.locator('[data-prop="countdownIconMode"]').selectOption('custom');
+    await page.locator('[data-prop="countdownIcon"]').fill('☃️');
+    await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
+    let holidaySaved=(await call('get')).config.widgets.find(w=>w.type==='countdown');
+    assert.equal(holidaySaved.countdownPreset,'halloween');assert.equal(holidaySaved.countdownIcon,'☃️');assert.equal(holidaySaved.repeatYearly,true);
+    await page.locator('[data-prop="trigger"]').check();
+    assert.equal(await page.locator('[data-prop="repeatYearly"]').isDisabled(),true);
+    assert.equal(await page.locator('[data-prop="repeatYearly"]').isChecked(),false);
+    assert.equal(await page.locator('[data-prop="target"]').count(),1,'Sequence actions always expose a fixed date/time');
+    await page.locator('[data-prop="trigger"]').uncheck();
+    await page.getByRole('button',{name:'Delete',exact:true}).click();
     await page.locator('[data-type="weekdays"]').click();
     await page.locator('[data-prop="weekdayMode"]').selectOption('current');await page.locator('[data-prop="weekdayFormat"]').selectOption('long');
     await page.locator('[data-type="tune"]').click();
@@ -138,6 +216,10 @@ const path = require('node:path');
     await call('stop');
     // Return to the original static bank layout for ownership/countdown checks.
     await page.locator('#tc-background-image').selectOption('');
+    await page.locator('#tc-preset').selectOption('countdown-halloween');await page.locator('#tc-apply-preset').click();
+    await until(async()=>await page.locator('[data-prop="countdownTitle"]').count()>0&&(await page.locator('[data-prop="countdownTitle"]').inputValue())==='HALLOWEEN');
+    await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
+    const starter=(await call('get')).config;assert.equal(starter.widgets.length,3);assert.equal(starter.widgets[0].countdownPreset,'halloween');assert.equal(starter.widgets[0].repeatYearly,true);
     await page.locator('#tc-preset').selectOption('bank');await page.locator('#tc-apply-preset').click();
     await page.locator('#tc-start').click();
     await until(async()=>(await fpp()).frames>0&&(await call('get')).status.state==='running');
@@ -191,6 +273,6 @@ const path = require('node:path');
     await page.screenshot({path:path.join(__dirname,'../docs/panel-designer-mobile.png'),fullPage:true});
     await call('stop');
     assert.deepEqual(errors,[],'Browser runtime errors');
-    console.log('PASS: detect, drag, resize, 18 fonts, pixel mask parity, Unicode snowman/tree color parity and saved emoji, Tune To, images/import/export, weekday options, ESPN teams, capped animation, colors, saved settings, renderer preview, preview off, live output, Player/Remote status cards and Stop control, playback pause/delayed return across MultiSync song gaps, one-shot command, 390/320px light theme.');
+    console.log('PASS: detect, drag, resize, 18 fonts, pixel mask parity, Unicode snowman/tree color parity and saved emoji, Christmas/New Year/Halloween cards and badges, exact holiday/date/icon parity and annual rollover, Tune To, images/import/export, weekday options, ESPN teams, capped animation, colors, saved settings, renderer preview, preview off, live output, Player/Remote status cards and Stop control, playback pause/delayed return across MultiSync song gaps, one-shot command, 390/320px light theme.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

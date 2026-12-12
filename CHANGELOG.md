@@ -1,5 +1,26 @@
 # Changes
 
+## 1.3.0
+
+- Add Christmas, New Year and Halloween countdown presets and starter layouts,
+  with local holiday dates, matching tree/fireworks/pumpkin icons and greetings.
+- Add a holiday card with title, large number and days-to-go caption, plus a
+  compact two-line badge. Resize the whole card, choose number and title fonts,
+  and set number/caption/background colors. Keep existing timers classic by default.
+- Offer holiday icons, a current-month icon, custom emoji or no icon, using the
+  existing offline artwork and bounded caches. No new feed, font package or
+  runtime conversion is needed.
+- Count calendar dates by default for holiday presets, so December 12 to
+  December 25 stays thirteen days throughout the evening. Complete 24-hour
+  periods and the four original time formats remain available.
+- Roll yearly displays to the following holiday after showing the greeting for
+  the holiday itself. Playback actions always use a fixed date and one attempt;
+  enabling an action disables annual display rollover. Styling does not rearm it.
+- Refresh days-only cards at the target second while caching unchanged frames.
+  Keep playback pause, return delay, preview toggle and CPU/memory limits.
+- Cover local dates, DST, year boundaries, greetings, one-shot persistence and
+  exact native/browser card and badge pixels, including large panels and icons.
+
 ## 1.2.0
 
 - Render Unicode emoji pasted from the Windows emoji picker in tickers, custom

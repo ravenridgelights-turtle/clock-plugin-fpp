@@ -1,0 +1,77 @@
+"""Holiday display dates and readable countdown data, separate from playback actions."""
+import math
+from datetime import datetime, timezone
+from .config import target_date, zone
+
+PRESETS = {
+    'christmas': dict(title='CHRISTMAS', month=12, day=25, icon='🎄', greeting='MERRY CHRISTMAS'),
+    'newyear': dict(title='NEW YEAR', month=1, day=1, icon='🎆', greeting='HAPPY NEW YEAR'),
+    'halloween': dict(title='HALLOWEEN', month=10, day=31, icon='🎃', greeting='HAPPY HALLOWEEN'),
+}
+MONTH_ICONS = ('❄️','❤️','🍀','🌷','🌼','☀️','🎆','🌻','🍂','🎃','🦃','🎄')
+
+
+def next_holiday(preset, timestamp, tz, include_today=False):
+    if preset not in PRESETS:
+        raise ValueError('Choose Christmas, New Year or Halloween.')
+    info = PRESETS[preset]
+    now = datetime.fromtimestamp(timestamp, timezone.utc).astimezone(zone(tz))
+    year = now.year
+    value = target_date(f'{year:04}-{info["month"]:02}-{info["day"]:02}T00:00:00', tz)
+    if value.timestamp() <= timestamp and not (include_today and value.date() == now.date()):
+        value = target_date(f'{year+1:04}-{info["month"]:02}-{info["day"]:02}T00:00:00', tz)
+    return value
+
+
+def preset_values(preset, timestamp, tz):
+    info = PRESETS.get(preset)
+    if not info:
+        raise ValueError('Choose Christmas, New Year or Halloween.')
+    return dict(countdownPreset=preset, countdownStyle='card', countdownTitle=info['title'],
+                countdownIconMode='event', countdownIcon=info['icon'], countdownLabelFont='pixel',
+                repeatYearly=True, countdownDays='calendar', format='days', doneText=info['greeting'],
+                target=next_holiday(preset,timestamp,tz).isoformat(), font='seven',
+                color={'christmas':'#ffdf68','newyear':'#ffcf4a','halloween':'#ff8f22'}[preset],
+                accent={'christmas':'#ffffff','newyear':'#d4e9ff','halloween':'#c997ff'}[preset])
+
+
+def target(w, now, tz):
+    if w.get('repeatYearly') and not w.get('trigger') and w.get('countdownPreset') in PRESETS:
+        return next_holiday(w['countdownPreset'],now.timestamp(),tz,include_today=True)
+    return target_date(w.get('target',''),tz)
+
+
+def icon(w, now):
+    mode = w.get('countdownIconMode','event')
+    if mode == 'none':
+        return ''
+    if mode == 'month':
+        return MONTH_ICONS[now.month-1]
+    if mode == 'custom':
+        return w.get('countdownIcon','')
+    return PRESETS.get(w.get('countdownPreset'),{}).get('icon',w.get('countdownIcon') or '📅')
+
+
+def describe(w, now, tz):
+    goal = target(w,now,tz)
+    result = dict(title=w.get('countdownTitle',PRESETS.get(w.get('countdownPreset'),{}).get('title','COUNTDOWN')),
+                  icon=icon(w,now), target=goal, done=False, value='SET DATE', unit='CHOOSE A TARGET', days=None)
+    if goal is None:
+        return result
+    seconds = max(0, math.ceil(goal.timestamp()-now.timestamp()))
+    duration_days, leftover = divmod(seconds,86400)
+    hours,leftover = divmod(leftover,3600)
+    minutes,seconds_part = divmod(leftover,60)
+    days = max(0,(goal.astimezone(now.tzinfo).date()-now.date()).days) if w.get('countdownDays') == 'calendar' else duration_days
+    result.update(days=days,done=seconds==0)
+    if not seconds:
+        result.update(value=w.get('doneText','00:00:00'),unit='')
+    elif w.get('format') == 'days':
+        result.update(value=str(days),unit='DAY TO GO' if days==1 else 'DAYS TO GO')
+    elif w.get('format') == 'hms':
+        result.update(value=f'{duration_days*24+hours:02}:{minutes:02}:{seconds_part:02}',unit='HRS : MIN : SEC')
+    elif w.get('format') == 'compact':
+        result.update(value=f'{duration_days}D {hours:02}H' if duration_days else f'{hours:02}:{minutes:02}:{seconds_part:02}',unit='TIME TO GO')
+    else:
+        result.update(value=f'{duration_days}D {hours:02}:{minutes:02}:{seconds_part:02}',unit='DAYS · HRS : MIN : SEC')
+    return result
