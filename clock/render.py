@@ -91,7 +91,7 @@ def font_for_height(font, height):
         return font
     family = metrics.get('family','block')
     choices = ('compact','pixel','bold') if family=='block' else (
-        ('compact','pixel','bold','pixel12x16bold','pixel16x24bold','pixel24x32bold') if family=='bold' else
+        ('compact','pixel','bold','pixel7x10bold','pixel12x15bold','pixel12x16bold','pixel16x24bold','pixel24x32bold') if family=='bold' else
         ('compact','pixel','pixel8x8','pixel8x12','pixel10x16','pixel12x20','pixel16x24','pixel24x32'))
     return max((key for key in choices if GLYPHS['metrics'][key].get('cap',GLYPHS['metrics'][key]['h'])<=height),
                key=lambda key:GLYPHS['metrics'][key].get('cap',GLYPHS['metrics'][key]['h']), default='compact')
@@ -136,7 +136,16 @@ def pixel_resize(im, size):
 
 def text_font(w):
     font=w.get('font','pixel')
-    return font+'Crisp' if font in ('sans','mono','serif') and w.get('fontRendering','crisp')=='crisp' else font
+    return font+'Crisp' if font in FONT_FILES and not font.endswith('Crisp') and w.get('fontRendering','crisp')=='crisp' else font
+
+
+def text_height(w,available,limit=2048):
+    mode=w.get('textSizing','fit');font=w.get('font','pixel')
+    if mode=='native':
+        wanted=18 if font in ('seven','sevenSolid') else 21 if font=='dots' else (w.get('fontSize') or 12) if font in FONT_FILES else GLYPHS['metrics'].get(font,{}).get('cap',GLYPHS['metrics'].get(font,{}).get('h',7))
+    else:wanted=w.get('fontSize') or available
+    if mode=='fit':wanted=min(available,wanted)
+    return max(1,min(limit,wanted))
 
 
 def text_image(text, font, color, dark):
@@ -203,12 +212,12 @@ def _paint_text(im, text, w):
     text = emoji.normalize(text)
     width, height = im.size
     font = text_font(w)
-    size=max(1,min(2048,height,w.get('fontSize') or height))
+    size=text_height(w,height)
     while size>1 and w.get('textSizing','fit')=='fit':
         measured=plain_measure(text,font,size)[0]
         if measured<=width: break
         size=max(1,min(size-1,int(size*width/measured)))
-    base=plain_raster(text,font,size,w['color'],w.get('dimColor','#17283d'),width,clip=w.get('textSizing')=='height')
+    base=plain_raster(text,font,size,w['color'],w.get('dimColor','#17283d'),width,clip=w.get('textSizing','fit')!='fit')
     bw,bh=base.size
     x = 0 if w.get('align') == 'left' else width-bw if w.get('align') == 'right' else (width-bw)//2
     im.alpha_composite(base, (x, (height-bh)//2))
@@ -313,7 +322,7 @@ def mixed_image(text, font, height, color, dark, max_width):
 
 def paint_mixed(im, text, w):
     font = text_font(w)
-    height = max(1,min(512,im.height,w.get('fontSize') or im.height))
+    height = text_height(w,im.height,512)
     while height > 1 and w.get('textSizing','fit')=='fit':
         width = mixed_measure(text,font,height)
         if width <= im.width:
@@ -351,7 +360,11 @@ def plain_raster(text, font, height, color, dark, max_width, reference='',clip=F
         if clip and full_width>width:
             base=base.transform((width,height),Image.Transform.AFFINE,(base.width/full_width,0,0,0,base.height/height,0),Image.Resampling.NEAREST if font.endswith('Crisp') else Image.Resampling.BICUBIC)
         else:base=base.resize((width,height),Image.Resampling.NEAREST if font.endswith('Crisp') else Image.Resampling.LANCZOS)
-        if font.endswith('Crisp'):base.putalpha(base.getchannel('A').point(lambda value:255 if value>=112 else 0))
+        if font.endswith('Crisp'):
+            base.putalpha(base.getchannel('A').point(lambda value:255 if value>=112 else 0))
+            ink=base.getchannel('A').getbbox()
+            if reference==text and ink and (ink[1] or ink[3]!=height):
+                base=base.crop((0,ink[1],base.width,ink[3])).resize((base.width,height),Image.Resampling.NEAREST)
         return base
     else:
         font=font_for_height(font,height)
@@ -411,7 +424,8 @@ def paint_ticker(tile,w,text,elapsed):
 
 def _paint_ticker(tile, w, text, elapsed):
     font=text_font(w)
-    chunks, total, height = ticker_layout(text, font, w['fontSize'], tile.height)
+    chosen=text_height(w,tile.height,512)
+    chunks, total, height = ticker_layout(text, font, chosen, chosen)
     period = total+w['gap']
     offset = int(max(0, elapsed)*w['speed']) % period
     x = -offset if w['direction'] == 'left' else offset-period
@@ -419,7 +433,7 @@ def _paint_ticker(tile, w, text, elapsed):
         for value, start, width in chunks:
             left = x+start
             if left < tile.width and left+width > 0:
-                strip = ticker_strip(value, font, w['fontSize'], height, w['color'], w['dimColor'],text)
+                strip = ticker_strip(value, font, chosen, height, w['color'], w['dimColor'],text)
                 tile.alpha_composite(strip, (left, (tile.height-strip.height)//2))
         x += period
 
@@ -497,6 +511,7 @@ def paint_countdown(tile, w, now, tz):
 
 
 def paint_widget(config, w, now, weather, scores, images, elapsed=0):
+    w=dict(w,_elapsed=elapsed)
     tile = Image.new('RGBA', (w['w'], w['h']), rgb(w['background'])+(255,) if w.get('background') else (0, 0, 0, 0))
     d = ImageDraw.Draw(tile)
     kind = w['type']

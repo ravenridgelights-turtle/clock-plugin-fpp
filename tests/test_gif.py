@@ -1,5 +1,6 @@
 """GIF disposal, timing, layering, bounded uploads and show priority."""
 import base64
+import math
 import copy
 import io
 import tempfile
@@ -43,6 +44,57 @@ class GifImages(unittest.TestCase):
             if state['state'] in ('done','error'):return state
             time.sleep(.01)
         self.fail('GIF preparation did not finish')
+
+    def test_panel_mode_retains_full_matrix_resolution_and_filtered_colors(self):
+        first=Image.new('RGB',(540,540),'black');draw=ImageDraw.Draw(first)
+        for angle in range(0,360,5):
+            radians=math.radians(angle)
+            draw.line((270,250,270+230*math.cos(radians),250+230*math.sin(radians)),fill=((190,0,255),(0,210,130),(255,120,0))[(angle//5)%3])
+        second=first.copy();ImageDraw.Draw(second).rectangle((0,0,12,12),fill='green')
+        stream=io.BytesIO();first.save(stream,'GIF',save_all=True,append_images=[second],duration=200,loop=0)
+        with Image.open(io.BytesIO(stream.getvalue())) as gif:
+            expected=gif.convert('RGBA').resize((128,64),Image.Resampling.BILINEAR)
+        png,info=self.images._normalize(stream.getvalue(),128,64,rendering='panel')
+        self.assertEqual((info['width'],info['height']),(128,64))
+        with Image.open(io.BytesIO(png)) as sheet:
+            self.assertEqual(sheet.mode,'RGB')
+            self.assertGreater(len(sheet.getcolors(1000000)),256,'Filtered edge colors must survive GIF preparation')
+        asset=self.images._store(png,info,'Thin trails.gif')
+        actual=self.images.fitted(asset['id'],128,64,'stretch')
+        self.assertEqual(actual.tobytes(),expected.tobytes())
+
+    def test_identical_early_and_late_frames_have_identical_detail(self):
+        first=Image.new('RGB',(256,256),'black');d=ImageDraw.Draw(first)
+        for x in range(0,256,7):d.line((x,0,255-x,255),fill='white')
+        second=first.copy();ImageDraw.Draw(second).rectangle((0,0,12,12),fill='red')
+        frames=[first,second]*50;stream=io.BytesIO()
+        frames[0].save(stream,'GIF',save_all=True,append_images=frames[1:],duration=200,loop=0)
+        png,info=self.images._normalize(stream.getvalue(),256,256,rendering='panel')
+        asset=self.images._store(png,info,'Consistent.gif')
+        self.assertEqual(info['animation']['frames'],100)
+        a=self.images.fitted(asset['id'],128,128,'stretch',elapsed=0,fps=5)
+        b=self.images.fitted(asset['id'],128,128,'stretch',elapsed=19.6,fps=5)
+        self.assertEqual(a.tobytes(),b.tobytes(),'Earlier frames must not be blurred by repeated reductions')
+
+    def test_palette_is_only_a_fallback_for_the_encoded_byte_limit(self):
+        first=Image.new('RGB',(96,96));first.putdata([(x*3%256,y*3%256,(x*y)%256) for y in range(96) for x in range(96)])
+        second=first.transpose(Image.Transpose.FLIP_TOP_BOTTOM);stream=io.BytesIO()
+        first.save(stream,'GIF',save_all=True,append_images=[second],duration=200,loop=0)
+        png,_=self.images._normalize(stream.getvalue(),64,32,rendering='panel')
+        with patch('clock.images.MAX_SHEET_BYTES',len(png)-1):
+            smaller,info=self.images._normalize(stream.getvalue(),64,32,rendering='panel')
+        self.assertLess(len(smaller),len(png))
+        with Image.open(io.BytesIO(smaller)) as sheet:self.assertEqual(sheet.mode,'P')
+        self.assertEqual(info['animation']['durations'],[200,200])
+
+    def test_optional_bright_trails_does_not_leak_hidden_transparent_colors(self):
+        from clock.image_resize import gif_resize
+        source=Image.new('RGBA',(32,32),(255,0,255,0))
+        ImageDraw.Draw(source).line((2,0,29,31),fill=(255,255,255,255))
+        result=gif_resize(source,(8,8),'led')
+        for r,g,b,a in result.getdata():
+            if a:self.assertEqual((r,g,b),(r,r,r))
+        self.assertIsNotNone(result.getchannel('A').getbbox())
 
     def test_keeps_frames_loop_timing_and_caps_fast_playback(self):
         asset=self.upload();ident=asset['id']

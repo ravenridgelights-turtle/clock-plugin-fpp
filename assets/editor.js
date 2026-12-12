@@ -4,7 +4,7 @@
   const $=id=>document.getElementById('tc-'+id),clone=v=>JSON.parse(JSON.stringify(v));
   const sceneFields=['widgets','brightness','background','backgroundImage','backgroundFit','backgroundOpacity'];
   const labels={clock:'Clock / time',date:'Date',weekday:'Day of week',weekdays:'Weekday strip',temperature:'Temperature',weather:'Weather text',icon:'Weather icon',humidity:'Humidity',wind:'Wind speed',countdown:'Countdown',text:'Custom text',line:'Divider',rectangle:'Border',ticker:'Scrolling ticker',tune:'Tune To station',image:'Image',marquee:'Marquee border'};
-  const fonts={pixel:'Pixel 5 × 7',compact:'Compact 3 × 5',bold:'Bold pixel 7 × 9',dots:'Dot matrix',seven:'Seven segment · beveled',sevenSolid:'Seven segment · joined',sans:'Sans serif',mono:'Monospace',serif:'Serif',pixel8x8:'Pixel 8 × 8',pixel8x12:'Pixel 8 × 12',pixel8x16:'Pixel narrow 8 × 16',pixel10x16:'Pixel 10 × 16',pixel12x20:'Pixel 12 × 20',pixel16x24:'Pixel 16 × 24',pixel16x24bold:'Pixel bold 16 × 24',pixel24x32:'Pixel 24 × 32',pixel24x32bold:'Pixel bold 24 × 32'};
+  const fonts={sansBold:'Sans serif · Bold',sansItalic:'Sans serif · Italic',sansBoldItalic:'Sans serif · Bold italic',monoBold:'Monospace · Bold',serifBold:'Serif · Bold',serifItalic:'Serif · Italic',pixel7x10bold:'Pixel bold 7 × 10',pixel12x15bold:'Pixel bold 12 × 15',pixel:'Pixel 5 × 7',compact:'Compact 3 × 5',bold:'Bold pixel 7 × 9',dots:'Dot matrix',seven:'Seven segment · beveled',sevenSolid:'Seven segment · joined',sans:'Sans serif',mono:'Monospace',serif:'Serif',pixel8x8:'Pixel 8 × 8',pixel8x12:'Pixel 8 × 12',pixel8x16:'Pixel narrow 8 × 16',pixel10x16:'Pixel 10 × 16',pixel12x20:'Pixel 12 × 20',pixel16x24:'Pixel 16 × 24',pixel16x24bold:'Pixel bold 16 × 24',pixel24x32:'Pixel 24 × 32',pixel24x32bold:'Pixel bold 24 × 32'};
   let config,selected='',catalog={models:[],sequences:[],playlists:[]},live={},offset=0,systemZone='UTC',dirty=false,undo=[],redo=[],timer=null,pollTimer=null,disposed=false,pollBusy=false,previewGeneration=0,fontKey='',imageKey='',emojiKey='',timerRate=0,animationOffset=0,teamCatalog={};
   function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
   function message(text,error=false){$('message').textContent=text;$('message').className='alert py-2 '+(error?'alert-danger':'alert-secondary');}
@@ -121,7 +121,7 @@
   }
   function newWidget(type,x=0,y=0){
     const sizes={clock:[76,36],date:[38,10],weekday:[60,9],weekdays:[19,62],temperature:[30,12],weather:[60,9],icon:[16,16],humidity:[25,10],wind:[32,10],countdown:[100,32],text:[70,10],line:[60,1],rectangle:[40,24],ticker:[config.width,9],tune:[100,40],image:[40,32],marquee:[config.width,config.height]};
-    const size=sizes[type]||[30,10];return {id:'w_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),type,name:labels[type],x,y,w:Math.min(size[0],config.width-x),h:Math.min(size[1],config.height-y),font:['clock','countdown'].includes(type)?'seven':'pixel',fontSize:0,color:'#42a5ff',accent:'#ffcf4a',dimColor:'#17283d',background:'',align:'center',text:type==='text'?'YOUR TEXT':type==='ticker'?'WELCOME TO FINCH LANDING · TUNE TO 89.3 FM':'',style:'digital',hour24:false,seconds:false,format:type==='countdown'?'days':'MM/DD',target:'',doneText:'00:00:00',trigger:false,sequence:'',actionType:'sequence',busyPolicy:'skip',locked:false,weekdayMode:type==='weekdays'?'all':'current',weekdayFormat:type==='weekdays'?'short':'long',label:'TUNE TO',station:'89.3',band:'FM',tuneLayout:'stacked',source:'custom',leagues:['nfl'],teams:{nfl:[],nba:[],nhl:[]},speed:type==='marquee'?8:10,direction:'left',gap:24,image:'',fit:'contain',opacity:100,marqueeStyle:'chase',palette:['#ff3b4e','#ffe55c','#42a5ff'],bulbSize:2,bulbGap:1,thickness:1,countdownPreset:'custom',countdownStyle:'card',countdownDays:'calendar',countdownTitle:'COUNTDOWN',countdownIconMode:'event',countdownIcon:'',countdownLabelFont:'pixel',repeatYearly:false,fontRendering:'crisp',textSizing:'fit',textEffect:'none',outlineColor:'#000000',outlineSize:1,shadowColor:'#000000',shadowX:1,shadowY:1};
+    const size=sizes[type]||[30,10];return {id:'w_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),type,name:labels[type],x,y,w:Math.min(size[0],config.width-x),h:Math.min(size[1],config.height-y),font:['clock','countdown'].includes(type)?'seven':'pixel',fontSize:0,color:'#42a5ff',accent:'#ffcf4a',dimColor:'#17283d',background:'',align:'center',text:type==='text'?'YOUR TEXT':type==='ticker'?'WELCOME TO FINCH LANDING · TUNE TO 89.3 FM':'',style:'digital',hour24:false,seconds:false,format:type==='countdown'?'days':'MM/DD',target:'',doneText:'00:00:00',trigger:false,sequence:'',actionType:'sequence',busyPolicy:'skip',locked:false,weekdayMode:type==='weekdays'?'all':'current',weekdayFormat:type==='weekdays'?'short':'long',label:'TUNE TO',station:'89.3',band:'FM',tuneLayout:'stacked',source:'custom',leagues:['nfl'],teams:{nfl:[],nba:[],nhl:[]},speed:type==='marquee'?8:10,direction:'left',gap:24,image:'',fit:'contain',opacity:100,marqueeStyle:'chase',palette:['#ff3b4e','#ffe55c','#42a5ff'],bulbSize:2,bulbGap:1,thickness:1,countdownPreset:'custom',countdownStyle:'card',countdownDays:'calendar',countdownTitle:'COUNTDOWN',countdownIconMode:'event',countdownIcon:'',countdownLabelFont:'pixel',repeatYearly:false,fontRendering:'crisp',textSizing:type==='text'?'native':'fit',textDepth:0,depthColor:'#6b1820',depthDirection:'downright',textMotion:'none',motionPeriod:3,motionAmount:3,textEffect:'none',outlineColor:'#000000',outlineSize:1,shadowColor:'#000000',shadowX:1,shadowY:1};
   }
   function addWidget(type,x=0,y=0){if(config.scenes.reduce((n,s)=>n+s.widgets.length,0)>=320){message('Use up to 320 widgets across all scenes.',true);return;}if(config.widgets.length>=40){message('A layout supports up to 40 widgets.',true);return;}if(['ticker','marquee'].includes(type)&&config.widgets.filter(w=>w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')).length>=4){message('Use up to four moving widgets per layout.',true);return;}checkpoint();const w=newWidget(type,x,y);config.widgets.push(w);selected=w.id;changed();layers();properties();bounds();}
   function palette(){for(const [kind,title] of Object.entries(labels)){const b=element('button','btn btn-outline-secondary',title);b.type='button';b.draggable=true;b.dataset.type=kind;b.addEventListener('click',()=>addWidget(kind));b.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',kind));$('palette').append(b);}}
@@ -156,13 +156,13 @@
     else input.type=type;
     if(key==='text')input.maxLength=w.type==='ticker'?6000:500;
     input.dataset.prop=key;input.value=w[key]??'';
-    const limits={fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],shadowX:[-8,8],shadowY:[-8,8]};
-    if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=1;}
+    const limits={fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],shadowX:[-8,8],shadowY:[-8,8]};
+    if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=key==='motionPeriod'?.5:1;}
     if(key==='target'&&w.target){try{const p=window.TurtleRenderer.parts(window.TurtleRenderer.targetMillis(w.target,tz()),tz());input.value=p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0')+'T'+String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0')+':'+String(p.second).padStart(2,'0');}catch(_){}}
     if(key==='target')input.step=1;
     input.addEventListener('focus',checkpoint,{once:true});
     input.addEventListener('input',()=>{
-      if(type==='number'){if(input.value===''||!Number.isFinite(input.valueAsNumber))return;w[key]=Math.round(input.valueAsNumber);if(limits[key])w[key]=Math.max(limits[key][0],Math.min(limits[key][1],w[key]));
+      if(type==='number'){if(input.value===''||!Number.isFinite(input.valueAsNumber))return;w[key]=key==='motionPeriod'?input.valueAsNumber:Math.round(input.valueAsNumber);if(limits[key])w[key]=Math.max(limits[key][0],Math.min(limits[key][1],w[key]));
         w.x=Math.max(0,Math.min(config.width-1,w.x));w.y=Math.max(0,Math.min(config.height-1,w.y));w.w=Math.max(1,Math.min(config.width-w.x,w.w));w.h=Math.max(1,Math.min(config.height-w.y,w.h));
       }else w[key]=input.value;
       changed();bounds();if(key==='name')layers();
@@ -187,10 +187,10 @@
     if(!(live.images||[]).length)wrap.append(element('p','small text-body-secondary','No images uploaded yet.'));
   }
   function encodeBytes(bytes){let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);}
-  async function uploadBytes(bytes,name,animation=null){
+  async function uploadBytes(bytes,name,animation=null,rendering=$('gif-rendering').value){
     let token='';
     try{
-      const upload=await api('begin_image',{size:bytes.length,name,width:config.width,height:config.height,animation});token=upload.token;
+      const upload=await api('begin_image',{size:bytes.length,name,width:config.width,height:config.height,animation,rendering});token=upload.token;
       for(let offset=0;offset<bytes.length;offset+=upload.chunkBytes){$('upload-status').textContent='Uploading '+Math.round(offset/bytes.length*100)+'%…';await api('image_part',{token,offset,data:encodeBytes(bytes.subarray(offset,offset+upload.chunkBytes))});}
       $('upload-status').textContent='Preparing animation for the panel…';let state=await api('finish_image',{token}),start=Date.now();
       while(state.state!=='done'){
@@ -231,7 +231,7 @@
       if(file.size>32*1024*1024)throw new Error('Layout file is too large.');const raw=JSON.parse(await file.text()),assets=raw.assets||[];
       if(!Array.isArray(assets)||assets.length>24)throw new Error('Invalid image bundle.');delete raw.assets;
       const next=await api('validate',{config:raw}),map={};
-      for(const im of assets){const uploaded=im.animation?await uploadBytes(Uint8Array.from(atob(im.data),ch=>ch.charCodeAt(0)),im.name,im.animation):await api('upload_image',{data:im.data,name:im.name});map[im.id]=uploaded.id;live.images=[...(live.images||[]).filter(i=>i.id!==uploaded.id),uploaded];}
+      for(const im of assets){const uploaded=im.animation?await uploadBytes(Uint8Array.from(atob(im.data),ch=>ch.charCodeAt(0)),im.name,im.animation,im.rendering||'smooth'):await api('upload_image',{data:im.data,name:im.name});map[im.id]=uploaded.id;live.images=[...(live.images||[]).filter(i=>i.id!==uploaded.id),uploaded];}
       for(const scene of next.scenes){scene.backgroundImage=map[scene.backgroundImage]||scene.backgroundImage;scene.widgets.forEach(w=>{if(w.image)w.image=map[w.image]||w.image;});}
       checkpoint();useConfig(next);config.enabled=false;selected='';changed();settings();sceneTabs();imageLibrary();layers();properties();bounds();message('Scenes and images imported into the editor. Save to apply them.');
     }finally{input.value='';}
@@ -261,9 +261,9 @@
     const allDays=['weekday','weekdays'].includes(w.type)&&w.weekdayMode==='all';
     if(hasText){
       field(grid,w,'font','Font style','text',fonts,true).addEventListener('change',properties);field(grid,w,'fontSize',w.type==='ticker'?'Text height (0 = fit; ticker max 512)':w.type==='countdown'?'Number height (0 = fit)':'Text height (0 = fit)','number',null,true);
-      if(['sans','mono','serif'].includes(w.font))field(grid,w,'fontRendering','Font rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
-      if(w.type!=='ticker')field(grid,w,'textSizing','Text sizing','text',{fit:'Fit inside box',height:'Keep text height · clip overflow'},true);
-      const fontNote=element('p','small text-body-secondary tc-wide','Text height sets the visible size in panel pixels; 0 uses the available height. Choose “Keep text height” to stop a long label shrinking to fit its width. Tickers always keep their text height. Crisp pixels remove gray edge pixels; very small crisp text uses a readable pixel grid.');fontNote.id='tc-font-sizing-help';grid.append(fontNote);
+      if(['sans','mono','serif','sansBold','sansItalic','sansBoldItalic','monoBold','serifBold','serifItalic'].includes(w.font))field(grid,w,'fontRendering','Font rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
+      field(grid,w,'textSizing','Text sizing','text',{fit:'Fit inside box',height:'Exact pixel height · clip overflow',native:'Native font size · clip overflow'},true);
+      const fontNote=element('p','small text-body-secondary tc-wide','Exact pixel height keeps the chosen size even when the box is smaller. Native font size uses the bitmap’s real grid height; scalable fonts use the chosen height, or 12 pixels. Fit inside box can shrink long labels. Overflow is clipped. Tickers use the box height in Fit mode and keep their chosen size in Exact or Native mode. Crisp pixels remove gray edge pixels; very small crisp text uses a readable pixel grid.');fontNote.id='tc-font-sizing-help';grid.append(fontNote);
       field(grid,w,'align','Text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
     }
     if(!['image','marquee'].includes(w.type))field(grid,w,'color',allDays?'Today’s weekday color':w.type==='countdown'?'Number / time color':w.type==='tune'?'Station / frequency color':w.type==='icon'?'Cloud / weather color':['line','rectangle'].includes(w.type)?'Border / line color':w.type==='clock'&&w.style==='analog'?'Clock hands color':'Text color','color');
@@ -275,10 +275,14 @@
     else if(w.type==='clock'&&w.style==='flip')field(grid,w,'dimColor','Flip card color','color');
     else if(['seven','sevenSolid'].includes(w.font)&&hasText&&!['weekday','weekdays','weather'].includes(w.type))field(grid,w,'dimColor','Unlit digit segments','color');
     if(hasText){
+      field(grid,w,'textDepth','3D text depth (0 = flat)','number').addEventListener('change',properties);
+      if(w.textDepth){field(grid,w,'depthColor','3D side color','color');field(grid,w,'depthDirection','3D direction','text',{downright:'Down / right',downleft:'Down / left',upright:'Up / right',upleft:'Up / left'},true);}
+      field(grid,w,'textMotion','Text animation','text',{none:'None',pop:'3D pop / grow',float:'Float',tilt:'Tilt / rock'},true).addEventListener('change',properties);
+      if(w.textMotion&&w.textMotion!=='none'){field(grid,w,'motionPeriod','Animation cycle (seconds)','number');field(grid,w,'motionAmount','Animation amount','number');}
       const effect=field(grid,w,'textEffect','Text outline / shadow','text',{none:'None',outline:'Outline',shadow:'Shadow',both:'Outline + shadow'},true);effect.addEventListener('change',properties);
       if(['outline','both'].includes(w.textEffect)){field(grid,w,'outlineColor','Outline color','color');field(grid,w,'outlineSize','Outline width (pixels)','number');}
       if(['shadow','both'].includes(w.textEffect)){field(grid,w,'shadowColor','Shadow color','color');field(grid,w,'shadowX','Shadow X (pixels)','number');field(grid,w,'shadowY','Shadow Y (pixels)','number');}
-      if(w.textEffect&&w.textEffect!=='none')wrap.append(element('p','small text-body-secondary','Outline/shadow use space inside the widget. Enlarge its box if you want larger text.'));
+      if(w.textEffect&&w.textEffect!=='none')wrap.append(element('p','small text-body-secondary','Depth, outline and shadow use space inside the widget. Exact and Native sizes stay fixed; overflow is clipped.'));
     }
     const transparent=element('label','tc-check tc-wide'),transparentInput=element('input','form-check-input');transparentInput.type='checkbox';transparentInput.checked=!w.background;transparent.append(transparentInput,document.createTextNode('Transparent widget background'));grid.append(transparent);
     transparentInput.addEventListener('change',()=>{checkpoint();w.background=transparentInput.checked?'':'#000000';changed();properties();});

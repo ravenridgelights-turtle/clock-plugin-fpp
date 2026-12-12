@@ -1,14 +1,41 @@
-"""Small optional text masks, applied to the visible widget, never the panel."""
+"""Bounded text effects and lightweight depth/motion inside one widget."""
+import math
 from PIL import Image,ImageFilter,ImageChops
 
 
+def motion(w, elapsed):
+    """Quantized transforms shared with the browser; no 3D/video dependency."""
+    mode=w.get('textMotion','none');amount=w.get('motionAmount',3)
+    phase=max(0,elapsed)*2*math.pi/w.get('motionPeriod',3)
+    sine=math.floor(256*math.sin(phase)+.5);cosine=math.floor(256*math.cos(phase)+.5)
+    if mode=='pop':
+        scale=256-math.floor(amount*16*(256-cosine)/512)
+        return scale,scale,0,0
+    if mode=='float':return 256,256,0,math.floor(amount*sine/256+.5)
+    if mode=='tilt':return 256-math.floor(amount*8*abs(sine)/256),256,math.floor(amount*8*sine/256+.5),0
+    return 256,256,0,0
+
+
+def animate(layer,w,elapsed):
+    sx,sy,shear,dy=motion(w,elapsed)
+    if (sx,sy,shear,dy)==(256,256,0,0):return layer
+    a,e=256/sx,256/sy;b=-shear*256/(sx*sy)
+    cx,cy=layer.width/2,layer.height/2
+    return layer.transform(layer.size,Image.Transform.AFFINE,
+                           (a,b,cx-a*cx-b*(cy+dy)+1e-7,0,e,cy-e*(cy+dy)+1e-7),Image.Resampling.NEAREST)
+
+
 def paint(im,w,draw):
-    mode=w.get('textEffect','none')
-    if mode=='none':draw(im);return
+    mode=w.get('textEffect','none');depth=w.get('textDepth',0);moving=w.get('textMotion','none')!='none'
+    if mode=='none' and not depth and not moving:draw(im);return
     outline=mode in ('outline','both');shadow=mode in ('shadow','both')
     radius=w.get('outlineSize',1) if outline else 0
     dx=w.get('shadowX',1) if shadow else 0;dy=w.get('shadowY',1) if shadow else 0
-    left=max(radius,-dx);right=max(radius,dx);top=max(radius,-dy);bottom=max(radius,dy)
+    direction=w.get('depthDirection','downright')
+    ex=-1 if direction.endswith('left') else 1;ey=-1 if direction.startswith('up') else 1
+    left=max(radius,-dx,-ex*depth);right=max(radius,dx,ex*depth)
+    top=max(radius,-dy,-ey*depth);bottom=max(radius,dy,ey*depth)
+    if w.get('textMotion')=='float':top+=w.get('motionAmount',3);bottom+=w.get('motionAmount',3)
     if im.width<=left+right or im.height<=top+bottom:
         draw(im);return
     body=Image.new('RGBA',(im.width-left-right,im.height-top-bottom))
@@ -19,11 +46,19 @@ def paint(im,w,draw):
         difference=ImageChops.difference(layer.convert('RGB'),Image.new('RGB',im.size,w.get('dimColor','#17283d')))
         r,g,b=difference.split();visible=ImageChops.lighter(ImageChops.lighter(r,g),b).point(lambda value:255 if value else 0)
         alpha=ImageChops.multiply(alpha,visible)
+    output=Image.new('RGBA',im.size) if moving else im
     if shadow:
         color=Image.new('RGBA',im.size,w.get('shadowColor','#000000'));color.putalpha(alpha)
-        im.alpha_composite(color,(dx,dy))
+        output.alpha_composite(color,(dx,dy))
+    if depth:
+        side=tuple(int(w.get('depthColor','#6b1820')[i:i+2],16) for i in (1,3,5))
+        for step in range(depth,0,-1):
+            factor=1-.3*(step-1)/max(1,depth-1)
+            color=Image.new('RGBA',im.size,tuple(math.floor(value*factor+.5) for value in side));color.putalpha(alpha)
+            output.alpha_composite(color,(ex*step,ey*step))
     if outline:
         color=Image.new('RGBA',im.size,w.get('outlineColor','#000000'))
         color.putalpha(alpha.filter(ImageFilter.MaxFilter(2*radius+1)))
-        im.alpha_composite(color)
-    im.alpha_composite(layer)
+        output.alpha_composite(color)
+    output.alpha_composite(layer)
+    if moving:im.alpha_composite(animate(output,w,w.get('_elapsed',0)))

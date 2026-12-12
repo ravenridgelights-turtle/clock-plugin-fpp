@@ -33,7 +33,7 @@ const { execFileSync } = require('node:child_process');
     await page.locator('#tc-return-delay').fill('2');
     await page.locator('#tc-sample').check();
     await page.locator('.tc-widget[data-id="clock"]').click();
-    assert.equal(await page.locator('[data-prop="font"] option').count(),18);
+    assert.equal(await page.locator('[data-prop="font"] option').count(),26);
     const selected=page.locator('.tc-widget[data-id="clock"]');
     const before=await selected.boundingBox();
     await page.mouse.move(before.x+before.width/2,before.y+before.height/2);
@@ -120,7 +120,7 @@ const { execFileSync } = require('node:child_process');
       const c=structuredClone(base.config);Object.assign(c.widgets[0],changes);holidayCases.push({label,timestamp:Date.parse(timestamp),config:c});
     }
     const large=structuredClone(base);large.label='large panel';large.config.width=512;large.config.height=128;Object.assign(large.config.widgets[0],{x:0,y:0,w:512,h:128});holidayCases.push(large);
-    for(const font of ['pixel','compact','bold','dots','seven','sevenSolid','pixel8x8','pixel8x12','pixel8x16','pixel10x16','pixel12x20','pixel16x24','pixel16x24bold','pixel24x32','pixel24x32bold']){
+    for(const font of ['pixel','compact','bold','dots','seven','sevenSolid','pixel8x8','pixel8x12','pixel8x16','pixel10x16','pixel12x20','pixel16x24','pixel16x24bold','pixel24x32','pixel24x32bold','pixel7x10bold','pixel12x15bold']){
       for(const height of [7,21,32])for(const type of ['text','ticker']){
         const c={...saved.config,timezone:'America/New_York',width:256,height:64,brightness:100,background:'#000000',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'font_sizing_compare',type,font,fontSize:0,x:2,y:2,w:250,h:height,text:type==='ticker'?'JOIN US AT TURTLE PLATES 89.3 FM':'HINO08',color:'#00c4d2',background:'',dimColor:'#17283d',gap:24,direction:'left',speed:10}]};
         holidayCases.push({label:'font '+font+'/'+height+'/'+type,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed:2.3,config:c});
@@ -135,6 +135,14 @@ const { execFileSync } = require('node:child_process');
     for(const font of ['sans','mono','serif'])for(const type of ['text','ticker']){
       const c={...saved.config,timezone:'UTC',brightness:100,background:'#000000',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'tiny_crisp',type,x:0,y:0,w:128,h:7,font,text:'CHRISTMAS 89.3 FM',fontSize:7,fontRendering:'crisp',textSizing:'height',color:'#00ffff',gap:24,direction:'left',speed:10}]};
       holidayCases.push({label:'tiny crisp '+font+'/'+type,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed:2.3,config:c});
+    }
+    for(const font of ['pixel7x10bold','pixel12x15bold','pixel24x32bold'])for(const sizing of ['height','native'])for(const type of ['text','ticker']){
+      const c={...saved.config,timezone:'UTC',brightness:100,background:'#201010',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'native_size',type,x:1,y:1,w:126,h:13,font,text:'HINO 08 CHRISTMAS',fontSize:32,textSizing:sizing,color:'#00ffff',dimColor:'#17283d',gap:24,direction:'left',speed:10}]};
+      holidayCases.push({label:'native / clip '+font+'/'+sizing+'/'+type,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed:2.3,config:c});
+    }
+    for(const direction of ['downright','downleft','upright','upleft'])for(const motion of ['none','pop','float','tilt'])for(const elapsed of [0,.75,1.5]){
+      const c={...saved.config,timezone:'UTC',brightness:100,background:'#201010',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'depth_motion',type:'text',x:1,y:1,w:126,h:48,font:'pixel',text:'MERRY',fontSize:14,textSizing:'height',color:'#00ffff',textDepth:4,depthColor:'#ff4422',depthDirection:direction,textMotion:motion,motionAmount:4,motionPeriod:3,textEffect:'both',outlineSize:1,outlineColor:'#ff0000',shadowColor:'#0000ff',shadowX:2,shadowY:1}]};
+      holidayCases.push({label:'3D / motion '+direction+'/'+motion+'/'+elapsed,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed,config:c});
     }
     const holidayExpected=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`
 import base64,io,json,sys
@@ -164,7 +172,7 @@ json.dump(results,sys.stdout)
         const a=actual.getContext('2d').getImageData(0,0,c.width,c.height).data,b=native.getContext('2d').getImageData(0,0,c.width,c.height).data;
         let pixels=0;const differences=[];for(let j=0;j<a.length;j+=4)if(Math.abs(a[j]-b[j])>2||Math.abs(a[j+1]-b[j+1])>2||Math.abs(a[j+2]-b[j+2])>2){pixels++;if(differences.length<12)differences.push([j/4%c.width,Math.floor(j/4/c.width),Array.from(a.slice(j,j+4)),Array.from(b.slice(j,j+4))]);}return {data,pixels,...(pixels?{differences,actualPNG:actual.toDataURL(),nativePNG:native.toDataURL()}: {})};
       },{test,expected});
-      if(result.pixels){console.log('PIXEL_MISMATCH '+JSON.stringify({label:test.label,...result}));fs.writeFileSync(path.join(__dirname,'../docs/panel-designer-font-mismatch-web.png'),Buffer.from(result.actualPNG.split(',')[1],'base64'));fs.writeFileSync(path.join(__dirname,'../docs/panel-designer-font-mismatch-native.png'),Buffer.from(result.nativePNG.split(',')[1],'base64'));}
+      if(result.pixels){console.log('PIXEL_MISMATCH '+JSON.stringify({label:test.label,pixels:result.pixels,differences:result.differences}));fs.writeFileSync(path.join(__dirname,'../docs/panel-designer-font-mismatch-web.png'),Buffer.from(result.actualPNG.split(',')[1],'base64'));fs.writeFileSync(path.join(__dirname,'../docs/panel-designer-font-mismatch-native.png'),Buffer.from(result.nativePNG.split(',')[1],'base64'));}
       assert.deepEqual(result.data,expected.data,'Rendered dates/content: '+test.label);
       assert.equal(result.pixels,0,'Preview matches native panel frame: '+test.label);
     }
@@ -322,13 +330,21 @@ json.dump(results,sys.stdout)
     await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
     const controls=(await call('get')).config.widgets.find(w=>w.id===innerId);
     assert.equal(controls.textSizing,'height');assert.equal(controls.textEffect,'both');assert.equal(controls.outlineColor,'#ff0000');
-    // Three local outline faces can be crisp or smooth at an explicit height.
+    await page.locator('[data-prop="textDepth"]').fill('3');await page.locator('[data-prop="textDepth"]').blur();
+    await page.locator('[data-prop="depthColor"]').fill('#8844aa');await page.locator('[data-prop="depthDirection"]').selectOption('upleft');
+    await page.locator('[data-prop="textMotion"]').selectOption('pop');await page.locator('[data-prop="motionPeriod"]').fill('4.5');
+    await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
+    const motionControl=(await call('get')).config.widgets.find(w=>w.id===innerId);
+    assert.equal(motionControl.textDepth,3);assert.equal(motionControl.depthColor,'#8844aa');assert.equal(motionControl.depthDirection,'upleft');assert.equal(motionControl.textMotion,'pop');assert.equal(motionControl.motionPeriod,4.5);
+    assert.equal(await page.evaluate(c=>TurtleRenderer.isMoving(c),{backgroundImage:'',widgets:[motionControl]}),true);
+    await page.locator('[data-prop="textMotion"]').selectOption('none');
+    // Real local regular/bold/italic faces keep visible pixel heights.
     const fontResult=await page.evaluate(async()=>{
-      const results=[];for(const font of ['sans','mono','serif'])for(const mode of ['crisp','smooth']){
-        const w={id:'sample',type:'text',text:'CHRISTMAS',font,fontRendering:mode,textSizing:'height',fontSize:14,x:0,y:0,w:100,h:24,color:'#ffffff',dimColor:'#000000',background:'',align:'left'};
-        const c={width:100,height:24,brightness:100,background:'#000000',widgets:[w]};await TurtleRenderer.loadFonts(c);
-        const canvas=document.createElement('canvas');TurtleRenderer.draw(canvas,c,Date.now(),{},'UTC');const data=canvas.getContext('2d').getImageData(0,0,100,24).data;let low=24,high=-1,gray=false;
-        for(let y=0;y<24;y++)for(let x=0;x<100;x++){const value=data[(y*100+x)*4];if(value){low=Math.min(low,y);high=Math.max(high,y);}if(value>0&&value<255)gray=true;}
+      const results=[];for(const font of ['sans','mono','serif','sansBold','sansItalic','sansBoldItalic','monoBold','serifBold','serifItalic'])for(const mode of ['crisp','smooth']){
+        const w={id:'sample',type:'text',text:'CHRISTMAS',font,fontRendering:mode,textSizing:'height',fontSize:14,x:0,y:0,w:300,h:24,color:'#ffffff',dimColor:'#000000',background:'',align:'left'};
+        const c={width:300,height:24,brightness:100,background:'#000000',widgets:[w]};await TurtleRenderer.loadFonts(c);
+        const canvas=document.createElement('canvas');TurtleRenderer.draw(canvas,c,Date.now(),{},'UTC');const data=canvas.getContext('2d').getImageData(0,0,300,24).data;let low=24,high=-1,gray=false;
+        for(let y=0;y<24;y++)for(let x=0;x<300;x++){const value=data[(y*300+x)*4];if(value){low=Math.min(low,y);high=Math.max(high,y);}if(value>0&&value<255)gray=true;}
         results.push({font,mode,height:high-low+1,gray});
       }return results;
     });
@@ -364,6 +380,6 @@ json.dump(results,sys.stdout)
     await page.screenshot({path:path.join(__dirname,'../docs/panel-designer-mobile.png'),fullPage:true});
     await call('stop');
     assert.deepEqual(errors,[],'Browser runtime errors');
-    console.log('PASS: detect, drag, resize, 18 fonts, pixel mask parity, Unicode snowman/tree color parity and saved emoji, Christmas/New Year/Halloween cards and badges, exact holiday/date/icon parity and annual rollover, Tune To, images/import/export, weekday options, ESPN teams, capped animation, colors, saved settings, renderer preview, preview off, live output, Player/Remote status cards and Stop control, playback pause/delayed return across MultiSync song gaps, one-shot command, scene migration/duplication/deletion/duration/order, manual hold and day/night cycles, drag layers, marquee pass-through, text outline/shadow parity, crisp/smooth fonts and independent sizing, 390/320px light theme.');
+    console.log('PASS: detect, drag, resize, 26 fonts, pixel mask parity, Unicode snowman/tree color parity and saved emoji, Christmas/New Year/Halloween cards and badges, exact holiday/date/icon parity and annual rollover, Tune To, images/import/export, weekday options, ESPN teams, capped animation, colors, saved settings, renderer preview, preview off, live output, Player/Remote status cards and Stop control, playback pause/delayed return across MultiSync song gaps, one-shot command, scene migration/duplication/deletion/duration/order, manual hold and day/night cycles, drag layers, marquee pass-through, text outline/shadow parity, crisp/smooth fonts and independent sizing, 390/320px light theme.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

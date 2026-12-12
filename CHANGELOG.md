@@ -1,5 +1,39 @@
 # Changes
 
+## 1.6.0
+
+- Add independent Native font size and Exact pixel height modes. Exact size
+  can extend beyond a smaller box and clip instead of shrinking the letters.
+  Preserve Fit mode for existing layouts and make it available to tickers too.
+- Add real local Sans bold/italic/bold italic, Monospace bold and Serif
+  bold/italic styles, plus native 7x10 and 12x15 bold pixel fonts (26 choices).
+  Normalize crisp letter height after removing antialiased edge pixels.
+- Add optional extruded 3D text with adjustable depth, side color and direction,
+  plus bounded Pop/grow, Float and Tilt/rock animation. Keep widget backgrounds
+  stationary and render moving text only at the existing 2/5 fps setting.
+  Count animated text in the existing four-moving-widgets-per-scene limit.
+- Verify native/explicit font size, real local styles, depth directions,
+  animation frames, validation, saved controls and browser/native pixel parity.
+
+- Prepare large GIFs at the full panel dimensions by default, with filtered
+  panel-pixel sizing similar to an xLights model export. Avoid reducing a
+  square source to 64x64 before widening it onto a 128x64 display.
+- Retain filtered RGB/RGBA edge colors in lossless PNG frame sheets. Use a
+  palette only if needed for the encoded-byte cap, with improved opaque
+  palette selection. This preserves faint fireworks trails and gradients.
+- Choose one bounded preparation size up front. Earlier frames no longer
+  receive extra blur from being repeatedly reduced as more frames arrive.
+- Add GIF resizing choices: Panel pixels (default), optional Bright trails
+  with linear-light reduction, and Smooth to retain source proportions.
+- Share filtered image reduction between the browser preview and native
+  player, including still PNG/JPEG/WebP images, crop/fit modes and transparent
+  edges. Keep point sampling for enlargement and bounded raster caches.
+- Retain existing animation, decoded-pixel, upload, CPU and memory limits.
+  Re-upload original GIFs to replace images prepared by earlier versions.
+- Verify full matrix resolution, preservation of more than 256 edge colors,
+  equal detail in repeated early/late frames, transparent trail processing,
+  bounded palette fallback and export/import of the preparation choice.
+
 ## 1.5.0
 
 - Add animated GIFs as scene backgrounds and resizable/layered Image widgets,

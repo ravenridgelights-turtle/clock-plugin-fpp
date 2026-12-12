@@ -115,17 +115,39 @@ Every widget has an independently resizable box. Layers can be selected, reorder
 | Marquee border | Chase, blink or solid; one to six custom colors; bulb length/gap, border thickness and speed |
 | Dividers/borders | Resizable lines and outlined rectangles |
 
-There are **18 font choices**: the original Pixel 5 × 7, Compact 3 × 5, a corrected Bold Pixel 7 × 9, Dot Matrix, beveled Seven Segment, joined Seven Segment, Sans Serif, Monospace, Serif, plus Pixel 8 × 8, 8 × 12, narrow 8 × 16, 10 × 16, 12 × 20, 16 × 24, bold 16 × 24, 24 × 32 and bold 24 × 32. Pixel dimensions describe the native glyph grid, not a maximum display size. All fonts scale with the widget; text height can be set up to 2048 pixels, or left at **0 = fit**. Large canvases are limited to 262,144 total pixels (for example 1024 × 256). The three typefaces use Debian's local DejaVu fonts; nothing is fetched from a font CDN. The seven-segment font is available to any widget, although ordinary fonts suit words better. The original small pixel fonts use uppercase; the larger bitmap faces include mixed-case basic Latin, digits and common symbols; DejaVu supports a broader character set.
+There are **26 font choices**: Pixel 5 × 7, Compact 3 × 5, Bold Pixel 7 × 9,
+Dot Matrix, beveled/joined Seven Segment, native bold 7 × 10 and 12 × 15,
+plus Pixel 8 × 8, 8 × 12, narrow 8 × 16, 10 × 16, 12 × 20, 16 × 24,
+bold 16 × 24, 24 × 32 and bold 24 × 32. Scalable local typefaces include
+Sans Serif regular/bold/italic/bold italic, Monospace regular/bold and Serif
+regular/bold/italic. These use Debian's local DejaVu fonts; nothing is fetched
+from a font CDN and Windows-only fonts are not required. All original layout
+font IDs remain valid. Large canvases support up to 262,144 pixels.
 
-**Font style chooses the letter shape; Text height chooses its displayed size.**
-For example, a 21-pixel-high ticker with height 0 uses the available height for
-both a small bold face and a larger regular face. Larger source grids add detail
-when the widget is tall; they do not override its dimensions. A detailed face
-uses a matching smaller grid in a short box to keep strokes readable. Fixed
-labels default to fitting the width. Select **Text sizing → Keep text height**
-to preserve your chosen height and clip overflow instead. Tickers always scroll
-at their chosen height. Dot Matrix retains the deliberate gaps between its dots, and
-seven-segment words use a simple pixel fallback; those faces suit clocks best.
+**Font style chooses the shape; Text sizing and Text height choose the size.**
+
+| Text sizing | Behavior |
+| --- | --- |
+| Fit inside box | Fits available height and shrinks a fixed label to fit the width. A ticker keeps scrolling at its available height. Existing layouts keep this behavior. |
+| Exact pixel height | Uses Text height, even if the box is smaller. Overflow is clipped. A height of 0 uses the box height. |
+| Native font size | Uses the bitmap's native capital height, such as 7, 10 or 15 pixels. Scalable typefaces use Text height, or 12 pixels if 0. Overflow is clipped. |
+
+Text height supports up to 2048 pixels (512 for tickers). A larger font's source
+grid adds detail when enlarged. Fit mode can use a readable smaller grid in a
+short box instead of deleting important strokes. New Custom Text widgets start
+at native font size; existing widgets retain their saved sizing. Dot Matrix has
+deliberate gaps between dots. Seven Segment suits numbers and uses a small pixel
+fallback for unsupported letters.
+
+**3D text depth** extrudes letters with a separate side color and four depth
+directions. Combine it with optional outline/shadow. **Text animation** offers
+Pop/grow, Float and Tilt/rock, with a cycle time and amount. These create a 3D
+text appearance on the matrix, without a browser or 3D engine on the player.
+Depth/outline/shadow use room inside the widget. Exact/Native sizing keeps its
+chosen height and clips at the widget edge; enlarge the box to leave space.
+Motion affects the text, keeping a widget's background stationary. Animated
+text shares the four-moving-widgets-per-scene limit and the global 2/5 fps cap.
+Show playback, Remote/MultiSync and the return delay keep priority.
 
 Version 1.3.1 removes the excessive blank margins and scale rounding that made
 larger fonts look shorter. Bold Pixel now has a complete nine-row alphabet as
@@ -208,7 +230,7 @@ Add **Scrolling ticker** for custom light-show information. Choose Custom text a
 
 Scoreboards are shared per league, so multiple widgets/team choices do not multiply network requests. Scores refresh at most every two minutes while a saved sports ticker is on. Team lists are cached for seven days. Upcoming games are shown in the selected time zone when ESPN supplies them in the current scoreboard. If a selected team is absent from that scoreboard, the ticker says so; it does not invent a game. Unavailable data expires after ten minutes and an error appears in the editor. ESPN's public endpoint is an external dependency and may change. The plugin is not affiliated with ESPN.
 
-Open **Images and backgrounds** and upload PNG, JPEG or WebP artwork. The browser reduces it to at most 65,536 pixels (max edge 1024); the player validates and normalizes it to PNG, strips metadata and stores it locally. There are no remote image URLs. Choose an image in Panel and clock settings to cover the entire display, with background color underneath, or add an Image widget. Use **Widgets and layers** to put text/clocks in front of images. Cover crops, Contain fits with transparent space, and Stretch fills the box. Opacity can blend the image over the selected background. Up to 24 images are stored; unused ones can be removed from the library. Export includes referenced images and import sends them individually, keeping large bundles out of the control socket.
+Open **Images and backgrounds** and upload PNG, JPEG or WebP artwork. The browser reduces it to at most 65,536 pixels (max edge 1024); the player validates and normalizes it to PNG, strips metadata and stores it locally. There are no remote image URLs. Choose an image in Panel and clock settings to cover the entire display, with background color underneath, or add an Image widget. Use **Widgets and layers** to put text/clocks in front of images. Cover crops, Contain fits with transparent space, and Stretch fills the box. Still images and GIFs use the same filtered reduction in the preview and player, keeping small drawings smooth instead of point-sampling away their detail. Enlargement retains the existing pixel edges. Opacity can blend the image over the selected background. Up to 24 images are stored; unused ones can be removed from the library. Export includes referenced images and import sends them individually, keeping large bundles out of the control socket.
 
 Add **Marquee border** and resize it around the display or an individual widget. Select it by its edges; the center lets clicks reach widgets inside, even while the marquee is selected. Alt-click cycles through overlapping widgets. Drag layer grips to change draw order; grip arrow keys are available for keyboard use. Choose chasing bulbs, blinking bulbs or a solid multicolor frame, then set colors, thickness, bulb length/gap and speed. Put it later in the layer list to appear above a background image. Prefer one moving ticker/border and 2 fps for the lightest animated layout.
 
@@ -217,7 +239,16 @@ then select **Use as background** for the New Year scene. Keep the clock and
 countdown as later widget layers. A GIF can also be used in any **Image** widget
 and moved, resized, fitted, cropped or dimmed like a still image.
 
-GIF uploads up to **8 MiB** are prepared once by one background worker. The
+GIF uploads up to **8 MiB** are prepared once by one background worker.
+**GIF resizing → Panel pixels · xLights style** is the default: a large source
+is resized directly for the matrix, retaining its full horizontal and vertical
+pixel detail. Filtered edge colors are stored losslessly when the encoded-size
+cap allows it. This avoids dark/blocky trails caused by preparing a square GIF
+at 64x64 and then stretching it across a 128x64 display. **Bright trails** is an
+optional stronger treatment for fine light effects; **Smooth** keeps the source
+proportions. The choice applies to new uploads. **Re-upload the original GIF**
+to replace an older prepared image; already lost detail cannot be recovered by
+reinstalling alone. The
 normal FPP HTTP page works; no external GIF service or browser codec feature
 is needed. Native playback and preview use the same local frame sheet. Set
 **Animation rate → 5 fps** for smoother fireworks, or retain **2 fps** for a

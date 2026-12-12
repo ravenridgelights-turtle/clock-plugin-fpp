@@ -142,7 +142,9 @@ class WebHandler(Base):
             try: return self.send((CLOCK.images.root/(ident+'.png')).read_bytes(), 'image/png')
             except OSError: return self.send(b'', code=404)
         if q.get('page') == 'font.php':
-            font = {'sans':'DejaVuSans.ttf', 'mono':'DejaVuSansMono.ttf', 'serif':'DejaVuSerif.ttf'}.get(q.get('font'))
+            from clock.config import FONT_FILES
+            font_path=FONT_FILES.get(q.get('font'))
+            font=Path(font_path).name if font_path and not q.get('font','').endswith('Crisp') else None
             if font: return self.send((Path('/usr/share/fonts/truetype/dejavu')/font).read_bytes(), 'font/ttf')
         if q.get('file') == 'icon.png': return self.send((ROOT/'icon.png').read_bytes(), 'image/png')
         file = q.get('file')

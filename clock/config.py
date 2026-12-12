@@ -15,11 +15,12 @@ TYPES = ('clock', 'date', 'weekday', 'weekdays', 'temperature', 'weather', 'icon
          'ticker', 'tune', 'image', 'marquee')
 LEAGUES = {'nfl': 'football/nfl', 'nba': 'basketball/nba', 'nhl': 'hockey/nhl'}
 PIXEL_FONTS = ('pixel8x8', 'pixel8x12', 'pixel8x16', 'pixel10x16', 'pixel12x20',
-               'pixel16x24', 'pixel16x24bold', 'pixel24x32', 'pixel24x32bold')
-FONTS = ('pixel', 'compact', 'bold', 'dots', 'seven', 'sevenSolid', 'sans', 'mono', 'serif') + PIXEL_FONTS
+               'pixel16x24', 'pixel16x24bold', 'pixel24x32', 'pixel24x32bold', 'pixel7x10bold', 'pixel12x15bold')
+FONTS = ('pixel', 'compact', 'bold', 'dots', 'seven', 'sevenSolid', 'sans', 'mono', 'serif') + PIXEL_FONTS + ('sansBold','sansItalic','sansBoldItalic','monoBold','serifBold','serifItalic')
 FONT_FILES = dict(sans='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
                   mono='/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
                   serif='/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf')
+FONT_FILES.update(dict(sansBold='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',sansItalic='/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf',sansBoldItalic='/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf',monoBold='/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf',serifBold='/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf',serifItalic='/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf'))
 FONT_FILES.update({key+'Crisp':value for key,value in list(FONT_FILES.items())})
 SCENE_FIELDS = ('widgets','brightness','background','backgroundImage','backgroundFit','backgroundOpacity')
 MAX_LAYOUT_BYTES = 448*1024
@@ -105,7 +106,7 @@ def choice(value, options, name):
 
 
 def animated(w):
-    return w['type'] == 'ticker' or (w['type'] == 'marquee' and w.get('marqueeStyle', 'chase') != 'solid')
+    return w['type'] == 'ticker' or (w['type'] == 'marquee' and w.get('marqueeStyle', 'chase') != 'solid') or (w.get('textMotion','none')!='none' and w['type'] not in ('image','line','rectangle','marquee','icon') and not (w['type']=='clock' and w.get('style')=='analog'))
 
 
 def _validate_layout(raw):
@@ -168,12 +169,18 @@ def _validate_layout(raw):
             raise ValueError('Invalid font or text alignment.')
         w['textEffect'] = choice(v.get('textEffect','none'),('none','outline','shadow','both'),'text effect')
         w['fontRendering'] = choice(v.get('fontRendering','crisp'),('crisp','smooth'),'font rendering')
-        w['textSizing'] = choice(v.get('textSizing','fit'),('fit','height'),'text sizing')
+        w['textSizing'] = choice(v.get('textSizing','fit'),('fit','height','native'),'text sizing')
         w['outlineColor'] = color(v.get('outlineColor','#000000'))
         w['outlineSize'] = number(v.get('outlineSize',1),1,4,'Outline width',True)
         w['shadowColor'] = color(v.get('shadowColor','#000000'))
         w['shadowX'] = number(v.get('shadowX',1),-8,8,'Shadow X',True)
         w['shadowY'] = number(v.get('shadowY',1),-8,8,'Shadow Y',True)
+        w['textDepth']=number(v.get('textDepth',0),0,8,'3D text depth',True)
+        w['depthColor']=color(v.get('depthColor','#6b1820'))
+        w['depthDirection']=choice(v.get('depthDirection','downright'),('downright','downleft','upright','upleft'),'3D depth direction')
+        w['textMotion']=choice(v.get('textMotion','none'),('none','pop','float','tilt'),'Text motion')
+        w['motionPeriod']=number(v.get('motionPeriod',3),.5,60,'Text animation period')
+        w['motionAmount']=number(v.get('motionAmount',3),1,8,'Text animation amount',True)
         if w['style'] not in ('digital', 'flip', 'analog'):
             raise ValueError('Invalid clock style.')
         w['x'] = number(v.get('x', 0), 0, c['width'] - 1, 'Widget X', True)
@@ -254,7 +261,7 @@ def _validate_layout(raw):
             w['thickness'] = number(v.get('thickness', 1), 1, 8, 'Border thickness', True)
         c['widgets'].append(w)
     if sum(animated(w) for w in c['widgets']) > 4:
-        raise ValueError('Use up to four moving tickers or marquee borders per layout to limit player load.')
+        raise ValueError('Use up to four moving text, ticker or marquee widgets per scene to limit player load.')
     return c
 
 

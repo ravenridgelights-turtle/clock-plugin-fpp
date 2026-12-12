@@ -74,7 +74,7 @@ class Clock:
                         images=self.images.list(), sports=self.sports.current(),
                         animationTime=self.monotonic()-self.animation_start,
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.5.0')
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.6.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -440,9 +440,9 @@ class Clock:
             requested = self.sports.refresh(c, True)
             return dict(requested=requested, scores=self.sports.current(), error=self.sports.error())
         if action == 'upload_image':
-            return self.images.upload(request.get('data'), request.get('name', 'Image'),request.get('animation'))
+            return self.images.upload(request.get('data'), request.get('name', 'Image'),request.get('animation'),request.get('rendering','smooth'))
         if action == 'begin_image':
-            return self.images.begin(request.get('name','Image'),request.get('size'),request.get('width',256),request.get('height',256),request.get('animation'))
+            return self.images.begin(request.get('name','Image'),request.get('size'),request.get('width',256),request.get('height',256),request.get('animation'),request.get('rendering','panel'))
         if action == 'image_part':return self.images.part(request.get('token'),request.get('offset'),request.get('data'))
         if action == 'finish_image':return self.images.finish(request.get('token'))
         if action == 'image_upload':return self.images.upload_status(request.get('token'))

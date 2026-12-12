@@ -15,7 +15,9 @@ from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
-from .config import atomic_json, image_id, read_json, scene_widgets, animated, number
+from .config import atomic_json, image_id, read_json, scene_widgets, animated, number, choice
+
+from .image_resize import gif_resize,fit_image
 
 MAX_PIXELS = 65536
 MAX_BYTES = 350000
@@ -71,17 +73,18 @@ class Images:
     def validate_layout(self,config):
         for scene in config.get('scenes',[config]):
             count=int(self.is_animated(scene.get('backgroundImage')))+sum(animated(w) or (w['type']=='image' and self.is_animated(w.get('image'))) for w in scene['widgets'])
-            if count>4:raise ValueError('Use up to four moving widgets per scene, including animated GIF backgrounds, GIF widgets, tickers and marquees.')
+            if count>4:raise ValueError('Use up to four moving widgets per scene, including animated GIF backgrounds, GIF widgets, animated text, tickers and marquees.')
 
-    def upload(self,encoded,name='Image',animation=None):
+    def upload(self,encoded,name='Image',animation=None,rendering='smooth'):
         if not isinstance(encoded,str) or len(encoded)>470000:raise ValueError('Image is too large. Use the editor uploader.')
         try:raw=base64.b64decode(encoded,validate=True)
         except (binascii.Error,ValueError) as exc:raise ValueError('Could not read that image.') from exc
         if len(raw)>MAX_BYTES:raise ValueError('Image must be smaller than 350 KB. Use the GIF uploader for animations.')
-        png,info=self._normalize(raw,256,256,animation)
+        png,info=self._normalize(raw,256,256,animation,rendering=rendering)
         return self._store(png,info,name)
 
-    def _normalize(self,raw,width,height,animation=None,cancel=lambda:False):
+    def _normalize(self,raw,width,height,animation=None,cancel=lambda:False,rendering='panel'):
+        rendering=choice(rendering,('panel','led','smooth'),'GIF rendering')
         try:
             with Image.open(io.BytesIO(raw)) as source:
                 if animation is not None:
@@ -93,8 +96,8 @@ class Images:
                     clean.save(stream,'PNG',**options)
                     png=stream.getvalue()
                     if len(png)>MAX_SHEET_BYTES:raise ValueError('Prepared animation is too large.')
-                    return png,dict(width=anim['width'],height=anim['height'],animation=anim,format='GIF')
-                if source.format=='GIF':return self._gif(source,width,height,cancel)
+                    return png,dict(width=anim['width'],height=anim['height'],animation=anim,format='GIF',rendering=rendering)
+                if source.format=='GIF':return self._gif(source,width,height,cancel,rendering)
                 if source.format not in ('PNG','JPEG','WEBP'):raise ValueError('Choose a PNG, JPEG, WebP or GIF image.')
                 if source.width*source.height>MAX_PIXELS or max(source.size)>1024:
                     raise ValueError('Image is too large. Use the editor uploader to resize it first.')
@@ -103,12 +106,28 @@ class Images:
         except (UnidentifiedImageError,OSError,Image.DecompressionBombError,EOFError) as exc:
             raise ValueError('Could not read that image. Choose a complete, valid image file.') from exc
 
-    def _gif(self,source,width,height,cancel):
+    def _gif(self,source,width,height,cancel,rendering):
         if source.width*source.height>MAX_SOURCE_PIXELS or max(source.size)>2048:
             raise ValueError('Use a GIF up to 2048 pixels per side and 2,097,152 total pixels. A panel-sized GIF works best.')
-        factor=min(1,width/source.width,height/source.height,1024/source.width,1024/source.height,math.sqrt(MAX_PIXELS/(source.width*source.height)))
-        size=(max(1,int(source.width*factor)),max(1,int(source.height*factor)))
-        frames=[];starts=[];at=0;next_at=0;trimmed=False;decoded=0;deadline=time.monotonic()+60;last=None
+        deadline=time.monotonic()+60
+        # n_frames scans GIF block metadata without decoding every frame. Plan
+        # one working size up front; never repeatedly shrink earlier frames.
+        estimated=max(1,min(MAX_FRAMES,source.n_frames))
+        if rendering=='smooth' or (source.width<=width and source.height<=height):
+            factor=min(1,max(width/source.width,height/source.height),1024/source.width,1024/source.height,math.sqrt(MAX_PIXELS/(source.width*source.height)))
+            size=(max(1,int(source.width*factor)),max(1,int(source.height*factor)))
+        else:
+            # Scale-to-fit panel pixels, as in an xLights model render. A
+            # square source must retain the panel's full horizontal detail,
+            # rather than becoming 64x64 before it is widened to 128x64.
+            factor=min(1,1024/width,1024/height,math.sqrt(MAX_PIXELS/(width*height)))
+            size=(max(1,int(width*factor)),max(1,int(height*factor)))
+        while True:
+            columns,rows=grid(estimated,size[0]);pixels=columns*rows*size[0]*size[1]
+            if pixels<=MAX_SHEET_PIXELS:break
+            scale=math.sqrt(MAX_SHEET_PIXELS/pixels)*.99
+            size=(max(1,int(size[0]*scale)),max(1,int(size[1]*scale)))
+        frames=[];starts=[];at=0;next_at=0;trimmed=False;decoded=0;last=None
         for index in range(MAX_SOURCE_FRAMES):
             if cancel():raise ValueError('Image upload cancelled.')
             if time.monotonic()>deadline:raise ValueError('GIF preparation took too long. Use a smaller GIF.')
@@ -121,17 +140,12 @@ class Images:
             # Pillow composites local palettes, transparency and disposal before
             # convert(). Decode once here; playback reads only the prepared PNG.
             if at>=next_at or not frames:
-                frame=source.convert('RGBA').resize(size,Image.Resampling.LANCZOS)
+                frame=gif_resize(source.convert('RGBA'),size,rendering)
                 frames.append(frame);starts.append(at);next_at=at+200
-                columns,rows=grid(len(frames),size[0])
-                if columns*rows*size[0]*size[1]>MAX_SHEET_PIXELS:
-                    scale=math.sqrt(MAX_SHEET_PIXELS/(columns*rows*size[0]*size[1]))*.95
-                    size=(max(1,int(size[0]*scale)),max(1,int(size[1]*scale)))
-                    frames=[f.resize(size,Image.Resampling.LANCZOS) for f in frames]
             # Keep the final state for a very short multi-frame GIF, instead
             # of turning every sub-200ms animation into a static first frame.
             if len(frames)==1 and index>0:
-                last=source.convert('RGBA').resize(size,Image.Resampling.LANCZOS)
+                last=gif_resize(source.convert('RGBA'),size,rendering)
             at+=duration
             if at>=MAX_DURATION or len(frames)>=MAX_FRAMES:
                 at=min(at,MAX_DURATION);trimmed=True;break
@@ -143,17 +157,22 @@ class Images:
             frames.pop();starts.pop()
         if len(frames)==1:
             stream=io.BytesIO();frames[0].save(stream,'PNG')
-            return stream.getvalue(),dict(width=frames[0].width,height=frames[0].height,format='GIF')
+            return stream.getvalue(),dict(width=frames[0].width,height=frames[0].height,format='GIF',rendering=rendering)
         durations=[max(20,b-a) for a,b in zip(starts,starts[1:]+[at])]
         columns,rows=grid(len(frames),size[0])
-        sheet=Image.new('RGBA',(columns*size[0],rows*size[1]))
+        opaque=all(frame.getchannel('A').getextrema()[0]==255 for frame in frames)
+        sheet=Image.new('RGB' if opaque else 'RGBA',(columns*size[0],rows*size[1]))
         for i,frame in enumerate(frames):sheet.paste(frame,((i%columns)*size[0],(i//columns)*size[1]))
-        # One shared palette keeps disk/network and decoded memory bounded.
-        sheet=sheet.quantize(colors=256,method=Image.Quantize.FASTOCTREE)
+        # Preserve filtered edge colors. Quantizing every animation back to one
+        # 256-color palette erases faint trails even when its source GIF was
+        # already indexed. Use a palette only to satisfy the encoded-size cap.
         stream=io.BytesIO();sheet.save(stream,'PNG');png=stream.getvalue()
+        if len(png)>MAX_SHEET_BYTES:
+            sheet=sheet.quantize(colors=256,method=Image.Quantize.MEDIANCUT if opaque else Image.Quantize.FASTOCTREE)
+            stream=io.BytesIO();sheet.save(stream,'PNG');png=stream.getvalue()
         if len(png)>MAX_SHEET_BYTES:raise ValueError('Prepared GIF is too large. Use a smaller GIF.')
         anim=animation_info(dict(width=size[0],height=size[1],frames=len(frames),columns=columns,durations=durations),sheet.size)
-        return png,dict(width=size[0],height=size[1],format='GIF',animation=anim,trimmed=trimmed)
+        return png,dict(width=size[0],height=size[1],format='GIF',animation=anim,trimmed=trimmed,rendering=rendering)
 
     def _store(self,png,info,name):
         signature=png+(json.dumps(info['animation'],sort_keys=True).encode() if info.get('animation') else b'')
@@ -171,7 +190,8 @@ class Images:
             self.index[ident]=dict(name=label,**info);atomic_json(self.root/'index.json',self.index)
             return dict(id=ident,**self.index[ident])
 
-    def begin(self,name,size,width=256,height=256,animation=None):
+    def begin(self,name,size,width=256,height=256,animation=None,rendering='panel'):
+        rendering=choice(rendering,('panel','led','smooth'),'GIF rendering')
         size=number(size,1,MAX_UPLOAD,'GIF upload size',True)
         width=number(width,1,2048,'Image width',True);height=number(height,1,2048,'Image height',True)
         with self.lock:
@@ -179,7 +199,7 @@ class Images:
                 if self.job['state']=='processing' or time.monotonic()-self.job['touched']<300:raise ValueError('An image upload is already in progress.')
                 self.job['path'].unlink(missing_ok=True)
             token=secrets.token_hex(16);path=self.pending/(token+'.part');path.touch(mode=0o600)
-            self.job=dict(token=token,path=path,state='uploading',received=0,size=size,width=width,height=height,name=str(name)[:80],animation=animation,touched=time.monotonic(),cancel=False)
+            self.job=dict(token=token,path=path,state='uploading',received=0,size=size,width=width,height=height,name=str(name)[:80],animation=animation,rendering=rendering,touched=time.monotonic(),cancel=False)
             return dict(token=token,chunkBytes=196608)
 
     def _job(self,token):
@@ -206,7 +226,7 @@ class Images:
         def work():
             try:
                 raw=job['path'].read_bytes()
-                png,info=self._normalize(raw,job['width'],job['height'],job['animation'],lambda:job['cancel'])
+                png,info=self._normalize(raw,job['width'],job['height'],job['animation'],lambda:job['cancel'],job['rendering'])
                 if job['cancel']:raise ValueError('Image upload cancelled.')
                 result=self._store(png,info,job['name'])
                 with self.lock:job.update(state='done',result=result)
@@ -272,11 +292,6 @@ class Images:
             x=(frame%anim['columns'])*anim['width'];y=(frame//anim['columns'])*anim['height']
             im=source.crop((x,y,x+anim['width'],y+anim['height']))
         else:im=source.copy()
-        sampling=Image.Resampling.NEAREST if anim else Image.Resampling.LANCZOS
-        if fit=='stretch':im=im.resize((width,height),sampling)
-        elif fit=='cover':im=ImageOps.fit(im,(width,height),sampling)
-        else:
-            im=ImageOps.contain(im,(width,height),sampling)
-            tile=Image.new('RGBA',(width,height));tile.alpha_composite(im,((width-im.width)//2,(height-im.height)//2));im=tile
+        im=fit_image(im,width,height,fit)
         if opacity<100:im.putalpha(im.getchannel('A').point([round(i*opacity/100) for i in range(256)]))
         return im

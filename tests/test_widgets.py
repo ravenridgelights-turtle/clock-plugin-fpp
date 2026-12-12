@@ -67,7 +67,7 @@ class WidgetTests(unittest.TestCase):
         c = validate(c)
         self.assertEqual(c['widgets'][0]['fontSize'], 1024)
         self.assertIsNotNone(render(c).getbbox())
-        self.assertEqual(len(FONTS), 18)
+        self.assertEqual(len(FONTS), 26)
 
     def test_bold_characters_keep_separation_and_open_counters(self):
         im = text_image('00', 'bold', (255,255,255), (0,0,0))

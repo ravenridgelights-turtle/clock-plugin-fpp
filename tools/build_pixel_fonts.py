@@ -15,7 +15,7 @@ FACES = [('bold', 7, 9, True), ('pixel8x8', 8, 8, False), ('pixel8x12', 8, 12, F
          ('pixel8x16', 8, 16, False), ('pixel10x16', 10, 16, False),
          ('pixel12x20', 12, 20, False), ('pixel16x24', 16, 24, False),
          ('pixel16x24bold', 16, 24, True), ('pixel24x32', 24, 32, False),
-         ('pixel24x32bold', 24, 32, True), ('pixel12x16bold', 12, 16, True)]
+         ('pixel24x32bold', 24, 32, True), ('pixel12x16bold', 12, 16, True), ('pixel7x10bold',7,10,True), ('pixel12x15bold',12,15,True)]
 
 
 def main():
