@@ -13,6 +13,10 @@ const { execFileSync } = require('node:child_process');
   const api='http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=clock-api.php&nopage=1';
   const call=async(action,extra={})=>{const r=await context.request.post(api,{data:{action,...extra}});const result=await r.json();assert.equal(result.ok,true,result.error);return result.data;};
   const fpp=async()=>await (await context.request.get('http://127.0.0.1:9800/fixture/fpp')).json();
+  async function startClock(){
+    const started=page.waitForResponse(r=>r.url().includes('page=clock-api.php')&&r.request().method()==='POST'&&r.request().postDataJSON()?.action==='start');
+    await page.locator('#tc-start').click();await started;
+  }
   async function until(fn,timeout=8000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Condition timed out');}
   try{
     // These routes live outside the clock. FPP must still serve them after it
@@ -243,7 +247,7 @@ json.dump(results,sys.stdout)
     await page.locator('#tc-show-preview').uncheck();const offCount=await page.evaluate(()=>window.drawCount);await page.waitForTimeout(1300);assert.equal(await page.evaluate(()=>window.drawCount),offCount,'Animated preview stops too');
     await page.locator('#tc-show-preview').check();
     await page.locator('#tc-animation-fps').selectOption('5');
-    await page.locator('#tc-start').click();await until(async()=>(await call('get')).status.state==='running');
+    await startClock();await until(async()=>(await call('get')).status.state==='running');
     const rateStart=await fpp();await page.waitForTimeout(1100);const rateEnd=await fpp();assert.ok(rateEnd.frames-rateStart.frames<=6,'Animation capped at 5 fps');
     assert.ok(rateEnd.frames-rateStart.frames>1,'Ticker produces moving panel frames');
     const statusPolls=rateEnd.paths.filter(p=>p[1]==='/api/fppd/status').length-rateStart.paths.filter(p=>p[1]==='/api/fppd/status').length;assert.ok(statusPolls<=2,'Animation never polls playback at frame rate');
@@ -255,7 +259,7 @@ json.dump(results,sys.stdout)
     await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
     const starter=(await call('get')).config;assert.equal(starter.widgets.length,3);assert.equal(starter.widgets[0].countdownPreset,'halloween');assert.equal(starter.widgets[0].repeatYearly,true);
     await page.locator('#tc-preset').selectOption('bank');await page.locator('#tc-apply-preset').click();
-    await page.locator('#tc-start').click();
+    await startClock();
     await until(async()=>(await fpp()).frames>0&&(await call('get')).status.state==='running');
     const statusPage=await context.newPage();await statusPage.goto('http://127.0.0.1:9801/index.php');
     await statusPage.locator('#tc-status').waitFor({state:'visible'});

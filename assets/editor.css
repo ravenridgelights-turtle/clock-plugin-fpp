@@ -45,3 +45,5 @@
 }
 
 @media(max-width:999px){.tc-app #tc-layers{max-height:18rem;overflow:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable}}
+
+.tc-app #tc-workspace,.tc-app #tc-actual-wrap{scroll-margin-top:var(--tc-sticky-top,5.5rem)}
