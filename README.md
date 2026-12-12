@@ -149,6 +149,50 @@ Motion affects the text, keeping a widget's background stationary. Animated
 text shares the four-moving-widgets-per-scene limit and the global 2/5 fps cap.
 Show playback, Remote/MultiSync and the return delay keep priority.
 
+Text motion also supports **Scroll left/right/up/down**, with pixels-per-second
+speed and a loop gap, plus **Horizontal flip**, **Vertical flip** and **Spin**.
+These work with flat or extruded 3D text. For text that grows toward the viewer
+and then holds, use the **3D fly / grow In transition** with Text animation None.
+
+Each widget has its own **Widget transitions** section:
+
+| Setting | Behavior |
+| --- | --- |
+| In transition / In time | Entrance effect and seconds when the widget starts. |
+| Out transition / Out time | Exit effect and seconds before the widget's display window ends. |
+| Start delay | Wait this many visible scene seconds before showing this widget. |
+| Display time | Total visible window including In and Out. 0 follows the scene; a held scene stays on. |
+| Transition pacing | Smooth easing or constant linear progress. |
+
+Choices are Fade, directional Slide/Wipe, Zoom, 3D Fly/grow, horizontal/vertical
+Flip, Spin/grow, Blinds, Dissolve, Circle/iris and Clock wipe. **None** leaves that
+widget steady. Transitions include only that widget and its own background.
+Keep weather/temperature at None in each scene, and put a Fly entrance on the
+title and Fade exit on the ticker. There is no whole-scene fade or intermediate
+panel clear. Matching steady widgets stay visible through the scene switch.
+
+For example, in a 15-second cycling scene, a title with In 2 seconds and Out
+1 second enters from 0–2, stays visible until 14, then exits from 14–15. If it has
+Start delay 3 and Display time 7, its window is 3–10 and its exit ends at 10.
+Short windows proportionately shorten overlapping In/Out times. A time of 0
+disables that transition. Times accept tenths of a second, up to 120 seconds
+per transition. A single held scene does not fade away unless Display time is
+set. A manual scene change/Stop or an FPP show interrupts immediately.
+
+Scene age counts time actually displayed, including in held mode. Shows and the
+return delay freeze the scene/widget timeline. Cycles restart each entrance;
+**Play scene** restarts the chosen scene's entrances. Tickers and GIFs use this
+same visible timeline. Control/status checks remain once per second. Only active
+transitions animate at the existing 2/5 fps; finished static widgets are cached.
+Temporary entrances/exits do not consume the four recurring-moving-widget slots.
+
+Use **Replay scene preview** to test the selected scene's entrances and exits.
+Drag **Preview time** to pause at a specific point. Replay resumes the local
+loop; **Follow scene playback** uses the actual panel timeline instead. Neither
+scrubbing nor replay enables the clock or changes its panel scene. **Check output
+preview** renders the same chosen time using the native renderer. Preview off or
+a hidden page stops animation and new asset loads.
+
 Version 1.3.1 removes the excessive blank margins and scale rounding that made
 larger fonts look shorter. Bold Pixel now has a complete nine-row alphabet as
 well as nine-row digits. Pixel 8 × 8 uses the clean uppercase LED alphabet;

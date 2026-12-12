@@ -13,6 +13,7 @@ from .sports import ticker_text
 from . import emoji
 from . import countdown as countdown_api
 from . import text_effects
+from . import widget_effects
 from .weather import condition
 
 GLYPHS = json.loads((Path(__file__).parent.parent / 'assets/glyphs.json').read_text())
@@ -202,7 +203,23 @@ def text_image(text, font, color, dark):
 
 
 def paint_text(im,text,w):
-    text_effects.paint(im,w,lambda target:_paint_text(target,text,w))
+    motion=w.get('textMotion','none')
+    if motion.startswith('scroll'):
+        scroll=dict(w,textMotion='none',speed=w.get('motionSpeed',10),gap=w.get('motionGap',24),direction='right' if motion=='scrollRight' else 'left')
+        callback=(lambda target:_paint_ticker(target,scroll,text,w.get('_elapsed',0))) if motion in ('scrollLeft','scrollRight') else (lambda target:_paint_vertical(target,scroll,text,w.get('_elapsed',0),motion=='scrollDown'))
+        text_effects.paint(im,scroll,callback)
+    else:text_effects.paint(im,w,lambda target:_paint_text(target,text,w))
+
+
+def _paint_vertical(im,w,text,elapsed,down):
+    height=text_height(w,im.height,512);base=Image.new('RGBA',(im.width,height))
+    _paint_text(base,text,dict(w,textSizing='height',fontSize=height))
+    period=im.height+base.height+w['gap'];offset=int(max(0,elapsed)*w['speed'])%period
+    y=-base.height+offset if down else im.height-offset
+    while y>im.height:y-=period
+    while y+base.height<0:y+=period
+    while y<im.height:
+        im.alpha_composite(base,(0,y));y+=period
 
 
 def _paint_text(im, text, w):
@@ -419,6 +436,8 @@ def ticker_layout(text, font, font_size, height):
 
 
 def paint_ticker(tile,w,text,elapsed):
+    if w.get('textMotion','none').startswith('scroll'):
+        paint_text(tile,text,dict(w,_elapsed=elapsed));return
     text_effects.paint(tile,w,lambda target:_paint_ticker(target,w,text,elapsed))
 
 
@@ -510,7 +529,7 @@ def paint_countdown(tile, w, now, tz):
             row(data['unit'],tile.height-pad-footer,footer,label)
 
 
-def paint_widget(config, w, now, weather, scores, images, elapsed=0):
+def _paint_widget(config, w, now, weather, scores, images, elapsed=0):
     w=dict(w,_elapsed=elapsed)
     tile = Image.new('RGBA', (w['w'], w['h']), rgb(w['background'])+(255,) if w.get('background') else (0, 0, 0, 0))
     d = ImageDraw.Draw(tile)
@@ -578,7 +597,14 @@ def paint_widget(config, w, now, weather, scores, images, elapsed=0):
     return tile
 
 
-def prepare(config, timestamp=None, weather=None, scores=None, images=None):
+def paint_widget(config,w,now,weather,scores,images,elapsed=0,scene_time=None,scene_duration=None):
+    at=elapsed if scene_time is None else scene_time
+    if widget_effects.timing(w,at,scene_duration)[1]<=0:return Image.new('RGBA',(w['w'],w['h']))
+    tile=_paint_widget(config,w,now,weather,scores,images,elapsed)
+    return widget_effects.apply(tile,w,at,scene_duration)
+
+
+def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene_time=0,scene_duration=None):
     """Flatten static runs between moving widgets, preserving exact layer order."""
     now = datetime.fromtimestamp(timestamp, timezone.utc) if timestamp is not None else datetime.now(timezone.utc)
     now = now.astimezone(zone(config['timezone']))
@@ -594,7 +620,8 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None):
         layers=[background,dict(type='image',image=config['backgroundImage'],x=0,y=0,w=size[0],h=size[1],fit=config['backgroundFit'],opacity=config['backgroundOpacity'])]
         group=None
     for w in config['widgets']:
-        if animated(w) or (w['type']=='image' and images and images.is_animated(w['image'])):
+        stage=widget_effects.timing(w,scene_time,scene_duration)[0]
+        if stage in (1,3) or (stage not in (0,4) and (animated(w) or (w['type']=='image' and images and images.is_animated(w['image'])))):
             if group is not None:
                 layers.append(group)
                 group = None
@@ -602,18 +629,18 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None):
         else:
             if group is None:
                 group = Image.new('RGBA', size)
-            group.alpha_composite(paint_widget(config, w, now, weather, scores, images), (w['x'], w['y']))
+            group.alpha_composite(paint_widget(config, w, now, weather, scores, images,scene_time,scene_time,scene_duration), (w['x'], w['y']))
     if group is not None:
         layers.append(group)
     return dict(config=config, now=now, weather=weather, scores=scores, images=images, layers=layers)
 
 
-def compose(plan, elapsed=0):
+def compose(plan, elapsed=0,scene_time=None,scene_duration=None):
     config = plan['config']
     frame = Image.new('RGBA', (config['width'], config['height']))
     for layer in plan['layers']:
         if isinstance(layer, dict):
-            tile = paint_widget(config, layer, plan['now'], plan['weather'], plan['scores'], plan['images'], elapsed)
+            tile = paint_widget(config, layer, plan['now'], plan['weather'], plan['scores'], plan['images'], elapsed,scene_time,scene_duration)
             frame.alpha_composite(tile, (layer['x'], layer['y']))
         else:
             frame.alpha_composite(layer)
@@ -623,5 +650,6 @@ def compose(plan, elapsed=0):
     return im
 
 
-def render(config, timestamp=None, weather=None, scores=None, images=None, animation_time=0):
-    return compose(prepare(config, timestamp, weather, scores, images), animation_time)
+def render(config, timestamp=None, weather=None, scores=None, images=None, animation_time=0,scene_time=None,scene_duration=None):
+    scene_time=animation_time if scene_time is None else scene_time
+    return compose(prepare(config,timestamp,weather,scores,images,scene_time,scene_duration),animation_time,scene_time,scene_duration)

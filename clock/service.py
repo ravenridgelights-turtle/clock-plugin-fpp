@@ -15,12 +15,13 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import (animated, atomic_json, default_config, event_signature, read_json,
+from .config import (number, animated, atomic_json, default_config, event_signature, read_json,
                      system_zone, target_date, validate, zone, scene_layout, scene_widgets)
 from .fpp import FPP, geometry, playback_busy
 from .images import Images
 from .sports import Sports
 from .render import compose, prepare, render
+from . import widget_effects
 from . import weather as weather_api
 from . import countdown as countdown_api
 from .solar import Solar
@@ -72,9 +73,9 @@ class Clock:
             return dict(config=copy.deepcopy(self.config) if include_config else dict(enabled=self.config['enabled']), status=copy.deepcopy(self.state),
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
                         images=self.images.list(), sports=self.sports.current(),
-                        animationTime=self.monotonic()-self.animation_start,
+                        animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.6.0')
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.7.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -176,7 +177,7 @@ class Clock:
                 candidate['playMode']='cycle'
             candidate['enabled']=True
             self.configure(candidate)
-            self.scene_player.reset();self.update_scene(False)
+            self.scene_player.reset();self.last_frame_at=float('-inf');self.update_scene(False)
             self.set_state('starting','Starting scene playback; waiting for FPP to be idle.')
             self.solar.refresh(self.config['dayNight'],candidate['playMode']=='cycle' and candidate['dayNight']['enabled'])
         return self.snapshot()
@@ -319,11 +320,33 @@ class Clock:
             scene=self.scene_player.snapshot(self.monotonic())
             self.set_state('running', 'Clock is displaying '+scene['name']+' on ' + name + '.')
 
+    def scene_timing(self):
+        state=self.scene_player.snapshot(self.monotonic())
+        return state['elapsed'],state['duration'] if state['remaining'] is not None else None
+
+    def animation_needed(self):
+        view=self.active_config
+        if not view:return False
+        elapsed,duration=self.scene_timing()
+        key=widget_effects.stages(view,elapsed,duration)
+        visible=dict(view,widgets=[w for w in view['widgets'] if widget_effects.timing(w,elapsed,duration)[0] not in (0,4)])
+        return self.images.moving(visible) or widget_effects.moving(view,elapsed,duration) or bool(key and key!=getattr(self,'transition_key',None))
+
+    def visual_deadline(self,at):
+        if not self.active_config or self.state['state']!='running':return None
+        elapsed,duration=self.scene_timing();change=widget_effects.next_change(self.active_config,elapsed,duration)
+        if duration is not None:
+            remaining=max(0,duration-elapsed)
+            change=min(change,remaining) if change is not None else remaining
+        return at+max(.001,change) if change is not None else None
+
     def output_frame(self, now, force=False, refresh=True):
         view=self.active_config or scene_layout(self.config)
-        moving = self.images.moving(view)
-        stale = False
-        if refresh:
+        elapsed,duration=self.scene_timing()
+        moving = self.animation_needed()
+        transition_key=widget_effects.stages(view,elapsed,duration)
+        stale = self.render_plan is None or getattr(self,'transition_key',None)!=transition_key
+        if refresh or stale:
             local_now = datetime.fromtimestamp(now,timezone.utc).astimezone(zone(self.config['timezone']))
             goals = [(w,countdown_api.target(w,local_now,self.config['timezone'])) for w in view['widgets'] if w['type']=='countdown']
             fast = any(w.get('format')!='days' and goal and goal.timestamp()>now for w,goal in goals) or any(w['type']=='clock' and w.get('seconds') for w in view['widgets'])
@@ -332,9 +355,9 @@ class Clock:
             # with seconds, without re-rendering the whole card each second.
             arrivals = tuple((w['id'],bool(goal and goal.timestamp()<=now)) for w,goal in goals)
             key = (self.scene_player.current,int(now) if fast else int(now)//60, arrivals, json.dumps(weather, sort_keys=True), json.dumps(scores, sort_keys=True))
-            stale = self.frame_key != key or self.render_plan is None
+            stale = stale or self.frame_key != key or self.render_plan is None
             if stale:
-                self.render_plan = prepare(view, now, weather, scores, self.images)
+                self.render_plan = prepare(view,now,weather,scores,self.images,elapsed,duration)
                 self.frame_key = key
         at = self.monotonic()
         # A single gate covers control ticks and animation ticks, so neither can
@@ -343,7 +366,8 @@ class Clock:
             return
         if not stale and not moving and not force:
             return
-        frame = compose(self.render_plan, at-self.animation_start)
+        frame = compose(self.render_plan,elapsed,elapsed,duration)
+        self.transition_key=transition_key
         changed = self.frame_cache is None or frame.tobytes() != self.frame_cache.tobytes()
         if changed or force:
             self.fpp.frame(self.config['model'], frame)
@@ -354,10 +378,12 @@ class Clock:
 
     def animate(self):
         with self.lock:
-            if self.config['enabled'] and self.active_config and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and self.owned == self.config['model'] and self.images.moving(self.active_config):
-                # Weather, feed snapshots and static text update on the control
-                # tick. Animation only composites cached layers and moving tiles.
-                self.output_frame(self.now(), refresh=False)
+            if self.config['enabled'] and self.active_config and self.model_cache is not None and self.state['state']=='running' and self.owned==self.config['model']:
+                # Only local scene timing and cached state here. FPP/show checks
+                # still run once per second; widgets cannot delay show priority.
+                previous=self.scene_player.current
+                if self.update_scene(True):
+                    self.output_frame(self.now(),force=previous!=self.scene_player.current,refresh=False)
 
     def loop(self):
         logging.info('Clock service started')
@@ -383,11 +409,13 @@ class Clock:
                     if str(e) != self.last_error:
                         logging.warning('Clock: %s', e)
                         self.last_error = str(e)
-                moving = self.config['enabled'] and self.active_config and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and self.images.moving(self.active_config)
+                moving = self.config['enabled'] and self.active_config and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and self.animation_needed()
                 # Pace from the last rendered frame, rather than the start of
                 # the control tick: preparing a new layout can take time, and
                 # waking early would repeatedly miss the animation rate gate.
                 deadline_at = min(next_control, self.last_frame_at+1/self.config['animationFPS']) if moving else next_control
+                visual=self.visual_deadline(self.monotonic())
+                if visual is not None:deadline_at=min(deadline_at,visual)
                 delay = max(.01, deadline_at-self.monotonic())
                 deadline = self.monotonic()+delay
                 while self.running and self.monotonic() < deadline:
@@ -456,7 +484,9 @@ class Clock:
         if action == 'preview':
             c = validate(request.get('config', self.config))
             c=scene_layout(c,request.get('scene') or c['selectedScene'])
-            frame = render(c, self.now(), self.current_weather(), self.sports.current(), self.images, self.monotonic()-self.animation_start)
+            elapsed=number(request.get('sceneTime',0),0,86400,'Preview scene time')
+            duration=c['sceneDuration'] if request.get('finite',True) else None
+            frame=render(c,self.now(),self.current_weather(),self.sports.current(),self.images,elapsed,elapsed,duration)
             stream = io.BytesIO()
             frame.save(stream, 'PNG')
             return dict(png=base64.b64encode(stream.getvalue()).decode())

@@ -79,6 +79,8 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <p class="small text-body-secondary mb-0">Drag tab grips to set playback order. Play scene holds one scene; Play scenes honors durations and day/night settings. Click a tab to edit without switching the panels. Disabled scenes pause their countdown actions.</p>
       </section>
       <div class="tc-preview-tools">
+        <button id="tc-replay-preview" type="button" class="btn btn-sm btn-outline-secondary">Replay scene preview</button>
+        <label class="small">Preview time <input id="tc-preview-time" type="range" min="0" max="15" step="0.1" value="0" aria-label="Scene preview time"><span id="tc-preview-seconds">0.0 s</span></label>
         <label class="tc-check fw-semibold"><input id="tc-show-preview" type="checkbox" class="form-check-input" checked> Show preview</label>
         <label class="tc-check"><input id="tc-grid" type="checkbox" class="form-check-input"> Pixel grid</label>
         <label class="tc-check"><input id="tc-sample" type="checkbox" class="form-check-input"> Sample weather</label>
@@ -143,6 +145,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
     <p class="small text-body-secondary mb-0">Text widgets support {time}, {date}, {weekday}, {temp}, {weather}, {humidity}, {wind}, and {ampm}. Pixel fonts use uppercase; installed sans, mono, and serif fonts preserve case. Log: plugin-clock-plugin-fpp.log in FPP’s log viewer.</p>
   </details>
 </div>
+<script defer src="<?= $tcAsset ?>assets/widget-effects.js"></script>
 <script defer src="<?= $tcAsset ?>assets/renderer.js"></script>
 <script defer src="<?= $tcAsset ?>assets/sort.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

@@ -106,6 +106,6 @@ class TextControls(unittest.TestCase):
     def test_new_settings_validate_and_legacy_defaults_are_usable(self):
         c=validate(default_config());w=c['widgets'][1]
         self.assertEqual((w['textEffect'],w['fontRendering'],w['textSizing']),('none','crisp','fit'))
-        for key,value in (('outlineSize',5),('shadowX',9),('fontRendering','bad'),('textSizing','bad'),('textDepth',9),('depthDirection','bad'),('textMotion','spin'),('motionPeriod',0),('motionAmount',9)):
+        for key,value in (('outlineSize',5),('shadowX',9),('fontRendering','bad'),('textSizing','bad'),('textDepth',9),('depthDirection','bad'),('textMotion','spiral'),('motionPeriod',0),('motionAmount',9)):
             raw=dict(default_config(),widgets=[widget('text',0,0,50,8,**{key:value})])
             with self.assertRaises(ValueError):validate(raw)

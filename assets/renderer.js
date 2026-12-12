@@ -1,7 +1,7 @@
 /* Turtle Clock browser preview. Capped browser-only animation; no frame uploads, video or WebGL. */
 (() => {
   'use strict';
-  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.6.0')+'&';
+  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.7.0')+'&';
   const digits=Object.fromEntries(['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'].map((v,i)=>[String(i),v]));
   const surface=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c;};
   const ctx=c=>{const x=c.getContext('2d');x.imageSmoothingEnabled=false;return x;};
@@ -23,7 +23,7 @@
   }
   function isMoving(config,entries=null){
     const moving=id=>!!(entries?entries.find(im=>im.id===id):imageInfo.get(id))?.animation;
-    return moving(config.backgroundImage)||config.widgets.some(w=>(w.textMotion&&w.textMotion!=='none'&&!['image','line','rectangle','marquee','icon'].includes(w.type)&&!(w.type==='clock'&&w.style==='analog'))||w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')||(w.type==='image'&&moving(w.image)));
+    return config.widgets.some(window.TurtleEffects.configured)||moving(config.backgroundImage)||config.widgets.some(w=>(w.textMotion&&w.textMotion!=='none'&&!['image','line','rectangle','marquee','icon'].includes(w.type)&&!(w.type==='clock'&&w.style==='analog'))||w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')||(w.type==='image'&&moving(w.image)));
   }
   function image(c,id,fit,opacity=100,elapsed=0,fps=2){
     const im=images.get(id);if(!im)return;
@@ -260,15 +260,13 @@
   }
   function animateText(layer,w,elapsed){
     const amount=w.motionAmount||3,phase=Math.max(0,elapsed)*2*Math.PI/(w.motionPeriod||3),sine=Math.floor(256*Math.sin(phase)+.5),cosine=Math.floor(256*Math.cos(phase)+.5);
-    let sx=256,sy=256,shear=0,dy=0;
+    let sx=256,sy=256,shear=0,dy=0,angle=0;
     if(w.textMotion==='pop')sx=sy=256-Math.floor(amount*16*(256-cosine)/512);
     else if(w.textMotion==='float')dy=Math.floor(amount*sine/256+.5);
     else if(w.textMotion==='tilt'){sx=256-Math.floor(amount*8*Math.abs(sine)/256);shear=Math.floor(amount*8*sine/256+.5);}
-    if(sx===256&&sy===256&&shear===0&&dy===0)return layer;
-    const c=surface(layer.width,layer.height),b=ctx(c),pixels=b.createImageData(c.width,c.height),source=ctx(layer).getImageData(0,0,c.width,c.height).data;
-    const a=256/sx,e=256/sy,f=-shear*256/(sx*sy),cx=c.width/2,cy=c.height/2,tx=cx-a*cx-f*(cy+dy)+1e-7,ty=cy-e*(cy+dy)+1e-7;
-    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const xx=Math.floor(a*(x+.5)+f*(y+.5)+tx),yy=Math.floor(e*(y+.5)+ty);if(xx>=0&&xx<c.width&&yy>=0&&yy<c.height){const from=(yy*c.width+xx)*4;pixels.data.set(source.subarray(from,from+4),(y*c.width+x)*4);}}
-    b.putImageData(pixels,0,0);return c;
+    else if(['flipHorizontal','flipVertical'].includes(w.textMotion)){const flip=Math.abs(cosine)<8?(cosine>=0?8:-8):cosine;if(w.textMotion==='flipHorizontal')sx=flip;else sy=flip;}
+    else if(w.textMotion==='spin')angle=Math.floor(phase*180/Math.PI+.5)%360;
+    return window.TurtleEffects.transform(layer,sx,sy,shear,0,dy,angle);
   }
   function textEffects(c,w,draw){
     const mode=w.textEffect||'none',depth=w.textDepth||0,moving=w.textMotion&&w.textMotion!=='none';if(mode==='none'&&!depth&&!moving){draw(c);return;}
@@ -292,7 +290,17 @@
     }
     ctx(output).drawImage(layer,0,0);if(moving)ctx(c).drawImage(animateText(output,w,w._elapsed||0),0,0);
   }
-  function paintText(c,t,w){textEffects(c,w,target=>plainText(target,t,w));}
+  function paintText(c,t,w){
+    const motion=w.textMotion||'none';if(motion.startsWith('scroll')){
+      const scroll={...w,textMotion:'none',speed:w.motionSpeed||10,gap:w.motionGap??24,direction:motion==='scrollRight'?'right':'left'};
+      textEffects(c,scroll,target=>['scrollLeft','scrollRight'].includes(motion)?plainTicker(target,scroll,t,w._elapsed||0):verticalText(target,scroll,t,w._elapsed||0,motion==='scrollDown'));
+    }else textEffects(c,w,target=>plainText(target,t,w));
+  }
+  function verticalText(c,w,t,elapsed,down){
+    const height=textHeight(w,c.height,512),base=surface(c.width,height);plainText(base,t,{...w,textSizing:'height',fontSize:height});
+    const period=c.height+base.height+w.gap,offset=Math.floor(Math.max(0,elapsed)*w.speed)%period;let y=down?-base.height+offset:c.height-offset;
+    while(y>c.height)y-=period;while(y+base.height<0)y+=period;while(y<c.height){ctx(c).drawImage(base,0,y);y+=period;}
+  }
   function plainText(c,t,w){
     if(hasEmoji(t)){paintMixed(c,t,w);return;}t=normalizeEmoji(t);
     const font=textFont(w);let size=textHeight(w,c.height);
@@ -369,7 +377,7 @@
     }
     return base;
   }
-  function ticker(c,w,t,elapsed){textEffects(c,w,target=>plainTicker(target,w,t,elapsed));}
+  function ticker(c,w,t,elapsed){if(w.textMotion?.startsWith('scroll'))paintText(c,t,{...w,_elapsed:elapsed});else textEffects(c,w,target=>plainTicker(target,w,t,elapsed));}
   function plainTicker(c,w,t,elapsed){
     const chosen=textHeight(w,c.height,512);w={...w,font:textFont(w),fontSize:chosen};
     const layout=tickerLayout(t,w,chosen),period=layout.total+(w.gap||24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
@@ -385,12 +393,12 @@
       if(y===0)b.fillRect(x,0,1,thickness);else if(x===c.width-1)b.fillRect(c.width-thickness,y,thickness,1);else if(y===c.height-1)b.fillRect(x,c.height-thickness,1,thickness);else b.fillRect(0,y,thickness,1);
     });
   }
-  function draw(canvas,config,timestamp,weather,timezone,scores={},elapsed=0){
+  function draw(canvas,config,timestamp,weather,timezone,scores={},elapsed=0,sceneDuration=null){
     if(!glyphs)return;
     const p=parts(timestamp,timezone);canvas.width=config.width;canvas.height=config.height;const d=ctx(canvas);d.fillStyle=config.background;d.fillRect(0,0,canvas.width,canvas.height);
     if(config.backgroundImage)image(canvas,config.backgroundImage,config.backgroundFit,config.backgroundOpacity,elapsed,config.animationFPS||2);
     for(const sourceWidget of config.widgets){
-      const w={...sourceWidget,_elapsed:elapsed};const c=surface(w.w,w.h),b=ctx(c);if(w.background){b.fillStyle=w.background;b.fillRect(0,0,c.width,c.height);}
+      const w={...sourceWidget,_elapsed:elapsed};if(window.TurtleEffects.timing(w,elapsed,sceneDuration)[1]<=0)continue;const c=surface(w.w,w.h),b=ctx(c);if(w.background){b.fillStyle=w.background;b.fillRect(0,0,c.width,c.height);}
       if(['weekday','weekdays'].includes(w.type)&&(w.weekdayMode||(w.type==='weekdays'?'all':'current'))==='all'){
         const active=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].indexOf(p.weekday);
         ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].forEach((name,i)=>{const y=Math.floor(i*c.height/7),row=surface(c.width,Math.max(1,Math.floor((i+1)*c.height/7)-y-1));paintText(row,(w.weekdayFormat==='long'?name:name.slice(0,3)).toUpperCase(),{...w,color:i===active?w.color:w.dimColor});b.drawImage(row,0,y);});
@@ -415,7 +423,7 @@
         const ts=text(w,p,weather,timestamp,timezone).split(':'),cw=Math.max(1,Math.floor((c.width-(ts.length-1)*2)/ts.length));
         ts.forEach((t,i)=>{const card=surface(cw,c.height),cc=ctx(card);cc.fillStyle=w.dimColor;cc.fillRect(0,0,cw,c.height);paintText(card,t,w);cc.fillStyle=w.background||config.background;cc.fillRect(0,Math.floor(c.height/2),cw,1);b.drawImage(card,i*(cw+2),0);});
       }else paintText(c,text(w,p,weather,timestamp,timezone),w);
-      d.drawImage(c,w.x,w.y);
+      d.drawImage(window.TurtleEffects.apply(c,w,elapsed,sceneDuration),w.x,w.y);
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }

@@ -25,6 +25,13 @@
   function changed(){stopFollowing();storeScene();dirty=true;$('unsaved').hidden=false;updateDimensions();schedulePreview();draw();}
   function checkpoint(){if(!config)return;stopFollowing();storeScene();undo.push(clone(config));if(undo.length>40)undo.shift();redo=[];historyButtons();}
   function historyButtons(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;}
+  let previewStart=performance.now()/1000,previewHold=null;
+  function previewTiming(){
+    const playing=$('follow-scenes').checked&&!dirty?playingScene():null;
+    if(playing){const elapsed=playing.elapsed??(playing.remaining!=null?playing.duration-playing.remaining:0);return {elapsed,duration:playing.remaining!=null?playing.duration:null};}
+    const duration=sceneCurrent()?.duration||15;return {elapsed:previewHold??((performance.now()/1000-previewStart)%duration),duration};
+  }
+  function replayPreview(){stopFollowing();previewHold=null;previewStart=performance.now()/1000;draw();}
   function now(){return Date.now()+offset;}
   function tz(){return config.timezone==='system'?systemZone:config.timezone;}
   function updateDimensions(){$('dimensions').textContent=config.width+' × '+config.height+' pixels';$('brightness-value').textContent=config.brightness+'%';}
@@ -44,7 +51,7 @@
   }
   function sceneControls(){const scene=sceneCurrent();if(!scene)return;for(const key of ['name','duration'])$('scene-'+key).value=scene[key];for(const key of ['enabled','day','night'])$('scene-'+key).checked=scene[key];}
   function selectScene(id,following=false,redraw=true){
-    if(!config.scenes.some(s=>s.id===id))return;if(!following)stopFollowing();storeScene();config.selectedScene=id;bindScene();selected='';fontKey=imageKey=emojiKey='';
+    if(!config.scenes.some(s=>s.id===id))return;if(!following)stopFollowing();storeScene();config.selectedScene=id;bindScene();selected='';fontKey=imageKey=emojiKey='';if(!following){previewStart=performance.now()/1000;previewHold=null;}
     settings();sceneTabs();layers();properties();bounds();schedulePreview();if(redraw)draw();
   }
   function addScene(duplicate=false){
@@ -60,7 +67,7 @@
   function playingScene(){
     const scene=live.scene;if(!scene?.id)return null;const pool=scene.pool||[];let id=scene.id,remaining=scene.remaining;
     if(scene.mode==='cycle'&&remaining!=null&&live.status?.state==='running'&&pool.length){let elapsed=Math.max(0,now()/1000-live.serverTime);if(elapsed>=remaining){elapsed-=remaining;const total=pool.reduce((n,s)=>n+s.duration,0);elapsed%=total;let i=pool.findIndex(s=>s.id===id);do{i=(i+1)%pool.length;remaining=pool[i].duration;if(elapsed<remaining){id=pool[i].id;remaining-=elapsed;break;}elapsed-=remaining;}while(true);}else remaining-=elapsed;}
-    const current=config.scenes.find(s=>s.id===id);return {...scene,id,remaining,name:current?.name||scene.name,duration:current?.duration||scene.duration};
+    const current=config.scenes.find(s=>s.id===id);const elapsed=scene.id===id?(scene.elapsed||0)+(live.status?.state==='running'?Math.max(0,now()/1000-live.serverTime):0):(current?.duration||scene.duration)-remaining;return {...scene,id,remaining,elapsed,name:current?.name||scene.name,duration:current?.duration||scene.duration};
   }
   function sceneStatus(){if(!config)return;const playing=playingScene();for(const row of $('scene-tabs').children)row.classList.toggle('playing',!!(config.enabled&&playing&&row.dataset.sortId===playing.id));$('scene-status').textContent=!config.enabled?'Clock is off.':playing?('On panels: '+playing.name+' · '+(playing.mode==='single'?'holding scene':(playing.phase?playing.phase+' cycle':'scene cycle'))+(playing.remaining!=null?' · '+Math.ceil(playing.remaining)+' seconds remaining':'')+(live.status?.state!=='running'?' · '+(live.status?.state||'starting'):'')):(live.status?.message||'Waiting for an enabled scene.');}
   function solarStatus(){const s=live.solar;if(!s){$('solar-status').textContent='Solar times load from FPP when day/night playback starts.';return;}const format=value=>new Intl.DateTimeFormat('en-US',{timeZone:s.timezone,hour:'numeric',minute:'2-digit'}).format(value*1000);$('solar-status').textContent=(s.phase?'Current period: '+s.phase+'. ':'')+(s.events?.day?'Day '+format(s.events.day)+' · Night '+format(s.events.night)+' · '+s.timezone+'. ':'')+(s.error||'');}
@@ -75,10 +82,10 @@
       if(imageKey!==nextImages){imageKey=nextImages;window.TurtleRenderer.loadImages(config,live.images||[]).then(()=>{schedulePreview();draw();}).catch(e=>message(e.message,true));}
       const nextEmoji=window.TurtleRenderer.parts(now(),tz()).month+'|'+JSON.stringify(config.widgets.map(w=>['text','label','station','band','doneText','countdownIcon','countdownTitle','countdownIconMode','countdownPreset','countdownStyle'].map(key=>w[key]||'')));
       if(emojiKey!==nextEmoji){emojiKey=nextEmoji;window.TurtleRenderer.loadEmoji(config,now(),tz()).then(draw).catch(e=>message(e.message,true));}
-      const playing=$('follow-scenes').checked?playingScene():null,elapsed=playing?.mode==='cycle'&&playing.remaining!=null?playing.duration-playing.remaining:performance.now()/1000+animationOffset;
-      window.TurtleRenderer.draw($('canvas'),config,now(),weather,tz(),live.sports||{},elapsed);bounds();
+      const timing=previewTiming();window.TurtleRenderer.draw($('canvas'),config,now(),weather,tz(),live.sports||{},timing.elapsed,timing.duration);bounds();
+      $('preview-time').max=sceneCurrent()?.duration||15;$('preview-time').value=Math.min(+$('preview-time').max,timing.elapsed);$('preview-seconds').textContent=timing.elapsed.toFixed(1)+' s';
       sceneStatus();
-      $('preview-caption').textContent=($('sample').checked?'Sample weather · ':'Live preview · ')+config.width+' × '+config.height+' · Drag to move; drag the corner to resize.';
+      $('preview-caption').textContent=($('sample').checked?'Sample weather · ':'Live preview · ')+config.width+' × '+config.height+' · Drag to move; drag the corner to resize.'+(previewHold!=null?' · Preview paused. Replay to resume.':'');
     }catch(e){message('Preview: '+e.message,true);}
   }
   function schedulePreview(){
@@ -121,7 +128,7 @@
   }
   function newWidget(type,x=0,y=0){
     const sizes={clock:[76,36],date:[38,10],weekday:[60,9],weekdays:[19,62],temperature:[30,12],weather:[60,9],icon:[16,16],humidity:[25,10],wind:[32,10],countdown:[100,32],text:[70,10],line:[60,1],rectangle:[40,24],ticker:[config.width,9],tune:[100,40],image:[40,32],marquee:[config.width,config.height]};
-    const size=sizes[type]||[30,10];return {id:'w_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),type,name:labels[type],x,y,w:Math.min(size[0],config.width-x),h:Math.min(size[1],config.height-y),font:['clock','countdown'].includes(type)?'seven':'pixel',fontSize:0,color:'#42a5ff',accent:'#ffcf4a',dimColor:'#17283d',background:'',align:'center',text:type==='text'?'YOUR TEXT':type==='ticker'?'WELCOME TO FINCH LANDING · TUNE TO 89.3 FM':'',style:'digital',hour24:false,seconds:false,format:type==='countdown'?'days':'MM/DD',target:'',doneText:'00:00:00',trigger:false,sequence:'',actionType:'sequence',busyPolicy:'skip',locked:false,weekdayMode:type==='weekdays'?'all':'current',weekdayFormat:type==='weekdays'?'short':'long',label:'TUNE TO',station:'89.3',band:'FM',tuneLayout:'stacked',source:'custom',leagues:['nfl'],teams:{nfl:[],nba:[],nhl:[]},speed:type==='marquee'?8:10,direction:'left',gap:24,image:'',fit:'contain',opacity:100,marqueeStyle:'chase',palette:['#ff3b4e','#ffe55c','#42a5ff'],bulbSize:2,bulbGap:1,thickness:1,countdownPreset:'custom',countdownStyle:'card',countdownDays:'calendar',countdownTitle:'COUNTDOWN',countdownIconMode:'event',countdownIcon:'',countdownLabelFont:'pixel',repeatYearly:false,fontRendering:'crisp',textSizing:type==='text'?'native':'fit',textDepth:0,depthColor:'#6b1820',depthDirection:'downright',textMotion:'none',motionPeriod:3,motionAmount:3,textEffect:'none',outlineColor:'#000000',outlineSize:1,shadowColor:'#000000',shadowX:1,shadowY:1};
+    const size=sizes[type]||[30,10];return {id:'w_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),type,name:labels[type],x,y,w:Math.min(size[0],config.width-x),h:Math.min(size[1],config.height-y),font:['clock','countdown'].includes(type)?'seven':'pixel',fontSize:0,color:'#42a5ff',accent:'#ffcf4a',dimColor:'#17283d',background:'',align:'center',text:type==='text'?'YOUR TEXT':type==='ticker'?'WELCOME TO FINCH LANDING · TUNE TO 89.3 FM':'',style:'digital',hour24:false,seconds:false,format:type==='countdown'?'days':'MM/DD',target:'',doneText:'00:00:00',trigger:false,sequence:'',actionType:'sequence',busyPolicy:'skip',locked:false,weekdayMode:type==='weekdays'?'all':'current',weekdayFormat:type==='weekdays'?'short':'long',label:'TUNE TO',station:'89.3',band:'FM',tuneLayout:'stacked',source:'custom',leagues:['nfl'],teams:{nfl:[],nba:[],nhl:[]},speed:type==='marquee'?8:10,direction:'left',gap:24,image:'',fit:'contain',opacity:100,marqueeStyle:'chase',palette:['#ff3b4e','#ffe55c','#42a5ff'],bulbSize:2,bulbGap:1,thickness:1,countdownPreset:'custom',countdownStyle:'card',countdownDays:'calendar',countdownTitle:'COUNTDOWN',countdownIconMode:'event',countdownIcon:'',countdownLabelFont:'pixel',repeatYearly:false,fontRendering:'crisp',textSizing:type==='text'?'native':'fit',textDepth:0,depthColor:'#6b1820',depthDirection:'downright',textMotion:'none',motionPeriod:3,motionAmount:3,motionSpeed:10,motionGap:24,inTransition:'none',outTransition:'none',inSeconds:1,outSeconds:1,startDelay:0,displaySeconds:0,transitionEase:'smooth',textEffect:'none',outlineColor:'#000000',outlineSize:1,shadowColor:'#000000',shadowX:1,shadowY:1};
   }
   function addWidget(type,x=0,y=0){if(config.scenes.reduce((n,s)=>n+s.widgets.length,0)>=320){message('Use up to 320 widgets across all scenes.',true);return;}if(config.widgets.length>=40){message('A layout supports up to 40 widgets.',true);return;}if(['ticker','marquee'].includes(type)&&config.widgets.filter(w=>w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')).length>=4){message('Use up to four moving widgets per layout.',true);return;}checkpoint();const w=newWidget(type,x,y);config.widgets.push(w);selected=w.id;changed();layers();properties();bounds();}
   function palette(){for(const [kind,title] of Object.entries(labels)){const b=element('button','btn btn-outline-secondary',title);b.type='button';b.draggable=true;b.dataset.type=kind;b.addEventListener('click',()=>addWidget(kind));b.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',kind));$('palette').append(b);}}
@@ -156,13 +163,13 @@
     else input.type=type;
     if(key==='text')input.maxLength=w.type==='ticker'?6000:500;
     input.dataset.prop=key;input.value=w[key]??'';
-    const limits={fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],shadowX:[-8,8],shadowY:[-8,8]};
-    if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=key==='motionPeriod'?.5:1;}
+    const limits={fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],shadowX:[-8,8],shadowY:[-8,8]};
+    if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=['motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?.1:1;}
     if(key==='target'&&w.target){try{const p=window.TurtleRenderer.parts(window.TurtleRenderer.targetMillis(w.target,tz()),tz());input.value=p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0')+'T'+String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0')+':'+String(p.second).padStart(2,'0');}catch(_){}}
     if(key==='target')input.step=1;
     input.addEventListener('focus',checkpoint,{once:true});
     input.addEventListener('input',()=>{
-      if(type==='number'){if(input.value===''||!Number.isFinite(input.valueAsNumber))return;w[key]=key==='motionPeriod'?input.valueAsNumber:Math.round(input.valueAsNumber);if(limits[key])w[key]=Math.max(limits[key][0],Math.min(limits[key][1],w[key]));
+      if(type==='number'){if(input.value===''||!Number.isFinite(input.valueAsNumber))return;w[key]=['motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?input.valueAsNumber:Math.round(input.valueAsNumber);if(limits[key])w[key]=Math.max(limits[key][0],Math.min(limits[key][1],w[key]));
         w.x=Math.max(0,Math.min(config.width-1,w.x));w.y=Math.max(0,Math.min(config.height-1,w.y));w.w=Math.max(1,Math.min(config.width-w.x,w.w));w.h=Math.max(1,Math.min(config.height-w.y,w.h));
       }else w[key]=input.value;
       changed();bounds();if(key==='name')layers();
@@ -277,13 +284,24 @@
     if(hasText){
       field(grid,w,'textDepth','3D text depth (0 = flat)','number').addEventListener('change',properties);
       if(w.textDepth){field(grid,w,'depthColor','3D side color','color');field(grid,w,'depthDirection','3D direction','text',{downright:'Down / right',downleft:'Down / left',upright:'Up / right',upleft:'Up / left'},true);}
-      field(grid,w,'textMotion','Text animation','text',{none:'None',pop:'3D pop / grow',float:'Float',tilt:'Tilt / rock'},true).addEventListener('change',properties);
-      if(w.textMotion&&w.textMotion!=='none'){field(grid,w,'motionPeriod','Animation cycle (seconds)','number');field(grid,w,'motionAmount','Animation amount','number');}
+      field(grid,w,'textMotion','Text animation','text',{none:'None',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',pop:'3D pop / grow',float:'Float',tilt:'Tilt / rock',flipHorizontal:'3D horizontal flip',flipVertical:'3D vertical flip',spin:'Spin / rotate'},true).addEventListener('change',properties);
+      if(w.textMotion?.startsWith('scroll')){field(grid,w,'motionSpeed','Scroll speed (pixels / second)','number');field(grid,w,'motionGap','Scroll gap (pixels)','number');}
+      else if(w.textMotion&&w.textMotion!=='none'){field(grid,w,'motionPeriod','Animation cycle (seconds)','number');if(['pop','float','tilt'].includes(w.textMotion))field(grid,w,'motionAmount','Animation amount','number');}
+      grid.append(element('p','small text-body-secondary tc-wide','For a one-time 3D grow-and-hold entrance, choose In transition → 3D fly / grow below. Scrolling and rotation loop while this widget is displayed.'));
       const effect=field(grid,w,'textEffect','Text outline / shadow','text',{none:'None',outline:'Outline',shadow:'Shadow',both:'Outline + shadow'},true);effect.addEventListener('change',properties);
       if(['outline','both'].includes(w.textEffect)){field(grid,w,'outlineColor','Outline color','color');field(grid,w,'outlineSize','Outline width (pixels)','number');}
       if(['shadow','both'].includes(w.textEffect)){field(grid,w,'shadowColor','Shadow color','color');field(grid,w,'shadowX','Shadow X (pixels)','number');field(grid,w,'shadowY','Shadow Y (pixels)','number');}
       if(w.textEffect&&w.textEffect!=='none')wrap.append(element('p','small text-body-secondary','Depth, outline and shadow use space inside the widget. Exact and Native sizes stay fixed; overflow is clipped.'));
     }
+    const transitions=element('details','tc-wide border rounded p-2 mt-2');transitions.open=window.TurtleEffects.configured(w);transitions.append(element('summary','fw-semibold','Widget transitions'));
+    const transitionGrid=element('div','tc-prop-grid mt-2');transitions.append(transitionGrid);grid.append(transitions);
+    for(const side of ['in','out']){
+      field(transitionGrid,w,side+'Transition',side==='in'?'In transition':'Out transition','text',window.TurtleEffects.labels(side),true).addEventListener('change',()=>{replayPreview();properties();});
+      if((w[side+'Transition']||'none')!=='none')field(transitionGrid,w,side+'Seconds',side==='in'?'In time (seconds)':'Out time (seconds)','number');
+    }
+    field(transitionGrid,w,'startDelay','Start delay (seconds)','number');field(transitionGrid,w,'displaySeconds','Display time (0 = until scene ends)','number');
+    field(transitionGrid,w,'transitionEase','Transition pacing','text',{smooth:'Smooth',linear:'Linear'},true);
+    transitionGrid.append(element('p','small text-body-secondary tc-wide','Applies only to this widget, including its background. None keeps weather and other widgets steady. Display time includes In and Out; 0 follows the scene. A held scene stays visible after its entrance unless Display time is set. Short scenes shorten overlapping transitions. Show playback interrupts immediately.'));
     const transparent=element('label','tc-check tc-wide'),transparentInput=element('input','form-check-input');transparentInput.type='checkbox';transparentInput.checked=!w.background;transparent.append(transparentInput,document.createTextNode('Transparent widget background'));grid.append(transparent);
     transparentInput.addEventListener('change',()=>{checkpoint();w.background=transparentInput.checked?'':'#000000';changed();properties();});
     if(w.background)field(grid,w,'background','Widget background','color');
@@ -410,7 +428,8 @@
     $('apply-preset').addEventListener('click',()=>action(()=>preset($('preset').value)));
     $('undo').addEventListener('click',()=>{if(!undo.length)return;storeScene();redo.push(clone(config));useConfig(undo.pop());selected='';changed();settings();sceneTabs();layers();properties();bounds();historyButtons();});
     $('redo').addEventListener('click',()=>{if(!redo.length)return;storeScene();undo.push(clone(config));useConfig(redo.pop());selected='';changed();settings();sceneTabs();layers();properties();bounds();historyButtons();});
-    $('output-preview').addEventListener('click',()=>action(async()=>{if(!$('show-preview').checked)return;const generation=previewGeneration;const r=await api('preview',{config});if(!$('show-preview').checked||generation!==previewGeneration)return;$('actual').src='data:image/png;base64,'+r.png;$('actual-wrap').hidden=false;}));
+    $('replay-preview').addEventListener('click',replayPreview);$('preview-time').addEventListener('input',()=>{stopFollowing();previewHold=+$('preview-time').value;draw();});
+    $('output-preview').addEventListener('click',()=>action(async()=>{if(!$('show-preview').checked)return;const generation=previewGeneration;const timing=previewTiming();const r=await api('preview',{config,sceneTime:timing.elapsed,finite:timing.duration!=null});if(!$('show-preview').checked||generation!==previewGeneration)return;$('actual').src='data:image/png;base64,'+r.png;$('actual-wrap').hidden=false;}));
     $('actual-close').addEventListener('click',()=>{$('actual-wrap').hidden=true;$('actual').removeAttribute('src');});
     $('export').addEventListener('click',()=>action(exportLayout));
     $('import').addEventListener('change',()=>action(importLayout));

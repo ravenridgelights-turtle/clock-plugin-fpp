@@ -9,6 +9,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from .widget_effects import KINDS as TRANSITIONS
 
 TYPES = ('clock', 'date', 'weekday', 'weekdays', 'temperature', 'weather', 'icon',
          'humidity', 'wind', 'countdown', 'text', 'line', 'rectangle',
@@ -178,9 +179,17 @@ def _validate_layout(raw):
         w['textDepth']=number(v.get('textDepth',0),0,8,'3D text depth',True)
         w['depthColor']=color(v.get('depthColor','#6b1820'))
         w['depthDirection']=choice(v.get('depthDirection','downright'),('downright','downleft','upright','upleft'),'3D depth direction')
-        w['textMotion']=choice(v.get('textMotion','none'),('none','pop','float','tilt'),'Text motion')
+        w['textMotion']=choice(v.get('textMotion','none'),('none','pop','float','tilt','scrollLeft','scrollRight','scrollUp','scrollDown','flipHorizontal','flipVertical','spin'),'Text motion')
         w['motionPeriod']=number(v.get('motionPeriod',3),.5,60,'Text animation period')
         w['motionAmount']=number(v.get('motionAmount',3),1,8,'Text animation amount',True)
+        w['motionSpeed']=number(v.get('motionSpeed',10),1,80,'Text scroll speed',True)
+        w['motionGap']=number(v.get('motionGap',24),0,256,'Text scroll gap',True)
+        for side in ('in','out'):
+            w[side+'Transition']=choice(v.get(side+'Transition','none'),TRANSITIONS,side.title()+' transition')
+            w[side+'Seconds']=number(v.get(side+'Seconds',1),0,120,side.title()+' transition seconds')
+        w['startDelay']=number(v.get('startDelay',0),0,86400,'Widget start delay')
+        w['displaySeconds']=number(v.get('displaySeconds',0),0,86400,'Widget display seconds')
+        w['transitionEase']=choice(v.get('transitionEase','smooth'),('linear','smooth'),'Transition easing')
         if w['style'] not in ('digital', 'flip', 'analog'):
             raise ValueError('Invalid clock style.')
         w['x'] = number(v.get('x', 0), 0, c['width'] - 1, 'Widget X', True)
@@ -272,7 +281,7 @@ def scene_layout(config, ident=None):
     ident=ident or config['selectedScene']
     selected=next((s for s in scenes if s['id']==ident),None)
     if selected is None: raise ValueError('Scene not found.')
-    return dict({k:v for k,v in config.items() if k!='scenes'},**{k:selected[k] for k in SCENE_FIELDS})
+    return dict({k:v for k,v in config.items() if k!='scenes'},sceneDuration=selected['duration'],**{k:selected[k] for k in SCENE_FIELDS})
 
 
 def scene_widgets(config, enabled_only=False):

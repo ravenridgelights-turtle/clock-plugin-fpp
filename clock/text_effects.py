@@ -1,6 +1,7 @@
 """Bounded text effects and lightweight depth/motion inside one widget."""
 import math
 from PIL import Image,ImageFilter,ImageChops
+from .widget_effects import transform
 
 
 def motion(w, elapsed):
@@ -18,11 +19,13 @@ def motion(w, elapsed):
 
 def animate(layer,w,elapsed):
     sx,sy,shear,dy=motion(w,elapsed)
-    if (sx,sy,shear,dy)==(256,256,0,0):return layer
-    a,e=256/sx,256/sy;b=-shear*256/(sx*sy)
-    cx,cy=layer.width/2,layer.height/2
-    return layer.transform(layer.size,Image.Transform.AFFINE,
-                           (a,b,cx-a*cx-b*(cy+dy)+1e-7,0,e,cy-e*(cy+dy)+1e-7),Image.Resampling.NEAREST)
+    if (sx,sy,shear,dy)==(256,256,0,0) and w.get('textMotion') not in ('flipHorizontal','flipVertical','spin'):return layer
+    phase=max(0,elapsed)*2*math.pi/w.get('motionPeriod',3)
+    if w.get('textMotion') in ('flipHorizontal','flipVertical'):
+        flip=math.floor(256*math.cos(phase)+.5);flip=(8 if flip>=0 else -8) if abs(flip)<8 else flip
+        return transform(layer,flip if w['textMotion']=='flipHorizontal' else 256,flip if w['textMotion']=='flipVertical' else 256)
+    if w.get('textMotion')=='spin':return transform(layer,angle=math.floor(phase*180/math.pi+.5)%360)
+    return transform(layer,sx,sy,shear,dy=dy)
 
 
 def paint(im,w,draw):

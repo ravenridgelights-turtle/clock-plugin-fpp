@@ -1,5 +1,27 @@
 # Changes
 
+## 1.7.0
+
+- Add left/right/up/down scrolling for 3D or flat text, with speed/gap controls,
+  plus looping horizontal/vertical flips and spin. Retain Pop, Float and Tilt.
+- Add independent In/Out transitions and fractional-second durations to every
+  widget: Fade, four Slide and four Wipe directions, Zoom, 3D Fly/grow, two
+  Flips, Spin/grow, Blinds, Dissolve, Circle/iris and Clock wipe. None preserves
+  steady weather/text; no whole-scene fade or overlay clear is introduced.
+- Add optional per-widget start delay and display time, smooth/linear pacing,
+  and proportionate shortening when entrance and exit exceed the display window.
+  A held scene has no automatic exit unless its widget has a display time.
+- Track visible scene age in single and cycle modes. Pause it during shows,
+  Remote/MultiSync playback and the idle return delay; reset on explicit Play.
+  Start exits before a cycling scene ends without delaying show playback.
+- Add local preview replay and a time scrubber. Check output preview uses the
+  chosen scene time; scrubbing/replaying does not enable or change panel output.
+- Schedule only active transitions at the existing 2/5 fps cap. Skip hidden
+  widgets, cache completed static layers, and share three small bounded masks.
+  Preserve once-per-second FPP checks, CPU/memory caps and four recurring movers.
+- Verify independent timing, steady widgets through scene changes, all transition
+  and text-motion pixel parity, save/reload, preview-off, pacing and show priority.
+
 ## 1.6.0
 
 - Add independent Native font size and Exact pixel height modes. Exact size

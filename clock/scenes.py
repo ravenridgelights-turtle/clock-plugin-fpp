@@ -3,7 +3,7 @@
 
 class ScenePlayer:
     def __init__(self):
-        self.current=None;self.remaining=0;self.last_at=None;self.signature=None
+        self.current=None;self.remaining=0;self.elapsed=0;self.last_at=None;self.signature=None
         self.pool=[];self.phase=None;self.mode='single';self.error=''
 
     def reset(self):
@@ -24,7 +24,8 @@ class ScenePlayer:
         if signature!=self.signature or self.current not in [s['id'] for s in pool]:
             self.current=pool[0]['id'] if pool else None
             self.remaining=pool[0]['duration'] if pool else 0
-            self.last_at=None;self.signature=signature
+            self.last_at=None;self.elapsed=0;self.signature=signature
+        if self.last_at is not None:self.elapsed+=max(0,at-self.last_at)
         if mode=='cycle' and len(pool)>1 and self.last_at is not None:
             self.remaining-=max(0,at-self.last_at)
             if self.remaining<=0:
@@ -36,7 +37,7 @@ class ScenePlayer:
                 while True:
                     index=(index+1)%len(pool);duration=pool[index]['duration']
                     if debt<duration:
-                        self.current=pool[index]['id'];self.remaining=duration-debt;break
+                        self.current=pool[index]['id'];self.remaining=duration-debt;self.elapsed=debt;break
                     debt-=duration
         self.last_at=at if visible and pool else None
         return self.current
@@ -45,6 +46,7 @@ class ScenePlayer:
         scene=next((s for s in self.pool if s['id']==self.current),None)
         remaining=None
         if scene and self.mode=='cycle' and len(self.pool)>1:remaining=max(0,self.remaining-(max(0,at-self.last_at) if self.last_at is not None else 0))
-        return dict(id=self.current,name=scene['name'] if scene else '',mode=self.mode,phase=self.phase,
+        elapsed=self.elapsed+(max(0,at-self.last_at) if self.last_at is not None else 0)
+        return dict(elapsed=elapsed,id=self.current,name=scene['name'] if scene else '',mode=self.mode,phase=self.phase,
                     remaining=remaining,duration=scene['duration'] if scene else None,error=self.error,
                     pool=[dict(id=s['id'],name=s['name'],duration=s['duration']) for s in self.pool])
