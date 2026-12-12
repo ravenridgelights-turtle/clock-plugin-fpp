@@ -34,7 +34,7 @@
     const list=$('scene-tabs');list.replaceChildren();
     for(const scene of config.scenes){
       const row=element('div','tc-scene-tab'+(scene.id===config.selectedScene?' active':'')+(!scene.enabled?' disabled':''));row.dataset.sortId=scene.id;
-      const grip=element('button','btn tc-grip','⠿');grip.type='button';grip.setAttribute('aria-label','Reorder scene '+scene.name);
+      const grip=element('button','btn tc-grip','⠿');grip.type='button';grip.setAttribute('aria-label','Reorder scene '+scene.name);grip.addEventListener('pointerdown',stopFollowing);
       const pick=element('button','btn tc-scene-pick',scene.name);pick.type='button';pick.dataset.scene=scene.id;pick.setAttribute('role','tab');pick.setAttribute('aria-selected',String(scene.id===config.selectedScene));pick.title=scene.name+' · '+scene.duration+' seconds';pick.addEventListener('click',()=>selectScene(scene.id));
       pick.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();const i=config.scenes.indexOf(scene),next=config.scenes[(i+(e.key==='ArrowRight'?1:config.scenes.length-1))%config.scenes.length];selectScene(next.id);$('scene-tabs').querySelector('[data-scene="'+next.id+'"]').focus();});
       row.append(grip,pick);list.append(row);window.TurtleSort(grip,row,list,'tabs',(id,before)=>{checkpoint();config.scenes=ordered(config.scenes,id,before);changed();sceneTabs();});
@@ -45,7 +45,7 @@
   function sceneControls(){const scene=sceneCurrent();if(!scene)return;for(const key of ['name','duration'])$('scene-'+key).value=scene[key];for(const key of ['enabled','day','night'])$('scene-'+key).checked=scene[key];}
   function selectScene(id,following=false,redraw=true){
     if(!config.scenes.some(s=>s.id===id))return;if(!following)stopFollowing();storeScene();config.selectedScene=id;bindScene();selected='';fontKey=imageKey=emojiKey='';
-    settings();sceneTabs();layers();properties();bounds();if(redraw)draw();
+    settings();sceneTabs();layers();properties();bounds();schedulePreview();if(redraw)draw();
   }
   function addScene(duplicate=false){
     if(config.scenes.length>=16)throw new Error('Use up to 16 scenes.');
@@ -146,7 +146,7 @@
     box.addEventListener('pointermove',move);box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
   }
   function layers(){
-    $('layers').replaceChildren();config.widgets.forEach(w=>{const row=element('div','tc-layer'),pick=element('button','btn tc-layer-select '+(w.id===selected?'btn-primary':'btn-outline-secondary'),w.name+(w.locked?' 🔒':'')),grip=element('button','btn tc-grip','⠿');row.dataset.sortId=w.id;grip.type='button';grip.setAttribute('aria-label','Reorder widget '+w.name);pick.type='button';pick.addEventListener('click',()=>{stopFollowing();select(w.id);});row.append(grip,pick);$('layers').append(row);
+    $('layers').replaceChildren();config.widgets.forEach(w=>{const row=element('div','tc-layer'),pick=element('button','btn tc-layer-select '+(w.id===selected?'btn-primary':'btn-outline-secondary'),w.name+(w.locked?' 🔒':'')),grip=element('button','btn tc-grip','⠿');row.dataset.sortId=w.id;grip.type='button';grip.setAttribute('aria-label','Reorder widget '+w.name);grip.addEventListener('pointerdown',stopFollowing);pick.type='button';pick.addEventListener('click',()=>{stopFollowing();select(w.id);});row.append(grip,pick);$('layers').append(row);
       window.TurtleSort(grip,row,$('layers'),'vertical',(id,before)=>{checkpoint();config.widgets=ordered(config.widgets,id,before);changed();layers();bounds();});
     });
   }

@@ -340,7 +340,7 @@ json.dump(results,sys.stdout)
     await page.locator('#tc-day-night').check();await page.locator('#tc-day-start').selectOption('time');await page.locator('#tc-night-start').selectOption('time');
     const server=await call('get');const hour=await page.evaluate(s=>TurtleRenderer.parts(s.serverTime*1000,s.systemTimezone).hour,server);
     await page.locator('#tc-day-time').fill(String((hour+22)%24).padStart(2,'0')+':00');await page.locator('#tc-night-time').fill(String((hour+12)%24).padStart(2,'0')+':00');
-    await page.locator('#tc-play-scenes').click();await until(async()=>(await call('get')).status.state==='running');
+    await page.locator('#tc-play-scenes').click();await until(async()=>{const d=await call('get');return d.status.state==='running'&&d.scene.mode==='cycle';});
     assert.equal((await call('get')).scene.phase,'day');assert.equal((await call('get')).scene.pool.length,2);
     const first=(await call('get')).scene.id;await until(async()=>(await call('get')).scene.id!==first,6000);
     const second=(await call('get')).scene.id;await until(async()=>(await call('get')).scene.id!==second,6000);
