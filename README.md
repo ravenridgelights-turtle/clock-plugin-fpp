@@ -106,7 +106,7 @@ The player reads only small local image sheets as needed, with bounded sheet,
 source-sprite and text-strip caches. The preview uses the same artwork and loads
 only sheets needed by the editor's text while **Show preview** is on. Nothing
 is fetched from an emoji website, and no emoji font or conversion program runs
-on the Beagle. The prebuilt pack adds about **6.3 MiB** to the installed plugin.
+on the Beagle. The prebuilt pack adds about **6.2 MiB** to the installed plugin.
 Original Unicode is preserved through save, export and import.
 
 Artwork/font attribution and licenses are in `assets/emoji/NOTICE.md`,
@@ -129,7 +129,7 @@ Runtime design:
 - Low scheduling priority, **CPUQuota=15% of one CPU**, MemoryHigh=96 MiB and MemoryMax=160 MiB. These are service limits, not claims about measured PocketBeagle consumption.
 - Layouts and trigger outcomes are written only when changed; no per-second SD-card state file writes. Short-lived ownership state is kept in `/run`.
 
-Development-host reference only: the 128 × 64 bank starter rendered in approximately **1.3 ms per frame**; a cached ticker plus marquee composited in about **0.4 ms per frame**. The standalone reference process peaked around **19 MiB RSS**. PocketBeagle v2 hardware measurements remain to be made. Prefer pixel fonts, no seconds, and no unnecessary widgets for the lightest layout.
+Development-host reference only: the 128 × 64 bank starter rendered in approximately **1.3 ms per frame**; a cached color-emoji ticker plus marquee composited in about **0.4 ms per frame**. The standalone reference process peaked around **25 MiB RSS**. PocketBeagle v2 hardware measurements remain to be made. Prefer pixel fonts, no seconds, and no unnecessary widgets for the lightest layout.
 
 ## Tune To, tickers, images and borders
 
