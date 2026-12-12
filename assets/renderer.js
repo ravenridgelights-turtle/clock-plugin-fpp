@@ -279,7 +279,7 @@
     }
     const font=fontForHeight(w.font,height),{gh}=bitmapMetrics(font,reference),source=bitmap(t,font,w.color,w.dimColor||'#17283d');let raw=source;
     if(raw.height!==gh){raw=surface(raw.width,gh);ctx(raw).drawImage(source,0,0);}
-    return nearest(raw,Math.max(1,Math.min(maxWidth,Math.floor(raw.width*height/gh))),height);
+    const factor=height/gh;return nearest(raw,Math.max(1,Math.min(maxWidth,Math.floor(raw.width*factor))),height);
   }
   function tickerStrip(t,w,height,maxWidth,reference=''){
     const key=JSON.stringify([t,w.font,w.fontSize,height,w.color,w.dimColor,reference]);let base=stripCache.get(key);

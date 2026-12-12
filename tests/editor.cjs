@@ -140,7 +140,7 @@ for case in json.load(sys.stdin):
     if c['widgets'][0]['type']=='countdown':
         data=describe(c['widgets'][0],datetime.fromtimestamp(stamp,timezone.utc).astimezone(zone(c['timezone'])),c['timezone'])
         data['target']=data['target'].timestamp()*1000 if data['target'] else None
-    out=io.BytesIO();render(c,stamp,elapsed=case.get('elapsed',0)).save(out,'PNG')
+    out=io.BytesIO();render(c,stamp,animation_time=case.get('elapsed',0)).save(out,'PNG')
     results.append(dict(data=data,png=base64.b64encode(out.getvalue()).decode()))
 json.dump(results,sys.stdout)
 `],{input:JSON.stringify(holidayCases),encoding:'utf8',cwd:path.join(__dirname,'..'),maxBuffer:4*1024*1024}));

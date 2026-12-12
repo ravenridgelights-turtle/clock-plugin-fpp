@@ -50,12 +50,19 @@ def main():
             size += 1
         glyphs[key] = {}
         top = -box[1]
+        cap_top=box[1]
         line_height = height+max(1,height//3)
         bottoms = {}
         for char in ''.join(chr(n) for n in range(32, 127))+'°·–—':
             im = Image.new('L', (max(width*2,size*2),line_height))
             draw = ImageDraw.Draw(im)
-            draw.text((size//2,top), char, font=font, fill=255)
+            # The degree symbol can extend a row above capital H. Keep the
+            # complete ring rather than clipping its top on larger faces.
+            y=top+max(0,cap_top-font.getbbox(char)[1]) if char=='°' else top
+            draw.text((size//2,y), char, font=font, fill=255)
+            if char=='|':
+                im=Image.new('L',(max(1,round(height/12)),line_height))
+                ImageDraw.Draw(im).rectangle((0,0,im.width-1,height-1),fill=255)
             im = im.point(lambda value:255 if value>=110 else 0)
             box = im.getbbox()
             if box:

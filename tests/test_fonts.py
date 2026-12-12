@@ -56,6 +56,8 @@ class Fonts(unittest.TestCase):
             box=im.getchannel('A').getbbox()
             self.assertEqual(box,(0,0,im.width,metrics['cap']),font)
             self.assertLessEqual(len(GLYPHS[font][' '][0]),metrics['cap']//2,font)
+            bar=text_image('|',font,(255,255,255),(0,0,0))
+            self.assertEqual(bar.getchannel('A').getbbox()[3],metrics['cap'],font)
 
     def test_measured_width_matches_pixels_for_caps_and_descenders(self):
         for font in FONTS:
