@@ -77,6 +77,27 @@ Every widget has an independently resizable box. Layers can be selected, reorder
 
 There are **18 font choices**: the original Pixel 5 × 7, Compact 3 × 5, a corrected Bold Pixel 7 × 9, Dot Matrix, beveled Seven Segment, joined Seven Segment, Sans Serif, Monospace, Serif, plus Pixel 8 × 8, 8 × 12, narrow 8 × 16, 10 × 16, 12 × 20, 16 × 24, bold 16 × 24, 24 × 32 and bold 24 × 32. Pixel dimensions describe the native glyph grid, not a maximum display size. All fonts scale with the widget; text height can be set up to 2048 pixels, or left at **0 = fit**. Large canvases are limited to 262,144 total pixels (for example 1024 × 256). The three typefaces use Debian's local DejaVu fonts; nothing is fetched from a font CDN. The seven-segment font is available to any widget, although ordinary fonts suit words better. The original small pixel fonts use uppercase; the larger bitmap faces include mixed-case basic Latin, digits and common symbols; DejaVu supports a broader character set.
 
+**Font style chooses the letter shape; Text height chooses its displayed size.**
+For example, a 21-pixel-high ticker with height 0 uses the available height for
+both a small bold face and a larger regular face. Larger source grids add detail
+when the widget is tall; they do not override its dimensions. A detailed face
+uses a matching smaller grid in a short box to keep strokes readable. Fixed
+labels also shrink to fit the width, while ticker messages scroll at their
+chosen height. Dot Matrix retains the deliberate gaps between its dots, and
+seven-segment words use a simple pixel fallback; those faces suit clocks best.
+
+Version 1.3.1 removes the excessive blank margins and scale rounding that made
+larger fonts look shorter. Bold Pixel now has a complete nine-row alphabet as
+well as nine-row digits. Pixel 8 × 8 uses the clean uppercase LED alphabet;
+the other larger faces include lowercase letters and descenders. The source
+dimensions are maximum glyph widths and capital heights, with descenders
+preserved separately. Inspect the preview after updating: repaired fonts can
+occupy more of their existing widget. Set an explicit Text height or resize the
+box, then save when satisfied. All existing font choices and layout IDs remain
+valid. Fonts are rebuilt only during development, never on the player.
+
+![The same 21-pixel ticker before and after the font fixes](docs/panel-designer-fonts.png)
+
 Starter layouts: **Bank wall clock, Modern weather, Flip clock, Analog clock, Christmas countdown, New Year countdown, Halloween countdown and Blank canvas**. Starters scale to your selected model. Imported layouts are validated before preview and remain unapplied until saved.
 
 Text templates: `{time}`, `{date}`, `{weekday}`, `{temp}`, `{weather}`, `{humidity}`, `{wind}` and `{ampm}`.
@@ -226,4 +247,4 @@ The GitHub workflow also checks PHP/shell syntax and runs browser integration ag
 
 For local browser development, `python3 tests/server.py` serves a test shell on loopback port 9801 and the FPP mock on port 9800. `--php` uses a local PHP interpreter and the actual socket bridge. Run `npm install`, install Playwright Chromium, and `npm test` in another terminal. Development fixtures are never launched by the installed plugin.
 
-Code is GPL-2.0-or-later. Bundled pixel font derivatives are generated from DejaVu Mono; their license is in assets/PIXEL_FONT_LICENSE.txt. Font generation is a development-only tool (tools/build_pixel_fonts.py); it never runs on the player. DejaVu fonts and Pillow are installed separately under their own licenses.
+Code is GPL-2.0-or-later. Larger bundled pixel font derivatives are generated from DejaVu Mono; their license is in assets/PIXEL_FONT_LICENSE.txt. Small block alphabets use the plugin's LED glyphs and hand-drawn bold capitals/digits. Font generation is a development-only tool (tools/build_pixel_fonts.py); it never runs on the player. DejaVu fonts and Pillow are installed separately under their own licenses.

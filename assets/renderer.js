@@ -1,7 +1,7 @@
 /* Turtle Clock browser preview. Capped browser-only animation; no frame uploads, video or WebGL. */
 (() => {
   'use strict';
-  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.2.0')+'&';
+  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.3.1')+'&';
   const digits=Object.fromEntries(['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'].map((v,i)=>[String(i),v]));
   const surface=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c;};
   const ctx=c=>{const x=c.getContext('2d');x.imageSmoothingEnabled=false;return x;};
@@ -9,7 +9,7 @@
   let glyphs,emojiMeta,emojiTrie={};
   const emojiDefs=new Map(),emojiSheets=new Map(),emojiLoads=new Map(),emojiTokenCache=new Map(),emojiRunCache=new Map();
   let ready;
-  const fontLoads=new Map(),imageLoads=new Map(),images=new Map(),stripCache=new Map(),layoutCache=new Map();
+  const fontLoads=new Map(),imageLoads=new Map(),images=new Map(),stripCache=new Map(),layoutCache=new Map(),outlineCache=new Map();
   const imageURL=id=>API+'page=image.php&image='+encodeURIComponent(id);
   async function loadImages(config){
     const ids=[config.backgroundImage,...config.widgets.filter(w=>w.type==='image').map(w=>w.image)].filter(Boolean);
@@ -23,8 +23,8 @@
     b.drawImage(im,Math.floor((c.width-width)/2),Math.floor((c.height-height)/2),Math.round(width),Math.round(height));b.restore();
   }
   async function loadFonts(config){
-    await Promise.all([...new Set(config.widgets.map(w=>w.font))].filter(n=>['sans','mono','serif'].includes(n)).map(name=>{
-      if(!fontLoads.has(name))fontLoads.set(name,(async()=>{const font=new FontFace('TC-'+name,'url("'+API+'page=font.php&font='+name+'")');await font.load();document.fonts.add(font);stripCache.clear();layoutCache.clear();})());
+    await Promise.all([...new Set(config.widgets.flatMap(w=>[w.font,w.countdownLabelFont]))].filter(n=>['sans','mono','serif'].includes(n)).map(name=>{
+      if(!fontLoads.has(name))fontLoads.set(name,(async()=>{const font=new FontFace('TC-'+name,'url("'+API+'page=font.php&font='+name+'")');await font.load();document.fonts.add(font);stripCache.clear();layoutCache.clear();outlineCache.clear();})());
       return fontLoads.get(name);
     }));
   }
@@ -67,24 +67,39 @@
     if(source)ctx(base).drawImage(source,(position%emojiMeta.columns)*size,Math.floor(position/emojiMeta.columns)*size,size,size,0,0,size,size);
     return nearest(base,height,height);
   }
-  function bitmapMetrics(font){return {seven:['seven','sevenSolid'].includes(font),gh:['seven','sevenSolid'].includes(font)?18:font==='dots'?21:(glyphs.metrics?.[font]?.h||7),mag:font==='dots'?3:1};}
-  function plainMeasure(t,font,height){
+  function fontForHeight(font,height){
+    const m=glyphs.metrics?.[font]||{},cap=m.cap||m.h||7;if(height>=cap||['sans','mono','serif','seven','sevenSolid','dots'].includes(font))return font;
+    const family=m.family||'block',choices=family==='block'?['compact','pixel','bold']:family==='bold'?['compact','pixel','bold','pixel12x16bold','pixel16x24bold','pixel24x32bold']:['compact','pixel','pixel8x8','pixel8x12','pixel10x16','pixel12x20','pixel16x24','pixel24x32'];
+    return choices.reduce((best,key)=>(glyphs.metrics[key].cap||glyphs.metrics[key].h)<=height?key:best,'compact');
+  }
+  function bitmapMetrics(font,t=''){
+    const seven=['seven','sevenSolid'].includes(font),m=glyphs.metrics?.[font]||{};
+    return {seven,gh:seven?18:font==='dots'?21:Math.max(m.cap||m.h||7,...Array.from(t,ch=>m.bottoms?.[ch]||0)),mag:font==='dots'?3:1};
+  }
+  function outlineMetrics(t,font,height){
+    const key=JSON.stringify([t,font,height]);if(outlineCache.has(key))return outlineCache.get(key);
+    const b=ctx(surface(1,1)),sample=t.trim()?t:'H';let size=Math.max(1,height),m;
+    const measure=()=>{b.font=size+'px "TC-'+font+'"';m=b.measureText(sample);return Math.max(1,Math.ceil(m.actualBoundingBoxAscent)+Math.ceil(m.actualBoundingBoxDescent));};
+    for(let i=0;i<3;i++){const actual=measure(),wanted=Math.max(1,Math.min(4096,Math.round(size*height/actual)));if(wanted===size)break;size=wanted;}
+    const actual=measure();return memo(outlineCache,key,{font:b.font,top:Math.ceil(m.actualBoundingBoxAscent),height:actual},64);
+  }
+  function outlinePart(t,metrics){const b=ctx(surface(1,1));b.font=metrics.font;const m=b.measureText(t),left=-Math.max(0,Math.ceil(m.actualBoundingBoxLeft));return {left,width:Math.max(1,Math.ceil(Math.max(m.width,m.actualBoundingBoxRight))-left)};}
+  function plainMeasure(t,font,height,reference=''){
     if(['sans','mono','serif'].includes(font)){
-      const b=ctx(surface(1,1));b.font=height+'px "TC-'+font+'"';const m=b.measureText(t);let width=Math.max(1,Math.ceil(m.width)),h=Math.max(1,Math.ceil(m.actualBoundingBoxAscent||height*.8)+Math.ceil(m.actualBoundingBoxDescent||0));
-      if(h>height){width=Math.max(1,Math.floor(width*height/h));h=height;}return [width,h];
+      const metrics=outlineMetrics(reference||t,font,height),part=outlinePart(t,metrics);return [Math.max(1,Math.floor(part.width*height/metrics.height)),height];
     }
-    const {seven,gh,mag}=bitmapMetrics(font);if(!seven&&(!glyphs[font]||['pixel','compact'].includes(font)))t=t.toUpperCase();
+    font=fontForHeight(font,height);const {seven,gh,mag}=bitmapMetrics(font,reference||t);if(!seven&&(!glyphs[font]||['pixel','compact'].includes(font)||glyphs.metrics?.[font]?.uppercase))t=t.toUpperCase();
     const set=glyphs[font]||glyphs.pixel,chars=Array.from(t),widths=chars.map(ch=>seven?(':.'.includes(ch)?4:ch===' '?6:10):(set[ch]||set['?'])[0].length);
-    let factor=height/gh;if(!seven&&factor>=1)factor=Math.floor(factor);
+    const factor=height/gh;
     return [Math.max(1,Math.floor((widths.reduce((a,b)=>a+b,0)+Math.max(0,chars.length-1))*mag*factor)),Math.max(1,Math.floor(gh*factor))];
   }
-  function mixedSpacing(font,height){if(['sans','mono','serif'].includes(font))return 0;const {seven,gh,mag}=bitmapMetrics(font);let factor=height/gh;if(!seven&&factor>=1)factor=Math.floor(factor);return Math.max(1,Math.floor(mag*factor));}
-  function mixedMeasure(t,font,height){const runs=emojiRuns(t);return Math.max(1,runs.reduce((sum,[part,em])=>sum+(em?height:plainMeasure(part,font,height)[0]),0)+Math.max(0,runs.length-1)*mixedSpacing(font,height));}
+  function mixedSpacing(font,height){if(['sans','mono','serif'].includes(font))return 0;font=fontForHeight(font,height);const {gh,mag}=bitmapMetrics(font);return Math.max(1,Math.floor(mag*height/gh));}
+  function mixedMeasure(t,font,height){const runs=emojiRuns(t);return Math.max(1,runs.reduce((sum,[part,em])=>sum+(em?height:plainMeasure(part,font,height,t)[0]),0)+Math.max(0,runs.length-1)*mixedSpacing(font,height));}
   function mixedImage(t,w,height,maxWidth){
     const units=emojiTokens(t).slice(0,1800);let lo=1,hi=units.length;
     while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(mixedMeasure(units.slice(0,mid).join(''),w.font,height)<=maxWidth)lo=mid;else hi=mid-1;}
     t=units.slice(0,lo).join('');const c=surface(Math.min(maxWidth,mixedMeasure(t,w.font,height)),height),d=ctx(c),gap=mixedSpacing(w.font,height);let x=0;
-    for(const [part,em] of emojiRuns(t)){const tile=em?emojiSprite(part,height):tickerStrip(part,{...w,fontSize:0},height,Math.min(16384,Math.floor(262144/height)));d.drawImage(tile,x,Math.floor((height-tile.height)/2));x+=(em?height:plainMeasure(part,w.font,height)[0])+gap;}return c;
+    for(const [part,em] of emojiRuns(t)){const tile=em?emojiSprite(part,height):tickerStrip(part,{...w,fontSize:0},height,Math.min(16384,Math.floor(262144/height)),t);d.drawImage(tile,x,Math.floor((height-tile.height)/2));x+=(em?height:plainMeasure(part,w.font,height,t)[0])+gap;}return c;
   }
   function paintMixed(c,t,w){
     let height=Math.max(1,Math.min(512,c.height,w.fontSize||c.height));
@@ -188,7 +203,7 @@
         x+=widths[i]+1;
       });return c;
     }
-    if(!glyphs[font]||['pixel','compact'].includes(font))text=text.toUpperCase();const set=glyphs[font]||glyphs.pixel,h=glyphs.metrics?.[font]?.h||7,mag=font==='dots'?3:1,bold=0;
+    if(!glyphs[font]||['pixel','compact'].includes(font)||glyphs.metrics?.[font]?.uppercase)text=text.toUpperCase();const set=glyphs[font]||glyphs.pixel,{gh:height,mag}=bitmapMetrics(font,text),h=height/mag,bold=0;
     const chars=Array.from(text,ch=>set[ch]||set['?']);const width=chars.reduce((n,rows)=>n+rows[0].length,0)+Math.max(0,Array.from(text).length-1)+bold;
     const c=surface(width*mag,h*mag),d=ctx(c);d.fillStyle=color;let x=0;
     for(const rows of chars){rows.forEach((row,y)=>Array.from(row).forEach((bit,i)=>{if(bit!=='1')return;if(font==='dots'){d.fillRect((x+i)*3,y*3,2,2);}else d.fillRect(x+i,y,1+bold,1);}));x+=rows[0].length+1;}return c;
@@ -205,18 +220,9 @@
   }
   function paintText(c,t,w){
     if(hasEmoji(t)){paintMixed(c,t,w);return;}t=normalizeEmoji(t);
-    const font=w.font||'pixel';let base;
-    if(['sans','mono','serif'].includes(font)){
-      const size=Math.min(2048,w.fontSize||c.height),tmp=ctx(surface(1,1));tmp.font=size+'px "TC-'+font+'"';
-      const m=tmp.measureText(t),top=Math.ceil(m.actualBoundingBoxAscent||size*.8),bottom=Math.ceil(m.actualBoundingBoxDescent||0);
-      base=surface(Math.ceil(m.width),top+bottom);const b=ctx(base);b.font=tmp.font;b.fillStyle=w.color;b.textBaseline='alphabetic';b.fillText(t,0,top);
-    }else base=bitmap(t,font,w.color,w.dimColor||'#17283d');
-    let scale=Math.min(c.width/base.width,c.height/base.height);if(w.fontSize)scale=Math.min(scale,w.fontSize/base.height);
-    if(!['sans','mono','serif','seven','sevenSolid'].includes(font)&&scale>=1)scale=Math.max(1,Math.floor(scale));
-    const bw=Math.max(1,Math.floor(base.width*scale)),bh=Math.max(1,Math.floor(base.height*scale));
-    const x=w.align==='left'?0:w.align==='right'?c.width-bw:Math.floor((c.width-bw)/2);
-    if(!['sans','mono','serif'].includes(font))ctx(c).drawImage(nearest(base,bw,bh),x,Math.floor((c.height-bh)/2));
-    else ctx(c).drawImage(base,x,Math.floor((c.height-bh)/2),bw,bh);
+    const font=w.font||'pixel';let size=Math.max(1,Math.min(2048,c.height,w.fontSize||c.height));
+    while(size>1){const measured=plainMeasure(t,font,size)[0];if(measured<=c.width)break;size=Math.max(1,Math.min(size-1,Math.floor(size*c.width/measured)));}
+    const base=plainRaster(t,w,size,c.width),x=w.align==='left'?0:w.align==='right'?c.width-base.width:Math.floor((c.width-base.width)/2);ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));
   }
   function icon(c,w,weather){
     const name=condition(weather.code,weather.isDay)[1],base=surface(16,16),d=ctx(base);
@@ -259,33 +265,27 @@
       for(let i=0;i<units.length;i+=chunkCount){const value=units.slice(i,i+chunkCount).join(''),size=Math.min(maxWidth,mixedMeasure(value,w.font,height));chunks.push({value,start:x,width:size});x+=size+spacing;}
       const result={chunks,total:Math.max(1,x-spacing),height,maxWidth};if(layoutCache.size>=8)layoutCache.delete(layoutCache.keys().next().value);layoutCache.set(key,result);return result;
     }
-    if(['sans','mono','serif'].includes(w.font)){
-      const b=ctx(surface(1,1));b.font=height+'px "TC-'+w.font+'"';advance=Math.max(1,Math.ceil(Math.max(...Array.from(new Set(t),ch=>b.measureText(ch).width)))+2);spacing=0;width=value=>Math.max(1,Math.ceil(b.measureText(value).width));
-    }else{
-      const seven=['seven','sevenSolid'].includes(w.font),gh=seven?18:w.font==='dots'?21:(glyphs.metrics?.[w.font]?.h||7),mag=w.font==='dots'?3:1,set=glyphs[w.font]||glyphs.pixel;
-      let factor=height/gh;if(!seven&&factor>=1)factor=Math.floor(factor);
-      const cw=ch=>{if(seven)return ':.'.includes(ch)?4:ch===' '?6:10;if(!glyphs[w.font]||['pixel','compact'].includes(w.font))ch=ch.toUpperCase();return (set[ch]||set['?'])[0].length;};
-      advance=Math.max(1,Math.ceil((Math.max(...Array.from(new Set(t),cw))+1)*mag*factor));spacing=Math.max(1,Math.floor(mag*factor));width=value=>Math.max(1,Math.floor((Array.from(value).reduce((sum,ch)=>sum+cw(ch),0)+Array.from(value).length-1)*mag*factor));
-    }
+    spacing=mixedSpacing(w.font,height);advance=Math.max(...Array.from(new Set(t),ch=>plainMeasure(ch,w.font,height,t)[0]))+spacing+2;width=value=>plainMeasure(value,w.font,height,t)[0];
     const chunkChars=Math.max(1,Math.min(1800,Math.floor(maxWidth/advance))),chunks=[];let x=0;
     for(let i=0;i<chars.length;i+=chunkChars){const value=chars.slice(i,i+chunkChars).join(''),size=Math.min(maxWidth,width(value));chunks.push({value,start:x,width:size});x+=size+spacing;}
     const result={chunks,total:Math.max(1,x-spacing),height,maxWidth};if(layoutCache.size>=8)layoutCache.delete(layoutCache.keys().next().value);layoutCache.set(key,result);return result;
   }
-  function tickerStrip(t,w,height,maxWidth){
-    const key=JSON.stringify([t,w.font,w.fontSize,height,w.color,w.dimColor]);let base=stripCache.get(key);
+  function plainRaster(t,w,height,maxWidth,reference=''){
+    t=normalizeEmoji(t);reference=reference||t;let units=Array.from(t).slice(0,1800);t=units.join('');
+    if(units.length>1&&plainMeasure(t,w.font,height,reference)[0]>maxWidth){let lo=1,hi=units.length;while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(plainMeasure(units.slice(0,mid).join(''),w.font,height,reference)[0]<=maxWidth)lo=mid;else hi=mid-1;}t=units.slice(0,lo).join('');}
+    if(['sans','mono','serif'].includes(w.font)){
+      const metrics=outlineMetrics(reference,w.font,height),part=outlinePart(t,metrics),raw=surface(part.width,metrics.height),d=ctx(raw);d.font=metrics.font;d.fillStyle=w.color;d.fillText(t,-part.left,metrics.top);
+      const c=surface(Math.min(maxWidth,Math.max(1,Math.floor(raw.width*height/metrics.height))),height),b=ctx(c);b.imageSmoothingEnabled=true;b.drawImage(raw,0,0,c.width,c.height);return c;
+    }
+    const font=fontForHeight(w.font,height),{gh}=bitmapMetrics(font,reference),source=bitmap(t,font,w.color,w.dimColor||'#17283d');let raw=source;
+    if(raw.height!==gh){raw=surface(raw.width,gh);ctx(raw).drawImage(source,0,0);}
+    return nearest(raw,Math.max(1,Math.min(maxWidth,Math.floor(raw.width*height/gh))),height);
+  }
+  function tickerStrip(t,w,height,maxWidth,reference=''){
+    const key=JSON.stringify([t,w.font,w.fontSize,height,w.color,w.dimColor,reference]);let base=stripCache.get(key);
     if(!base){
       if(hasEmoji(t))base=mixedImage(t,w,height,maxWidth);
-      else if(['sans','mono','serif'].includes(w.font)){
-        const b=ctx(surface(1,1));b.font=height+'px "TC-'+w.font+'"';t=t.slice(0,Math.min(1800,maxWidth));
-        while(t&&b.measureText(t).width>maxWidth)t=t.slice(0,Math.max(0,Math.floor(t.length*maxWidth/b.measureText(t).width)-1));
-        const m=b.measureText(t),top=Math.ceil(m.actualBoundingBoxAscent||height*.8),bottom=Math.ceil(m.actualBoundingBoxDescent||0);
-        base=surface(Math.ceil(m.width),Math.min(height,top+bottom));const d=ctx(base);d.font=b.font;d.fillStyle=w.color;d.fillText(t,0,top);
-      }else{
-        const gh=['seven','sevenSolid'].includes(w.font)?18:w.font==='dots'?21:(glyphs.metrics?.[w.font]?.h||7),charWidth=['seven','sevenSolid'].includes(w.font)?11:w.font==='dots'?18:(glyphs.metrics?.[w.font]?.w||6)+1;
-        let factor=height/gh;if(!['seven','sevenSolid'].includes(w.font)&&factor>=1)factor=Math.floor(factor);
-        t=t.slice(0,Math.min(1800,Math.max(1,Math.floor(maxWidth/(charWidth*factor)))));
-        const raw=bitmap(t,w.font,w.color,w.dimColor);base=nearest(raw,Math.min(maxWidth,Math.floor(raw.width*factor)),Math.max(1,Math.floor(gh*factor)));
-      }
+      else base=plainRaster(t,w,height,maxWidth,reference);
       if(stripCache.size>=8)stripCache.delete(stripCache.keys().next().value);stripCache.set(key,base);
     }
     return base;
@@ -293,7 +293,7 @@
   function ticker(c,w,t,elapsed){
     const layout=tickerLayout(t,w,c.height),period=layout.total+(w.gap||24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
     let x=w.direction==='right'?offset-period:-offset;
-    while(x<c.width){for(const chunk of layout.chunks){const left=x+chunk.start;if(left<c.width&&left+chunk.width>0){const base=tickerStrip(chunk.value,w,layout.height,layout.maxWidth);ctx(c).drawImage(base,left,Math.floor((c.height-base.height)/2));}}x+=period;}
+    while(x<c.width){for(const chunk of layout.chunks){const left=x+chunk.start;if(left<c.width&&left+chunk.width>0){const base=tickerStrip(chunk.value,w,layout.height,layout.maxWidth,t);ctx(c).drawImage(base,left,Math.floor((c.height-base.height)/2));}}x+=period;}
   }
   function marquee(c,w,elapsed){
     const b=ctx(c),points=[];for(let x=0;x<c.width;x++)points.push([x,0]);for(let y=1;y<c.height;y++)points.push([c.width-1,y]);
@@ -338,5 +338,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,imageURL,draw,parts,targetMillis,text,sportsText,emojiTokens,countdownData,countdownTarget};
+  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,imageURL,draw,parts,targetMillis,text,sportsText,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure};
 })();

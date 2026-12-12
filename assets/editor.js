@@ -26,7 +26,7 @@
   function draw(){
     if(!config||!$('show-preview').checked||document.hidden||disposed)return;
     try{
-      const nextFonts=config.widgets.map(w=>w.font).join(',');
+      const nextFonts=config.widgets.flatMap(w=>[w.font,w.countdownLabelFont]).join(',');
       if(fontKey!==nextFonts){fontKey=nextFonts;window.TurtleRenderer.loadFonts(config).then(draw).catch(()=>message('Could not load an installed font. Pixel fonts remain available.',true));}
       const weather=$('sample').checked?{temp:72,humidity:61,wind:4,code:2,isDay:true,units:config.weather.units}:live.weather||{};
       const nextImages=[config.backgroundImage,...config.widgets.map(w=>w.image||'')].join(',');
@@ -189,6 +189,7 @@
     const grid=element('div','tc-prop-grid');wrap.append(grid);field(grid,w,'name','Widget name','text',null,true);
     for(const [key,title] of [['x','X pixel'],['y','Y pixel'],['w','Width'],['h','Height']])field(grid,w,key,title,'number');
     field(grid,w,'font','Font style','text',fonts,true);field(grid,w,'fontSize',w.type==='ticker'?'Text height (0 = fit; ticker max 512)':w.type==='countdown'?'Number height (0 = fit)':'Text height (0 = fit)','number',null,true);
+    const fontNote=element('p','small text-body-secondary tc-wide','Font style chooses the letter shapes. Text height sets their size in panel pixels. 0 fills the box; fixed labels shrink to fit the width. Larger pixel grids use a matching smaller grid when the box is short.');fontNote.id='tc-font-sizing-help';grid.append(fontNote);
     field(grid,w,'align','Text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
     field(grid,w,'color',w.type==='weekdays'?'Active weekday color':w.type==='countdown'?'Number / time color':'Text / primary color','color');field(grid,w,'accent',w.type==='countdown'?'Title / caption color':'Accent / sun color','color');field(grid,w,'dimColor','Inactive / dial color','color');
     const transparent=element('label','tc-check tc-wide'),transparentInput=element('input','form-check-input');transparentInput.type='checkbox';transparentInput.checked=!w.background;transparent.append(transparentInput,document.createTextNode('Transparent widget background'));grid.append(transparent);

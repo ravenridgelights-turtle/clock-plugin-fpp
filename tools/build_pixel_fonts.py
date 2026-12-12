@@ -15,7 +15,7 @@ FACES = [('bold', 7, 9, True), ('pixel8x8', 8, 8, False), ('pixel8x12', 8, 12, F
          ('pixel8x16', 8, 16, False), ('pixel10x16', 10, 16, False),
          ('pixel12x20', 12, 20, False), ('pixel16x24', 16, 24, False),
          ('pixel16x24bold', 16, 24, True), ('pixel24x32', 24, 32, False),
-         ('pixel24x32bold', 24, 32, True)]
+         ('pixel24x32bold', 24, 32, True), ('pixel12x16bold', 12, 16, True)]
 
 
 def main():
@@ -25,23 +25,77 @@ def main():
     for name, h, w in [('pixel',7,5), ('compact',5,3)]:
         glyphs[name]['·'] = [''.join('1' if y==h//2 and x==w//2 else '0' for x in range(w)) for y in range(h)]
     for key, width, height, bold in FACES:
+        if key in ('bold', 'pixel8x8'):
+            # Tiny TTF rasters collapse counters and diagonals. Start with the
+            # deliberately drawn LED alphabet, including letters and numbers.
+            glyphs[key] = {}
+            for char, rows in glyphs['pixel'].items():
+                raw = Image.new('1', (len(rows[0]), len(rows)))
+                for y, row in enumerate(rows):
+                    for x, bit in enumerate(row):
+                        if bit == '1': raw.putpixel((x,y), 1)
+                gw = max(1, round(raw.width*width/5))
+                raw = raw.resize((gw,height), Image.Resampling.NEAREST)
+                glyphs[key][char] = [''.join('1' if raw.getpixel((x,y)) else '0' for x in range(gw)) for y in range(height)]
+            glyphs['metrics'][key] = dict(w=width,h=height,cap=height,uppercase=True,family='block')
+            for dash in ('–','—'): glyphs[key][dash]=glyphs[key]['-']
+            continue
         filename = FONT_DIR/('DejaVuSansMono-Bold.ttf' if bold else 'DejaVuSansMono.ttf')
-        size = height*2
-        while size > 1:
+        size = height
+        while True:
             font = ImageFont.truetype(str(filename), size)
-            box = font.getbbox('Agj|É°')
-            if box[3]-box[1] <= height and font.getlength('M') <= width-1:
+            box = font.getbbox('H')
+            if box[3]-box[1] >= height:
                 break
-            size -= 1
+            size += 1
         glyphs[key] = {}
-        top = (height-(box[3]-box[1]))//2-box[1]
+        top = -box[1]
+        line_height = height+max(1,height//3)
+        bottoms = {}
         for char in ''.join(chr(n) for n in range(32, 127))+'°·–—':
-            im = Image.new('L', (width, height))
+            im = Image.new('L', (max(width*2,size*2),line_height))
             draw = ImageDraw.Draw(im)
-            draw.text(((width-font.getlength(char))//2, top), char, font=font, fill=255)
-            glyphs[key][char] = [''.join('1' if im.getpixel((x, y)) >= 110 else '0' for x in range(width)) for y in range(height)]
-        glyphs['metrics'][key] = dict(w=width, h=height)
+            draw.text((size//2,top), char, font=font, fill=255)
+            im = im.point(lambda value:255 if value>=110 else 0)
+            box = im.getbbox()
+            if box:
+                im = im.crop((box[0],0,box[2],line_height))
+                if im.width>width: im=im.resize((width,line_height),Image.Resampling.NEAREST)
+                bottoms[char]=box[3]
+            else:
+                im=Image.new('L',(max(2,round(height/3)),line_height))
+            glyphs[key][char] = [''.join('1' if im.getpixel((x,y)) else '0' for x in range(im.width)) for y in range(line_height)]
+        glyphs['metrics'][key] = dict(w=width,h=line_height,cap=height,bottoms=bottoms,family='bold' if bold else 'regular')
     # Hand-set clock digits keep counters open at the smallest bold size.
+    letters = {
+        'A':'0011100/0111110/1100011/1100011/1111111/1111111/1100011/1100011/1100011',
+        'B':'1111110/1100011/1100011/1100011/1111110/1100011/1100011/1100011/1111110',
+        'C':'0111110/1100011/1100000/1100000/1100000/1100000/1100000/1100011/0111110',
+        'D':'1111100/1100110/1100011/1100011/1100011/1100011/1100011/1100110/1111100',
+        'E':'1111111/1100000/1100000/1100000/1111110/1100000/1100000/1100000/1111111',
+        'F':'1111111/1100000/1100000/1100000/1111110/1100000/1100000/1100000/1100000',
+        'G':'0111110/1100011/1100000/1100000/1101111/1100011/1100011/1100011/0111110',
+        'H':'1100011/1100011/1100011/1100011/1111111/1100011/1100011/1100011/1100011',
+        'I':'1111111/0011100/0011100/0011100/0011100/0011100/0011100/0011100/1111111',
+        'J':'0011111/0000011/0000011/0000011/0000011/0000011/1100011/1100011/0111110',
+        'K':'1100011/1100110/1101100/1111000/1110000/1111000/1101100/1100110/1100011',
+        'L':'1100000/1100000/1100000/1100000/1100000/1100000/1100000/1100000/1111111',
+        'M':'1100011/1110111/1111111/1101011/1100011/1100011/1100011/1100011/1100011',
+        'N':'1100011/1110011/1110011/1111011/1101111/1101111/1100111/1100111/1100011',
+        'O':'0111110/1100011/1100011/1100011/1100011/1100011/1100011/1100011/0111110',
+        'P':'1111110/1100011/1100011/1100011/1111110/1100000/1100000/1100000/1100000',
+        'Q':'0111110/1100011/1100011/1100011/1100011/1101011/1100111/1100110/0111011',
+        'R':'1111110/1100011/1100011/1100011/1111110/1101100/1100110/1100011/1100011',
+        'S':'0111111/1100000/1100000/1100000/0111110/0000011/0000011/0000011/1111110',
+        'T':'1111111/0011100/0011100/0011100/0011100/0011100/0011100/0011100/0011100',
+        'U':'1100011/1100011/1100011/1100011/1100011/1100011/1100011/1100011/0111110',
+        'V':'1100011/1100011/1100011/1100011/1100011/1100011/0110110/0110110/0011100',
+        'W':'1100011/1100011/1100011/1100011/1100011/1101011/1111111/1110111/1100011',
+        'X':'1100011/1100011/0110110/0011100/0011100/0011100/0110110/1100011/1100011',
+        'Y':'1100011/1100011/0110110/0011100/0011100/0011100/0011100/0011100/0011100',
+        'Z':'1111111/0000011/0000110/0001100/0011000/0110000/1100000/1100000/1111111',
+    }
+    glyphs['bold'].update({key:rows.split('/') for key,rows in letters.items()})
     digits = {
         '0': ['0111110','1100011','1100011','1100011','1100011','1100011','1100011','1100011','0111110'],
         '1': ['0011000','0111000','1111000','0011000','0011000','0011000','0011000','0011000','1111110'],

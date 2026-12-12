@@ -119,6 +119,14 @@ const { execFileSync } = require('node:child_process');
       const c=structuredClone(base.config);Object.assign(c.widgets[0],changes);holidayCases.push({label,timestamp:Date.parse(timestamp),config:c});
     }
     const large=structuredClone(base);large.label='large panel';large.config.width=512;large.config.height=128;Object.assign(large.config.widgets[0],{x:0,y:0,w:512,h:128});holidayCases.push(large);
+    for(const font of ['pixel','compact','bold','dots','seven','sevenSolid','pixel8x8','pixel8x12','pixel8x16','pixel10x16','pixel12x20','pixel16x24','pixel16x24bold','pixel24x32','pixel24x32bold']){
+      for(const height of [7,21,32])for(const type of ['text','ticker']){
+        const c={...saved.config,timezone:'America/New_York',width:256,height:64,brightness:100,background:'#000000',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'font_sizing_compare',type,font,fontSize:0,x:2,y:2,w:250,h:height,text:type==='ticker'?'JOIN US AT TURTLE PLATES 89.3 FM':'HINO08',color:'#00c4d2',background:'',dimColor:'#17283d',gap:24,direction:'left',speed:10}]};
+        holidayCases.push({label:'font '+font+'/'+height+'/'+type,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed:2.3,config:c});
+      }
+      const c={...saved.config,timezone:'America/New_York',width:256,height:128,brightness:100,background:'#000000',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'font_chunk_compare',type:'ticker',font,fontSize:128,x:0,y:0,w:256,h:128,text:('Happy holidays! JOIN US III gyp 89.3 FM ').repeat(80)+'THE END',color:'#00c4d2',background:'',dimColor:'#17283d',gap:24,direction:'left',speed:10}]};
+      holidayCases.push({label:'long descenders '+font,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed:730.5,config:c});
+    }
     const holidayExpected=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`
 import base64,io,json,sys
 from datetime import datetime,timezone
@@ -128,9 +136,11 @@ from clock.render import render
 results=[]
 for case in json.load(sys.stdin):
     c=validate(case['config']); stamp=case['timestamp']/1000
-    data=describe(c['widgets'][0],datetime.fromtimestamp(stamp,timezone.utc).astimezone(zone(c['timezone'])),c['timezone'])
-    data['target']=data['target'].timestamp()*1000 if data['target'] else None
-    out=io.BytesIO();render(c,stamp).save(out,'PNG')
+    data=None
+    if c['widgets'][0]['type']=='countdown':
+        data=describe(c['widgets'][0],datetime.fromtimestamp(stamp,timezone.utc).astimezone(zone(c['timezone'])),c['timezone'])
+        data['target']=data['target'].timestamp()*1000 if data['target'] else None
+    out=io.BytesIO();render(c,stamp,elapsed=case.get('elapsed',0)).save(out,'PNG')
     results.append(dict(data=data,png=base64.b64encode(out.getvalue()).decode()))
 json.dump(results,sys.stdout)
 `],{input:JSON.stringify(holidayCases),encoding:'utf8',cwd:path.join(__dirname,'..'),maxBuffer:4*1024*1024}));
@@ -138,15 +148,15 @@ json.dump(results,sys.stdout)
       const test=holidayCases[i],expected=holidayExpected[i];
       const result=await page.evaluate(async({test,expected})=>{
         const c=test.config;await TurtleRenderer.loadEmoji(c,test.timestamp,c.timezone);
-        const data=TurtleRenderer.countdownData(c.widgets[0],TurtleRenderer.parts(test.timestamp,c.timezone),test.timestamp,c.timezone);if(!Number.isFinite(data.target))data.target=null;
+        const data=c.widgets[0].type==='countdown'?TurtleRenderer.countdownData(c.widgets[0],TurtleRenderer.parts(test.timestamp,c.timezone),test.timestamp,c.timezone):null;if(data&&!Number.isFinite(data.target))data.target=null;
         const im=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='data:image/png;base64,'+expected.png;});
         const native=document.createElement('canvas');native.width=c.width;native.height=c.height;native.getContext('2d').drawImage(im,0,0);
-        const actual=document.createElement('canvas');TurtleRenderer.draw(actual,c,test.timestamp,{},c.timezone);
+        const actual=document.createElement('canvas');TurtleRenderer.draw(actual,c,test.timestamp,{},c.timezone,{},test.elapsed||0);
         const a=actual.getContext('2d').getImageData(0,0,c.width,c.height).data,b=native.getContext('2d').getImageData(0,0,c.width,c.height).data;
         let pixels=0;for(let j=0;j<a.length;j+=4)if(Math.abs(a[j]-b[j])>2||Math.abs(a[j+1]-b[j+1])>2||Math.abs(a[j+2]-b[j+2])>2)pixels++;return {data,pixels};
       },{test,expected});
-      assert.deepEqual(result.data,expected.data,'Holiday dates/content: '+test.label);
-      assert.equal(result.pixels,0,'Holiday preview matches native panel frame: '+test.label);
+      assert.deepEqual(result.data,expected.data,'Rendered dates/content: '+test.label);
+      assert.equal(result.pixels,0,'Preview matches native panel frame: '+test.label);
     }
     await page.locator('[data-type="countdown"]').click();
     for(const preset of ['christmas','newyear','halloween']){

@@ -81,6 +81,48 @@ def ttf(name, size):
     return ImageFont.truetype(FONT_FILES[name], size)
 
 
+def font_for_height(font, height):
+    """Use a readable smaller grid instead of deleting strokes on downscale."""
+    metrics = GLYPHS['metrics'].get(font, {})
+    cap = metrics.get('cap', metrics.get('h', 7))
+    if height >= cap or font in FONT_FILES or font in ('seven','sevenSolid','dots'):
+        return font
+    family = metrics.get('family','block')
+    choices = ('compact','pixel','bold') if family=='block' else (
+        ('compact','pixel','bold','pixel12x16bold','pixel16x24bold','pixel24x32bold') if family=='bold' else
+        ('compact','pixel','pixel8x8','pixel8x12','pixel10x16','pixel12x20','pixel16x24','pixel24x32'))
+    return max((key for key in choices if GLYPHS['metrics'][key].get('cap',GLYPHS['metrics'][key]['h'])<=height),
+               key=lambda key:GLYPHS['metrics'][key].get('cap',GLYPHS['metrics'][key]['h']), default='compact')
+
+
+def bitmap_metrics(font, text=''):
+    seven = font in ('seven', 'sevenSolid')
+    metrics = GLYPHS['metrics'].get(font, {})
+    if seven or font=='dots':
+        return seven, 18 if seven else 21, 3 if font=='dots' else 1
+    gh = max(metrics.get('cap',metrics.get('h',7)),max((metrics.get('bottoms',{}).get(ch,0) for ch in text),default=0))
+    return False, gh, 1
+
+
+@lru_cache(maxsize=64)
+def outline_metrics(text, font, height):
+    # The setting is visible text height, not a font's em square. Avoid the
+    # usual 25-40% blank ascent/descent space, including in scrolling text.
+    size = max(1,height)
+    sample = text if text.strip() else 'H'
+    for _ in range(3):
+        f = ttf(font,size)
+        box = f.getbbox(sample)
+        actual = max(1,box[3]-box[1])
+        wanted = max(1,min(4096,round(size*height/actual)))
+        if wanted==size: break
+        size=wanted
+    f=ttf(font,size)
+    box=f.getbbox(sample)
+    left=min(0,box[0])
+    return f,box,left,max(1,math.ceil(max(f.getlength(text),f.getbbox(text)[2])-left))
+
+
 def pixel_resize(im, size):
     # Define nearest-neighbor sampling at pixel centers, nudged away from
     # floating-point boundary ties. Pillow's resize otherwise accumulates a
@@ -120,8 +162,8 @@ def text_image(text, font, color, dark):
             x += width + 1
         return im
     glyph_set = GLYPHS.get(font, GLYPHS['pixel'])
-    height = GLYPHS['metrics'].get(font, {}).get('h', 7)
-    if font not in GLYPHS or font in ('pixel', 'compact'):
+    height = bitmap_metrics(font,text)[1]//(3 if font=='dots' else 1)
+    if font not in GLYPHS or font in ('pixel', 'compact') or GLYPHS['metrics'].get(font,{}).get('uppercase'):
         text = text.upper()
     widths = [len(glyph_set.get(ch, glyph_set['?'])[0]) for ch in text]
     magnify = 3 if font == 'dots' else 1
@@ -149,26 +191,14 @@ def paint_text(im, text, w):
         return
     text = emoji.normalize(text)
     width, height = im.size
-    color, dark = rgb(w['color']), rgb(w.get('dimColor', '#17283d'))
     font = w.get('font', 'pixel')
-    if font in FONT_FILES:
-        size = min(2048, w.get('fontSize') or height)
-        f = ttf(font, max(1, size))
-        if text and f.getlength(text) > width:
-            size = max(1, int(size*width/f.getlength(text)))
-            f = ttf(font, size)
-        box = f.getbbox(text)
-        base = Image.new('RGBA', (max(1, math.ceil(f.getlength(text))), max(1, box[3]-box[1])))
-        ImageDraw.Draw(base).text((0, -box[1]), text, fill=color, font=f)
-    else:
-        base = text_image(text, font, color, dark)
-    factor = min(width / base.width, height / base.height)
-    if w.get('fontSize'):
-        factor = min(factor, w['fontSize'] / base.height)
-    if font not in FONT_FILES and font not in ('seven', 'sevenSolid') and factor >= 1:
-        factor = max(1, math.floor(factor))
-    bw, bh = max(1, math.floor(base.width*factor)), max(1, math.floor(base.height*factor))
-    base = pixel_resize(base, (bw, bh)) if font not in FONT_FILES else base.resize((bw, bh), Image.Resampling.LANCZOS)
+    size=max(1,min(2048,height,w.get('fontSize') or height))
+    while size>1:
+        measured=plain_measure(text,font,size)[0]
+        if measured<=width: break
+        size=max(1,min(size-1,int(size*width/measured)))
+    base=plain_raster(text,font,size,w['color'],w.get('dimColor','#17283d'),width)
+    bw,bh=base.size
     x = 0 if w.get('align') == 'left' else width-bw if w.get('align') == 'right' else (width-bw)//2
     im.alpha_composite(base, (x, (height-bh)//2))
 
@@ -206,22 +236,15 @@ def paint_icon(im, w, weather):
     im.alpha_composite(source, ((im.width-size[0])//2, (im.height-size[1])//2))
 
 
-def bitmap_metrics(font):
-    seven = font in ('seven', 'sevenSolid')
-    gh = 18 if seven else 21 if font == 'dots' else GLYPHS['metrics'].get(font, {}).get('h', 7)
-    return seven, gh, 3 if font == 'dots' else 1
-
-
-def plain_measure(text, font, height):
+def plain_measure(text, font, height, reference=''):
     if font in FONT_FILES:
-        f = ttf(font, height)
-        box = f.getbbox(text)
-        width, actual_height = max(1, math.ceil(f.getlength(text))), max(1, box[3]-box[1])
-        if actual_height > height:
-            width, actual_height = max(1, int(width*height/actual_height)), height
-        return width, actual_height
-    seven, gh, mag = bitmap_metrics(font)
-    if not seven and (font not in GLYPHS or font in ('pixel','compact')):
+        f,box,_,_=outline_metrics(reference or text,font,height)
+        part=f.getbbox(text)
+        width=max(1,math.ceil(max(f.getlength(text),part[2])-min(0,part[0])))
+        return max(1,int(width*height/max(1,box[3]-box[1]))),height
+    font=font_for_height(font,height)
+    seven, gh, mag = bitmap_metrics(font,reference or text)
+    if not seven and (font not in GLYPHS or font in ('pixel','compact') or GLYPHS['metrics'].get(font,{}).get('uppercase')):
         text = text.upper()
     if seven:
         widths = [4 if ch in ':.' else 6 if ch == ' ' else 10 for ch in text]
@@ -229,25 +252,22 @@ def plain_measure(text, font, height):
         glyphs = GLYPHS.get(font, GLYPHS['pixel'])
         widths = [len(glyphs.get(ch, glyphs['?'])[0]) for ch in text]
     factor = height/gh
-    if not seven and factor >= 1:
-        factor = math.floor(factor)
     return max(1, int((sum(widths)+max(0,len(text)-1))*mag*factor)), max(1, int(gh*factor))
 
 
 def mixed_spacing(font, height):
     if font in FONT_FILES:
         return 0
+    font=font_for_height(font,height)
     seven, gh, mag = bitmap_metrics(font)
     factor = height/gh
-    if not seven and factor >= 1:
-        factor = math.floor(factor)
     return max(1, int(mag*factor))
 
 
 @lru_cache(maxsize=64)
 def mixed_measure(text, font, height):
     runs = emoji.runs(text)
-    return max(1, sum(height if is_emoji else plain_measure(part,font,height)[0]
+    return max(1, sum(height if is_emoji else plain_measure(part,font,height,text)[0]
                       for part,is_emoji in runs) + max(0,len(runs)-1)*mixed_spacing(font,height))
 
 
@@ -272,9 +292,9 @@ def mixed_image(text, font, height, color, dark, max_width):
     for token in sorted({part for part,is_emoji in parts if is_emoji},key=lambda part:emoji.GLYPHS[part][0]):
         emoji.sprite(token)
     for part,is_emoji in parts:
-        tile = pixel_resize(emoji.sprite(part),(height,height)) if is_emoji else ticker_strip(part,font,0,height,color,dark)
+        tile = pixel_resize(emoji.sprite(part),(height,height)) if is_emoji else ticker_strip(part,font,0,height,color,dark,text)
         im.alpha_composite(tile,(x,(height-tile.height)//2))
-        x += (height if is_emoji else plain_measure(part,font,height)[0])+gap
+        x += (height if is_emoji else plain_measure(part,font,height,text)[0])+gap
     return im
 
 
@@ -294,35 +314,42 @@ def paint_mixed(im, text, w):
     im.alpha_composite(base,(x,(im.height-base.height)//2))
 
 
-@lru_cache(maxsize=8)
-def ticker_strip(text, font, font_size, height, color, dark):
-    """Cache height-fitted text, bounded to 256K pixels per moving strip."""
-    height = max(1, min(512, height, font_size or height))
-    max_width = min(16384, 262144//height)
-    if emoji.contains(text):
-        return mixed_image(text,font,height,color,dark,max_width)
+def plain_raster(text, font, height, color, dark, max_width, reference=''):
+    """One visible-height rule for static labels, tickers and emoji text runs."""
     text = emoji.normalize(text)
+    reference=reference or text
+    text=text[:1800]
+    if len(text)>1 and plain_measure(text,font,height,reference)[0]>max_width:
+        lo,hi=1,len(text)
+        while lo<hi:
+            middle=(lo+hi+1)//2
+            if plain_measure(text[:middle],font,height,reference)[0]<=max_width: lo=middle
+            else: hi=middle-1
+        text=text[:lo]
     if font in FONT_FILES:
-        f = ttf(font, height)
-        # Trim before allocation; a user cannot create an unbounded text raster.
-        text = text[:min(1800, max_width)]
-        while text and f.getlength(text) > max_width:
-            text = text[:max(0, int(len(text)*max_width/f.getlength(text))-1)]
-        box = f.getbbox(text)
-        base = Image.new('RGBA', (max(1, math.ceil(f.getlength(text))), max(1, box[3]-box[1])))
-        ImageDraw.Draw(base).text((0, -box[1]), text, font=f, fill=rgb(color))
+        f,box,_,_=outline_metrics(reference,font,height)
+        factor=height/max(1,box[3]-box[1])
+        part=f.getbbox(text);left=min(0,part[0])
+        width=max(1,math.ceil(max(f.getlength(text),part[2])-left))
+        base=Image.new('RGBA',(width,max(1,box[3]-box[1])))
+        ImageDraw.Draw(base).text((-left,-box[1]),text,font=f,fill=rgb(color))
+        return base.resize((max(1,min(max_width,int(base.width*factor))),height),Image.Resampling.LANCZOS)
     else:
-        gh = 18 if font in ('seven', 'sevenSolid') else 21 if font == 'dots' else GLYPHS['metrics'].get(font, {}).get('h', 7)
-        char_width = 11 if font in ('seven', 'sevenSolid') else 18 if font == 'dots' else GLYPHS['metrics'].get(font, {}).get('w', 6)+1
+        font=font_for_height(font,height)
+        _,gh,mag=bitmap_metrics(font,reference or text)
         factor = height/gh
-        if font not in ('seven', 'sevenSolid') and factor >= 1:
-            factor = math.floor(factor)
-        text = text[:min(1800, max(1, int(max_width/(char_width*factor))))]
         base = text_image(text, font, rgb(color), rgb(dark))
-        base = pixel_resize(base, (max(1, min(max_width, int(base.width*factor))), max(1, int(gh*factor))))
-    if base.height > height:
-        base = base.resize((max(1, int(base.width*height/base.height)), height), Image.Resampling.LANCZOS)
-    return base
+        if base.height!=gh: base=base.crop((0,0,base.width,gh))
+        return pixel_resize(base,(max(1,min(max_width,int(base.width*factor))),height))
+
+
+@lru_cache(maxsize=8)
+def ticker_strip(text, font, font_size, height, color, dark, reference=''):
+    """Cache height-fitted text, bounded to 256K pixels per moving strip."""
+    height=max(1,min(512,height,font_size or height))
+    max_width=min(16384,262144//height)
+    if emoji.contains(text): return mixed_image(text,font,height,color,dark,max_width)
+    return plain_raster(text,font,height,color,dark,max_width,reference)
 
 
 @lru_cache(maxsize=8)
@@ -344,30 +371,9 @@ def ticker_layout(text, font, font_size, height):
             x += width+spacing
         return tuple(chunks),max(1,x-spacing),height
     text = emoji.normalize(text)
-    if font in FONT_FILES:
-        f = ttf(font, height)
-        advance = max(1, math.ceil(max(f.getlength(ch) for ch in set(text)))+2)
-        spacing = 0
-        def width(value):
-            return max(1, math.ceil(f.getlength(value)))
-    else:
-        seven = font in ('seven', 'sevenSolid')
-        gh = 18 if seven else 21 if font == 'dots' else GLYPHS['metrics'].get(font, {}).get('h', 7)
-        mag = 3 if font == 'dots' else 1
-        factor = height/gh
-        if not seven and factor >= 1:
-            factor = math.floor(factor)
-        glyphs = GLYPHS.get(font, GLYPHS['pixel'])
-        def char_width(ch):
-            if seven:
-                return 4 if ch in ':.' else 6 if ch == ' ' else 10
-            if font not in GLYPHS or font in ('pixel', 'compact'):
-                ch = ch.upper()
-            return len(glyphs.get(ch, glyphs['?'])[0])
-        advance = max(1, math.ceil((max(char_width(ch) for ch in set(text))+1)*mag*factor))
-        spacing = max(1, int(mag*factor))
-        def width(value):
-            return max(1, int((sum(char_width(ch) for ch in value)+len(value)-1)*mag*factor))
+    spacing=mixed_spacing(font,height)
+    advance=max(plain_measure(ch,font,height,text)[0] for ch in set(text))+spacing+2
+    def width(value): return plain_measure(value,font,height,text)[0]
     chunk_chars = max(1, min(1800, max_width//advance))
     chunks, x = [], 0
     for i in range(0, len(text), chunk_chars):
@@ -387,7 +393,7 @@ def paint_ticker(tile, w, text, elapsed):
         for value, start, width in chunks:
             left = x+start
             if left < tile.width and left+width > 0:
-                strip = ticker_strip(value, w['font'], w['fontSize'], height, w['color'], w['dimColor'])
+                strip = ticker_strip(value, w['font'], w['fontSize'], height, w['color'], w['dimColor'],text)
                 tile.alpha_composite(strip, (left, (tile.height-strip.height)//2))
         x += period
 

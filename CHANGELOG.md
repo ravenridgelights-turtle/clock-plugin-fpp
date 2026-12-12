@@ -1,5 +1,26 @@
 # Changes
 
+## 1.3.1
+
+- Rebuild the complete Bold Pixel 7 × 9 alphabet to match its full-height clock
+  digits, with readable diagonals, open counters and consistent letter spacing.
+- Rebuild the larger bitmap fonts around their actual capital height, remove
+  blank side margins and correct word spacing. Keep lowercase descenders on a
+  common baseline instead of reserving unused space above/below every letter.
+- Use one visible-height rule for fixed labels, countdowns, Tune To and scrolling
+  text. Stop rounding bitmap enlargement down to whole multiples: a 21-pixel
+  ticker can use its full height. Normalize DejaVu outline font height as well.
+- Pick a matching smaller source grid when a detailed bitmap face is used in a
+  short widget, avoiding lost strokes caused by shrinking a large raster.
+- Keep long scrolling messages complete, preserve baseline/spacing across
+  cached chunks, and load countdown caption fonts when those are selected.
+- Explain font style versus displayed pixel height in the inspector. Existing
+  font IDs and layout fields are preserved; review text sizing after updating.
+- Check actual visible height, alphabet geometry, measured widths, long-message
+  bounds, and exact browser/native pixels for static and moving text at short,
+  21-pixel, large and mixed-case settings. Rendering caches, animation limits,
+  playback priority and service CPU/memory limits remain in place.
+
 ## 1.3.0
 
 - Add Christmas, New Year and Halloween countdown presets and starter layouts,
