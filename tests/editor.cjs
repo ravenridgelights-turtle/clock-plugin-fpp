@@ -199,6 +199,11 @@ json.dump(results,sys.stdout)
     await page.locator('[data-prop="text"]').fill(emojiMessage);
     await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
     assert.equal((await call('get')).config.widgets.find(w=>w.type==='ticker').text,emojiMessage,'Windows Unicode emoji survive the PHP/socket/save round trip');
+    const longMessage=emojiMessage+(' JOIN US AT FINCH LANDING 89.3 FM').repeat(35);
+    assert.ok(longMessage.length>500);assert.equal(await page.locator('[data-prop="text"]').getAttribute('maxlength'),'6000');
+    await page.locator('[data-prop="text"]').fill(longMessage);await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
+    assert.equal((await call('get')).config.widgets.find(w=>w.type==='ticker').text,longMessage,'Long ticker text must not be cut at the old 500-character save limit');
+    await page.locator('[data-prop="text"]').fill(emojiMessage);
     await page.locator('[data-prop="source"]').selectOption('espn');
     await page.locator('[data-load-teams="nfl"]').click();
     await page.locator('[data-team="23"][data-team-league="nfl"]').check();

@@ -106,6 +106,7 @@
     const label=element('label',wide?'tc-wide':''),input=element(options?'select':'input',options?'form-select':'form-control');label.append(document.createTextNode(title));
     if(options)for(const [value,name] of Object.entries(options)){const o=element('option','',name);o.value=value;input.append(o);}
     else input.type=type;
+    if(key==='text')input.maxLength=w.type==='ticker'?6000:500;
     input.dataset.prop=key;input.value=w[key]??'';
     const limits={fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8]};
     if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=1;}

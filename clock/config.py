@@ -157,7 +157,7 @@ def validate(raw):
         w = dict(id=ident, type=v['type'], name=str(v.get('name', v['type']))[:80],
                  color=color(v.get('color', '#42a5ff')), background=color(v.get('background', ''), True),
                  accent=color(v.get('accent', '#ffcf4a')), dimColor=color(v.get('dimColor', '#17283d')),
-                 text=str(v.get('text', ''))[:500], locked=bool(v.get('locked', False)),
+                 text=str(v.get('text', ''))[:6000 if v['type']=='ticker' else 500], locked=bool(v.get('locked', False)),
                  font=v.get('font', 'pixel'), align=v.get('align', 'center'),
                  style=v.get('style', 'digital'),
                  fontSize=number(v.get('fontSize', 0), 0, 2048, 'Text height', True))

@@ -12,10 +12,12 @@
   ticker can use its full height. Normalize DejaVu outline font height as well.
 - Pick a matching smaller source grid when a detailed bitmap face is used in a
   short widget, avoiding lost strokes caused by shrinking a large raster.
-- Sample bitmap/emoji pixels at exact integer centers instead of relying on
-  platform-dependent affine rounding, including long scrolling strips.
+- Keep pixel-center sampling aligned between native and browser rendering,
+  including awkward scale ratios on long scrolling strips.
 - Keep long scrolling messages complete, preserve baseline/spacing across
   cached chunks, and load countdown caption fonts when those are selected.
+- Fix custom ticker text being cut to 500 characters on save. The editor and
+  saved layout now both support up to 6,000 characters.
 - Explain font style versus displayed pixel height in the inspector. Existing
   font IDs and layout fields are preserved; review text sizing after updating.
 - Check actual visible height, alphabet geometry, measured widths, long-message

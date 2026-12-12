@@ -124,21 +124,12 @@ def outline_metrics(text, font, height):
 
 
 def pixel_resize(im, size):
-    """Exact pixel-center sampling, independent of Pillow's affine fast path."""
-    width,height=(max(1,int(value)) for value in size)
-    if im.size==(width,height): return im.copy()
-    if im.mode not in ('RGB','RGBA','L'): im=im.convert('RGBA')
-    channels=len(im.getbands())
-    source=im.tobytes()
-    # Integer centers avoid accumulated floating/fixed-point rounding on long
-    # strips. Scale each needed source row once; most enlargement repeats rows.
-    columns=[min(im.width-1,((2*x+1)*im.width)//(2*width))*channels for x in range(width)]
-    indices=[min(im.height-1,((2*y+1)*im.height)//(2*height)) for y in range(height)]
-    rows={}
-    for y in dict.fromkeys(indices):
-        row=source[y*im.width*channels:(y+1)*im.width*channels]
-        rows[y]=row if width==im.width else b''.join(row[x:x+channels] for x in columns)
-    return Image.frombytes(im.mode,(width,height),b''.join(rows[y] for y in indices))
+    # Define nearest-neighbor sampling at pixel centers, nudged away from
+    # floating-point boundary ties. Keep Pillow's fast native resize path;
+    # scrolling strips are cached after scaling.
+    width,height=size
+    return im.transform(size,Image.Transform.AFFINE,
+                        (im.width/width,0,1e-7,0,im.height/height,1e-7),Image.Resampling.NEAREST)
 
 
 def text_image(text, font, color, dark):

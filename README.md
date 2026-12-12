@@ -95,7 +95,7 @@ preserved separately. Inspect the preview after updating: repaired fonts can
 occupy more of their existing widget. Set an explicit Text height or resize the
 box, then save when satisfied. All existing font choices and layout IDs remain
 valid. Fonts are rebuilt only during development, never on the player.
-Pixel and emoji enlargement uses exact pixel-center sampling in both renderers,
+Pixel and emoji enlargement uses pixel-center sampling in both renderers,
 including awkward scale ratios on long tickers. Smooth outline fonts can still
 differ slightly between browser and Pillow rasterization.
 
@@ -159,7 +159,7 @@ Development-host reference only: the 128 × 64 bank starter rendered in approxim
 
 Add **Tune To station**, enter a label (for example TUNE TO), frequency (89.3) and band (FM). Choose stacked or inline layout, then resize it like any other widget. To keep it visible during show playback, clear **Pause during sequences...** for this clock layout when you intend to cover the selected model.
 
-Add **Scrolling ticker** for custom light-show information. Choose Custom text and enter your message; text templates also work. Speed is in panel pixels per second, and direction/gap are adjustable. For sports, choose **ESPN scores**, enable NFL, NBA and/or NHL, click **Load teams**, and check favorite teams. No team picks means all teams in that league. The message field can prepend custom show information to sports scores. **Refresh ESPN scores** works with the current editor selections, even before saving, and respects the same two-minute request limit.
+Add **Scrolling ticker** for custom light-show information. Choose Custom text and enter your message (up to 6,000 characters); text templates also work. Version 1.3.1 fixes the earlier 500-character save cutoff. Speed is in panel pixels per second, and direction/gap are adjustable. For sports, choose **ESPN scores**, enable NFL, NBA and/or NHL, click **Load teams**, and check favorite teams. No team picks means all teams in that league. The message field can prepend custom show information to sports scores. **Refresh ESPN scores** works with the current editor selections, even before saving, and respects the same two-minute request limit.
 
 Scoreboards are shared per league, so multiple widgets/team choices do not multiply network requests. Scores refresh at most every two minutes while a saved sports ticker is on. Team lists are cached for seven days. Upcoming games are shown in the selected time zone when ESPN supplies them in the current scoreboard. If a selected team is absent from that scoreboard, the ticker says so; it does not invent a game. Unavailable data expires after ten minutes and an error appears in the editor. ESPN's public endpoint is an external dependency and may change. The plugin is not affiliated with ESPN.
 

@@ -2,13 +2,21 @@
 import string
 import unittest
 
-from clock.config import FONTS, FONT_FILES
+from clock.config import FONTS, FONT_FILES, default_config, validate, widget
 from clock.render import (GLYPHS, font_for_height, paint_text, plain_measure,
                           pixel_resize, text_image, ticker_layout, ticker_strip)
 from PIL import Image
 
 
 class Fonts(unittest.TestCase):
+    def test_long_ticker_survives_validation_without_changing_its_layout(self):
+        text=('Happy holidays! JOIN US III gyp 89.3 FM '*80)+'THE END'
+        config=validate(dict(default_config(),widgets=[widget('ticker',0,0,128,21,text=text,font='pixel24x32')]))
+        self.assertEqual(config['widgets'][0]['text'],text)
+        self.assertEqual(ticker_layout(config['widgets'][0]['text'],'pixel24x32',128,128),ticker_layout(text,'pixel24x32',128,128))
+        config=validate(dict(default_config(),widgets=[widget('ticker',0,0,128,21,text='A'*7000)]))
+        self.assertEqual(len(config['widgets'][0]['text']),6000)
+
     def test_awkward_strip_scaling_uses_exact_pixel_centers(self):
         source=Image.new('RGBA',(459,41))
         source.putdata([(x%256,y,(x+3*y)%256,255) for y in range(41) for x in range(459)])
