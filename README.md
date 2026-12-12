@@ -95,6 +95,9 @@ preserved separately. Inspect the preview after updating: repaired fonts can
 occupy more of their existing widget. Set an explicit Text height or resize the
 box, then save when satisfied. All existing font choices and layout IDs remain
 valid. Fonts are rebuilt only during development, never on the player.
+Pixel and emoji enlargement uses exact pixel-center sampling in both renderers,
+including awkward scale ratios on long tickers. Smooth outline fonts can still
+differ slightly between browser and Pillow rasterization.
 
 ![The same 21-pixel ticker before and after the font fixes](docs/panel-designer-fonts.png)
 

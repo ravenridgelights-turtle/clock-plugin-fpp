@@ -4,11 +4,19 @@ import unittest
 
 from clock.config import FONTS, FONT_FILES
 from clock.render import (GLYPHS, font_for_height, paint_text, plain_measure,
-                          text_image, ticker_layout, ticker_strip)
+                          pixel_resize, text_image, ticker_layout, ticker_strip)
 from PIL import Image
 
 
 class Fonts(unittest.TestCase):
+    def test_awkward_strip_scaling_uses_exact_pixel_centers(self):
+        source=Image.new('RGBA',(459,41))
+        source.putdata([(x%256,y,(x+3*y)%256,255) for y in range(41) for x in range(459)])
+        scaled=pixel_resize(source,(1432,128))
+        for y in (0,22,61,127):
+            for x in range(1432):
+                self.assertEqual(scaled.getpixel((x,y)),source.getpixel((((2*x+1)*459)//2864,((2*y+1)*41)//256)))
+
     def test_selected_height_means_the_same_visible_height_across_fonts(self):
         for font in FONTS:
             if font=='dots': continue  # Deliberate gaps between LED dots.

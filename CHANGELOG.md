@@ -12,6 +12,8 @@
   ticker can use its full height. Normalize DejaVu outline font height as well.
 - Pick a matching smaller source grid when a detailed bitmap face is used in a
   short widget, avoiding lost strokes caused by shrinking a large raster.
+- Sample bitmap/emoji pixels at exact integer centers instead of relying on
+  platform-dependent affine rounding, including long scrolling strips.
 - Keep long scrolling messages complete, preserve baseline/spacing across
   cached chunks, and load countdown caption fonts when those are selected.
 - Explain font style versus displayed pixel height in the inspector. Existing

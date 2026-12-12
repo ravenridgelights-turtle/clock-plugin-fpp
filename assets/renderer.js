@@ -211,9 +211,9 @@
   function nearest(base,width,height){
     width=Math.max(1,width);height=Math.max(1,height);
     const canvas=surface(width,height),out=ctx(canvas),source=ctx(base).getImageData(0,0,base.width,base.height).data,pixels=out.createImageData(width,height);
-    const xx=Array.from({length:width},(_,x)=>Math.min(base.width-1,Math.floor((x+.5)*base.width/width+1e-7)));
+    const xx=Array.from({length:width},(_,x)=>Math.min(base.width-1,Math.floor((2*x+1)*base.width/(2*width))));
     for(let y=0;y<height;y++){
-      const sy=Math.min(base.height-1,Math.floor((y+.5)*base.height/height+1e-7))*base.width;
+      const sy=Math.min(base.height-1,Math.floor((2*y+1)*base.height/(2*height)))*base.width;
       for(let x=0;x<width;x++){const from=(sy+xx[x])*4,to=(y*width+x)*4;for(let k=0;k<4;k++)pixels.data[to+k]=source[from+k];}
     }
     out.putImageData(pixels,0,0);return canvas;
