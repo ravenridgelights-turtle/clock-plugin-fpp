@@ -46,7 +46,7 @@ Open **Status/Control → Turtle Clock**. Installation starts the small control 
 
 1. Choose your panel's overlay model. The plugin reads FPP's panel configuration and live overlay names and dimensions. The pictured 2 × 2 arrangement of 64 × 32 panels is **128 × 64 pixels**, normally called **LED Panels**.
 2. Choose a starter layout, or add widgets. Move and resize each widget in the preview; its inspector also accepts exact pixel coordinates and dimensions. Use arrow keys to nudge a selected widget, or Shift + arrow for ten pixels.
-3. Set each widget's font, text height, alignment, primary color, accent color, inactive color and optional background. **Text height 0** fits text into the widget. Changing the box size also resizes fitted text. Lock a widget when finished positioning it.
+3. Set each widget's font, text height, alignment, text color, optional outline/shadow and widget background; extra colors appear only when used. **Text height 0** fits text into the widget. Changing the box size also resizes fitted text. Lock a widget when finished positioning it.
 4. Click **Save layout**, then **Start clock**. The renderer runs independently after the editor/browser closes. A compact clock panel appears on FPP's main Status page in Player and Remote modes while enabled, with an editor link and Stop button.
 5. Optional: enable weather, find a city/postal code or enter coordinates, save, and refresh. No weather API key is required for the Open-Meteo noncommercial service used here.
 
@@ -57,9 +57,48 @@ through FPP's public APIs. Earlier versions incorrectly looked in Other Outputs
 (`co-other`), causing a 404 warning on panel-only players even when the live
 overlay was detected correctly. Save your current layout before updating.
 
+## Scenes and day/night playback
+
+Your existing design becomes **Scene 1** automatically. Tabs above the preview
+select the scene to edit without changing what is playing on the panels. Use
+**Add scene**, **Duplicate scene**, or **Delete scene**; Undo restores a deletion.
+Each scene has its own widgets, background, brightness, enabled checkbox and
+**Duration (seconds)**. Drag tab grips to change playback order.
+
+- **Play scene** saves and holds the selected enabled scene until another play
+  command or Stop. Its cycle duration and day/night tags do not limit manual play.
+- **Play scenes** saves and cycles enabled scenes in tab order, honoring each
+  scene's duration. One enabled scene is held continuously.
+- Enable **Use day/night scene cycles** to filter the cycle to scenes checked
+  **Day** or **Night** for the current period. Several scenes can belong to
+  either group; check both to include a scene in both cycles. Unchecked scenes
+  remain saved but are excluded from automatic playback.
+- Choose Dawn/Sunrise for day and Dusk/Sunset for night, with optional minute
+  offsets, or specify clock times. Solar times use **FPP's Latitude/Longitude**,
+  **FPP's system time zone**, and the same calculation as FPP 10.5's scheduler.
+  Set the player location in FPP Settings and press **Refresh FPP solar times**.
+  The widget display time zone can differ; it does not change solar scheduling.
+- At a day/night transition, cycling begins with the first eligible scene in
+  saved order. If location is unavailable or the current group is empty, the
+  clock releases the panels and reports why it is waiting. Polar dates use
+  the scheduler's conventional 08:00/20:00 fallback, reported in the editor.
+- **Follow playback in preview** follows the current panel scene. Clicking a
+  scene tab or editing stops following; the preview checkbox still stops all
+  browser rendering and asset loads. The Status card reports the current scene.
+
+Durations count visible time, freezing while a show, Remote sequence, test or
+another overlay owns the panel, including the configured return delay. Only
+one scene renders at a time. Up to 16 scenes and 320 widgets total are allowed,
+with 40 widgets and four moving widgets per scene; service resource limits
+remain in place. Disabling a scene pauses its countdown actions. Enabled-scene
+countdown actions are checked even while another scene is displayed, retaining
+one-shot records across scene switches. Copies receive fresh widget IDs and
+have playback actions off until explicitly armed. Export/import includes the
+whole scene collection and all referenced images.
+
 ## Widgets, fonts and styles
 
-Every widget has an independently resizable box. Layers can be selected, reordered, duplicated or deleted; undo/redo and JSON layout import/export are included.
+Every widget has an independently resizable box. Layers can be selected, reordered with their drag grips, duplicated or deleted; undo/redo and JSON layout import/export are included.
 
 | Widgets | Options |
 | --- | --- |
@@ -82,8 +121,9 @@ For example, a 21-pixel-high ticker with height 0 uses the available height for
 both a small bold face and a larger regular face. Larger source grids add detail
 when the widget is tall; they do not override its dimensions. A detailed face
 uses a matching smaller grid in a short box to keep strokes readable. Fixed
-labels also shrink to fit the width, while ticker messages scroll at their
-chosen height. Dot Matrix retains the deliberate gaps between its dots, and
+labels default to fitting the width. Select **Text sizing → Keep text height**
+to preserve your chosen height and clip overflow instead. Tickers always scroll
+at their chosen height. Dot Matrix retains the deliberate gaps between its dots, and
 seven-segment words use a simple pixel fallback; those faces suit clocks best.
 
 Version 1.3.1 removes the excessive blank margins and scale rounding that made
@@ -96,12 +136,16 @@ occupy more of their existing widget. Set an explicit Text height or resize the
 box, then save when satisfied. All existing font choices and layout IDs remain
 valid. Fonts are rebuilt only during development, never on the player.
 Pixel and emoji enlargement uses pixel-center sampling in both renderers,
-including awkward scale ratios on long tickers. Smooth outline fonts can still
-differ slightly between browser and Pillow rasterization.
+including awkward scale ratios on long tickers. Sans Serif, Monospace and Serif now default to **Crisp pixels**, removing gray
+antialiased fringes on small LED displays. Choose **Smooth edges** if preferred.
+Below eight pixels, crisp text uses the readable small pixel alphabet. Their
+height control uses visible letter height and works without enlarging the box.
+Browser and Pillow outline-font rasterization can still differ slightly; use
+**Check output preview** to inspect the native result.
 
 ![The same 21-pixel ticker before and after the font fixes](docs/panel-designer-fonts.png)
 
-Starter layouts: **Bank wall clock, Modern weather, Flip clock, Analog clock, Christmas countdown, New Year countdown, Halloween countdown and Blank canvas**. Starters scale to your selected model. Imported layouts are validated before preview and remain unapplied until saved.
+Starters replace only the selected scene. Starter layouts: **Bank wall clock, Modern weather, Flip clock, Analog clock, Christmas countdown, New Year countdown, Halloween countdown and Blank canvas**. Starters scale to your selected model. Imported layouts are validated before preview and remain unapplied until saved.
 
 Text templates: `{time}`, `{date}`, `{weekday}`, `{temp}`, `{weather}`, `{humidity}`, `{wind}` and `{ampm}`.
 
@@ -165,7 +209,7 @@ Scoreboards are shared per league, so multiple widgets/team choices do not multi
 
 Open **Images and backgrounds** and upload PNG, JPEG or WebP artwork. The browser reduces it to at most 65,536 pixels (max edge 1024); the player validates and normalizes it to PNG, strips metadata and stores it locally. There are no remote image URLs. Choose an image in Panel and clock settings to cover the entire display, with background color underneath, or add an Image widget. Use **Widgets and layers** to put text/clocks in front of images. Cover crops, Contain fits with transparent space, and Stretch fills the box. Opacity can blend the image over the selected background. Up to 24 images are stored; unused ones can be removed from the library. Export includes referenced images and import sends them individually, keeping large bundles out of the control socket.
 
-Add **Marquee border** and resize it around the display or an individual widget. Choose chasing bulbs, blinking bulbs or a solid multicolor frame, then set colors, thickness, bulb length/gap and speed. Put it later in the layer list to appear above a background image. Prefer one moving ticker/border and 2 fps for the lightest animated layout.
+Add **Marquee border** and resize it around the display or an individual widget. Select it by its edges; the center lets clicks reach widgets inside, even while the marquee is selected. Alt-click cycles through overlapping widgets. Drag layer grips to change draw order; grip arrow keys are available for keyboard use. Choose chasing bulbs, blinking bulbs or a solid multicolor frame, then set colors, thickness, bulb length/gap and speed. Put it later in the layer list to appear above a background image. Prefer one moving ticker/border and 2 fps for the lightest animated layout.
 
 **Show preview** also stops all ticker/marquee preview animation and prevents new preview image/font loads when unchecked. It controls the browser preview; running panel animations continue until the clock is stopped. Moving text is split into bounded cached chunks so long scoreboards still scroll in full at large font sizes (ticker glyph height up to 512). A changed layout must be saved to change the physical panels.
 
@@ -251,3 +295,5 @@ The GitHub workflow also checks PHP/shell syntax and runs browser integration ag
 For local browser development, `python3 tests/server.py` serves a test shell on loopback port 9801 and the FPP mock on port 9800. `--php` uses a local PHP interpreter and the actual socket bridge. Run `npm install`, install Playwright Chromium, and `npm test` in another terminal. Development fixtures are never launched by the installed plugin.
 
 Code is GPL-2.0-or-later. Larger bundled pixel font derivatives are generated from DejaVu Mono; their license is in assets/PIXEL_FONT_LICENSE.txt. Small block alphabets use the plugin's LED glyphs and hand-drawn bold capitals/digits. Font generation is a development-only tool (tools/build_pixel_fonts.py); it never runs on the player. DejaVu fonts and Pillow are installed separately under their own licenses.
+
+Text color controls are specific to the selected widget: sun/moon/rain for weather icons, today/other weekdays for a weekday strip, unlit segments for seven-segment digits, and dial markers for analog clocks. Other widgets hide unused accent/dial controls. Text widgets offer **None**, **Outline**, **Shadow**, or **Outline + shadow**, with separate colors and pixel widths/offsets. Effects reserve room inside the widget and stay clipped to its box.

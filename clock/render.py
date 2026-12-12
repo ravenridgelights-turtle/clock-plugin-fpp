@@ -12,6 +12,7 @@ from .config import FONT_FILES, animated, target_date, zone
 from .sports import ticker_text
 from . import emoji
 from . import countdown as countdown_api
+from . import text_effects
 from .weather import condition
 
 GLYPHS = json.loads((Path(__file__).parent.parent / 'assets/glyphs.json').read_text())
@@ -83,6 +84,7 @@ def ttf(name, size):
 
 def font_for_height(font, height):
     """Use a readable smaller grid instead of deleting strokes on downscale."""
+    if font.endswith('Crisp') and height<8:return 'pixel' if height>=7 else 'compact'
     metrics = GLYPHS['metrics'].get(font, {})
     cap = metrics.get('cap', metrics.get('h', 7))
     if height >= cap or font in FONT_FILES or font in ('seven','sevenSolid','dots'):
@@ -130,6 +132,11 @@ def pixel_resize(im, size):
     width,height=size
     return im.transform(size,Image.Transform.AFFINE,
                         (im.width/width,0,1e-7,0,im.height/height,1e-7),Image.Resampling.NEAREST)
+
+
+def text_font(w):
+    font=w.get('font','pixel')
+    return font+'Crisp' if font in ('sans','mono','serif') and w.get('fontRendering','crisp')=='crisp' else font
 
 
 def text_image(text, font, color, dark):
@@ -185,19 +192,23 @@ def text_image(text, font, color, dark):
     return im
 
 
-def paint_text(im, text, w):
+def paint_text(im,text,w):
+    text_effects.paint(im,w,lambda target:_paint_text(target,text,w))
+
+
+def _paint_text(im, text, w):
     if emoji.contains(text):
         paint_mixed(im, text, w)
         return
     text = emoji.normalize(text)
     width, height = im.size
-    font = w.get('font', 'pixel')
+    font = text_font(w)
     size=max(1,min(2048,height,w.get('fontSize') or height))
-    while size>1:
+    while size>1 and w.get('textSizing','fit')=='fit':
         measured=plain_measure(text,font,size)[0]
         if measured<=width: break
         size=max(1,min(size-1,int(size*width/measured)))
-    base=plain_raster(text,font,size,w['color'],w.get('dimColor','#17283d'),width)
+    base=plain_raster(text,font,size,w['color'],w.get('dimColor','#17283d'),width,clip=w.get('textSizing')=='height')
     bw,bh=base.size
     x = 0 if w.get('align') == 'left' else width-bw if w.get('align') == 'right' else (width-bw)//2
     im.alpha_composite(base, (x, (height-bh)//2))
@@ -237,6 +248,7 @@ def paint_icon(im, w, weather):
 
 
 def plain_measure(text, font, height, reference=''):
+    font=font_for_height(font,height)
     if font in FONT_FILES:
         f,box,_,_=outline_metrics(reference or text,font,height)
         part=f.getbbox(text)
@@ -256,6 +268,7 @@ def plain_measure(text, font, height, reference=''):
 
 
 def mixed_spacing(font, height):
+    font=font_for_height(font,height)
     if font in FONT_FILES:
         return 0
     font=font_for_height(font,height)
@@ -299,24 +312,25 @@ def mixed_image(text, font, height, color, dark, max_width):
 
 
 def paint_mixed(im, text, w):
-    font = w.get('font','pixel')
+    font = text_font(w)
     height = max(1,min(512,im.height,w.get('fontSize') or im.height))
-    while height > 1:
+    while height > 1 and w.get('textSizing','fit')=='fit':
         width = mixed_measure(text,font,height)
         if width <= im.width:
             break
         height = max(1,min(height-1,int(height*im.width/width)))
     base = mixed_image(text,font,height,w['color'],w.get('dimColor','#17283d'),min(16384,262144//height))
-    if base.width > im.width:
+    if base.width > im.width and w.get('textSizing','fit')=='fit':
         factor = im.width/base.width
         base = pixel_resize(base,(im.width,max(1,int(base.height*factor))))
     x = 0 if w.get('align') == 'left' else im.width-base.width if w.get('align') == 'right' else (im.width-base.width)//2
     im.alpha_composite(base,(x,(im.height-base.height)//2))
 
 
-def plain_raster(text, font, height, color, dark, max_width, reference=''):
+def plain_raster(text, font, height, color, dark, max_width, reference='',clip=False):
     """One visible-height rule for static labels, tickers and emoji text runs."""
     text = emoji.normalize(text)
+    font=font_for_height(font,height)
     reference=reference or text
     text=text[:1800]
     if len(text)>1 and plain_measure(text,font,height,reference)[0]>max_width:
@@ -325,7 +339,7 @@ def plain_raster(text, font, height, color, dark, max_width, reference=''):
             middle=(lo+hi+1)//2
             if plain_measure(text[:middle],font,height,reference)[0]<=max_width: lo=middle
             else: hi=middle-1
-        text=text[:lo]
+        text=text[:min(len(text),lo+1) if clip else lo]
     if font in FONT_FILES:
         f,box,_,_=outline_metrics(reference,font,height)
         factor=height/max(1,box[3]-box[1])
@@ -333,14 +347,21 @@ def plain_raster(text, font, height, color, dark, max_width, reference=''):
         width=max(1,math.ceil(max(f.getlength(text),part[2])-left))
         base=Image.new('RGBA',(width,max(1,box[3]-box[1])))
         ImageDraw.Draw(base).text((-left,-box[1]),text,font=f,fill=rgb(color))
-        return base.resize((max(1,min(max_width,int(base.width*factor))),height),Image.Resampling.LANCZOS)
+        full_width=max(1,int(base.width*factor));width=min(max_width,full_width)
+        if clip and full_width>width:
+            base=base.transform((width,height),Image.Transform.AFFINE,(base.width/full_width,0,0,0,base.height/height,0),Image.Resampling.NEAREST if font.endswith('Crisp') else Image.Resampling.BICUBIC)
+        else:base=base.resize((width,height),Image.Resampling.NEAREST if font.endswith('Crisp') else Image.Resampling.LANCZOS)
+        if font.endswith('Crisp'):base.putalpha(base.getchannel('A').point(lambda value:255 if value>=112 else 0))
+        return base
     else:
         font=font_for_height(font,height)
         _,gh,mag=bitmap_metrics(font,reference or text)
         factor = height/gh
         base = text_image(text, font, rgb(color), rgb(dark))
         if base.height!=gh: base=base.crop((0,0,base.width,gh))
-        return pixel_resize(base,(max(1,min(max_width,int(base.width*factor))),height))
+        full_width=max(1,int(base.width*factor))
+        if clip and full_width>max_width:return base.transform((max_width,height),Image.Transform.AFFINE,(base.width/full_width,0,1e-7,0,base.height/height,1e-7),Image.Resampling.NEAREST)
+        return pixel_resize(base,(min(max_width,full_width),height))
 
 
 @lru_cache(maxsize=8)
@@ -384,8 +405,13 @@ def ticker_layout(text, font, font_size, height):
     return tuple(chunks), max(1, x-spacing), height
 
 
-def paint_ticker(tile, w, text, elapsed):
-    chunks, total, height = ticker_layout(text, w['font'], w['fontSize'], tile.height)
+def paint_ticker(tile,w,text,elapsed):
+    text_effects.paint(tile,w,lambda target:_paint_ticker(target,w,text,elapsed))
+
+
+def _paint_ticker(tile, w, text, elapsed):
+    font=text_font(w)
+    chunks, total, height = ticker_layout(text, font, w['fontSize'], tile.height)
     period = total+w['gap']
     offset = int(max(0, elapsed)*w['speed']) % period
     x = -offset if w['direction'] == 'left' else offset-period
@@ -393,7 +419,7 @@ def paint_ticker(tile, w, text, elapsed):
         for value, start, width in chunks:
             left = x+start
             if left < tile.width and left+width > 0:
-                strip = ticker_strip(value, w['font'], w['fontSize'], height, w['color'], w['dimColor'],text)
+                strip = ticker_strip(value, font, w['fontSize'], height, w['color'], w['dimColor'],text)
                 tile.alpha_composite(strip, (left, (tile.height-strip.height)//2))
         x += period
 

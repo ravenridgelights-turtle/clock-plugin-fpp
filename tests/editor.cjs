@@ -127,6 +127,14 @@ const { execFileSync } = require('node:child_process');
       const c={...saved.config,timezone:'America/New_York',width:256,height:128,brightness:100,background:'#000000',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'font_chunk_compare',type:'ticker',font,fontSize:128,x:0,y:0,w:256,h:128,text:('Happy holidays! JOIN US III gyp 89.3 FM ').repeat(80)+'THE END',color:'#00c4d2',background:'',dimColor:'#17283d',gap:24,direction:'left',speed:10}]};
       holidayCases.push({label:'long descenders '+font,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed:730.5,config:c});
     }
+    for(const effect of ['outline','shadow','both'])for(const type of ['text','ticker','tune','clock']){
+      const c={...saved.config,brightness:100,background:'#201010',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'effects',type,x:1,y:1,w:126,h:48,font:type==='clock'?'sevenSolid':'pixel',text:'HI 🎄 89.3 FM',station:'89.3',label:'TUNE TO',band:'FM',fontSize:12,textEffect:effect,outlineSize:1,outlineColor:'#ff0000',shadowColor:'#0000ff',shadowX:3,shadowY:2,textSizing:'height',color:'#00ffff',dimColor:'#17283d',gap:24,direction:'left',speed:10}]};
+      holidayCases.push({label:'text effects '+effect+'/'+type,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed:2.3,config:c});
+    }
+    for(const font of ['sans','mono','serif'])for(const type of ['text','ticker']){
+      const c={...saved.config,brightness:100,background:'#000000',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'tiny_crisp',type,x:0,y:0,w:128,h:7,font,text:'CHRISTMAS 89.3 FM',fontSize:7,fontRendering:'crisp',textSizing:'height',color:'#00ffff',gap:24,direction:'left',speed:10}]};
+      holidayCases.push({label:'tiny crisp '+font+'/'+type,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed:2.3,config:c});
+    }
     const holidayExpected=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`
 import base64,io,json,sys
 from datetime import datetime,timezone
@@ -276,6 +284,72 @@ json.dump(results,sys.stdout)
     await page.waitForTimeout(1200);assert.equal((await fpp()).commands.length,1);
     await call('save',{config:{...saved.config,enabled:false}});
     await call('stop');
+    // Scene editing is separate from panel playback; old designs become Scene 1.
+    await idle();
+    await page.reload();await page.waitForSelector('#tc-scene-tabs [role="tab"]');
+    assert.equal(await page.locator('#tc-scene-tabs [role="tab"]').count(),1);
+    await page.locator('#tc-scene-name').fill('Day clock');
+    await page.locator('#tc-scene-duration').fill('1');
+    await page.locator('#tc-duplicate-scene').click();
+    await page.locator('#tc-scene-name').fill('Show info');
+    await page.locator('#tc-scene-duration').fill('3');
+    await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
+    let scenes=(await call('get')).config.scenes;
+    assert.equal(scenes.length,2);assert.deepEqual(scenes.map(s=>s.duration),[1,3]);
+    assert.equal(new Set(scenes.flatMap(s=>s.widgets.map(w=>w.id))).size,scenes.reduce((n,s)=>n+s.widgets.length,0),'Copies have independent widget IDs');
+    // Grip dragging reorders widgets; keyboard is an accessible alternative.
+    const layerIds=await page.locator('#tc-layers .tc-layer').evaluateAll(rows=>rows.map(r=>r.dataset.sortId));
+    await page.locator('#tc-layers .tc-layer').first().locator('.tc-grip').scrollIntoViewIfNeeded();
+    const drag=await page.locator('#tc-layers .tc-layer').first().locator('.tc-grip').boundingBox();
+    const destination=await page.locator('#tc-layers .tc-layer').nth(2).boundingBox();
+    await page.mouse.move(drag.x+drag.width/2,drag.y+drag.height/2);await page.mouse.down();await page.mouse.move(destination.x+30,destination.y+destination.height-1,{steps:6});await page.mouse.up();
+    assert.equal(await page.locator('#tc-layers .tc-layer').nth(2).getAttribute('data-sort-id'),layerIds[0]);
+    // A selected full-panel marquee cannot intercept an interior clock click.
+    await page.locator('[data-type="marquee"]').click();
+    const innerId=scenes[1].widgets.find(w=>w.type==='clock').id;
+    const inside=await page.locator('.tc-widget[data-id="'+innerId+'"]').boundingBox();
+    await page.mouse.click(inside.x+inside.width/2,inside.y+inside.height/2);
+    assert.equal(await page.locator('.tc-widget.selected').getAttribute('data-id'),innerId);
+    await page.locator('[data-prop="font"]').selectOption('sans');
+    assert.equal(await page.locator('[data-prop="fontRendering"]').inputValue(),'crisp');
+    await page.locator('[data-prop="textSizing"]').selectOption('height');
+    await page.locator('[data-prop="fontSize"]').fill('14');
+    await page.locator('[data-prop="textEffect"]').selectOption('both');
+    assert.equal(await page.locator('[data-prop="accent"]').count(),0,'Only useful colors appear for a plain clock');
+    assert.equal(await page.locator('[data-prop="dimColor"]').count(),0,'No unused dial color on a sans digital clock');
+    await page.locator('[data-prop="outlineColor"]').fill('#ff0000');await page.locator('[data-prop="shadowColor"]').fill('#0000ff');
+    await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
+    const controls=(await call('get')).config.widgets.find(w=>w.id===innerId);
+    assert.equal(controls.textSizing,'height');assert.equal(controls.textEffect,'both');assert.equal(controls.outlineColor,'#ff0000');
+    // Three local outline faces can be crisp or smooth at an explicit height.
+    const fontResult=await page.evaluate(async()=>{
+      const results=[];for(const font of ['sans','mono','serif'])for(const mode of ['crisp','smooth']){
+        const w={id:'sample',type:'text',text:'CHRISTMAS',font,fontRendering:mode,textSizing:'height',fontSize:14,x:0,y:0,w:100,h:24,color:'#ffffff',dimColor:'#000000',background:'',align:'left'};
+        const c={width:100,height:24,brightness:100,background:'#000000',widgets:[w]};await TurtleRenderer.loadFonts(c);
+        const canvas=document.createElement('canvas');TurtleRenderer.draw(canvas,c,Date.now(),{},'UTC');const data=canvas.getContext('2d').getImageData(0,0,100,24).data;let low=24,high=-1,gray=false;
+        for(let y=0;y<24;y++)for(let x=0;x<100;x++){const value=data[(y*100+x)*4];if(value){low=Math.min(low,y);high=Math.max(high,y);}if(value>0&&value<255)gray=true;}
+        results.push({font,mode,height:high-low+1,gray});
+      }return results;
+    });
+    for(const result of fontResult){assert.equal(result.height,14,JSON.stringify(result));assert.equal(result.gray,result.mode==='smooth',JSON.stringify(result));}
+    await page.locator('#tc-play-scene').click();await until(async()=>(await call('get')).status.state==='running');
+    const hold=(await call('get')).scene.id;await page.waitForTimeout(3200);assert.equal((await call('get')).scene.id,hold,'Play scene holds beyond its cycle duration');
+    await page.locator('#tc-scene-tabs [role="tab"]').first().click();assert.equal((await call('get')).scene.id,hold,'Editing a tab does not change panel playback');
+    // Day/night permits several checked scenes. Fixed times avoid test geography.
+    await page.locator('#tc-day-night').check();await page.locator('#tc-day-start').selectOption('time');await page.locator('#tc-night-start').selectOption('time');
+    const server=await call('get');const hour=await page.evaluate(s=>TurtleRenderer.parts(s.serverTime*1000,s.systemTimezone).hour,server);
+    await page.locator('#tc-day-time').fill(String((hour+22)%24).padStart(2,'0')+':00');await page.locator('#tc-night-time').fill(String((hour+12)%24).padStart(2,'0')+':00');
+    await page.locator('#tc-play-scenes').click();await until(async()=>(await call('get')).status.state==='running');
+    assert.equal((await call('get')).scene.phase,'day');assert.equal((await call('get')).scene.pool.length,2);
+    const first=(await call('get')).scene.id;await until(async()=>(await call('get')).scene.id!==first,6000);
+    const second=(await call('get')).scene.id;await until(async()=>(await call('get')).scene.id!==second,6000);
+    await page.locator('#tc-stop').click();await until(async()=>!(await call('get')).config.enabled);await page.locator('#tc-follow-scenes').uncheck();
+    await page.locator('#tc-add-scene').click();assert.equal(await page.locator('#tc-scene-tabs [role="tab"]').count(),3);
+    await page.locator('#tc-delete-scene').click();assert.equal(await page.locator('#tc-scene-tabs [role="tab"]').count(),2);
+    // Reorder scene tabs with their grip, then save through the real bridge.
+    const tabGrip=page.locator('#tc-scene-tabs .tc-grip').last();await tabGrip.focus();await page.keyboard.press('ArrowLeft');
+    await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
+    assert.deepEqual((await call('get')).config.scenes.map(s=>s.name),['Show info','Day clock']);
     await page.reload();await page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));
     await page.locator('#tc-sample').check();
     fs.mkdirSync(path.join(__dirname,'../docs'),{recursive:true});
@@ -289,6 +363,6 @@ json.dump(results,sys.stdout)
     await page.screenshot({path:path.join(__dirname,'../docs/panel-designer-mobile.png'),fullPage:true});
     await call('stop');
     assert.deepEqual(errors,[],'Browser runtime errors');
-    console.log('PASS: detect, drag, resize, 18 fonts, pixel mask parity, Unicode snowman/tree color parity and saved emoji, Christmas/New Year/Halloween cards and badges, exact holiday/date/icon parity and annual rollover, Tune To, images/import/export, weekday options, ESPN teams, capped animation, colors, saved settings, renderer preview, preview off, live output, Player/Remote status cards and Stop control, playback pause/delayed return across MultiSync song gaps, one-shot command, 390/320px light theme.');
+    console.log('PASS: detect, drag, resize, 18 fonts, pixel mask parity, Unicode snowman/tree color parity and saved emoji, Christmas/New Year/Halloween cards and badges, exact holiday/date/icon parity and annual rollover, Tune To, images/import/export, weekday options, ESPN teams, capped animation, colors, saved settings, renderer preview, preview off, live output, Player/Remote status cards and Stop control, playback pause/delayed return across MultiSync song gaps, one-shot command, scene migration/duplication/deletion/duration/order, manual hold and day/night cycles, drag layers, marquee pass-through, text outline/shadow parity, crisp/smooth fonts and independent sizing, 390/320px light theme.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

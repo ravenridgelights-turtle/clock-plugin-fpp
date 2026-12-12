@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
-from .config import atomic_json, image_id, read_json
+from .config import atomic_json, image_id, read_json, scene_widgets
 
 MAX_PIXELS = 65536
 MAX_BYTES = 350000
@@ -75,7 +75,7 @@ class Images:
 
     def remove(self, ident, config):
         image_id(ident)
-        if config.get('backgroundImage') == ident or any(w.get('image') == ident for w in config['widgets']):
+        if config.get('backgroundImage') == ident or any(s.get('backgroundImage')==ident for s in config.get('scenes',[])) or any(w.get('image') == ident for w in scene_widgets(config)):
             raise ValueError('That image is used in the saved layout. Remove it from the layout and save first.')
         with self.lock:
             self.index.pop(ident, None)

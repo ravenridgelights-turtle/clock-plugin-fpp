@@ -20,6 +20,9 @@ FONTS = ('pixel', 'compact', 'bold', 'dots', 'seven', 'sevenSolid', 'sans', 'mon
 FONT_FILES = dict(sans='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
                   mono='/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
                   serif='/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf')
+FONT_FILES.update({key+'Crisp':value for key,value in list(FONT_FILES.items())})
+SCENE_FIELDS = ('widgets','brightness','background','backgroundImage','backgroundFit','backgroundOpacity')
+MAX_LAYOUT_BYTES = 448*1024
 
 
 def system_zone():
@@ -105,7 +108,7 @@ def animated(w):
     return w['type'] == 'ticker' or (w['type'] == 'marquee' and w.get('marqueeStyle', 'chase') != 'solid')
 
 
-def validate(raw):
+def _validate_layout(raw):
     if not isinstance(raw, dict):
         raise ValueError('The layout must be a JSON object.')
     c = default_config()
@@ -163,6 +166,14 @@ def validate(raw):
                  fontSize=number(v.get('fontSize', 0), 0, 2048, 'Text height', True))
         if w['font'] not in FONTS or w['align'] not in ('left', 'center', 'right'):
             raise ValueError('Invalid font or text alignment.')
+        w['textEffect'] = choice(v.get('textEffect','none'),('none','outline','shadow','both'),'text effect')
+        w['fontRendering'] = choice(v.get('fontRendering','crisp'),('crisp','smooth'),'font rendering')
+        w['textSizing'] = choice(v.get('textSizing','fit'),('fit','height'),'text sizing')
+        w['outlineColor'] = color(v.get('outlineColor','#000000'))
+        w['outlineSize'] = number(v.get('outlineSize',1),1,4,'Outline width',True)
+        w['shadowColor'] = color(v.get('shadowColor','#000000'))
+        w['shadowX'] = number(v.get('shadowX',1),-8,8,'Shadow X',True)
+        w['shadowY'] = number(v.get('shadowY',1),-8,8,'Shadow Y',True)
         if w['style'] not in ('digital', 'flip', 'analog'):
             raise ValueError('Invalid clock style.')
         w['x'] = number(v.get('x', 0), 0, c['width'] - 1, 'Widget X', True)
@@ -245,6 +256,76 @@ def validate(raw):
     if sum(animated(w) for w in c['widgets']) > 4:
         raise ValueError('Use up to four moving tickers or marquee borders per layout to limit player load.')
     return c
+
+
+def scene_layout(config, ident=None):
+    """A small view of one scene; only this view is rendered or animated."""
+    scenes=config.get('scenes',[])
+    if not scenes: return config
+    ident=ident or config['selectedScene']
+    selected=next((s for s in scenes if s['id']==ident),None)
+    if selected is None: raise ValueError('Scene not found.')
+    return dict({k:v for k,v in config.items() if k!='scenes'},**{k:selected[k] for k in SCENE_FIELDS})
+
+
+def scene_widgets(config, enabled_only=False):
+    if not config.get('scenes'): return config['widgets']
+    return [w for s in config['scenes'] if not enabled_only or s['enabled'] for w in s['widgets']]
+
+
+def validate(raw):
+    if not isinstance(raw,dict): raise ValueError('The layout must be a JSON object.')
+    source=raw.get('scenes')
+    if source is None:
+        source=[dict(id='scene_1',name='Scene 1',**{k:raw[k] for k in SCENE_FIELDS if k in raw})]
+    if not isinstance(source,list) or not 1<=len(source)<=16:
+        raise ValueError('A clock supports 1 to 16 scenes.')
+    selected=raw.get('selectedScene',source[0].get('id') if isinstance(source[0],dict) else '')
+    scenes=[];ids=set();widget_ids=set();current=None
+    for value in source:
+        if not isinstance(value,dict): raise ValueError('Invalid scene.')
+        ident=value.get('id','')
+        if not isinstance(ident,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',ident) or ident in ids:
+            raise ValueError('Each scene needs a unique ID.')
+        ids.add(ident)
+        data=dict(raw,**{k:v for k,v in value.items() if k in SCENE_FIELDS})
+        # The top-level view is the selected editor scene. Keeping it writable
+        # preserves old layouts and API clients while the other scenes survive.
+        if ident==selected: data.update({k:raw[k] for k in SCENE_FIELDS if k in raw})
+        layout=_validate_layout(data)
+        name=str(value.get('name','Scene '+str(len(scenes)+1)))[:80].strip() or 'Scene'
+        if any(ord(ch)<32 for ch in name): raise ValueError('Use a single line for the scene name.')
+        scene=dict(id=ident,name=name,enabled=bool(value.get('enabled',True)),
+                   duration=number(value.get('duration',15),1,86400,'Scene duration',True),
+                   day=bool(value.get('day',True)),night=bool(value.get('night',True)),
+                   **{k:layout[k] for k in SCENE_FIELDS})
+        for w in scene['widgets']:
+            if w['id'] in widget_ids: raise ValueError('Widget IDs must be unique across scenes. Duplicate a scene in the editor to create fresh IDs.')
+            widget_ids.add(w['id'])
+        if ident==selected: current=layout
+        scenes.append(scene)
+    if current is None: raise ValueError('Choose a valid selected scene.')
+    if len(widget_ids)>320: raise ValueError('Use up to 320 widgets across all scenes (40 per scene).')
+    solar=raw.get('dayNight',{})
+    if not isinstance(solar,dict): raise ValueError('Invalid day/night settings.')
+    daynight=dict(enabled=bool(solar.get('enabled',False)),
+                  dayStart=choice(solar.get('dayStart','Dawn'),('Dawn','SunRise','time'),'day start'),
+                  nightStart=choice(solar.get('nightStart','Dusk'),('Dusk','SunSet','time'),'night start'))
+    for period,default in (('day','07:00'),('night','19:00')):
+        value=solar.get(period+'Time',default)
+        if not isinstance(value,str) or not re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]',value):
+            raise ValueError('Use HH:MM for day/night clock times.')
+        daynight[period+'Time']=value
+        daynight[period+'Offset']=number(solar.get(period+'Offset',0),-720,720,'Solar offset (minutes)',True)
+    if daynight['dayStart']==daynight['nightStart']=='time' and daynight['dayTime']==daynight['nightTime'] and daynight['dayOffset']==daynight['nightOffset']:
+        raise ValueError('Day and night must start at different times.')
+    single=raw.get('singleScene',scenes[0]['id'])
+    if single not in ids: single=next((s['id'] for s in scenes if s['enabled']),scenes[0]['id'])
+    current.update(version=2,scenes=scenes,selectedScene=selected,singleScene=single,
+                   playMode=choice(raw.get('playMode','single'),('single','cycle'),'scene playback mode'),dayNight=daynight)
+    if len(json.dumps(current,ensure_ascii=False).encode())>MAX_LAYOUT_BYTES:
+        raise ValueError('The scene collection is too large. Use less ticker text or fewer widgets (448 KiB limit).')
+    return current
 
 
 def event_signature(w):

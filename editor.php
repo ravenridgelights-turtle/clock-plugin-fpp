@@ -27,8 +27,21 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <label>Background image fit<select id="tc-background-fit" class="form-select"><option value="cover">Fill / crop</option><option value="contain">Fit inside</option><option value="stretch">Stretch</option></select></label>
       <label>Background image opacity<input id="tc-background-opacity" class="form-control" type="number" min="0" max="100"></label>
       <label>Animation rate<select id="tc-animation-fps" class="form-select"><option value="2">2 fps · lighter load</option><option value="5">5 fps · smoother</option></select></label>
+      <label class="tc-check"><input id="tc-day-night" type="checkbox" class="form-check-input"> Use day/night scene cycles</label>
       <label class="tc-check"><input id="tc-pause" type="checkbox" class="form-check-input"> Pause during sequences, playlists, tests and bridge input</label>
       <label>Return delay (seconds)<input id="tc-return-delay" type="number" min="0" max="600" step="1" class="form-control" aria-describedby="tc-return-delay-help"><span id="tc-return-delay-help" class="small text-body-secondary d-block mt-1">Wait after playback ends. Each new song restarts the delay. 0 = immediate return.</span></label>
+    </div>
+    <div id="tc-solar-settings" class="mt-3" hidden>
+      <div class="tc-settings-grid">
+        <label>Day starts at<select id="tc-day-start" class="form-select"><option value="Dawn">Dawn · civil twilight</option><option value="SunRise">Sunrise</option><option value="time">Clock time</option></select></label>
+        <label id="tc-day-time-wrap" hidden>Day clock time<input id="tc-day-time" type="time" class="form-control"></label>
+        <label>Day offset (minutes)<input id="tc-day-offset" type="number" min="-720" max="720" class="form-control"></label>
+        <label>Night starts at<select id="tc-night-start" class="form-select"><option value="Dusk">Dusk · civil twilight</option><option value="SunSet">Sunset</option><option value="time">Clock time</option></select></label>
+        <label id="tc-night-time-wrap" hidden>Night clock time<input id="tc-night-time" type="time" class="form-control"></label>
+        <label>Night offset (minutes)<input id="tc-night-offset" type="number" min="-720" max="720" class="form-control"></label>
+      </div>
+      <p class="small mt-2 mb-1">Play scenes cycles enabled Day scenes during the day and enabled Night scenes at night. A scene may join both. Solar times use FPP’s Latitude/Longitude, system time zone and scheduler calculation.</p>
+      <p id="tc-solar-status" class="small text-body-secondary"></p><button id="tc-refresh-solar" type="button" class="btn btn-outline-secondary">Refresh FPP solar times</button>
     </div>
     <p class="small text-body-secondary mb-0 mt-2">Panel dimensions and names come from FPP. Wiring, rotations and hardware brightness stay in FPP’s Panels tab. Clock brightness can only dim that setting.</p>
     <p id="tc-detect-warning" class="small text-warning mb-0 mt-2" hidden></p>
@@ -40,9 +53,31 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <div id="tc-palette" class="tc-palette"></div>
       <hr><label class="w-100">Starter layout<select id="tc-preset" class="form-select mt-1"><option value="bank">Bank wall clock</option><option value="modern">Modern weather</option><option value="flip">Flip clock</option><option value="analog">Analog clock</option><option value="countdown">Christmas countdown</option><option value="countdown-newyear">New Year countdown</option><option value="countdown-halloween">Halloween countdown</option><option value="blank">Blank canvas</option></select></label>
       <button type="button" id="tc-apply-preset" class="btn btn-outline-secondary w-100 mt-2">Apply layout</button>
-      <p class="small text-body-secondary mt-2 mb-0">Replaces the editor layout. Save to apply it to the panels.</p>
+      <p class="small text-body-secondary mt-2 mb-0">Replaces the selected scene. Save to apply it to the panels.</p>
     </aside>
     <main class="tc-center">
+      <section class="tc-scenes border rounded p-3 mb-3" aria-label="Clock scenes">
+        <div id="tc-scene-tabs" class="tc-scene-tabs" role="tablist" aria-label="Scene previews"></div>
+        <div class="tc-actions mt-2">
+          <button id="tc-add-scene" type="button" class="btn btn-outline-primary">Add scene</button>
+          <button id="tc-duplicate-scene" type="button" class="btn btn-outline-secondary">Duplicate scene</button>
+          <button id="tc-delete-scene" type="button" class="btn btn-outline-danger">Delete scene</button>
+        </div>
+        <div class="tc-settings-grid mt-3">
+          <label>Scene name<input id="tc-scene-name" class="form-control" maxlength="80"></label>
+          <label>Duration (seconds)<input id="tc-scene-duration" class="form-control" type="number" min="1" max="86400" step="1"></label>
+          <label class="tc-check"><input id="tc-scene-enabled" type="checkbox" class="form-check-input"> Enabled</label>
+          <label class="tc-check"><input id="tc-scene-day" type="checkbox" class="form-check-input"> Day</label>
+          <label class="tc-check"><input id="tc-scene-night" type="checkbox" class="form-check-input"> Night</label>
+        </div>
+        <div class="tc-actions mt-3">
+          <button id="tc-play-scene" type="button" class="btn btn-success">Play scene</button>
+          <button id="tc-play-scenes" type="button" class="btn btn-outline-success">Play scenes</button>
+          <label class="tc-check"><input id="tc-follow-scenes" type="checkbox" class="form-check-input"> Follow playback in preview</label>
+        </div>
+        <p id="tc-scene-status" class="small text-body-secondary mt-2 mb-1"></p>
+        <p class="small text-body-secondary mb-0">Drag tab grips to set playback order. Play scene holds one scene; Play scenes honors durations and day/night settings. Click a tab to edit without switching the panels. Disabled scenes pause their countdown actions.</p>
+      </section>
       <div class="tc-preview-tools">
         <label class="tc-check fw-semibold"><input id="tc-show-preview" type="checkbox" class="form-check-input" checked> Show preview</label>
         <label class="tc-check"><input id="tc-grid" type="checkbox" class="form-check-input"> Pixel grid</label>
@@ -64,7 +99,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <label class="btn btn-outline-secondary mb-0">Import layout<input id="tc-import" type="file" accept=".json,application/json" hidden></label>
       </div>
       <div id="tc-actual-wrap" class="border rounded p-3 mt-3" hidden><strong>Background renderer preview</strong><p class="small text-body-secondary">Uses your current editor layout and actual weather data. This is one frame; the panels are unchanged.</p><img id="tc-actual" alt="Output frame from the FPP clock renderer"><button id="tc-actual-close" type="button" class="btn btn-sm btn-outline-secondary mt-2">Close</button></div>
-      <section class="border rounded p-3 mt-3"><h2 class="h6">Widgets and layers</h2><p class="small text-body-secondary">Later widgets draw over earlier ones. Select one here when boxes overlap.</p><div id="tc-layers"></div></section>
+      <section class="border rounded p-3 mt-3"><h2 class="h6">Widgets and layers</h2><p class="small text-body-secondary">Drag grips to reorder. Later widgets draw on top. Click a border’s edge to move it; its middle lets you select widgets inside. Alt-click cycles overlapping widgets.</p><div id="tc-layers"></div></section>
     </main>
     <aside class="tc-inspector border rounded p-3">
       <h2 class="h6">Widget settings</h2><div id="tc-properties"><p class="text-body-secondary">Select a widget.</p></div>
@@ -108,4 +143,5 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   </details>
 </div>
 <script defer src="<?= $tcAsset ?>assets/renderer.js"></script>
+<script defer src="<?= $tcAsset ?>assets/sort.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

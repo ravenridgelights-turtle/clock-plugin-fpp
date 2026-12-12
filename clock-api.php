@@ -25,9 +25,6 @@ try {
         $raw = file_get_contents('php://input', false, null, 0, 524289);
         if (strlen($raw) > 524288) { http_response_code(413); throw new RuntimeException('Request is too large.'); }
         $request = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
-        if (strlen($raw) > 131072 && ($request['action'] ?? '') !== 'upload_image') {
-            http_response_code(413); throw new RuntimeException('Layout is too large.');
-        }
     } else {
         $readAction = $_GET['action'] ?? 'get';
         if (!in_array($readAction, ['get', 'status'], true)) { throw new RuntimeException('Invalid read action.'); }
@@ -41,7 +38,7 @@ try {
         throw new RuntimeException('Clock service is offline. Check the plugin log in FPP and reinstall the plugin if needed.');
     }
     stream_set_timeout($socket, 20);
-    $line = json_encode($request, JSON_THROW_ON_ERROR) . "\n";
+    $line = json_encode($request, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) . "\n";
     $sent = 0;
     while ($sent < strlen($line)) {
         $n = fwrite($socket, substr($line, $sent));

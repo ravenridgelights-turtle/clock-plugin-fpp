@@ -1,5 +1,6 @@
 """Use FPP's public, Apache-proxied APIs. No core config writes."""
 import json
+import math
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -34,6 +35,16 @@ class FPP:
         if not isinstance(data, dict) or 'status' not in data or data.get('fppd') == 'not running':
             raise RuntimeError('FPP playback status is unavailable.')
         return data
+
+    def solar_settings(self):
+        values=[]
+        for key,limit in (('Latitude',90),('Longitude',180)):
+            data=self.request('/api/settings/'+key)
+            if not isinstance(data,dict) or isinstance(data.get('value'),bool): raise ValueError('FPP location is missing.')
+            value=float(data.get('value',''))
+            if not math.isfinite(value) or not -limit<=value<=limit: raise ValueError('Invalid FPP location.')
+            values.append(value)
+        return tuple(values)
 
     def models(self):
         models = self.request('/api/overlays/models')

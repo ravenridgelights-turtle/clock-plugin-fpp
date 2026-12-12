@@ -59,6 +59,8 @@ class FppHandler(Base):
         path = unquote(urlsplit(self.path).path)
         STATE['paths'].append(['GET', self.path])
         if path == '/api/fppd/status': return self.send(STATE['status'])
+        if path == '/api/settings/Latitude': return self.send(dict(value='33.99'))
+        if path == '/api/settings/Longitude': return self.send(dict(value='-83.57'))
         if path == '/api/overlays/models': return self.send([STATE['model']])
         if path == '/api/overlays/model/LED Panels': return self.send(STATE['model'])
         if path == '/api/overlays/model/LED Panels/clear': return self.send(dict(Status='OK'))

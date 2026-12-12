@@ -1,5 +1,28 @@
 # Changes
 
+## 1.4.0
+
+- Add scene tabs, add/duplicate/delete, individual durations, enabled flags,
+  manual Play scene and ordered Play scenes. Migrate existing designs to Scene 1.
+- Allow multiple Day and Night scenes, including scenes in both groups. Filter
+  automatic cycles by FPP location and scheduler Dawn/Dusk/Sunrise/Sunset math,
+  or fixed clock times, with minute offsets and the FPP system time zone.
+- Count scene duration only while displayed, preserving show/Remote/test/bridge
+  priority and the return delay. Render only one scene; report it on Status.
+- Add preview following, drag ordering for tabs/layers, marquee edge picking
+  with click-through interiors, and Alt-click for overlapping widgets.
+- Hide irrelevant accent/dial controls and label colors by actual widget use.
+  Add text outline/shadow with colors, widths and offsets in both renderers.
+- Make Sans/Monospace/Serif crisp by default, retaining smooth edges as an
+  option and readable pixel fallback for very short text. Add Keep text height
+  to clip long fixed labels instead of shrinking them to fit the width.
+- Preserve all-scene image references, import/export, countdown one-shot
+  outcomes and disabled-scene timer behavior. Duplicate scenes with new IDs
+  and playback actions off. Bound scenes to 16, widgets to 320 total/40 per
+  scene, and normalized layouts to 448 KiB; retain service resource limits.
+- Verify scheduler math against FPP 10.5 C++ source across seasons/DST/polar
+  dates, and cover scene timing, priority, migration, font sizing and effects.
+
 ## 1.3.1
 
 - Rebuild the complete Bold Pixel 7 × 9 alphabet to match its full-height clock

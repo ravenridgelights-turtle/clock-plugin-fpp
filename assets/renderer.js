@@ -1,7 +1,7 @@
 /* Turtle Clock browser preview. Capped browser-only animation; no frame uploads, video or WebGL. */
 (() => {
   'use strict';
-  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.3.1')+'&';
+  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.4.0')+'&';
   const digits=Object.fromEntries(['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'].map((v,i)=>[String(i),v]));
   const surface=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c;};
   const ctx=c=>{const x=c.getContext('2d');x.imageSmoothingEnabled=false;return x;};
@@ -67,7 +67,12 @@
     if(source)ctx(base).drawImage(source,(position%emojiMeta.columns)*size,Math.floor(position/emojiMeta.columns)*size,size,size,0,0,size,size);
     return nearest(base,height,height);
   }
+  const outlineName=font=>font.replace(/Crisp$/,'');
+  const isOutline=font=>['sans','mono','serif'].includes(outlineName(font));
+  const textFont=w=>isOutline(w.font||'pixel')&&w.fontRendering!=='smooth'?outlineName(w.font)+'Crisp':w.font||'pixel';
   function fontForHeight(font,height){
+    if(font.endsWith('Crisp')&&height<8)return height>=7?'pixel':'compact';
+    if(isOutline(font))return font;
     const m=glyphs.metrics?.[font]||{},cap=m.cap||m.h||7;if(height>=cap||['sans','mono','serif','seven','sevenSolid','dots'].includes(font))return font;
     const family=m.family||'block',choices=family==='block'?['compact','pixel','bold']:family==='bold'?['compact','pixel','bold','pixel12x16bold','pixel16x24bold','pixel24x32bold']:['compact','pixel','pixel8x8','pixel8x12','pixel10x16','pixel12x20','pixel16x24','pixel24x32'];
     return choices.reduce((best,key)=>(glyphs.metrics[key].cap||glyphs.metrics[key].h)<=height?key:best,'compact');
@@ -79,13 +84,14 @@
   function outlineMetrics(t,font,height){
     const key=JSON.stringify([t,font,height]);if(outlineCache.has(key))return outlineCache.get(key);
     const b=ctx(surface(1,1)),sample=t.trim()?t:'H';let size=Math.max(1,height),m;
-    const measure=()=>{b.font=size+'px "TC-'+font+'"';m=b.measureText(sample);return Math.max(1,Math.ceil(m.actualBoundingBoxAscent)+Math.ceil(m.actualBoundingBoxDescent));};
+    const measure=()=>{b.font=size+'px "TC-'+outlineName(font)+'"';m=b.measureText(sample);return Math.max(1,Math.ceil(m.actualBoundingBoxAscent)+Math.ceil(m.actualBoundingBoxDescent));};
     for(let i=0;i<3;i++){const actual=measure(),wanted=Math.max(1,Math.min(4096,Math.round(size*height/actual)));if(wanted===size)break;size=wanted;}
     const actual=measure();return memo(outlineCache,key,{font:b.font,top:Math.ceil(m.actualBoundingBoxAscent),height:actual},64);
   }
   function outlinePart(t,metrics){const b=ctx(surface(1,1));b.font=metrics.font;const m=b.measureText(t),left=-Math.max(0,Math.ceil(m.actualBoundingBoxLeft));return {left,width:Math.max(1,Math.ceil(Math.max(m.width,m.actualBoundingBoxRight))-left)};}
   function plainMeasure(t,font,height,reference=''){
-    if(['sans','mono','serif'].includes(font)){
+    font=fontForHeight(font,height);
+    if(isOutline(font)){
       const metrics=outlineMetrics(reference||t,font,height),part=outlinePart(t,metrics);return [Math.max(1,Math.floor(part.width*height/metrics.height)),height];
     }
     font=fontForHeight(font,height);const {seven,gh,mag}=bitmapMetrics(font,reference||t);if(!seven&&(!glyphs[font]||['pixel','compact'].includes(font)||glyphs.metrics?.[font]?.uppercase))t=t.toUpperCase();
@@ -93,7 +99,7 @@
     const factor=height/gh;
     return [Math.max(1,Math.floor((widths.reduce((a,b)=>a+b,0)+Math.max(0,chars.length-1))*mag*factor)),Math.max(1,Math.floor(gh*factor))];
   }
-  function mixedSpacing(font,height){if(['sans','mono','serif'].includes(font))return 0;font=fontForHeight(font,height);const {gh,mag}=bitmapMetrics(font);return Math.max(1,Math.floor(mag*height/gh));}
+  function mixedSpacing(font,height){font=fontForHeight(font,height);if(isOutline(font))return 0;const {gh,mag}=bitmapMetrics(font);return Math.max(1,Math.floor(mag*height/gh));}
   function mixedMeasure(t,font,height){const runs=emojiRuns(t);return Math.max(1,runs.reduce((sum,[part,em])=>sum+(em?height:plainMeasure(part,font,height,t)[0]),0)+Math.max(0,runs.length-1)*mixedSpacing(font,height));}
   function mixedImage(t,w,height,maxWidth){
     const units=emojiTokens(t).slice(0,1800);let lo=1,hi=units.length;
@@ -102,10 +108,11 @@
     for(const [part,em] of emojiRuns(t)){const tile=em?emojiSprite(part,height):tickerStrip(part,{...w,fontSize:0},height,Math.min(16384,Math.floor(262144/height)),t);d.drawImage(tile,x,Math.floor((height-tile.height)/2));x+=(em?height:plainMeasure(part,w.font,height,t)[0])+gap;}return c;
   }
   function paintMixed(c,t,w){
+    w={...w,font:textFont(w)};
     let height=Math.max(1,Math.min(512,c.height,w.fontSize||c.height));
-    while(height>1){const width=mixedMeasure(t,w.font,height);if(width<=c.width)break;height=Math.max(1,Math.min(height-1,Math.floor(height*c.width/width)));}
+    while(height>1&&w.textSizing!=='height'){const width=mixedMeasure(t,w.font,height);if(width<=c.width)break;height=Math.max(1,Math.min(height-1,Math.floor(height*c.width/width)));}
     let base=mixedImage(t,w,height,Math.min(16384,Math.floor(262144/height)));
-    if(base.width>c.width)base=nearest(base,c.width,Math.max(1,Math.floor(base.height*c.width/base.width)));
+    if(base.width>c.width&&w.textSizing!=='height')base=nearest(base,c.width,Math.max(1,Math.floor(base.height*c.width/base.width)));
     const x=w.align==='left'?0:w.align==='right'?c.width-base.width:Math.floor((c.width-base.width)/2);ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));
   }
   function parts(timestamp,tz){
@@ -218,11 +225,32 @@
     }
     out.putImageData(pixels,0,0);return canvas;
   }
-  function paintText(c,t,w){
+  function textEffects(c,w,draw){
+    const mode=w.textEffect||'none';if(mode==='none'){draw(c);return;}
+    const outline=['outline','both'].includes(mode),shadow=['shadow','both'].includes(mode),radius=outline?(w.outlineSize||1):0,dx=shadow?(w.shadowX??1):0,dy=shadow?(w.shadowY??1):0;
+    const left=Math.max(radius,-dx),right=Math.max(radius,dx),top=Math.max(radius,-dy),bottom=Math.max(radius,dy);
+    if(c.width<=left+right||c.height<=top+bottom){draw(c);return;}
+    const body=surface(c.width-left-right,c.height-top-bottom);draw(body);
+    const layer=surface(c.width,c.height);ctx(layer).drawImage(body,left,top);
+    const source=ctx(layer).getImageData(0,0,c.width,c.height),alpha=new Uint8Array(c.width*c.height);
+    const skipDim=['seven','sevenSolid'].includes(w.font)&&w.dimColor!==w.color,dim=[1,3,5].map(n=>parseInt((w.dimColor||'#17283d').slice(n,n+2),16));
+    for(let i=0;i<alpha.length;i++)alpha[i]=skipDim&&dim.every((v,k)=>v===source.data[i*4+k])?0:source.data[i*4+3];
+    const colored=(mask,color)=>{const tile=surface(c.width,c.height),b=ctx(tile),data=b.createImageData(c.width,c.height),rgb=[1,3,5].map(n=>parseInt(color.slice(n,n+2),16));for(let i=0;i<mask.length;i++){data.data.set(rgb,i*4);data.data[i*4+3]=mask[i];}b.putImageData(data,0,0);return tile;};
+    if(shadow)ctx(c).drawImage(colored(alpha,w.shadowColor||'#000000'),dx,dy);
+    if(outline){
+      const horizontal=new Uint8Array(alpha.length),expanded=new Uint8Array(alpha.length);
+      for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){let value=0;for(let k=Math.max(0,x-radius);k<=Math.min(c.width-1,x+radius);k++)value=Math.max(value,alpha[y*c.width+k]);horizontal[y*c.width+x]=value;}
+      for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){let value=0;for(let k=Math.max(0,y-radius);k<=Math.min(c.height-1,y+radius);k++)value=Math.max(value,horizontal[k*c.width+x]);expanded[y*c.width+x]=value;}
+      ctx(c).drawImage(colored(expanded,w.outlineColor||'#000000'),0,0);
+    }
+    ctx(c).drawImage(layer,0,0);
+  }
+  function paintText(c,t,w){textEffects(c,w,target=>plainText(target,t,w));}
+  function plainText(c,t,w){
     if(hasEmoji(t)){paintMixed(c,t,w);return;}t=normalizeEmoji(t);
-    const font=w.font||'pixel';let size=Math.max(1,Math.min(2048,c.height,w.fontSize||c.height));
-    while(size>1){const measured=plainMeasure(t,font,size)[0];if(measured<=c.width)break;size=Math.max(1,Math.min(size-1,Math.floor(size*c.width/measured)));}
-    const base=plainRaster(t,w,size,c.width),x=w.align==='left'?0:w.align==='right'?c.width-base.width:Math.floor((c.width-base.width)/2);ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));
+    const font=textFont(w);let size=Math.max(1,Math.min(2048,c.height,w.fontSize||c.height));
+    while(size>1&&w.textSizing!=='height'){const measured=plainMeasure(t,font,size)[0];if(measured<=c.width)break;size=Math.max(1,Math.min(size-1,Math.floor(size*c.width/measured)));}
+    const base=plainRaster(t,{...w,font},size,c.width,'',w.textSizing==='height'),x=w.align==='left'?0:w.align==='right'?c.width-base.width:Math.floor((c.width-base.width)/2);ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));
   }
   function icon(c,w,weather){
     const name=condition(weather.code,weather.isDay)[1],base=surface(16,16),d=ctx(base);
@@ -270,16 +298,20 @@
     for(let i=0;i<chars.length;i+=chunkChars){const value=chars.slice(i,i+chunkChars).join(''),size=Math.min(maxWidth,width(value));chunks.push({value,start:x,width:size});x+=size+spacing;}
     const result={chunks,total:Math.max(1,x-spacing),height,maxWidth};if(layoutCache.size>=8)layoutCache.delete(layoutCache.keys().next().value);layoutCache.set(key,result);return result;
   }
-  function plainRaster(t,w,height,maxWidth,reference=''){
+  function plainRaster(t,w,height,maxWidth,reference='',clip=false){
+    w={...w,font:fontForHeight(w.font,height)};
     t=normalizeEmoji(t);reference=reference||t;let units=Array.from(t).slice(0,1800);t=units.join('');
-    if(units.length>1&&plainMeasure(t,w.font,height,reference)[0]>maxWidth){let lo=1,hi=units.length;while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(plainMeasure(units.slice(0,mid).join(''),w.font,height,reference)[0]<=maxWidth)lo=mid;else hi=mid-1;}t=units.slice(0,lo).join('');}
-    if(['sans','mono','serif'].includes(w.font)){
+    if(units.length>1&&plainMeasure(t,w.font,height,reference)[0]>maxWidth){let lo=1,hi=units.length;while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(plainMeasure(units.slice(0,mid).join(''),w.font,height,reference)[0]<=maxWidth)lo=mid;else hi=mid-1;}t=units.slice(0,clip?lo+1:lo).join('');}
+    if(isOutline(w.font)){
       const metrics=outlineMetrics(reference,w.font,height),part=outlinePart(t,metrics),raw=surface(part.width,metrics.height),d=ctx(raw);d.font=metrics.font;d.fillStyle=w.color;d.fillText(t,-part.left,metrics.top);
-      const c=surface(Math.min(maxWidth,Math.max(1,Math.floor(raw.width*height/metrics.height))),height),b=ctx(c);b.imageSmoothingEnabled=true;b.drawImage(raw,0,0,c.width,c.height);return c;
+      const fullWidth=Math.max(1,Math.floor(raw.width*height/metrics.height)),c=surface(Math.min(maxWidth,fullWidth),height),b=ctx(c);b.imageSmoothingEnabled=!w.font.endsWith('Crisp');b.drawImage(raw,0,0,clip?fullWidth:c.width,c.height);
+      if(w.font.endsWith('Crisp')){const pixels=b.getImageData(0,0,c.width,c.height);for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=pixels.data[i]>=112?255:0;b.putImageData(pixels,0,0);}return c;
     }
     const font=fontForHeight(w.font,height),{gh}=bitmapMetrics(font,reference),source=bitmap(t,font,w.color,w.dimColor||'#17283d');let raw=source;
     if(raw.height!==gh){raw=surface(raw.width,gh);ctx(raw).drawImage(source,0,0);}
-    const factor=height/gh;return nearest(raw,Math.max(1,Math.min(maxWidth,Math.floor(raw.width*factor))),height);
+    const factor=height/gh,fullWidth=Math.max(1,Math.floor(raw.width*factor));
+    if(clip&&fullWidth>maxWidth){const c=surface(maxWidth,height),b=ctx(c),source=ctx(raw).getImageData(0,0,raw.width,raw.height),target=b.createImageData(maxWidth,height);for(let y=0;y<height;y++)for(let x=0;x<maxWidth;x++){const from=(Math.floor((y+.5)*raw.height/height)*raw.width+Math.floor((x+.5)*raw.width/fullWidth))*4,to=(y*maxWidth+x)*4;target.data.set(source.data.subarray(from,from+4),to);}b.putImageData(target,0,0);return c;}
+    return nearest(raw,Math.min(maxWidth,fullWidth),height);
   }
   function tickerStrip(t,w,height,maxWidth,reference=''){
     const key=JSON.stringify([t,w.font,w.fontSize,height,w.color,w.dimColor,reference]);let base=stripCache.get(key);
@@ -290,7 +322,9 @@
     }
     return base;
   }
-  function ticker(c,w,t,elapsed){
+  function ticker(c,w,t,elapsed){textEffects(c,w,target=>plainTicker(target,w,t,elapsed));}
+  function plainTicker(c,w,t,elapsed){
+    w={...w,font:textFont(w)};
     const layout=tickerLayout(t,w,c.height),period=layout.total+(w.gap||24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
     let x=w.direction==='right'?offset-period:-offset;
     while(x<c.width){for(const chunk of layout.chunks){const left=x+chunk.start;if(left<c.width&&left+chunk.width>0){const base=tickerStrip(chunk.value,w,layout.height,layout.maxWidth,t),sx=Math.max(0,-left),width=Math.min(base.width-sx,c.width-Math.max(0,left));if(width>0)ctx(c).drawImage(base,sx,0,width,base.height,left+sx,Math.floor((c.height-base.height)/2),width,base.height);}}x+=period;}

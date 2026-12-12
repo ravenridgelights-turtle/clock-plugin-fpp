@@ -14,7 +14,7 @@
     async function read(){
       clearTimeout(timer);if(document.hidden||disposed||request)return;
       request=new AbortController();const timeout=setTimeout(()=>request?.abort(),5000);
-      try{const r=await fetch(api+'&action=status',{credentials:'same-origin',cache:'no-store',signal:request.signal});const result=await r.json();if(!r.ok||!result.ok)throw new Error();const d=result.data;box.hidden=!d.enabled;titleText.textContent='Turtle Clock · '+d.status.state;detail.textContent=d.status.model+' · '+(d.status.error||d.status.message)+(d.nextCountdown?' · '+d.nextCountdown.name+' → '+d.nextCountdown.target:'');}
+      try{const r=await fetch(api+'&action=status',{credentials:'same-origin',cache:'no-store',signal:request.signal});const result=await r.json();if(!r.ok||!result.ok)throw new Error();const d=result.data;box.hidden=!d.enabled;titleText.textContent='Turtle Clock · '+d.status.state;detail.textContent=d.status.model+' · '+(d.status.error||d.status.message)+(d.scene?.mode==='cycle'?' · '+(d.scene.phase?d.scene.phase+' scenes':'scene cycle'):'')+(d.nextCountdown?' · '+d.nextCountdown.name+' → '+d.nextCountdown.target:'');}
       catch(_){box.hidden=true;}finally{clearTimeout(timeout);request=null;if(!disposed&&!document.hidden)timer=setTimeout(read,8000);}
     }
     stop.addEventListener('click',async()=>{stop.disabled=true;try{const r=await fetch(api,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'stop'})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Stop failed.');box.hidden=true;}catch(e){detail.textContent=e.message;}finally{stop.disabled=false;read();}});

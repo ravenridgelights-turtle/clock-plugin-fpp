@@ -16,13 +16,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import (animated, atomic_json, default_config, event_signature, read_json,
-                     system_zone, target_date, validate, zone)
+                     system_zone, target_date, validate, zone, scene_layout, scene_widgets)
 from .fpp import FPP, geometry, playback_busy
 from .images import Images
 from .sports import Sports
 from .render import compose, prepare, render
 from . import weather as weather_api
 from . import countdown as countdown_api
+from .solar import Solar
+from .scenes import ScenePlayer
 
 
 class Clock:
@@ -34,6 +36,9 @@ class Clock:
         self.config = validate(read_json(self.data/'layout.json', default_config()))
         self.images = Images(self.data/'images')
         self.sports = sports or Sports(self.data/'sports.json', now=now)
+        self.solar=Solar(self.fpp,now)
+        self.scene_player=ScenePlayer()
+        self.active_config=None
         self.monotonic = monotonic
         self.animation_start = monotonic()
         self.last_frame_at = -float('inf')
@@ -68,7 +73,8 @@ class Clock:
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
                         images=self.images.list(), sports=self.sports.current(),
                         animationTime=self.monotonic()-self.animation_start,
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.3.1')
+                        scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.4.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -84,7 +90,8 @@ class Clock:
         candidate = validate(raw)
         with self.lock:
             events = copy.deepcopy(self.events)
-            for w in candidate['widgets']:
+            widgets=scene_widgets(candidate)
+            for w in widgets:
                 if not w['trigger']:
                     events.pop(w['id'], None)
                     continue
@@ -93,7 +100,7 @@ class Clock:
                     if target_date(w['target'], candidate['timezone']).timestamp() <= self.now():
                         raise ValueError('Choose a future date before arming a new countdown sequence.')
                     events[w['id']] = dict(signature=signature, state='armed', message='Waiting for target date.')
-            events = {k: v for k, v in events.items() if any(w['id'] == k for w in candidate['widgets'])}
+            events = {k: v for k, v in events.items() if any(w['id'] == k for w in widgets)}
             # Save consumed/armed records before the layout, so an interrupted save cannot replay a consumed event.
             atomic_json(self.data/'events.json', events)
             atomic_json(self.data/'layout.json', candidate)
@@ -106,6 +113,7 @@ class Clock:
             self.frame_key = None
             self.render_plan = None
             self.model_cache = None
+            self.active_config=None
             self.last_tick = self.now()
         return self.snapshot()
 
@@ -114,11 +122,13 @@ class Clock:
             if value and not self.config['model']:
                 raise ValueError('Choose an overlay model and save the layout first.')
             self.config['enabled'] = value
+            self.active_config=None
             self.last_tick = self.now()
             atomic_json(self.data/'layout.json', self.config)
             if value:
                 self.set_state('starting', 'Clock is starting. Waiting for the next FPP check.')
             else:
+                self.update_scene(False)
                 self.resume_pending, self.idle_since = False, None
                 self.release_owned()
                 self.set_state('stopped', 'Clock is off. Countdown triggers are paused.')
@@ -141,9 +151,38 @@ class Clock:
     def set_state(self, state, message, error=''):
         self.state.update(state=state, message=message, error=error, model=self.config['model'], updated=self.now())
 
+    def update_scene(self,visible):
+        solar=self.solar.snapshot(self.config['dayNight']) if self.config['playMode']=='cycle' and self.config['dayNight']['enabled'] else None
+        previous=self.scene_player.current
+        ident=self.scene_player.choose(self.config,self.monotonic(),solar,visible)
+        if ident!=previous or self.active_config is None:
+            self.active_config=scene_layout(self.config,ident) if ident else None
+            self.frame_key=None;self.render_plan=None
+            self.animation_start=self.monotonic()
+        return ident
+
+    def play_scenes(self,ident=None):
+        with self.lock:
+            if not self.config['model']:raise ValueError('Choose an overlay model and save first.')
+            candidate=copy.deepcopy(self.config)
+            if ident is not None:
+                scene=next((s for s in candidate['scenes'] if s['id']==ident),None)
+                if not scene:raise ValueError('Scene not found.')
+                if not scene['enabled']:raise ValueError('Enable this scene and save before playing it.')
+                candidate.update(playMode='single',singleScene=ident)
+            else:
+                if not any(s['enabled'] for s in candidate['scenes']):raise ValueError('Enable at least one scene before playing scenes.')
+                candidate['playMode']='cycle'
+            candidate['enabled']=True
+            self.configure(candidate)
+            self.scene_player.reset();self.update_scene(False)
+            self.set_state('starting','Starting scene playback; waiting for FPP to be idle.')
+            self.solar.refresh(self.config['dayNight'],candidate['playMode']=='cycle' and candidate['dayNight']['enabled'])
+        return self.snapshot()
+
     def process_events(self, now, busy):
         changed = False
-        for w in self.config['widgets']:
+        for w in scene_widgets(self.config,True):
             record = self.events.get(w['id'], {})
             if not w['trigger'] or record.get('state') != 'armed' or record.get('signature') != event_signature(w):
                 continue
@@ -209,6 +248,7 @@ class Clock:
         now = self.now()
         with self.lock:
             if not self.config['enabled']:
+                self.update_scene(False)
                 self.resume_pending, self.idle_since = False, None
                 if self.owned:
                     self.release_owned()
@@ -218,6 +258,7 @@ class Clock:
             try:
                 status = self.fpp.status()
             except Exception:
+                self.update_scene(False)
                 # An unavailable status cannot count as observed idle time.
                 self.resume_pending = self.config['pauseDuringPlayback'] or self.trigger_waiting
                 self.idle_since = None
@@ -229,6 +270,7 @@ class Clock:
             if self.trigger_waiting and not busy and now >= self.hold_until:
                 self.trigger_waiting = False
             if (busy and (self.config['pauseDuringPlayback'] or self.trigger_waiting)) or now < self.hold_until:
+                self.update_scene(False)
                 self.resume_pending, self.idle_since = True, None
                 self.release_owned()
                 self.set_state('paused', 'FPP is playing or testing. The clock will return after the configured idle delay.')
@@ -239,6 +281,7 @@ class Clock:
                     self.idle_since = at
                 remaining = self.config['returnDelay'] - max(0, at-self.idle_since)
                 if remaining > 0:
+                    self.update_scene(False)
                     self.release_owned()
                     self.set_state('paused', f'Playback ended. Clock returns after {math.ceil(remaining)} more seconds idle.')
                     return
@@ -252,36 +295,45 @@ class Clock:
                 self.model_checked = model_time
             model = self.model_cache
             if model is None:
+                self.update_scene(False)
                 raise RuntimeError('Overlay model not found. Enable auto-created overlay models in FPP, then refresh the editor.')
             if geometry(model) != (self.config['width'], self.config['height']):
+                self.update_scene(False)
                 self.release_owned()
                 raise RuntimeError('Panel size changed. Refresh panel detection and save the resized layout.')
             if model.get('effectRunning') or (model.get('isActive', 0) and self.owned != name):
+                self.update_scene(False)
                 self.owned = ''
                 atomic_json(self.run/'owner.json', {})
                 self.set_state('waiting', 'Another overlay owns this model. Stop it to display the clock.')
+                return
+            if not self.update_scene(True):
+                self.release_owned()
+                self.set_state('waiting',self.scene_player.error)
                 return
             self.output_frame(now, force=self.owned != name or not model.get('isActive'))
             if self.owned != name:
                 self.owned = name
                 atomic_json(self.run/'owner.json', dict(model=name))
-            self.set_state('running', 'Clock is displaying on ' + name + '.')
+            scene=self.scene_player.snapshot(self.monotonic())
+            self.set_state('running', 'Clock is displaying '+scene['name']+' on ' + name + '.')
 
     def output_frame(self, now, force=False, refresh=True):
-        moving = any(animated(w) for w in self.config['widgets'])
+        view=self.active_config or scene_layout(self.config)
+        moving = any(animated(w) for w in view['widgets'])
         stale = False
         if refresh:
             local_now = datetime.fromtimestamp(now,timezone.utc).astimezone(zone(self.config['timezone']))
-            goals = [(w,countdown_api.target(w,local_now,self.config['timezone'])) for w in self.config['widgets'] if w['type']=='countdown']
-            fast = any(w.get('format')!='days' and goal and goal.timestamp()>now for w,goal in goals) or any(w['type']=='clock' and w.get('seconds') for w in self.config['widgets'])
+            goals = [(w,countdown_api.target(w,local_now,self.config['timezone'])) for w in view['widgets'] if w['type']=='countdown']
+            fast = any(w.get('format')!='days' and goal and goal.timestamp()>now for w,goal in goals) or any(w['type']=='clock' and w.get('seconds') for w in view['widgets'])
             weather, scores = self.current_weather(), self.sports.current()
             # A days-only card needs a new frame at arrival, including a target
             # with seconds, without re-rendering the whole card each second.
             arrivals = tuple((w['id'],bool(goal and goal.timestamp()<=now)) for w,goal in goals)
-            key = (int(now) if fast else int(now)//60, arrivals, json.dumps(weather, sort_keys=True), json.dumps(scores, sort_keys=True))
+            key = (self.scene_player.current,int(now) if fast else int(now)//60, arrivals, json.dumps(weather, sort_keys=True), json.dumps(scores, sort_keys=True))
             stale = self.frame_key != key or self.render_plan is None
             if stale:
-                self.render_plan = prepare(self.config, now, weather, scores, self.images)
+                self.render_plan = prepare(view, now, weather, scores, self.images)
                 self.frame_key = key
         at = self.monotonic()
         # A single gate covers control ticks and animation ticks, so neither can
@@ -301,7 +353,7 @@ class Clock:
 
     def animate(self):
         with self.lock:
-            if self.config['enabled'] and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and self.owned == self.config['model'] and any(animated(w) for w in self.config['widgets']):
+            if self.config['enabled'] and self.active_config and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and self.owned == self.config['model'] and any(animated(w) for w in self.active_config['widgets']):
                 # Weather, feed snapshots and static text update on the control
                 # tick. Animation only composites cached layers and moving tiles.
                 self.output_frame(self.now(), refresh=False)
@@ -317,18 +369,20 @@ class Clock:
                         next_control = start+1
                         self.tick()
                         self.refresh_weather()
-                        self.sports.refresh(self.config)
+                        self.sports.refresh(self.active_config or dict(self.config,widgets=[]))
+                        self.solar.refresh(self.config['dayNight'],self.config['enabled'] and self.config['playMode']=='cycle' and self.config['dayNight']['enabled'])
                         self.state['sportsError'] = self.sports.error()
                     else:
                         self.animate()
                     self.last_error = ''
                 except Exception as e:
                     with self.lock:
+                        self.update_scene(False)
                         self.set_state('error', 'Clock is waiting for FPP.', str(e)[:300])
                     if str(e) != self.last_error:
                         logging.warning('Clock: %s', e)
                         self.last_error = str(e)
-                moving = self.config['enabled'] and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and any(animated(w) for w in self.config['widgets'])
+                moving = self.config['enabled'] and self.active_config and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and any(animated(w) for w in self.active_config['widgets'])
                 # Pace from the last rendered frame, rather than the start of
                 # the control tick: preparing a new layout can take time, and
                 # waking early would repeatedly miss the animation rate gate.
@@ -351,9 +405,10 @@ class Clock:
             return self.snapshot()
         if action == 'status':
             with self.lock:
-                upcoming = [w for w in self.config['widgets'] if w['trigger'] and self.events.get(w['id'], {}).get('state') == 'armed']
+                upcoming = [w for w in scene_widgets(self.config,True) if w['trigger'] and self.events.get(w['id'], {}).get('state') == 'armed']
                 upcoming.sort(key=lambda w: target_date(w['target'], self.config['timezone']).timestamp())
                 return dict(enabled=self.config['enabled'], status=copy.deepcopy(self.state),
+                            scene=self.scene_player.snapshot(self.monotonic()),
                             nextCountdown=dict(name=upcoming[0]['name'], target=upcoming[0]['target']) if upcoming else None)
         if action == 'validate':
             return validate(request.get('config'))
@@ -361,6 +416,11 @@ class Clock:
             return self.configure(request.get('config'))
         if action in ('start', 'stop'):
             return self.enabled(action == 'start')
+        if action=='play_scene':return self.play_scenes(request.get('id',''))
+        if action=='play_scenes':return self.play_scenes()
+        if action=='solar':
+            self.solar.refresh(self.config['dayNight'],True,True)
+            return self.snapshot()
         if action == 'discover':
             return self.fpp.discover()
         if action == 'search':
@@ -386,6 +446,7 @@ class Clock:
                 return self.images.list()
         if action == 'preview':
             c = validate(request.get('config', self.config))
+            c=scene_layout(c,request.get('scene') or c['selectedScene'])
             frame = render(c, self.now(), self.current_weather(), self.sports.current(), self.images, self.monotonic()-self.animation_start)
             stream = io.BytesIO()
             frame.save(stream, 'PNG')
@@ -403,13 +464,11 @@ class Handler(socketserver.StreamRequestHandler):
             request = json.loads(line)
             if not isinstance(request, dict):
                 raise ValueError('Invalid request.')
-            if len(line) > 128*1024 and request.get('action') != 'upload_image':
-                raise ValueError('Layout request too large.')
             result = dict(ok=True, data=self.server.clock.dispatch(request))
         except Exception as e:
             result = dict(ok=False, error=str(e)[:400])
         try:
-            self.wfile.write(json.dumps(result).encode()+b'\n')
+            self.wfile.write(json.dumps(result,ensure_ascii=False).encode()+b'\n')
         except (BrokenPipeError, ConnectionResetError):
             pass
 
