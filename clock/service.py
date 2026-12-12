@@ -67,7 +67,7 @@ class Clock:
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
                         images=self.images.list(), sports=self.sports.current(),
                         animationTime=self.monotonic()-self.animation_start,
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.1.1')
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.2.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:

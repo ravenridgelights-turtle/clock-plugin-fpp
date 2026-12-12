@@ -1,12 +1,13 @@
 /* Turtle Clock browser preview. Capped browser-only animation; no frame uploads, video or WebGL. */
 (() => {
   'use strict';
-  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.1.0')+'&';
+  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.2.0')+'&';
   const digits=Object.fromEntries(['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'].map((v,i)=>[String(i),v]));
   const surface=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c;};
   const ctx=c=>{const x=c.getContext('2d');x.imageSmoothingEnabled=false;return x;};
   const pad=n=>String(n).padStart(2,'0');
-  let glyphs;
+  let glyphs,emojiMeta,emojiTrie={};
+  const emojiDefs=new Map(),emojiSheets=new Map(),emojiLoads=new Map(),emojiTokenCache=new Map(),emojiRunCache=new Map();
   let ready;
   const fontLoads=new Map(),imageLoads=new Map(),images=new Map(),stripCache=new Map(),layoutCache=new Map();
   const imageURL=id=>API+'page=image.php&image='+encodeURIComponent(id);
@@ -30,8 +31,66 @@
   async function load(){
     if(ready)return ready;
     ready=(async()=>{
-      const r=await fetch(API+'file=assets/glyphs.json');if(!r.ok)throw new Error('Could not load pixel fonts.');glyphs=await r.json();
+      const results=await Promise.all([fetch(API+'file=assets/glyphs.json'),fetch(API+'file=assets/emoji/index.json')]);
+      if(results.some(r=>!r.ok))throw new Error('Could not load bundled fonts and emoji.');
+      [glyphs,emojiMeta]=await Promise.all(results.map(r=>r.json()));
+      for(const [key,value] of Object.entries(emojiMeta.glyphs)){const token=key.split('-').map(hex=>String.fromCodePoint(parseInt(hex,16))).join('');emojiDefs.set(token,value);let node=emojiTrie;for(const ch of token)node=node[ch]||(node[ch]={});node['']=token;}
     })();return ready;
+  }
+  function normalizeEmoji(t){return t.replace(/[\ufe0e\ufe0f]/g,'');}
+  function memo(map,key,value,limit=64){if(map.size>=limit)map.delete(map.keys().next().value);map.set(key,value);return value;}
+  function emojiTokens(t){
+    if(emojiTokenCache.has(t))return emojiTokenCache.get(t);
+    const chars=Array.from(normalizeEmoji(t)).slice(0,6000),result=[];let i=0;
+    while(i<chars.length){let node=emojiTrie,end=i,match=null;
+      while(end<chars.length&&node[chars[end]]){node=node[chars[end++]];if(node[''])match=[node[''],end];}
+      if(match){result.push(match[0]);i=match[1];}
+      else{const ch=chars[i++],cp=ch.codePointAt(0);if(ch!=='\u200d'&&!(cp>=0xe0020&&cp<=0xe007f))result.push(ch);}
+    }
+    return memo(emojiTokenCache,t,result);
+  }
+  function emojiRuns(t){
+    if(emojiRunCache.has(t))return emojiRunCache.get(t);
+    const result=[];let plain='';
+    for(const token of emojiTokens(t)){if(emojiDefs.has(token)){if(plain){result.push([plain,false]);plain='';}result.push([token,true]);}else plain+=token;}
+    if(plain)result.push([plain,false]);return memo(emojiRunCache,t,result);
+  }
+  function hasEmoji(t){return !!emojiMeta&&emojiRuns(t).some(run=>run[1]);}
+  async function loadEmoji(config){
+    await load();const sheets=new Set();
+    for(const w of config.widgets)for(const key of ['text','label','station','band','doneText'])for(const token of emojiTokens(w[key]||'')){const def=emojiDefs.get(token);if(def)sheets.add(def[0]);}
+    await Promise.all([...sheets].map(index=>{if(!emojiLoads.has(index))emojiLoads.set(index,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{emojiSheets.set(index,im);stripCache.clear();layoutCache.clear();resolve();};im.onerror=()=>reject(new Error('Could not load bundled emoji artwork. Refresh the page after updating.'));im.src=API+'file=assets/emoji/'+emojiMeta.sheets[index].file;}));return emojiLoads.get(index);}));
+  }
+  function emojiSprite(token,height){
+    const [sheet,position]=emojiDefs.get(token),source=emojiSheets.get(sheet),size=emojiMeta.cell,base=surface(size,size);
+    if(source)ctx(base).drawImage(source,(position%emojiMeta.columns)*size,Math.floor(position/emojiMeta.columns)*size,size,size,0,0,size,size);
+    return nearest(base,height,height);
+  }
+  function bitmapMetrics(font){return {seven:['seven','sevenSolid'].includes(font),gh:['seven','sevenSolid'].includes(font)?18:font==='dots'?21:(glyphs.metrics?.[font]?.h||7),mag:font==='dots'?3:1};}
+  function plainMeasure(t,font,height){
+    if(['sans','mono','serif'].includes(font)){
+      const b=ctx(surface(1,1));b.font=height+'px "TC-'+font+'"';const m=b.measureText(t);let width=Math.max(1,Math.ceil(m.width)),h=Math.max(1,Math.ceil(m.actualBoundingBoxAscent||height*.8)+Math.ceil(m.actualBoundingBoxDescent||0));
+      if(h>height){width=Math.max(1,Math.floor(width*height/h));h=height;}return [width,h];
+    }
+    const {seven,gh,mag}=bitmapMetrics(font);if(!seven&&(!glyphs[font]||['pixel','compact'].includes(font)))t=t.toUpperCase();
+    const set=glyphs[font]||glyphs.pixel,chars=Array.from(t),widths=chars.map(ch=>seven?(':.'.includes(ch)?4:ch===' '?6:10):(set[ch]||set['?'])[0].length);
+    let factor=height/gh;if(!seven&&factor>=1)factor=Math.floor(factor);
+    return [Math.max(1,Math.floor((widths.reduce((a,b)=>a+b,0)+Math.max(0,chars.length-1))*mag*factor)),Math.max(1,Math.floor(gh*factor))];
+  }
+  function mixedSpacing(font,height){if(['sans','mono','serif'].includes(font))return 0;const {seven,gh,mag}=bitmapMetrics(font);let factor=height/gh;if(!seven&&factor>=1)factor=Math.floor(factor);return Math.max(1,Math.floor(mag*factor));}
+  function mixedMeasure(t,font,height){const runs=emojiRuns(t);return Math.max(1,runs.reduce((sum,[part,em])=>sum+(em?height:plainMeasure(part,font,height)[0]),0)+Math.max(0,runs.length-1)*mixedSpacing(font,height));}
+  function mixedImage(t,w,height,maxWidth){
+    const units=emojiTokens(t).slice(0,1800);let lo=1,hi=units.length;
+    while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(mixedMeasure(units.slice(0,mid).join(''),w.font,height)<=maxWidth)lo=mid;else hi=mid-1;}
+    t=units.slice(0,lo).join('');const c=surface(Math.min(maxWidth,mixedMeasure(t,w.font,height)),height),d=ctx(c),gap=mixedSpacing(w.font,height);let x=0;
+    for(const [part,em] of emojiRuns(t)){const tile=em?emojiSprite(part,height):tickerStrip(part,{...w,fontSize:0},height,Math.min(16384,Math.floor(262144/height)));d.drawImage(tile,x,Math.floor((height-tile.height)/2));x+=(em?height:plainMeasure(part,w.font,height)[0])+gap;}return c;
+  }
+  function paintMixed(c,t,w){
+    let height=Math.max(1,Math.min(512,c.height,w.fontSize||c.height));
+    while(height>1){const width=mixedMeasure(t,w.font,height);if(width<=c.width)break;height=Math.max(1,Math.min(height-1,Math.floor(height*c.width/width)));}
+    let base=mixedImage(t,w,height,Math.min(16384,Math.floor(262144/height)));
+    if(base.width>c.width)base=nearest(base,c.width,Math.max(1,Math.floor(base.height*c.width/base.width)));
+    const x=w.align==='left'?0:w.align==='right'?c.width-base.width:Math.floor((c.width-base.width)/2);ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));
   }
   function parts(timestamp,tz){
     const f=new Intl.DateTimeFormat('en-US',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',weekday:'long',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
@@ -110,6 +169,7 @@
     out.putImageData(pixels,0,0);return canvas;
   }
   function paintText(c,t,w){
+    if(hasEmoji(t)){paintMixed(c,t,w);return;}t=normalizeEmoji(t);
     const font=w.font||'pixel';let base;
     if(['sans','mono','serif'].includes(font)){
       const size=Math.min(2048,w.fontSize||c.height),tmp=ctx(surface(1,1));tmp.font=size+'px "TC-'+font+'"';
@@ -158,6 +218,12 @@
     const chars=Array.from(t||' ').slice(0,6000);t=chars.join('');height=Math.max(1,Math.min(512,height,w.fontSize||height));
     const key=JSON.stringify([t,w.font,w.fontSize,height]);if(layoutCache.has(key))return layoutCache.get(key);
     const maxWidth=Math.min(16384,Math.floor(262144/height));let advance,spacing,width;
+    if(hasEmoji(t)){
+      const units=emojiTokens(t),spacing=mixedSpacing(w.font,height),advance=Math.max(...units.map(token=>emojiDefs.has(token)?height:plainMeasure(token,w.font,height)[0]))+spacing+2;
+      const chunkCount=Math.max(1,Math.min(1800,Math.floor(maxWidth/Math.max(1,advance)))),chunks=[];let x=0;
+      for(let i=0;i<units.length;i+=chunkCount){const value=units.slice(i,i+chunkCount).join(''),size=Math.min(maxWidth,mixedMeasure(value,w.font,height));chunks.push({value,start:x,width:size});x+=size+spacing;}
+      const result={chunks,total:Math.max(1,x-spacing),height,maxWidth};if(layoutCache.size>=8)layoutCache.delete(layoutCache.keys().next().value);layoutCache.set(key,result);return result;
+    }
     if(['sans','mono','serif'].includes(w.font)){
       const b=ctx(surface(1,1));b.font=height+'px "TC-'+w.font+'"';advance=Math.max(1,Math.ceil(Math.max(...Array.from(new Set(t),ch=>b.measureText(ch).width)))+2);spacing=0;width=value=>Math.max(1,Math.ceil(b.measureText(value).width));
     }else{
@@ -173,7 +239,8 @@
   function tickerStrip(t,w,height,maxWidth){
     const key=JSON.stringify([t,w.font,w.fontSize,height,w.color,w.dimColor]);let base=stripCache.get(key);
     if(!base){
-      if(['sans','mono','serif'].includes(w.font)){
+      if(hasEmoji(t))base=mixedImage(t,w,height,maxWidth);
+      else if(['sans','mono','serif'].includes(w.font)){
         const b=ctx(surface(1,1));b.font=height+'px "TC-'+w.font+'"';t=t.slice(0,Math.min(1800,maxWidth));
         while(t&&b.measureText(t).width>maxWidth)t=t.slice(0,Math.max(0,Math.floor(t.length*maxWidth/b.measureText(t).width)-1));
         const m=b.measureText(t),top=Math.ceil(m.actualBoundingBoxAscent||height*.8),bottom=Math.ceil(m.actualBoundingBoxDescent||0);
@@ -235,5 +302,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,loadFonts,loadImages,imageURL,draw,parts,targetMillis,text,sportsText};
+  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,imageURL,draw,parts,targetMillis,text,sportsText,emojiTokens};
 })();

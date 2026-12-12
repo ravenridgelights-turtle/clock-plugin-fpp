@@ -81,6 +81,39 @@ Starter layouts: **Bank wall clock, Modern weather, Flip clock, Analog clock, Co
 
 Text templates: `{time}`, `{date}`, `{weekday}`, `{temp}`, `{weather}`, `{humidity}`, `{wind}` and `{ampm}`.
 
+## Emoji in text and tickers
+
+Paste emoji from the **Windows emoji picker (Win + .)** directly into a ticker,
+custom text, Tune To label or countdown's text at zero. For example:
+
+```text
+TUNE TO 89.3 FM ⛄ SHOW STARTS AT 6 PM 🎄
+```
+
+Snowmen **☃️ / ⛄**, Christmas trees **🎄**, evergreen trees **🌲**, snowflakes,
+flags, skin tones and joined emoji work alongside all eighteen text fonts. The
+plugin includes **3,953 Unicode Emoji 17.0 icons** rasterized from open Noto
+artwork, so it does not depend on Windows fonts being installed on FPP. The
+artwork differs from Microsoft's Windows artwork. Symbols newer than the
+bundled set may still be unavailable.
+
+Emoji retain their own colors; the widget's text color still controls the
+letters. Resize the ticker or text box as usual. **12 pixels or taller** gives
+small emoji more detail; a very short LED ticker has fewer pixels to show them.
+A custom-text widget containing only an emoji can also act as a resizable icon.
+
+The player reads only small local image sheets as needed, with bounded sheet,
+source-sprite and text-strip caches. The preview uses the same artwork and loads
+only sheets needed by the editor's text while **Show preview** is on. Nothing
+is fetched from an emoji website, and no emoji font or conversion program runs
+on the Beagle. The prebuilt pack adds about **6.3 MiB** to the installed plugin.
+Original Unicode is preserved through save, export and import.
+
+Artwork/font attribution and licenses are in `assets/emoji/NOTICE.md`,
+`NOTO_LICENSE.txt` and `UNICODE_LICENSE.txt`. `tools/build_emoji.py` is a
+reproducible development-only generator using pinned sources; it never runs
+on the installed player.
+
 ## Preview and PocketBeagle load
 
 **Show preview** is a checkbox, remembered in this browser. Unchecking it stops preview drawing, hides the preview and disables renderer-preview requests. Hiding the browser tab also stops editor preview and status refreshes. The main FPP Status panel never renders a preview or downloads fonts.

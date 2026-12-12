@@ -21,7 +21,7 @@ if (($_GET['page'] ?? '') === 'font.php') { require $root.'/font.php'; return; }
 if (($_GET['file'] ?? '') === 'icon.png') { header('Content-Type: image/png'); readfile($root.'/icon.png'); return; }
 if (isset($_GET['file']) && strpos($_GET['file'], 'assets/') === 0 && strpos($_GET['file'], '..') === false) {
     $file = $root.'/'.$_GET['file'];
-    $types = ['js'=>'text/javascript', 'css'=>'text/css', 'json'=>'application/json'];
+    $types = ['js'=>'text/javascript', 'css'=>'text/css', 'json'=>'application/json', 'png'=>'image/png'];
     header('Content-Type: '.($types[pathinfo($file, PATHINFO_EXTENSION)] ?? 'text/plain'));
     readfile($file); return;
 }

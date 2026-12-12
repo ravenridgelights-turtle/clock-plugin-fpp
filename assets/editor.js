@@ -4,7 +4,7 @@
   const $=id=>document.getElementById('tc-'+id),clone=v=>JSON.parse(JSON.stringify(v));
   const labels={clock:'Clock / time',date:'Date',weekday:'Day of week',weekdays:'Weekday strip',temperature:'Temperature',weather:'Weather text',icon:'Weather icon',humidity:'Humidity',wind:'Wind speed',countdown:'Countdown',text:'Custom text',line:'Divider',rectangle:'Border',ticker:'Scrolling ticker',tune:'Tune To station',image:'Image',marquee:'Marquee border'};
   const fonts={pixel:'Pixel 5 × 7',compact:'Compact 3 × 5',bold:'Bold pixel 7 × 9',dots:'Dot matrix',seven:'Seven segment · beveled',sevenSolid:'Seven segment · joined',sans:'Sans serif',mono:'Monospace',serif:'Serif',pixel8x8:'Pixel 8 × 8',pixel8x12:'Pixel 8 × 12',pixel8x16:'Pixel narrow 8 × 16',pixel10x16:'Pixel 10 × 16',pixel12x20:'Pixel 12 × 20',pixel16x24:'Pixel 16 × 24',pixel16x24bold:'Pixel bold 16 × 24',pixel24x32:'Pixel 24 × 32',pixel24x32bold:'Pixel bold 24 × 32'};
-  let config,selected='',catalog={models:[],sequences:[],playlists:[]},live={},offset=0,systemZone='UTC',dirty=false,undo=[],redo=[],timer=null,pollTimer=null,disposed=false,pollBusy=false,previewGeneration=0,fontKey='',imageKey='',timerRate=0,animationOffset=0,teamCatalog={};
+  let config,selected='',catalog={models:[],sequences:[],playlists:[]},live={},offset=0,systemZone='UTC',dirty=false,undo=[],redo=[],timer=null,pollTimer=null,disposed=false,pollBusy=false,previewGeneration=0,fontKey='',imageKey='',emojiKey='',timerRate=0,animationOffset=0,teamCatalog={};
   function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
   function message(text,error=false){$('message').textContent=text;$('message').className='alert py-2 '+(error?'alert-danger':'alert-secondary');}
   async function api(action,data={}){
@@ -31,6 +31,8 @@
       const weather=$('sample').checked?{temp:72,humidity:61,wind:4,code:2,isDay:true,units:config.weather.units}:live.weather||{};
       const nextImages=[config.backgroundImage,...config.widgets.map(w=>w.image||'')].join(',');
       if(imageKey!==nextImages){imageKey=nextImages;window.TurtleRenderer.loadImages(config).then(draw).catch(e=>message(e.message,true));}
+      const nextEmoji=JSON.stringify(config.widgets.map(w=>['text','label','station','band','doneText'].map(key=>w[key]||'')));
+      if(emojiKey!==nextEmoji){emojiKey=nextEmoji;window.TurtleRenderer.loadEmoji(config).then(draw).catch(e=>message(e.message,true));}
       window.TurtleRenderer.draw($('canvas'),config,now(),weather,tz(),live.sports||{},performance.now()/1000+animationOffset);bounds();
       $('preview-caption').textContent=($('sample').checked?'Sample weather · ':'Live preview · ')+config.width+' × '+config.height+' · Drag to move; drag the corner to resize.';
     }catch(e){message('Preview: '+e.message,true);}
@@ -181,6 +183,7 @@
     }
     const refresh=element('button','btn btn-outline-secondary mt-2','Refresh ESPN scores');refresh.type='button';refresh.addEventListener('click',()=>action(async()=>{const result=await api('sports',{config});live.sports=result.scores;draw();message(result.requested?'ESPN refresh requested. Scores will appear shortly.':'Showing cached ESPN data; requests are limited to once every two minutes per league.');}));box.append(refresh);
   }
+  function emojiHelp(wrap){wrap.append(element('p','small text-body-secondary mt-2','Emoji work here (Windows: Win + .), including ⛄ ☃️ 🎄 🌲 ❄️. They keep their own colors. A ticker height of 12 pixels or more shows more detail.'));}
   function properties(){
     const wrap=$('properties');wrap.replaceChildren();const w=current();if(!w){wrap.append(element('p','text-body-secondary','Select a widget from the preview or layer list.'));return;}
     const grid=element('div','tc-prop-grid');wrap.append(grid);field(grid,w,'name','Widget name','text',null,true);
@@ -207,7 +210,7 @@
     if(w.type==='ticker'){
       const source=field(grid,w,'source','Ticker source','text',{custom:'Custom text / show information',espn:'ESPN scores'},true);source.addEventListener('change',properties);
       field(grid,w,'text',w.source==='espn'?'Custom message before scores (optional)':'Scrolling text / template','text',null,true);
-      field(grid,w,'speed','Speed (pixels / second)','number');field(grid,w,'direction','Direction','text',{left:'Scroll left',right:'Scroll right'});field(grid,w,'gap','Gap between repeats (pixels)','number',null,true);
+      field(grid,w,'speed','Speed (pixels / second)','number');field(grid,w,'direction','Direction','text',{left:'Scroll left',right:'Scroll right'});field(grid,w,'gap','Gap between repeats (pixels)','number',null,true);emojiHelp(wrap);
       if(w.source==='espn')sportsControls(w,wrap);
     }
     if(w.type==='marquee'){
@@ -217,7 +220,7 @@
       w.palette.forEach((color,i)=>{const input=element('input','form-control form-control-color');input.type='color';input.value=color;input.setAttribute('aria-label','Marquee color '+(i+1));input.addEventListener('focus',checkpoint,{once:true});input.addEventListener('input',()=>{w.palette[i]=input.value;changed();});row.append(input);});
       for(const [title,fn,disabled] of [['Add color',()=>w.palette.push('#ffffff'),w.palette.length>=6],['Remove last color',()=>w.palette.pop(),w.palette.length<=1]]){const b=element('button','btn btn-sm btn-outline-secondary me-1',title);b.type='button';b.disabled=disabled;b.addEventListener('click',()=>{checkpoint();fn();changed();properties();});colors.append(b);}
     }
-    if(w.type==='text'){field(grid,w,'text','Text / template','text',null,true);}
+    if(w.type==='text'){field(grid,w,'text','Text / template','text',null,true);emojiHelp(wrap);}
     if(w.type==='clock'){field(grid,w,'style','Clock style','text',{digital:'Digital (chosen font)',flip:'Flip clock',analog:'Analog dial'},true);check(wrap,w,'hour24','24-hour clock');check(wrap,w,'seconds','Show seconds (one frame per second)');}
     if(w.type==='date')field(grid,w,'format','Date format','text',{'MM/DD':'12/25','DD/MM':'25/12','YYYY-MM-DD':'2026-12-25','MON DD':'DEC 25'},true);
     if(w.type==='countdown'){

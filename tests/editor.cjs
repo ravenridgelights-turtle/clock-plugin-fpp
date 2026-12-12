@@ -73,6 +73,22 @@ const path = require('node:path');
       },{c,png:native.png});
       assert.equal(mismatch,0,'Pixel preview and real renderer must agree for '+font);
     }
+    // The same local color artwork must appear in preview and native frames,
+    // independent of the selected text font or Windows' installed emoji font.
+    const emojiConfig={...saved.config,brightness:100,background:'#000000',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'emoji_compare',type:'text',text:'☃️🎄',x:0,y:0,w:128,h:32,fontSize:0,font:'pixel',color:'#0000ff'}]};
+    for(const font of ['pixel','compact','bold','dots','seven','sevenSolid','pixel8x8','pixel8x12','pixel8x16','pixel10x16','pixel12x20','pixel16x24','pixel16x24bold','pixel24x32','pixel24x32bold','sans','mono','serif']){
+      emojiConfig.widgets[0].font=font;
+      await page.evaluate(async c=>{await TurtleRenderer.loadEmoji(c);},emojiConfig);
+      const native=await call('preview',{config:emojiConfig});
+      const mismatch=await page.evaluate(async({c,png})=>{
+        const im=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='data:image/png;base64,'+png;});
+        const expected=document.createElement('canvas');expected.width=c.width;expected.height=c.height;expected.getContext('2d').drawImage(im,0,0);
+        const actual=document.createElement('canvas');TurtleRenderer.draw(actual,c,Date.now(),{},'UTC');
+        const a=actual.getContext('2d').getImageData(0,0,c.width,c.height).data,b=expected.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        let mismatch=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])>2||Math.abs(a[i+1]-b[i+1])>2||Math.abs(a[i+2]-b[i+2])>2)mismatch++;return mismatch;
+      },{c:emojiConfig,png:native.png});
+      assert.equal(mismatch,0,'Snowman/tree color artwork must match the native renderer: '+font);
+    }
     await page.locator('[data-type="weekdays"]').click();
     await page.locator('[data-prop="weekdayMode"]').selectOption('current');await page.locator('[data-prop="weekdayFormat"]').selectOption('long');
     await page.locator('[data-type="tune"]').click();
@@ -90,6 +106,10 @@ const path = require('node:path');
     await page.locator('[data-type="marquee"]').click();
     await page.locator('[aria-label="Marquee color 1"]').fill('#00ff66');await page.locator('[data-prop="thickness"]').fill('2');
     await page.locator('[data-type="ticker"]').click();
+    const emojiMessage='TUNE TO 89.3 FM ⛄ ☃️ 🎄 🌲 👩🏽‍💻 🇺🇸';
+    await page.locator('[data-prop="text"]').fill(emojiMessage);
+    await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
+    assert.equal((await call('get')).config.widgets.find(w=>w.type==='ticker').text,emojiMessage,'Windows Unicode emoji survive the PHP/socket/save round trip');
     await page.locator('[data-prop="source"]').selectOption('espn');
     await page.locator('[data-load-teams="nfl"]').click();
     await page.locator('[data-team="23"][data-team-league="nfl"]').check();
@@ -171,6 +191,6 @@ const path = require('node:path');
     await page.screenshot({path:path.join(__dirname,'../docs/panel-designer-mobile.png'),fullPage:true});
     await call('stop');
     assert.deepEqual(errors,[],'Browser runtime errors');
-    console.log('PASS: detect, drag, resize, 18 fonts, pixel mask parity, Tune To, images/import/export, weekday options, ESPN teams, capped animation, colors, saved settings, renderer preview, preview off, live output, Player/Remote status cards and Stop control, playback pause/delayed return across MultiSync song gaps, one-shot command, 390/320px light theme.');
+    console.log('PASS: detect, drag, resize, 18 fonts, pixel mask parity, Unicode snowman/tree color parity and saved emoji, Tune To, images/import/export, weekday options, ESPN teams, capped animation, colors, saved settings, renderer preview, preview off, live output, Player/Remote status cards and Stop control, playback pause/delayed return across MultiSync song gaps, one-shot command, 390/320px light theme.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

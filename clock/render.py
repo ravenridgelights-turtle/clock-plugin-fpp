@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .config import FONT_FILES, animated, target_date, zone
 from .sports import ticker_text
+from . import emoji
 from .weather import condition
 
 GLYPHS = json.loads((Path(__file__).parent.parent / 'assets/glyphs.json').read_text())
@@ -155,6 +156,10 @@ def text_image(text, font, color, dark):
 
 
 def paint_text(im, text, w):
+    if emoji.contains(text):
+        paint_mixed(im, text, w)
+        return
+    text = emoji.normalize(text)
     width, height = im.size
     color, dark = rgb(w['color']), rgb(w.get('dimColor', '#17283d'))
     font = w.get('font', 'pixel')
@@ -213,11 +218,102 @@ def paint_icon(im, w, weather):
     im.alpha_composite(source, ((im.width-size[0])//2, (im.height-size[1])//2))
 
 
+def bitmap_metrics(font):
+    seven = font in ('seven', 'sevenSolid')
+    gh = 18 if seven else 21 if font == 'dots' else GLYPHS['metrics'].get(font, {}).get('h', 7)
+    return seven, gh, 3 if font == 'dots' else 1
+
+
+def plain_measure(text, font, height):
+    if font in FONT_FILES:
+        f = ttf(font, height)
+        box = f.getbbox(text)
+        width, actual_height = max(1, math.ceil(f.getlength(text))), max(1, box[3]-box[1])
+        if actual_height > height:
+            width, actual_height = max(1, int(width*height/actual_height)), height
+        return width, actual_height
+    seven, gh, mag = bitmap_metrics(font)
+    if not seven and (font not in GLYPHS or font in ('pixel','compact')):
+        text = text.upper()
+    if seven:
+        widths = [4 if ch in ':.' else 6 if ch == ' ' else 10 for ch in text]
+    else:
+        glyphs = GLYPHS.get(font, GLYPHS['pixel'])
+        widths = [len(glyphs.get(ch, glyphs['?'])[0]) for ch in text]
+    factor = height/gh
+    if not seven and factor >= 1:
+        factor = math.floor(factor)
+    return max(1, int((sum(widths)+max(0,len(text)-1))*mag*factor)), max(1, int(gh*factor))
+
+
+def mixed_spacing(font, height):
+    if font in FONT_FILES:
+        return 0
+    seven, gh, mag = bitmap_metrics(font)
+    factor = height/gh
+    if not seven and factor >= 1:
+        factor = math.floor(factor)
+    return max(1, int(mag*factor))
+
+
+@lru_cache(maxsize=64)
+def mixed_measure(text, font, height):
+    runs = emoji.runs(text)
+    return max(1, sum(height if is_emoji else plain_measure(part,font,height)[0]
+                      for part,is_emoji in runs) + max(0,len(runs)-1)*mixed_spacing(font,height))
+
+
+def mixed_image(text, font, height, color, dark, max_width):
+    units = emoji.tokens(text)[:1800]
+    # Fit whole Unicode sequences before allocating a raster. A flag, skin tone
+    # or joined emoji cannot be cut into separate missing-character glyphs.
+    lo, hi = 1, len(units)
+    while lo < hi:
+        middle = (lo+hi+1)//2
+        if mixed_measure(''.join(units[:middle]),font,height) <= max_width:
+            lo = middle
+        else:
+            hi = middle-1
+    text = ''.join(units[:lo])
+    width = min(max_width, mixed_measure(text,font,height))
+    im, x = Image.new('RGBA',(max(1,width),height)), 0
+    gap = mixed_spacing(font,height)
+    parts = emoji.runs(text)
+    # Warm sprites in sheet order so a long message does not thrash the small
+    # sheet cache. Only 32-pixel source sprites stay cached, never huge copies.
+    for token in sorted({part for part,is_emoji in parts if is_emoji},key=lambda part:emoji.GLYPHS[part][0]):
+        emoji.sprite(token)
+    for part,is_emoji in parts:
+        tile = pixel_resize(emoji.sprite(part),(height,height)) if is_emoji else ticker_strip(part,font,0,height,color,dark)
+        im.alpha_composite(tile,(x,(height-tile.height)//2))
+        x += (height if is_emoji else plain_measure(part,font,height)[0])+gap
+    return im
+
+
+def paint_mixed(im, text, w):
+    font = w.get('font','pixel')
+    height = max(1,min(512,im.height,w.get('fontSize') or im.height))
+    while height > 1:
+        width = mixed_measure(text,font,height)
+        if width <= im.width:
+            break
+        height = max(1,min(height-1,int(height*im.width/width)))
+    base = mixed_image(text,font,height,w['color'],w.get('dimColor','#17283d'),min(16384,262144//height))
+    if base.width > im.width:
+        factor = im.width/base.width
+        base = pixel_resize(base,(im.width,max(1,int(base.height*factor))))
+    x = 0 if w.get('align') == 'left' else im.width-base.width if w.get('align') == 'right' else (im.width-base.width)//2
+    im.alpha_composite(base,(x,(im.height-base.height)//2))
+
+
 @lru_cache(maxsize=8)
 def ticker_strip(text, font, font_size, height, color, dark):
     """Cache height-fitted text, bounded to 256K pixels per moving strip."""
     height = max(1, min(512, height, font_size or height))
     max_width = min(16384, 262144//height)
+    if emoji.contains(text):
+        return mixed_image(text,font,height,color,dark,max_width)
+    text = emoji.normalize(text)
     if font in FONT_FILES:
         f = ttf(font, height)
         # Trim before allocation; a user cannot create an unbounded text raster.
@@ -247,6 +343,19 @@ def ticker_layout(text, font, font_size, height):
     text = (text or ' ')[:6000]
     height = max(1, min(512, height, font_size or height))
     max_width = min(16384, 262144//height)
+    if emoji.contains(text):
+        units = emoji.tokens(text)
+        spacing = mixed_spacing(font,height)
+        advance = max(height if part in emoji.GLYPHS else plain_measure(part,font,height)[0] for part in units)+spacing+2
+        chunk_count = max(1,min(1800,max_width//max(1,advance)))
+        chunks, x = [], 0
+        for i in range(0,len(units),chunk_count):
+            value = ''.join(units[i:i+chunk_count])
+            width = min(max_width,mixed_measure(value,font,height))
+            chunks.append((value,x,width))
+            x += width+spacing
+        return tuple(chunks),max(1,x-spacing),height
+    text = emoji.normalize(text)
     if font in FONT_FILES:
         f = ttf(font, height)
         advance = max(1, math.ceil(max(f.getlength(ch) for ch in set(text)))+2)

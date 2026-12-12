@@ -1,5 +1,23 @@
 # Changes
 
+## 1.2.0
+
+- Render Unicode emoji pasted from the Windows emoji picker in tickers, custom
+  text, Tune To labels and other text fields, using any of the eighteen fonts.
+  Fix snowmen, Christmas trees and similar symbols falling back to question marks.
+- Bundle 3,953 offline color emoji from Noto/Unicode Emoji 17.0. Use identical
+  prebuilt 32-pixel artwork on the player and in the browser, with local lazy
+  loading and bounded caches. No emoji font, shaping engine, added Debian
+  package, external emoji request or per-frame conversion is needed on FPP.
+- Keep variation selectors, flags, skin tones and joined emoji together during
+  sizing and scrolling. Preserve the original Unicode text in saved/exported
+  layouts. Emoji retain their own colors alongside the chosen text color.
+- Fit static mixed text before allocating a raster; long moving messages still
+  use bounded chunks. Preview Off also prevents new emoji image loads.
+- Add Windows picker/help text and checks for all fonts, native/browser color
+  parity, persistent Unicode, combined sequences and memory bounds. Existing
+  playback priority, return delay and CPU/memory limits are unchanged.
+
 ## 1.1.1
 
 - Add Return delay (seconds) under Panel and clock settings: defaults to 10,
