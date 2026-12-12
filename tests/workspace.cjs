@@ -1,0 +1,70 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {execFileSync}=require('node:child_process');
+
+(async()=>{
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+  const context=await browser.newContext({viewport:{width:1560,height:900}}),page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+  const root=path.join(__dirname,'..'),api='http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=clock-api.php&nopage=1';
+  async function call(action,extra={}){const r=await context.request.post(api,{data:{action,...extra}}),v=await r.json();assert.equal(v.ok,true,v.error);return v.data;}
+  const config=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`
+import json
+from clock.config import default_config,validate,widget
+widgets=[widget('countdown',0,0,128,42,id='holiday',countdownPreset='christmas',countdownStyle='card',repeatYearly=True,countdownTitle='CHRISTMAS')]
+widgets.extend(widget('line',i*3%120,48+i%16,8,1,id='layer_'+str(i),name='Long layer name '+str(i)+' for the left sidebar') for i in range(1,40))
+print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels',brightness=100,widgets=widgets))))
+`],{cwd:root,encoding:'utf8'}));
+  const ready=()=>page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));
+  async function align(){
+    await page.evaluate(()=>{window.dispatchEvent(new Event('resize'));});await page.waitForTimeout(80);
+    await page.evaluate(()=>{const root=document.getElementById('turtle-clock'),space=document.getElementById('tc-workspace'),top=parseFloat(root.style.getPropertyValue('--tc-sticky-top'));window.scrollTo(0,window.scrollY+space.getBoundingClientRect().top-top);});
+    await page.waitForTimeout(100);
+  }
+  try{
+    await call('stop');await call('save',{config});
+    await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
+    assert.equal(await page.locator('#tc-add-widgets').evaluate(el=>el.open),false);
+    assert.equal(await page.locator('#tc-library #tc-layers').count(),1);assert.equal(await page.locator('#tc-layer-count').textContent(),'40');
+    // Match the fixed header in the user's FPP screenshots, plus a bottom bar.
+    await page.addStyleTag({content:'body>header{position:fixed;inset:0 0 auto;height:72px;z-index:1000;background:var(--bs-body-bg)}.shell-content{padding-top:96px}#fixture-bottom-bar{position:fixed;inset:auto 0 0;height:48px;z-index:1000;background:var(--bs-body-bg)}'});
+    await page.evaluate(()=>{const footer=document.createElement('div');footer.id='fixture-bottom-bar';footer.textContent='FPP footer fixture';document.body.append(footer);});
+    await align();await page.locator('#tc-layers [data-sort-id="holiday"] .tc-layer-select').click();
+    for(const size of [{width:1560,height:900},{width:1280,height:720}]){
+      await page.setViewportSize(size);await align();
+      const before=await page.locator('#tc-canvas').boundingBox(),body=await page.evaluate(()=>scrollY);
+      assert.ok(before.y>=80,'Preview stays below FPP header');assert.ok(before.y+before.height<=size.height-48,'Preview fits above footer');
+      assert.equal(await page.locator('#tc-inspector').evaluate(el=>el.scrollHeight>el.clientHeight),true,'Long settings scroll inside their panel');
+      await page.locator('#tc-inspector').evaluate(el=>{el.scrollTop=el.scrollHeight;});await page.waitForTimeout(60);
+      const inspector=await page.locator('#tc-inspector').boundingBox(),last=await page.locator('#tc-inspector .tc-actions button').last().boundingBox();
+      assert.ok(inspector.y+inspector.height<=size.height-48,'Settings avoid fixed footer');assert.ok(last.y>=inspector.y+30,'Last action is visible');assert.ok(last.y+last.height<=inspector.y+inspector.height-45,'Bottom controls have buffer space');
+      const after=await page.locator('#tc-canvas').boundingBox();assert.ok(Math.abs(before.y-after.y)<2&&Math.abs(before.height-after.height)<2,'Scrolling settings keeps preview in place');assert.ok(Math.abs(body-await page.evaluate(()=>scrollY))<2,'Settings scroll does not move the page');
+      await page.locator('[data-prop="countdownTitle"]').fill('MERRY CHRISTMAS');assert.ok(Math.abs(body-await page.evaluate(()=>scrollY))<2,'Editing deep settings keeps preview on screen');
+      await page.locator('#tc-inspector').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+    }
+    // Selecting another layer starts its settings at the top, with names intact.
+    await page.locator('#tc-library').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+    await page.locator('#tc-layers [data-sort-id="layer_39"] .tc-layer-select').click();
+    assert.equal(await page.locator('#tc-inspector').evaluate(el=>el.scrollTop),0);
+    assert.match(await page.locator('#tc-layers [data-sort-id="layer_39"] .tc-layer-select').getAttribute('title'),/Long layer name 39/);
+    const order=await page.locator('#tc-layers .tc-layer').evaluateAll(rows=>rows.map(r=>r.dataset.sortId));
+    await page.locator('#tc-layers [data-sort-id="layer_39"] .tc-grip').focus();await page.keyboard.press('ArrowUp');
+    const changed=await page.locator('#tc-layers .tc-layer').evaluateAll(rows=>rows.map(r=>r.dataset.sortId));assert.notDeepEqual(changed,order);assert.equal(changed.at(-2),'layer_39');
+    await page.locator('#tc-library').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+    const grip=page.locator('#tc-layers [data-sort-id="layer_39"] .tc-grip');await grip.scrollIntoViewIfNeeded();await page.waitForTimeout(80);
+    const g=await grip.boundingBox(),pane=await page.locator('#tc-library').boundingBox(),scroll=await page.locator('#tc-library').evaluate(el=>el.scrollTop),body=await page.evaluate(()=>scrollY);
+    await page.mouse.move(g.x+g.width/2,g.y+g.height/2);await page.mouse.down();await page.mouse.move(g.x+g.width/2,pane.y+8,{steps:8});await page.waitForTimeout(180);
+    assert.ok(await page.locator('#tc-library').evaluate(el=>el.scrollTop)<scroll,'Layer drag auto-scrolls its sidebar');assert.ok(Math.abs(body-await page.evaluate(()=>scrollY))<2,'Layer drag does not scroll the page');await page.mouse.up();
+    await page.locator('#tc-save').click();await page.waitForFunction(()=>document.getElementById('tc-unsaved').hidden);
+    await page.locator('#tc-add-widgets > summary').click();assert.equal(await page.locator('#tc-palette').isVisible(),true);await page.waitForTimeout(50);
+    await page.reload();await ready();assert.equal(await page.locator('#tc-add-widgets').evaluate(el=>el.open),true,'Add menu preference survives reload');
+    await page.locator('#tc-add-widgets > summary').click();await page.waitForTimeout(50);
+    await page.reload();await ready();assert.equal(await page.locator('#tc-add-widgets').evaluate(el=>el.open),false);
+    await align();fs.mkdirSync(path.join(root,'docs'),{recursive:true});await page.screenshot({path:path.join(root,'docs/panel-designer-workspace.png')});
+    for(const width of [960,640,390,320]){await page.setViewportSize({width,height:900});await page.waitForTimeout(80);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'No horizontal overflow at '+width);}
+    assert.deepEqual(errors,[]);assert.equal((await call('get')).config.enabled,false,'Editor layout changes never start panel output');
+    console.log('PASS: collapsible Add widget menu, left layers/long names, nested drag scrolling, fixed FPP header/footer, fitted stationary preview during settings edits, bottom-control buffer, selection reset, menu persistence and responsive widths.');
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1);});

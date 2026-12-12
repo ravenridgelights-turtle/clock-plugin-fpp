@@ -46,38 +46,46 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
     <p class="small text-body-secondary mb-0 mt-2">Panel dimensions and names come from FPP. Wiring, rotations and hardware brightness stay in FPP’s Panels tab. Clock brightness can only dim that setting.</p>
     <p id="tc-detect-warning" class="small text-warning mb-0 mt-2" hidden></p>
   </details>
-  <div class="tc-workspace">
-    <aside class="tc-library border rounded p-3">
-      <h2 class="h6">Add a widget</h2>
-      <p class="small text-body-secondary">Tap to add, or drag onto the panel.</p>
-      <div id="tc-palette" class="tc-palette"></div>
-      <hr><label class="w-100">Starter layout<select id="tc-preset" class="form-select mt-1"><option value="bank">Bank wall clock</option><option value="modern">Modern weather</option><option value="flip">Flip clock</option><option value="analog">Analog clock</option><option value="countdown">Christmas countdown</option><option value="countdown-newyear">New Year countdown</option><option value="countdown-halloween">Halloween countdown</option><option value="blank">Blank canvas</option></select></label>
-      <button type="button" id="tc-apply-preset" class="btn btn-outline-secondary w-100 mt-2">Apply layout</button>
-      <p class="small text-body-secondary mt-2 mb-0">Replaces the selected scene. Save to apply it to the panels.</p>
+  <section class="tc-scenes border rounded p-3 mb-3" aria-label="Clock scenes">
+    <div id="tc-scene-tabs" class="tc-scene-tabs" role="tablist" aria-label="Scene previews"></div>
+    <div class="tc-actions mt-2">
+      <button id="tc-add-scene" type="button" class="btn btn-outline-primary">Add scene</button>
+      <button id="tc-duplicate-scene" type="button" class="btn btn-outline-secondary">Duplicate scene</button>
+      <button id="tc-delete-scene" type="button" class="btn btn-outline-danger">Delete scene</button>
+    </div>
+    <div class="tc-settings-grid mt-3">
+      <label>Scene name<input id="tc-scene-name" class="form-control" maxlength="80"></label>
+      <label>Duration (seconds)<input id="tc-scene-duration" class="form-control" type="number" min="1" max="86400" step="1"></label>
+      <label class="tc-check"><input id="tc-scene-enabled" type="checkbox" class="form-check-input"> Enabled</label>
+      <label class="tc-check"><input id="tc-scene-day" type="checkbox" class="form-check-input"> Day</label>
+      <label class="tc-check"><input id="tc-scene-night" type="checkbox" class="form-check-input"> Night</label>
+    </div>
+    <div class="tc-actions mt-3">
+      <button id="tc-play-scene" type="button" class="btn btn-success">Play scene</button>
+      <button id="tc-play-scenes" type="button" class="btn btn-outline-success">Play scenes</button>
+      <label class="tc-check"><input id="tc-follow-scenes" type="checkbox" class="form-check-input"> Follow playback in preview</label>
+    </div>
+    <p id="tc-scene-status" class="small text-body-secondary mt-2 mb-1"></p>
+    <p class="small text-body-secondary mb-0">Drag tab grips to set playback order. Play scene holds one scene; Play scenes honors durations and day/night settings. Click a tab to edit without switching the panels. Disabled scenes pause their countdown actions.</p>
+  </section>
+  <div class="tc-workspace" id="tc-workspace">
+    <aside class="tc-library tc-scroll-panel border rounded p-3" id="tc-library" aria-label="Add widgets and scene layers">
+      <details id="tc-add-widgets">
+        <summary class="fw-semibold">Add a widget</summary>
+        <p class="small text-body-secondary mt-2">Tap to add, or drag onto the panel.</p>
+        <div id="tc-palette" class="tc-palette"></div>
+        <hr><label class="w-100">Starter layout<select id="tc-preset" class="form-select mt-1"><option value="bank">Bank wall clock</option><option value="modern">Modern weather</option><option value="flip">Flip clock</option><option value="analog">Analog clock</option><option value="countdown">Christmas countdown</option><option value="countdown-newyear">New Year countdown</option><option value="countdown-halloween">Halloween countdown</option><option value="blank">Blank canvas</option></select></label>
+        <button type="button" id="tc-apply-preset" class="btn btn-outline-secondary w-100 mt-2">Apply layout</button>
+        <p class="small text-body-secondary mt-2 mb-0">Replaces the selected scene. Save to apply it to the panels.</p>
+      </details>
+      <section class="tc-layer-library mt-3" aria-label="Layers used in this scene">
+        <h2 class="h6">Layers used <span id="tc-layer-count" class="small text-body-secondary">0</span></h2>
+        <p class="small text-body-secondary">Drag grips to reorder. Later layers draw on top.</p>
+        <div id="tc-layers"></div>
+        <details class="small text-body-secondary mt-2"><summary>Layer help</summary><p>Click a border’s edge to move it; its middle selects widgets inside. Alt-click cycles overlapping widgets.</p></details>
+      </section>
     </aside>
     <main class="tc-center">
-      <section class="tc-scenes border rounded p-3 mb-3" aria-label="Clock scenes">
-        <div id="tc-scene-tabs" class="tc-scene-tabs" role="tablist" aria-label="Scene previews"></div>
-        <div class="tc-actions mt-2">
-          <button id="tc-add-scene" type="button" class="btn btn-outline-primary">Add scene</button>
-          <button id="tc-duplicate-scene" type="button" class="btn btn-outline-secondary">Duplicate scene</button>
-          <button id="tc-delete-scene" type="button" class="btn btn-outline-danger">Delete scene</button>
-        </div>
-        <div class="tc-settings-grid mt-3">
-          <label>Scene name<input id="tc-scene-name" class="form-control" maxlength="80"></label>
-          <label>Duration (seconds)<input id="tc-scene-duration" class="form-control" type="number" min="1" max="86400" step="1"></label>
-          <label class="tc-check"><input id="tc-scene-enabled" type="checkbox" class="form-check-input"> Enabled</label>
-          <label class="tc-check"><input id="tc-scene-day" type="checkbox" class="form-check-input"> Day</label>
-          <label class="tc-check"><input id="tc-scene-night" type="checkbox" class="form-check-input"> Night</label>
-        </div>
-        <div class="tc-actions mt-3">
-          <button id="tc-play-scene" type="button" class="btn btn-success">Play scene</button>
-          <button id="tc-play-scenes" type="button" class="btn btn-outline-success">Play scenes</button>
-          <label class="tc-check"><input id="tc-follow-scenes" type="checkbox" class="form-check-input"> Follow playback in preview</label>
-        </div>
-        <p id="tc-scene-status" class="small text-body-secondary mt-2 mb-1"></p>
-        <p class="small text-body-secondary mb-0">Drag tab grips to set playback order. Play scene holds one scene; Play scenes honors durations and day/night settings. Click a tab to edit without switching the panels. Disabled scenes pause their countdown actions.</p>
-      </section>
       <div class="tc-preview-tools">
         <button id="tc-replay-preview" type="button" class="btn btn-sm btn-outline-secondary">Replay scene preview</button>
         <label class="small">Preview time <input id="tc-preview-time" type="range" min="0" max="15" step="0.1" value="0" aria-label="Scene preview time"><span id="tc-preview-seconds">0.0 s</span></label>
@@ -100,13 +108,13 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <button type="button" id="tc-export" class="btn btn-outline-secondary">Export layout</button>
         <label class="btn btn-outline-secondary mb-0">Import layout<input id="tc-import" type="file" accept=".json,application/json" hidden></label>
       </div>
-      <div id="tc-actual-wrap" class="border rounded p-3 mt-3" hidden><strong>Background renderer preview</strong><p class="small text-body-secondary">Uses your current editor layout and actual weather data. This is one frame; the panels are unchanged.</p><img id="tc-actual" alt="Output frame from the FPP clock renderer"><button id="tc-actual-close" type="button" class="btn btn-sm btn-outline-secondary mt-2">Close</button></div>
-      <section class="border rounded p-3 mt-3"><h2 class="h6">Widgets and layers</h2><p class="small text-body-secondary">Drag grips to reorder. Later widgets draw on top. Click a border’s edge to move it; its middle lets you select widgets inside. Alt-click cycles overlapping widgets.</p><div id="tc-layers"></div></section>
+
     </main>
-    <aside class="tc-inspector border rounded p-3">
-      <h2 class="h6">Widget settings</h2><div id="tc-properties"><p class="text-body-secondary">Select a widget.</p></div>
+    <aside class="tc-inspector tc-scroll-panel border rounded p-3" id="tc-inspector" aria-label="Widget settings">
+      <h2 class="h6 tc-inspector-title">Widget settings</h2><div id="tc-properties"><p class="text-body-secondary">Select a widget.</p></div>
     </aside>
   </div>
+  <div id="tc-actual-wrap" class="border rounded p-3 mt-3" hidden><strong>Background renderer preview</strong><p class="small text-body-secondary">Uses your current editor layout and actual weather data. This is one frame; the panels are unchanged.</p><img id="tc-actual" alt="Output frame from the FPP clock renderer"><button id="tc-actual-close" type="button" class="btn btn-sm btn-outline-secondary mt-2">Close</button></div>
   <details class="border rounded p-3 mt-3" id="tc-image-library">
     <summary class="fw-semibold">Images and backgrounds</summary>
     <p class="small text-body-secondary mt-2">Upload a PNG, JPEG, WebP or animated GIF. Still images are resized in your browser. GIFs (up to 8 MB) are prepared once for the selected panel and loop at the chosen 2 or 5 fps; fast clips may play more slowly. Preparation limits each GIF to 100 frames, 20 seconds and a small shared frame sheet; larger clips are reduced or shortened. Use 5 fps for smoother fireworks. Images stay on this FPP. Use an image as the whole display background, or add an Image widget and move it in the layer list. Later widgets appear on top.</p>
@@ -148,4 +156,5 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/widget-effects.js"></script>
 <script defer src="<?= $tcAsset ?>assets/renderer.js"></script>
 <script defer src="<?= $tcAsset ?>assets/sort.js"></script>
+<script defer src="<?= $tcAsset ?>assets/workspace.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

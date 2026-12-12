@@ -1,9 +1,9 @@
 {
   "name": "turtle-clock-fpp-tests",
   "private": true,
-  "version": "1.7.0",
+  "version": "1.7.1",
   "scripts": {
-    "test": "node tests/editor.cjs && node tests/gif.cjs && node tests/transitions.cjs"
+    "test": "node tests/editor.cjs && node tests/gif.cjs && node tests/transitions.cjs && node tests/workspace.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

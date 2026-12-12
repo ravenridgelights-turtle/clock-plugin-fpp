@@ -1,5 +1,17 @@
 # Changes
 
+## 1.7.1
+
+- Move scene layers into the left sidebar beneath a collapsible Add widget menu.
+  Remember the menu preference in this browser and keep drag/grip reordering.
+- Align the preview and two sidebars beneath shared scene controls. Fit the
+  desktop preview below the fixed FPP header; independently scroll long layers
+  and widget settings with extra bottom space for the final controls.
+- Keep layer drag auto-scroll inside its sidebar, support long layer-name
+  tooltips, and reset settings to the top when selecting a different widget.
+- Stack the panels on small screens, cap the mobile layer list, and preserve
+  preview-off behavior, native rendering, saved scenes and playback priority.
+
 ## 1.7.0
 
 - Add left/right/up/down scrolling for 3D or flat text, with speed/gap controls,

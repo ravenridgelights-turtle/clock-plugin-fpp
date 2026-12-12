@@ -75,7 +75,7 @@ class Clock:
                         images=self.images.list(), sports=self.sports.current(),
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.7.0')
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.7.1')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:

@@ -32,6 +32,7 @@ print(json.dumps(dict(photo=base64.b64encode(image.getvalue()).decode(),config=c
     await call('save',{config:fixture.config});
     await page.goto('http://127.0.0.1:9801/plugin.php?page=editor.php');
     await page.waitForSelector('#tc-scene-tabs [role="tab"]');
+    await page.locator('#tc-add-widgets > summary').click();
     assert.match(await page.locator('#tc-upload').getAttribute('accept'),/image\/gif/);
     assert.equal(await page.locator('#tc-gif-rendering').inputValue(),'panel');
     await page.locator('#tc-image-library > summary').click();

@@ -1,7 +1,7 @@
 /* Turtle Clock browser preview. Capped browser-only animation; no frame uploads, video or WebGL. */
 (() => {
   'use strict';
-  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.7.0')+'&';
+  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.7.1')+'&';
   const digits=Object.fromEntries(['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'].map((v,i)=>[String(i),v]));
   const surface=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c;};
   const ctx=c=>{const x=c.getContext('2d');x.imageSmoothingEnabled=false;return x;};

@@ -149,6 +149,19 @@ Motion affects the text, keeping a widget's background stationary. Animated
 text shares the four-moving-widgets-per-scene limit and the global 2/5 fps cap.
 Show playback, Remote/MultiSync and the return delay keep priority.
 
+On desktop, the scene controls sit above the three editor columns. Expand
+**Add a widget** on the left to show widget buttons and starter layouts; collapse
+it to make more room for **Layers used** below it. This browser remembers the
+menu choice. Layer grips still reorder by dragging or arrow keys, including
+auto-scroll near the list's edges. Hover a shortened layer name to read it.
+
+The live preview fits below FPP's fixed header and remains beside the editor
+while the left list and right **Widget settings** scroll independently. The
+settings panel has extra space after its final controls. Selecting a different
+widget returns settings to the top. On smaller screens the columns stack and
+the layer list has its own bounded scroll area. These layout controls run only
+in the browser and do not change panel playback or rendering.
+
 Text motion also supports **Scroll left/right/up/down**, with pixels-per-second
 speed and a loop gap, plus **Horizontal flip**, **Vertical flip** and **Spin**.
 These work with flat or extruded 3D text. For text that grows toward the viewer

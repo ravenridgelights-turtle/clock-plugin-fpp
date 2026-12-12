@@ -24,6 +24,7 @@ const { execFileSync } = require('node:child_process');
     }
     await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');
     await page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));
+    await page.locator('#tc-add-widgets > summary').click();
     const detected=await call('discover');
     assert.deepEqual(detected.warnings,[],'Panel-only FPP must not produce an Other Outputs 404 warning');
     assert.equal(detected.panels[0].width,128);assert.equal(detected.panels[0].height,64);
