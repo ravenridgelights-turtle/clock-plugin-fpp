@@ -293,7 +293,7 @@
   function ticker(c,w,t,elapsed){
     const layout=tickerLayout(t,w,c.height),period=layout.total+(w.gap||24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
     let x=w.direction==='right'?offset-period:-offset;
-    while(x<c.width){for(const chunk of layout.chunks){const left=x+chunk.start;if(left<c.width&&left+chunk.width>0){const base=tickerStrip(chunk.value,w,layout.height,layout.maxWidth,t);ctx(c).drawImage(base,left,Math.floor((c.height-base.height)/2));}}x+=period;}
+    while(x<c.width){for(const chunk of layout.chunks){const left=x+chunk.start;if(left<c.width&&left+chunk.width>0){const base=tickerStrip(chunk.value,w,layout.height,layout.maxWidth,t),sx=Math.max(0,-left),width=Math.min(base.width-sx,c.width-Math.max(0,left));if(width>0)ctx(c).drawImage(base,sx,0,width,base.height,left+sx,Math.floor((c.height-base.height)/2),width,base.height);}}x+=period;}
   }
   function marquee(c,w,elapsed){
     const b=ctx(c),points=[];for(let x=0;x<c.width;x++)points.push([x,0]);for(let y=1;y<c.height;y++)points.push([c.width-1,y]);

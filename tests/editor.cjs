@@ -153,8 +153,9 @@ json.dump(results,sys.stdout)
         const native=document.createElement('canvas');native.width=c.width;native.height=c.height;native.getContext('2d').drawImage(im,0,0);
         const actual=document.createElement('canvas');TurtleRenderer.draw(actual,c,test.timestamp,{},c.timezone,{},test.elapsed||0);
         const a=actual.getContext('2d').getImageData(0,0,c.width,c.height).data,b=native.getContext('2d').getImageData(0,0,c.width,c.height).data;
-        let pixels=0;for(let j=0;j<a.length;j+=4)if(Math.abs(a[j]-b[j])>2||Math.abs(a[j+1]-b[j+1])>2||Math.abs(a[j+2]-b[j+2])>2)pixels++;return {data,pixels};
+        let pixels=0;const differences=[];for(let j=0;j<a.length;j+=4)if(Math.abs(a[j]-b[j])>2||Math.abs(a[j+1]-b[j+1])>2||Math.abs(a[j+2]-b[j+2])>2){pixels++;if(differences.length<12)differences.push([j/4%c.width,Math.floor(j/4/c.width),Array.from(a.slice(j,j+4)),Array.from(b.slice(j,j+4))]);}return {data,pixels,...(pixels?{differences,actualPNG:actual.toDataURL(),nativePNG:native.toDataURL()}: {})};
       },{test,expected});
+      if(result.pixels){console.log('PIXEL_MISMATCH '+JSON.stringify({label:test.label,...result}));fs.writeFileSync(path.join(__dirname,'../docs/panel-designer-font-mismatch-web.png'),Buffer.from(result.actualPNG.split(',')[1],'base64'));fs.writeFileSync(path.join(__dirname,'../docs/panel-designer-font-mismatch-native.png'),Buffer.from(result.nativePNG.split(',')[1],'base64'));}
       assert.deepEqual(result.data,expected.data,'Rendered dates/content: '+test.label);
       assert.equal(result.pixels,0,'Preview matches native panel frame: '+test.label);
     }
