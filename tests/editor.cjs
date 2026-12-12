@@ -128,11 +128,11 @@ const { execFileSync } = require('node:child_process');
       holidayCases.push({label:'long descenders '+font,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed:730.5,config:c});
     }
     for(const effect of ['outline','shadow','both'])for(const type of ['text','ticker','tune','clock']){
-      const c={...saved.config,brightness:100,background:'#201010',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'effects',type,x:1,y:1,w:126,h:48,font:type==='clock'?'sevenSolid':'pixel',text:'HI 🎄 89.3 FM',station:'89.3',label:'TUNE TO',band:'FM',fontSize:12,textEffect:effect,outlineSize:1,outlineColor:'#ff0000',shadowColor:'#0000ff',shadowX:3,shadowY:2,textSizing:'height',color:'#00ffff',dimColor:'#17283d',gap:24,direction:'left',speed:10}]};
+      const c={...saved.config,timezone:'UTC',brightness:100,background:'#201010',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'effects',type,x:1,y:1,w:126,h:48,font:type==='clock'?'sevenSolid':'pixel',text:'HI 🎄 89.3 FM',station:'89.3',label:'TUNE TO',band:'FM',fontSize:12,textEffect:effect,outlineSize:1,outlineColor:'#ff0000',shadowColor:'#0000ff',shadowX:3,shadowY:2,textSizing:'height',color:'#00ffff',dimColor:'#17283d',gap:24,direction:'left',speed:10}]};
       holidayCases.push({label:'text effects '+effect+'/'+type,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed:2.3,config:c});
     }
     for(const font of ['sans','mono','serif'])for(const type of ['text','ticker']){
-      const c={...saved.config,brightness:100,background:'#000000',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'tiny_crisp',type,x:0,y:0,w:128,h:7,font,text:'CHRISTMAS 89.3 FM',fontSize:7,fontRendering:'crisp',textSizing:'height',color:'#00ffff',gap:24,direction:'left',speed:10}]};
+      const c={...saved.config,timezone:'UTC',brightness:100,background:'#000000',backgroundImage:'',widgets:[{...saved.config.widgets[1],id:'tiny_crisp',type,x:0,y:0,w:128,h:7,font,text:'CHRISTMAS 89.3 FM',fontSize:7,fontRendering:'crisp',textSizing:'height',color:'#00ffff',gap:24,direction:'left',speed:10}]};
       holidayCases.push({label:'tiny crisp '+font+'/'+type,timestamp:Date.parse('2026-12-12T17:00:00Z'),elapsed:2.3,config:c});
     }
     const holidayExpected=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`
