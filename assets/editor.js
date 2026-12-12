@@ -361,7 +361,7 @@
   async function save(){storeScene();const result=await api('save',{config});useConfig(result.config);dirty=false;$('unsaved').hidden=true;updateLive(result);settings();sceneTabs();imageLibrary();properties();draw();return result;}
   async function poll(){
     clearTimeout(pollTimer);if(disposed||document.hidden||pollBusy)return;pollBusy=true;
-    try{const data=await api('get');updateLive(data);if(config)config.enabled=data.config.enabled;imageLibrary();draw();}catch(e){message(e.message,true);}finally{pollBusy=false;if(!disposed&&!document.hidden)pollTimer=setTimeout(poll,8000);}
+    try{const data=await api('live');if(config)config.enabled=data.config.enabled;updateLive(data);imageLibrary();draw();}catch(e){message(e.message,true);}finally{pollBusy=false;if(!disposed&&!document.hidden)pollTimer=setTimeout(poll,8000);}
   }
   function wire(){
     $('save').addEventListener('click',()=>action(save));$('start').addEventListener('click',()=>action(async()=>{await save();const data=await api('start');config.enabled=true;updateLive(data);clearTimeout(pollTimer);pollTimer=setTimeout(poll,1200);}));

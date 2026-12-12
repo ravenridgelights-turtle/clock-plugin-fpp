@@ -88,7 +88,8 @@ Each scene has its own widgets, background, brightness, enabled checkbox and
 
 Durations count visible time, freezing while a show, Remote sequence, test or
 another overlay owns the panel, including the configured return delay. Only
-one scene renders at a time. Up to 16 scenes and 320 widgets total are allowed,
+one scene renders at a time, and lightweight editor polling omits the full
+scene collection. Up to 16 scenes and 320 widgets total are allowed,
 with 40 widgets and four moving widgets per scene; service resource limits
 remain in place. Disabling a scene pauses its countdown actions. Enabled-scene
 countdown actions are checked even while another scene is displayed, retaining

@@ -66,10 +66,10 @@ class Clock:
         self.model_cache = None
         self.model_checked = 0
 
-    def snapshot(self):
+    def snapshot(self, include_config=True):
         with self.lock:
             weather = self.current_weather()
-            return dict(config=copy.deepcopy(self.config), status=copy.deepcopy(self.state),
+            return dict(config=copy.deepcopy(self.config) if include_config else dict(enabled=self.config['enabled']), status=copy.deepcopy(self.state),
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
                         images=self.images.list(), sports=self.sports.current(),
                         animationTime=self.monotonic()-self.animation_start,
@@ -403,6 +403,8 @@ class Clock:
         action = request.get('action', 'get')
         if action == 'get':
             return self.snapshot()
+        if action == 'live':
+            return self.snapshot(False)
         if action == 'status':
             with self.lock:
                 upcoming = [w for w in scene_widgets(self.config,True) if w['trigger'] and self.events.get(w['id'], {}).get('state') == 'armed']

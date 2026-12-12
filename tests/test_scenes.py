@@ -117,6 +117,13 @@ class SceneService(unittest.TestCase):
 
     def advance(self,seconds):self.at+=seconds;self.mono+=seconds;self.clock.tick()
 
+    def test_live_poll_omits_the_whole_scene_collection(self):
+        self.clock.tick()
+        live=self.clock.dispatch(dict(action='live'))
+        self.assertEqual(live['config'],dict(enabled=True))
+        self.assertEqual(live['scene']['id'],'one')
+        self.assertNotIn('scenes',live['config'])
+
     def test_renders_one_scene_and_survives_remote_show_and_return_delay(self):
         self.clock.tick();self.assertEqual(self.fpp.frames[-1][1][:3],bytes((178,0,0)))
         self.advance(3);self.assertEqual(self.clock.scene_player.current,'two')

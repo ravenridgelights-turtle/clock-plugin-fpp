@@ -39,6 +39,7 @@ const { execFileSync } = require('node:child_process');
     await page.mouse.move(before.x+before.width/2,before.y+before.height/2);
     await page.mouse.down();await page.mouse.move(before.x+before.width/2+20,before.y+before.height/2+12,{steps:5});await page.mouse.up();
     assert.ok(Number(await page.locator('[data-prop="x"]').inputValue())>21);
+    await selected.locator('.tc-handle').scrollIntoViewIfNeeded();
     const h=await selected.locator('.tc-handle').boundingBox();
     const oldWidth=Number(await page.locator('[data-prop="w"]').inputValue());
     await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(h.x+h.width/2-35,h.y+h.height/2-10,{steps:5});await page.mouse.up();
