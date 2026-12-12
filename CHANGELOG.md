@@ -1,5 +1,30 @@
 # Changes
 
+## 1.5.0
+
+- Add animated GIFs as scene backgrounds and resizable/layered Image widgets,
+  including New Year fireworks behind the clock and countdown.
+- Prepare GIF palettes, transparency and disposal once during upload into a
+  local indexed PNG frame sheet. No runtime GIF decoding, extra packages or
+  external GIF/font/video services. Static PNG/JPEG/WebP support is preserved.
+- Accept GIFs up to 8 MiB using bounded chunks and one preparation worker, so
+  large files fit the existing PHP/socket request limits and the control loop
+  remains available. Clean temporary uploads after preparation or cancellation.
+- Cap prepared animations to 100 frames, 20 seconds and a 1,048,576-pixel sheet;
+  resize or shorten larger sources. Bound source dimensions and decode work.
+  Allow six GIF assets total and count GIF backgrounds/widgets in each scene's
+  four-moving-layer limit. Keep existing CPU/memory and 2/5 fps limits.
+- Preserve long pauses and loop animations, slowing fast frame delays to the
+  selected rate. Animate GIF-only scenes, reset playback with scene changes,
+  and retain show/Remote/return-delay priority and once-per-second status checks.
+- Preview the same frames/timing locally, with no secure-context codec API
+  requirement. Show preview off stops GIF rendering and new image loads.
+- Preserve animated frames, timing and transparency through export/import,
+  saved scenes, service restarts and plugin reinstalls. Enlarge contain-fit
+  images consistently with the preview when their widget is resized.
+- Verify GIF disposal, timing, layering, upload bounds, transparency, resource
+  caps and show priority, plus browser/native frame parity and install lifecycle.
+
 ## 1.4.0
 
 - Add scene tabs, add/duplicate/delete, individual durations, enabled flags,

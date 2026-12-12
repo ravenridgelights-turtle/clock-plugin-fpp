@@ -516,7 +516,7 @@ def paint_widget(config, w, now, weather, scores, images, elapsed=0):
     elif kind == 'marquee':
         paint_marquee(tile, w, elapsed)
     elif kind == 'image':
-        source = images.fitted(w['image'], tile.width, tile.height, w['fit'], w['opacity']) if images else None
+        source = images.fitted(w['image'], tile.width, tile.height, w['fit'], w['opacity'],elapsed,config['animationFPS']) if images else None
         if source is not None:
             tile.alpha_composite(source)
     elif kind == 'tune':
@@ -570,12 +570,16 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None):
     weather, scores = weather or {}, scores or {}
     size = (config['width'], config['height'])
     background = Image.new('RGBA', size, rgb(config['background'])+(255,))
-    source = images.fitted(config['backgroundImage'], *size, config['backgroundFit'], config['backgroundOpacity']) if images and config.get('backgroundImage') else None
+    moving_background=images and images.is_animated(config.get('backgroundImage'))
+    source = images.fitted(config['backgroundImage'], *size, config['backgroundFit'], config['backgroundOpacity']) if images and config.get('backgroundImage') and not moving_background else None
     if source is not None:
         background.alpha_composite(source)
     layers, group = [], background
+    if moving_background:
+        layers=[background,dict(type='image',image=config['backgroundImage'],x=0,y=0,w=size[0],h=size[1],fit=config['backgroundFit'],opacity=config['backgroundOpacity'])]
+        group=None
     for w in config['widgets']:
-        if animated(w):
+        if animated(w) or (w['type']=='image' and images and images.is_animated(w['image'])):
             if group is not None:
                 layers.append(group)
                 group = None

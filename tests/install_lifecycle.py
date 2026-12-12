@@ -95,6 +95,10 @@ def main():
             Image.new('RGB', (2,2), '#32ab77').save(stream, 'PNG')
             uploaded = rpc(dict(action='upload_image', data=base64.b64encode(stream.getvalue()).decode(), name='Keep background'))
             initial['config']['backgroundImage'] = uploaded['id']
+            stream=io.BytesIO()
+            Image.new('RGB',(8,8),'red').save(stream,'GIF',save_all=True,append_images=[Image.new('RGB',(8,8),'blue')],duration=500,loop=0)
+            gif=rpc(dict(action='upload_image',data=base64.b64encode(stream.getvalue()).decode(),name='Keep fireworks.gif'))
+            initial['config']['widgets'].append(dict(id='keep_gif',type='image',x=0,y=0,w=8,h=8,image=gif['id']))
             rpc(dict(action='save', config=initial['config']))
             intact()
             hook('preStop.sh')
@@ -111,6 +115,8 @@ def main():
             assert not restored['config']['enabled']
             assert restored['config']['backgroundImage'] == uploaded['id']
             assert restored['images'][0]['id'] == uploaded['id']
+            assert next(im for im in restored['images'] if im['id']==gif['id'])['animation']['frames']==2
+            assert next(w for w in restored['config']['widgets'] if w['id']=='keep_gif')['image']==gif['id']
             hook('fpp_uninstall.sh')
             assert not (media/'plugindata/clock-plugin-fpp').exists()
             assert not Path('/etc/systemd/system/clock-plugin-fpp.service').exists()

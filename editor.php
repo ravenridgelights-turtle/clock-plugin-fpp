@@ -107,8 +107,8 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   </div>
   <details class="border rounded p-3 mt-3" id="tc-image-library">
     <summary class="fw-semibold">Images and backgrounds</summary>
-    <p class="small text-body-secondary mt-2">Upload a PNG, JPEG or WebP. Your browser reduces it to at most 65,536 pixels before sending it to the player. Images stay on this FPP. Use an image as the whole display background, or add an Image widget and move it in the layer list. Later widgets appear on top.</p>
-    <label class="btn btn-outline-secondary mb-2">Upload image<input id="tc-upload" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
+    <p class="small text-body-secondary mt-2">Upload a PNG, JPEG, WebP or animated GIF. Still images are resized in your browser. GIFs (up to 8 MB) are prepared once for the selected panel and loop at the chosen 2 or 5 fps; fast clips may play more slowly. Preparation limits each GIF to 100 frames, 20 seconds and a small shared frame sheet; larger clips are reduced or shortened. Use 5 fps for smoother fireworks. Images stay on this FPP. Use an image as the whole display background, or add an Image widget and move it in the layer list. Later widgets appear on top.</p>
+    <label class="btn btn-outline-secondary mb-2">Upload image<input id="tc-upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.gif" hidden></label>
     <span id="tc-upload-status" role="status" class="small"></span>
     <div id="tc-images"></div>
     <p class="small text-body-secondary mb-0 mt-2">Up to 24 small images. Export layout includes its images; reinstall keeps them. Remove images from the saved layout before deleting them here.</p>

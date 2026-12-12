@@ -72,7 +72,7 @@
       if(fontKey!==nextFonts){fontKey=nextFonts;window.TurtleRenderer.loadFonts(config).then(draw).catch(()=>message('Could not load an installed font. Pixel fonts remain available.',true));}
       const weather=$('sample').checked?{temp:72,humidity:61,wind:4,code:2,isDay:true,units:config.weather.units}:live.weather||{};
       const nextImages=[config.backgroundImage,...config.widgets.map(w=>w.image||'')].join(',');
-      if(imageKey!==nextImages){imageKey=nextImages;window.TurtleRenderer.loadImages(config).then(draw).catch(e=>message(e.message,true));}
+      if(imageKey!==nextImages){imageKey=nextImages;window.TurtleRenderer.loadImages(config,live.images||[]).then(()=>{schedulePreview();draw();}).catch(e=>message(e.message,true));}
       const nextEmoji=window.TurtleRenderer.parts(now(),tz()).month+'|'+JSON.stringify(config.widgets.map(w=>['text','label','station','band','doneText','countdownIcon','countdownTitle','countdownIconMode','countdownPreset','countdownStyle'].map(key=>w[key]||'')));
       if(emojiKey!==nextEmoji){emojiKey=nextEmoji;window.TurtleRenderer.loadEmoji(config,now(),tz()).then(draw).catch(e=>message(e.message,true));}
       const playing=$('follow-scenes').checked?playingScene():null,elapsed=playing?.mode==='cycle'&&playing.remaining!=null?playing.duration-playing.remaining:performance.now()/1000+animationOffset;
@@ -83,7 +83,7 @@
   }
   function schedulePreview(){
     if(!config||!$('show-preview').checked||document.hidden||disposed){clearInterval(timer);timer=null;timerRate=0;return;}
-    const moving=config.widgets.some(w=>w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')),rate=moving?(config.animationFPS||2):1;
+    const moving=window.TurtleRenderer.isMoving(config,live.images||[]),rate=moving?(config.animationFPS||2):1;
     if(timer&&timerRate===rate)return;clearInterval(timer);timerRate=rate;timer=setInterval(draw,1000/rate);
   }
   async function previewToggle(){
@@ -172,13 +172,13 @@
   function check(container,w,key,title,rebuild=false){const label=element('label','tc-check'),input=element('input','form-check-input');input.type='checkbox';input.dataset.prop=key;input.checked=!!w[key];input.addEventListener('change',()=>{checkpoint();w[key]=input.checked;changed();if(rebuild)properties();bounds();});label.append(input,document.createTextNode(title));container.append(label);return input;}
   function imageOptions(select,value){
     select.replaceChildren();const none=element('option','', 'None · use background color');none.value='';select.append(none);
-    for(const im of live.images||[]){const o=element('option','',im.name+' · '+im.width+' × '+im.height);o.value=im.id;select.append(o);}
+    for(const im of live.images||[]){const o=element('option','',im.name+' · '+im.width+' × '+im.height+(im.animation?' · GIF · '+im.animation.frames+' frames':''));o.value=im.id;select.append(o);}
     if(value&&!(live.images||[]).some(im=>im.id===value)){const o=element('option','', 'Missing uploaded image');o.value=value;select.append(o);}select.value=value||'';
   }
   function imageLibrary(){
     const wrap=$('images');wrap.replaceChildren();
     for(const im of live.images||[]){
-      const row=element('div','tc-asset');row.append(element('span','small',im.name+' · '+im.width+' × '+im.height));
+      const row=element('div','tc-asset');row.append(element('span','small',im.name+' · '+im.width+' × '+im.height+(im.animation?' · GIF · '+im.animation.frames+' frames':'')));
       for(const [title,fn] of [['Use as background',()=>{checkpoint();config.backgroundImage=im.id;changed();settings();}],['Add image widget',()=>{addWidget('image');current().image=im.id;changed();properties();}],['Delete image',async()=>{
         storeScene();if(config.scenes.some(s=>s.backgroundImage===im.id||s.widgets.some(w=>w.image===im.id)))throw new Error('Remove this image from every scene and save before deleting it.');
         live.images=await api('delete_image',{id:im.id});imageLibrary();settings();properties();
@@ -186,19 +186,39 @@
     }
     if(!(live.images||[]).length)wrap.append(element('p','small text-body-secondary','No images uploaded yet.'));
   }
-  async function uploadImage(){
-    const input=$('upload'),file=input.files[0];if(!file)return;
-    if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('Choose a PNG, JPEG or WebP image.');
-    if(file.size>20*1024*1024)throw new Error('Choose an image smaller than 20 MB.');
-    $('upload-status').textContent='Resizing in your browser…';
+  function encodeBytes(bytes){let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);}
+  async function uploadBytes(bytes,name,animation=null){
+    let token='';
     try{
-      const bitmap=await createImageBitmap(file);let factor=Math.min(1,1024/bitmap.width,1024/bitmap.height,Math.sqrt(65536/(bitmap.width*bitmap.height)));
-      const c=document.createElement('canvas');c.width=Math.max(1,Math.floor(bitmap.width*factor));c.height=Math.max(1,Math.floor(bitmap.height*factor));c.getContext('2d').drawImage(bitmap,0,0,c.width,c.height);bitmap.close();
-      const data=c.toDataURL('image/png').split(',')[1];if(data.length>470000)throw new Error('Image is still too large. Try a smaller or simpler image.');
-      $('upload-status').textContent='Uploading '+c.width+' × '+c.height+'…';const im=await api('upload_image',{data,name:file.name});
+      const upload=await api('begin_image',{size:bytes.length,name,width:config.width,height:config.height,animation});token=upload.token;
+      for(let offset=0;offset<bytes.length;offset+=upload.chunkBytes){$('upload-status').textContent='Uploading '+Math.round(offset/bytes.length*100)+'%…';await api('image_part',{token,offset,data:encodeBytes(bytes.subarray(offset,offset+upload.chunkBytes))});}
+      $('upload-status').textContent='Preparing animation for the panel…';let state=await api('finish_image',{token}),start=Date.now();
+      while(state.state!=='done'){
+        if(state.state==='error')throw new Error(state.error||'Could not prepare that animation.');
+        if(disposed||Date.now()-start>120000)throw new Error('Image preparation timed out. Try a smaller GIF.');
+        await new Promise(resolve=>setTimeout(resolve,600));state=await api('image_upload',{token});
+      }return state.result;
+    }catch(e){if(token)await api('cancel_image',{token}).catch(()=>{});throw e;}
+  }
+  async function uploadImage(){
+    const input=$('upload'),file=input.files[0];if(!file)return;input.disabled=true;
+    try{
+      const gif=file.type==='image/gif'||/\.gif$/i.test(file.name);
+      if(!gif&&!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('Choose a PNG, JPEG, WebP or GIF image.');
+      if(file.size>(gif?8:20)*1024*1024)throw new Error(gif?'Choose a GIF smaller than 8 MB.':'Choose an image smaller than 20 MB.');
+      let im;
+      if(gif)im=await uploadBytes(new Uint8Array(await file.arrayBuffer()),file.name);
+      else{
+        $('upload-status').textContent='Resizing in your browser…';
+        const bitmap=await createImageBitmap(file);const factor=Math.min(1,1024/bitmap.width,1024/bitmap.height,Math.sqrt(65536/(bitmap.width*bitmap.height)));
+        const c=document.createElement('canvas');c.width=Math.max(1,Math.floor(bitmap.width*factor));c.height=Math.max(1,Math.floor(bitmap.height*factor));c.getContext('2d').drawImage(bitmap,0,0,c.width,c.height);bitmap.close();
+        const data=c.toDataURL('image/png').split(',')[1];if(data.length>470000)throw new Error('Image is still too large. Try a smaller or simpler image.');
+        $('upload-status').textContent='Uploading '+c.width+' × '+c.height+'…';im=await api('upload_image',{data,name:file.name});
+      }
       live.images=[...(live.images||[]).filter(i=>i.id!==im.id),im];if(current()?.type==='image'){checkpoint();current().image=im.id;changed();}
-      imageLibrary();settings();properties();draw();$('upload-status').textContent='Uploaded '+im.name+'. Choose it as a background or image widget.';
-    }finally{input.value='';if($('upload-status').textContent.startsWith('Uploading')||$('upload-status').textContent.startsWith('Resizing'))$('upload-status').textContent='';}
+      imageLibrary();settings();properties();draw();schedulePreview();
+      $('upload-status').textContent='Uploaded '+im.name+(im.animation?' · animated GIF · '+im.animation.frames+' prepared frames'+(im.trimmed?' · capped clip':''):'')+'. Choose it as a background or image widget.';
+    }finally{input.value='';input.disabled=false;if(/^(Uploading|Resizing|Preparing)/.test($('upload-status').textContent))$('upload-status').textContent='';}
   }
   async function exportLayout(){
     storeScene();const exported=clone(config),ids=[...new Set(config.scenes.flatMap(s=>[s.backgroundImage,...s.widgets.map(w=>w.image||'')]).filter(Boolean))];
@@ -208,10 +228,10 @@
   async function importLayout(){
     const input=$('import'),file=input.files[0];if(!file)return;
     try{
-      if(file.size>12*1024*1024)throw new Error('Layout file is too large.');const raw=JSON.parse(await file.text()),assets=raw.assets||[];
+      if(file.size>32*1024*1024)throw new Error('Layout file is too large.');const raw=JSON.parse(await file.text()),assets=raw.assets||[];
       if(!Array.isArray(assets)||assets.length>24)throw new Error('Invalid image bundle.');delete raw.assets;
       const next=await api('validate',{config:raw}),map={};
-      for(const im of assets){const uploaded=await api('upload_image',{data:im.data,name:im.name});map[im.id]=uploaded.id;live.images=[...(live.images||[]).filter(i=>i.id!==uploaded.id),uploaded];}
+      for(const im of assets){const uploaded=im.animation?await uploadBytes(Uint8Array.from(atob(im.data),ch=>ch.charCodeAt(0)),im.name,im.animation):await api('upload_image',{data:im.data,name:im.name});map[im.id]=uploaded.id;live.images=[...(live.images||[]).filter(i=>i.id!==uploaded.id),uploaded];}
       for(const scene of next.scenes){scene.backgroundImage=map[scene.backgroundImage]||scene.backgroundImage;scene.widgets.forEach(w=>{if(w.image)w.image=map[w.image]||w.image;});}
       checkpoint();useConfig(next);config.enabled=false;selected='';changed();settings();sceneTabs();imageLibrary();layers();properties();bounds();message('Scenes and images imported into the editor. Save to apply them.');
     }finally{input.value='';}
@@ -272,7 +292,7 @@
       field(grid,w,'tuneLayout','Tune To layout','text',{stacked:'Label above station',inline:'One line'},true);
     }
     if(w.type==='image'){
-      const choices=Object.fromEntries([['','Choose an image…'],...(live.images||[]).map(im=>[im.id,im.name+' · '+im.width+' × '+im.height])]);
+      const choices=Object.fromEntries([['','Choose an image…'],...(live.images||[]).map(im=>[im.id,im.name+' · '+im.width+' × '+im.height+(im.animation?' · GIF · '+im.animation.frames+' frames':'')])]);
       field(grid,w,'image','Uploaded image','text',choices,true);field(grid,w,'fit','Image fit','text',{contain:'Fit inside',cover:'Fill / crop',stretch:'Stretch'},true);field(grid,w,'opacity','Image opacity (%)','number',null,true);
       const upload=element('button','btn btn-outline-secondary mt-2','Upload an image');upload.type='button';upload.addEventListener('click',()=>$('upload').click());wrap.append(upload);
     }

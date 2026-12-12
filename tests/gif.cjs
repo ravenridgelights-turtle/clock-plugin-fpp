@@ -1,0 +1,103 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {execFileSync}=require('node:child_process');
+
+(async()=>{
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+  const context=await browser.newContext({viewport:{width:1560,height:1080}}),page=await context.newPage(),errors=[],imageRequests=[];
+  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());page.on('request',r=>{if(r.url().includes('page=image.php'))imageRequests.push(r.url());});
+  const api='http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=clock-api.php&nopage=1';
+  const call=async(action,extra={})=>{const r=await context.request.post(api,{data:{action,...extra}}),result=await r.json();assert.equal(result.ok,true,result.error);return result.data;};
+  const state=async()=>await(await context.request.get('http://127.0.0.1:9800/fixture/fpp')).json();
+  async function until(fn,timeout=12000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('GIF condition timed out');}
+  const root=path.join(__dirname,'..');
+  const fixture=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`
+import base64,json,sys
+sys.path.insert(0,'tests')
+from test_gif import gif_bytes
+from clock.config import default_config,validate
+c=validate(dict(default_config(),widgets=[],enabled=False,model='LED Panels',timezone='UTC',brightness=100,animationFPS=2))
+print(json.dumps(dict(config=c,fireworks=base64.b64encode(gif_bytes((16,8))+b'\\0'*600000).decode(),transparent=base64.b64encode(gif_bytes((16,8),(500,500,500,500),True)).decode())))
+`],{encoding:'utf8',cwd:root,maxBuffer:4*1024*1024}));
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'turtle-gif-'));
+  try{
+    await call('stop');await context.request.post('http://127.0.0.1:9800/fixture/fpp',{data:{status:{status:0,status_name:'idle',current_sequence:'',sequence_filename:''}}});
+    await call('save',{config:fixture.config});
+    await page.goto('http://127.0.0.1:9801/plugin.php?page=editor.php');
+    await page.waitForSelector('#tc-scene-tabs [role="tab"]');
+    assert.match(await page.locator('#tc-upload').getAttribute('accept'),/image\/gif/);
+    await page.locator('#tc-image-library > summary').click();
+    await page.locator('#tc-upload').setInputFiles({name:'New Year Fireworks.GIF',mimeType:'image/gif',buffer:Buffer.from(fixture.fireworks,'base64')});
+    await until(async()=>(await page.locator('#tc-upload-status').textContent()).includes('Uploaded New Year Fireworks.GIF'),20000);
+    let saved=await call('get');const fireworks=saved.images.find(im=>im.name==='New Year Fireworks.GIF');
+    assert.equal(fireworks.animation.frames,4);assert.equal(await page.locator('#tc-upload').isDisabled(),false);
+    await page.locator('#tc-background-image').selectOption(fireworks.id);
+    assert.match(await page.locator('#tc-background-image option:checked').textContent(),/GIF/);
+    await page.locator('#tc-upload').setInputFiles({name:'Transparent sparks.gif',mimeType:'image/gif',buffer:Buffer.from(fixture.transparent,'base64')});
+    await until(async()=>(await page.locator('#tc-upload-status').textContent()).includes('Uploaded Transparent sparks.gif'));
+    saved=await call('get');const sparks=saved.images.find(im=>im.name==='Transparent sparks.gif');assert.equal(sparks.animation.frames,4);
+    const served=await context.request.get('http://127.0.0.1:9801/plugin.php?page=image.php&image='+fireworks.id);
+    assert.equal(served.status(),200);assert.match(served.headers()['content-type'],/image\/png/,'Prepared frames are served locally as a sanitized PNG sheet');
+
+    // Fixed elapsed times compare identical prepared animation frames in both
+    // renderers, including disposal/transparency and later widget layers.
+    const assets=await Promise.all([fireworks,sparks].map(im=>call('export_image',{id:im.id}))),cases=[];
+    for(const fps of [2,5])for(const fit of ['cover','contain','stretch'])for(const elapsed of [0,.2,.5,1,2.1]){
+      cases.push({label:'GIF background '+fps+'/'+fit+'/'+elapsed,elapsed,config:{...fixture.config,animationFPS:fps,backgroundImage:fireworks.id,backgroundFit:fit,backgroundOpacity:100,widgets:[]}});
+    }
+    for(const elapsed of [0,.5,1,1.5])cases.push({label:'transparent GIF and layers '+elapsed,elapsed,config:{...fixture.config,animationFPS:5,background:'#120020',backgroundImage:fireworks.id,backgroundFit:'cover',backgroundOpacity:60,widgets:[{id:'sparks',type:'image',x:8,y:8,w:32,h:16,image:sparks.id,fit:'stretch',opacity:100,background:''},{id:'front',type:'line',x:12,y:12,w:5,h:3,color:'#ffffff',background:''}]}});
+    const expected=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`
+import base64,io,json,sys,tempfile
+from clock.images import Images
+from clock.config import validate
+from clock.render import render
+request=json.load(sys.stdin);results=[]
+with tempfile.TemporaryDirectory() as root:
+ images=Images(root)
+ for asset in request['assets']:
+  result=images.upload(asset['data'],asset['name'],asset['animation'])
+  assert result['id']==asset['id']
+ for case in request['cases']:
+  out=io.BytesIO();render(validate(case['config']),1797080400,images=images,animation_time=case['elapsed']).save(out,'PNG')
+  results.append(base64.b64encode(out.getvalue()).decode())
+json.dump(results,sys.stdout)
+`],{encoding:'utf8',input:JSON.stringify({assets,cases}),cwd:root,maxBuffer:4*1024*1024}));
+    for(let i=0;i<cases.length;i++){
+      const difference=await page.evaluate(async({test,png,assets})=>{
+        const c=test.config;await TurtleRenderer.loadImages(c,assets);
+        const im=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='data:image/png;base64,'+png;});
+        const expected=document.createElement('canvas');expected.width=c.width;expected.height=c.height;expected.getContext('2d').drawImage(im,0,0);
+        const actual=document.createElement('canvas');TurtleRenderer.draw(actual,c,1797080400000,{},'UTC',{},test.elapsed);
+        const a=actual.getContext('2d').getImageData(0,0,c.width,c.height).data,b=expected.getContext('2d').getImageData(0,0,c.width,c.height).data;let different=0;
+        for(let j=0;j<a.length;j+=4)if(Math.abs(a[j]-b[j])>2||Math.abs(a[j+1]-b[j+1])>2||Math.abs(a[j+2]-b[j+2])>2)different++;
+        return different;
+      },{test:cases[i],png:expected[i],assets});
+      assert.equal(difference,0,cases[i].label);
+    }
+    await page.evaluate(()=>{const original=TurtleRenderer.draw;window.gifDraws=0;TurtleRenderer.draw=(...args)=>{window.gifDraws++;return original(...args);};});
+    await page.locator('#tc-start').click();await until(async()=>(await call('get')).status.state==='running');
+    const first=await state();await page.waitForTimeout(1600);const last=await state();
+    assert.ok(last.frames-first.frames>=2,'GIF-only backgrounds must animate without tickers or marquees');assert.ok(last.frames-first.frames<=4,'GIF playback uses the selected 2 fps cap');
+    const statusCalls=last.paths.filter(p=>p[1]==='/api/fppd/status').length-first.paths.filter(p=>p[1]==='/api/fppd/status').length;assert.ok(statusCalls<=2,'GIF animation never polls FPP at frame rate');
+    await page.locator('#tc-show-preview').uncheck();const count=await page.evaluate(()=>window.gifDraws),requests=imageRequests.length;
+    await page.locator('#tc-background-image').selectOption(sparks.id);await page.waitForTimeout(1200);
+    assert.equal(await page.evaluate(()=>window.gifDraws),count,'Preview off stops GIF preview rendering');assert.equal(imageRequests.length,requests,'Preview off prevents new image loads');
+    await page.locator('#tc-background-image').selectOption(fireworks.id);
+    await page.locator('[data-type="image"]').click();await page.locator('[data-prop="image"]').selectOption(sparks.id);
+    await page.locator('[data-prop="w"]').fill('32');await page.locator('[data-prop="h"]').fill('16');
+    await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
+    const downloadPromise=page.waitForEvent('download');await page.locator('#tc-export').click();const downloaded=await downloadPromise;
+    const exported=path.join(tmp,'Animated-scenes.json');await downloaded.saveAs(exported);const bundle=JSON.parse(fs.readFileSync(exported,'utf8'));
+    assert.equal(bundle.assets.length,2);assert.ok(bundle.assets.every(asset=>asset.animation.frames===4),'Export includes both animations and timing');
+    await page.locator('#tc-import').setInputFiles(exported);await until(async()=>(await page.locator('#tc-message').textContent()).includes('imported'),20000);
+    await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
+    saved=await call('get');assert.equal(saved.config.backgroundImage,fireworks.id);assert.equal(saved.config.widgets[0].image,sparks.id);
+    await page.locator('#tc-show-preview').check();await page.reload();await page.waitForSelector('#tc-scene-tabs [role="tab"]');
+    assert.match(await page.locator('#tc-background-image option:checked').textContent(),/GIF/);
+    await call('stop');assert.deepEqual(errors,[],'GIF browser errors');
+    console.log('PASS: GIF file picker, large chunked upload, prepared local frames, native/browser timing and transparency parity, background and widget layering, 2/5 fps playback, lightweight status checks, preview off/no loads, animated export/import and reload.');
+  }finally{await browser.close();fs.rmSync(tmp,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exit(1);});

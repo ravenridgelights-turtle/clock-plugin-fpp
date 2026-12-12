@@ -111,7 +111,7 @@ Every widget has an independently resizable box. Layers can be selected, reorder
 | Text | Custom wording and live value templates |
 | Tune To | Editable label, station/frequency and band; stacked or inline; independent label/accent color |
 | Scrolling ticker | Custom show text/templates or ESPN scores; NFL/NBA/NHL leagues and team filters; direction, gap, speed |
-| Image | Uploaded PNG/JPEG/WebP normalized locally; resize, fit/crop/stretch, opacity and layer position |
+| Image | Uploaded PNG/JPEG/WebP or animated GIF, normalized locally; resize, fit/crop/stretch, opacity and layer position |
 | Marquee border | Chase, blink or solid; one to six custom colors; bulb length/gap, border thickness and speed |
 | Dividers/borders | Resizable lines and outlined rectangles |
 
@@ -212,7 +212,30 @@ Open **Images and backgrounds** and upload PNG, JPEG or WebP artwork. The browse
 
 Add **Marquee border** and resize it around the display or an individual widget. Select it by its edges; the center lets clicks reach widgets inside, even while the marquee is selected. Alt-click cycles through overlapping widgets. Drag layer grips to change draw order; grip arrow keys are available for keyboard use. Choose chasing bulbs, blinking bulbs or a solid multicolor frame, then set colors, thickness, bulb length/gap and speed. Put it later in the layer list to appear above a background image. Prefer one moving ticker/border and 2 fps for the lightest animated layout.
 
-**Show preview** also stops all ticker/marquee preview animation and prevents new preview image/font loads when unchecked. It controls the browser preview; running panel animations continue until the clock is stopped. Moving text is split into bounded cached chunks so long scoreboards still scroll in full at large font sizes (ticker glyph height up to 512). A changed layout must be saved to change the physical panels.
+**Animated GIFs:** upload your fireworks GIF under **Images and backgrounds**,
+then select **Use as background** for the New Year scene. Keep the clock and
+countdown as later widget layers. A GIF can also be used in any **Image** widget
+and moved, resized, fitted, cropped or dimmed like a still image.
+
+GIF uploads up to **8 MiB** are prepared once by one background worker. The
+normal FPP HTTP page works; no external GIF service or browser codec feature
+is needed. Native playback and preview use the same local frame sheet. Set
+**Animation rate → 5 fps** for smoother fireworks, or retain **2 fps** for a
+lighter load. Fast GIFs play more slowly at the selected cap; long pauses are
+preserved. Animation loops while the scene is displayed and restarts when the
+scene changes. Show playback and the return delay still hide the whole clock.
+
+Preparation limits each GIF to **100 frames**, **20 seconds**, and a
+**1,048,576-pixel** shared sheet; larger clips are resized or shortened. Source
+GIFs must fit 2048 pixels per side/2,097,152 total pixels; source decoding is
+bounded to 500 frames/64 million pixels. Original GIF bytes are temporary and
+removed after preparation. Up to **six animated GIFs** fit within the existing
+24-image library. Animated backgrounds and GIF widgets count toward the
+four-moving-layer limit per scene. Only the current scene animates; playback
+caches at most four decoded sheets and sixteen fitted images, retaining the
+service CPU/memory limits. Export/import includes the frames and timing.
+
+**Show preview** also stops all ticker/marquee/GIF preview animation and prevents new preview image/font loads when unchecked. It controls the browser preview; running panel animations continue until the clock is stopped. Moving text is split into bounded cached chunks so long scoreboards still scroll in full at large font sizes (ticker glyph height up to 512). A changed layout must be saved to change the physical panels.
 
 ## Holiday countdown cards
 

@@ -34,7 +34,7 @@ class Clock:
         self.run.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
         self.config = validate(read_json(self.data/'layout.json', default_config()))
-        self.images = Images(self.data/'images')
+        self.images = Images(self.data/'images',self.run/'uploads')
         self.sports = sports or Sports(self.data/'sports.json', now=now)
         self.solar=Solar(self.fpp,now)
         self.scene_player=ScenePlayer()
@@ -74,7 +74,7 @@ class Clock:
                         images=self.images.list(), sports=self.sports.current(),
                         animationTime=self.monotonic()-self.animation_start,
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.4.0')
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.5.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -88,6 +88,7 @@ class Clock:
 
     def configure(self, raw):
         candidate = validate(raw)
+        self.images.validate_layout(candidate)
         with self.lock:
             events = copy.deepcopy(self.events)
             widgets=scene_widgets(candidate)
@@ -320,7 +321,7 @@ class Clock:
 
     def output_frame(self, now, force=False, refresh=True):
         view=self.active_config or scene_layout(self.config)
-        moving = any(animated(w) for w in view['widgets'])
+        moving = self.images.moving(view)
         stale = False
         if refresh:
             local_now = datetime.fromtimestamp(now,timezone.utc).astimezone(zone(self.config['timezone']))
@@ -353,7 +354,7 @@ class Clock:
 
     def animate(self):
         with self.lock:
-            if self.config['enabled'] and self.active_config and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and self.owned == self.config['model'] and any(animated(w) for w in self.active_config['widgets']):
+            if self.config['enabled'] and self.active_config and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and self.owned == self.config['model'] and self.images.moving(self.active_config):
                 # Weather, feed snapshots and static text update on the control
                 # tick. Animation only composites cached layers and moving tiles.
                 self.output_frame(self.now(), refresh=False)
@@ -382,7 +383,7 @@ class Clock:
                     if str(e) != self.last_error:
                         logging.warning('Clock: %s', e)
                         self.last_error = str(e)
-                moving = self.config['enabled'] and self.active_config and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and any(animated(w) for w in self.active_config['widgets'])
+                moving = self.config['enabled'] and self.active_config and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and self.images.moving(self.active_config)
                 # Pace from the last rendered frame, rather than the start of
                 # the control tick: preparing a new layout can take time, and
                 # waking early would repeatedly miss the animation rate gate.
@@ -413,7 +414,7 @@ class Clock:
                             scene=self.scene_player.snapshot(self.monotonic()),
                             nextCountdown=dict(name=upcoming[0]['name'], target=upcoming[0]['target']) if upcoming else None)
         if action == 'validate':
-            return validate(request.get('config'))
+            c=validate(request.get('config'));self.images.validate_layout(c);return c
         if action == 'save':
             return self.configure(request.get('config'))
         if action in ('start', 'stop'):
@@ -439,7 +440,13 @@ class Clock:
             requested = self.sports.refresh(c, True)
             return dict(requested=requested, scores=self.sports.current(), error=self.sports.error())
         if action == 'upload_image':
-            return self.images.upload(request.get('data'), request.get('name', 'Image'))
+            return self.images.upload(request.get('data'), request.get('name', 'Image'),request.get('animation'))
+        if action == 'begin_image':
+            return self.images.begin(request.get('name','Image'),request.get('size'),request.get('width',256),request.get('height',256),request.get('animation'))
+        if action == 'image_part':return self.images.part(request.get('token'),request.get('offset'),request.get('data'))
+        if action == 'finish_image':return self.images.finish(request.get('token'))
+        if action == 'image_upload':return self.images.upload_status(request.get('token'))
+        if action == 'cancel_image':return self.images.cancel(request.get('token'))
         if action == 'export_image':
             return self.images.export(request.get('id', ''))
         if action == 'delete_image':

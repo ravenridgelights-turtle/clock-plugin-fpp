@@ -1,7 +1,7 @@
 /* Turtle Clock browser preview. Capped browser-only animation; no frame uploads, video or WebGL. */
 (() => {
   'use strict';
-  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.4.0')+'&';
+  const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.5.0')+'&';
   const digits=Object.fromEntries(['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'].map((v,i)=>[String(i),v]));
   const surface=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c;};
   const ctx=c=>{const x=c.getContext('2d');x.imageSmoothingEnabled=false;return x;};
@@ -9,18 +9,29 @@
   let glyphs,emojiMeta,emojiTrie={};
   const emojiDefs=new Map(),emojiSheets=new Map(),emojiLoads=new Map(),emojiTokenCache=new Map(),emojiRunCache=new Map();
   let ready;
-  const fontLoads=new Map(),imageLoads=new Map(),images=new Map(),stripCache=new Map(),layoutCache=new Map(),outlineCache=new Map();
+  const fontLoads=new Map(),imageLoads=new Map(),images=new Map(),imageInfo=new Map(),stripCache=new Map(),layoutCache=new Map(),outlineCache=new Map();
   const imageURL=id=>API+'page=image.php&image='+encodeURIComponent(id);
-  async function loadImages(config){
+  async function loadImages(config,entries=null){
+    if(entries){const ids=new Set(entries.map(im=>im.id));for(const id of imageInfo.keys())if(!ids.has(id)){images.delete(id);imageLoads.delete(id);imageInfo.delete(id);}for(const im of entries)imageInfo.set(im.id,im);}
     const ids=[config.backgroundImage,...config.widgets.filter(w=>w.type==='image').map(w=>w.image)].filter(Boolean);
     await Promise.all([...new Set(ids)].map(id=>{if(!imageLoads.has(id))imageLoads.set(id,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{images.set(id,im);resolve();};im.onerror=()=>reject(new Error('Could not load an uploaded image.'));im.src=imageURL(id);}));return imageLoads.get(id);}));
   }
-  function image(c,id,fit,opacity=100){
+  function imageFrame(id,elapsed,fps){
+    const anim=imageInfo.get(id)?.animation;if(!anim)return 0;
+    const durations=anim.durations.map(d=>Math.max(1000/fps,d)),total=durations.reduce((n,d)=>n+d,0);let at=(Math.max(0,elapsed)*1000+1e-6)%total;
+    for(let i=0;i<durations.length;i++){if(at<durations[i])return i;at-=durations[i];}return durations.length-1;
+  }
+  function isMoving(config,entries=null){
+    const moving=id=>!!(entries?entries.find(im=>im.id===id):imageInfo.get(id))?.animation;
+    return moving(config.backgroundImage)||config.widgets.some(w=>w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')||(w.type==='image'&&moving(w.image)));
+  }
+  function image(c,id,fit,opacity=100,elapsed=0,fps=2){
     const im=images.get(id);if(!im)return;
+    const anim=imageInfo.get(id)?.animation,index=imageFrame(id,elapsed,fps),sw=anim?.width||im.width,sh=anim?.height||im.height,sx=anim?(index%anim.columns)*sw:0,sy=anim?Math.floor(index/anim.columns)*sh:0;
     const b=ctx(c);b.save();b.globalAlpha=opacity/100;
     let width=c.width,height=c.height;
-    if(fit!=='stretch'){const factor=(fit==='cover'?Math.max:Math.min)(c.width/im.width,c.height/im.height);width=im.width*factor;height=im.height*factor;}
-    b.drawImage(im,Math.floor((c.width-width)/2),Math.floor((c.height-height)/2),Math.round(width),Math.round(height));b.restore();
+    if(fit!=='stretch'){const factor=(fit==='cover'?Math.max:Math.min)(c.width/sw,c.height/sh);width=sw*factor;height=sh*factor;}
+    b.drawImage(im,sx,sy,sw,sh,Math.floor((c.width-width)/2),Math.floor((c.height-height)/2),Math.round(width),Math.round(height));b.restore();
   }
   async function loadFonts(config){
     await Promise.all([...new Set(config.widgets.flatMap(w=>[w.font,w.countdownLabelFont]))].filter(n=>['sans','mono','serif'].includes(n)).map(name=>{
@@ -341,7 +352,7 @@
   function draw(canvas,config,timestamp,weather,timezone,scores={},elapsed=0){
     if(!glyphs)return;
     const p=parts(timestamp,timezone);canvas.width=config.width;canvas.height=config.height;const d=ctx(canvas);d.fillStyle=config.background;d.fillRect(0,0,canvas.width,canvas.height);
-    if(config.backgroundImage)image(canvas,config.backgroundImage,config.backgroundFit,config.backgroundOpacity);
+    if(config.backgroundImage)image(canvas,config.backgroundImage,config.backgroundFit,config.backgroundOpacity,elapsed,config.animationFPS||2);
     for(const w of config.widgets){
       const c=surface(w.w,w.h),b=ctx(c);if(w.background){b.fillStyle=w.background;b.fillRect(0,0,c.width,c.height);}
       if(['weekday','weekdays'].includes(w.type)&&(w.weekdayMode||(w.type==='weekdays'?'all':'current'))==='all'){
@@ -349,7 +360,7 @@
         ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].forEach((name,i)=>{const y=Math.floor(i*c.height/7),row=surface(c.width,Math.max(1,Math.floor((i+1)*c.height/7)-y-1));paintText(row,(w.weekdayFormat==='long'?name:name.slice(0,3)).toUpperCase(),{...w,color:i===active?w.color:w.dimColor});b.drawImage(row,0,y);});
       }else if(w.type==='countdown'&&(w.countdownStyle||'plain')!=='plain')countdownCard(c,w,p,timestamp,timezone);
       else if(w.type==='ticker')ticker(c,w,w.source==='espn'?sportsText(w,scores,timezone):text({...w,type:'text'},p,weather,timestamp,timezone),elapsed);
-      else if(w.type==='image')image(c,w.image,w.fit,w.opacity);
+      else if(w.type==='image')image(c,w.image,w.fit,w.opacity,elapsed,config.animationFPS||2);
       else if(w.type==='marquee')marquee(c,w,elapsed);
       else if(w.type==='tune'){
         const station=((w.station||'')+' '+(w.band||'')).trim();
@@ -372,5 +383,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,imageURL,draw,parts,targetMillis,text,sportsText,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure};
+  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,imageURL,draw,parts,targetMillis,text,sportsText,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,isMoving};
 })();
