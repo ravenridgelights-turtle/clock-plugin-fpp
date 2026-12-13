@@ -22,6 +22,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from clock.config import LEAGUES
 STATE = dict(status=dict(fppd='running', status=0, status_name='idle'),
              model=dict(Name='LED Panels', Type='Channel', StartChannel=1, ChannelCount=24576,
                         width=128, height=64, isActive=0, effectRunning=False), frames=0, commands=[], paths=[])
@@ -72,7 +74,7 @@ class FppHandler(Base):
             return self.send(dict(channelOutputs=[dict(type='LEDPanelMatrix', enabled=1, panelWidth=64, panelHeight=32,
                                                         ledPanelsLayout='2x2', startChannel=1, channelCount=24576)]))
         if path.startswith('/espn/'):
-            league = next((key for key,value in __import__('clock.config',fromlist=['LEAGUES']).LEAGUES.items() if path.startswith('/espn/'+value+'/')),'nfl')
+            league = next((key for key,value in LEAGUES.items() if path.startswith('/espn/'+value+'/')),'nfl')
             teams = [{'id':'1','displayName':'Atlanta Fixture Team','abbreviation':'ATL'}, {'id':'23','displayName':'Pittsburgh Fixture Team','abbreviation':'PIT'}]
             if path.endswith('/teams'):
                 return self.send(dict(sports=[dict(leagues=[dict(teams=[dict(team=t) for t in teams])])]))
