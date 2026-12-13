@@ -238,7 +238,7 @@ json.dump(results,sys.stdout)
     await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
     const expanded=await call('get');assert.equal(expanded.config.backgroundImage,imageId);
     assert.equal(expanded.config.widgets.find(w=>w.type==='tune').station,'89.3');
-    assert.deepEqual(expanded.config.widgets.find(w=>w.type==='ticker').teams,{nfl:['23'],nba:['1'],nhl:['23']});
+    assert.deepEqual(expanded.config.widgets.find(w=>w.type==='ticker').teams,{nfl:['23'],nba:['1'],nhl:['23'],ncaaf:[],mlb:[]});
     assert.equal(expanded.config.widgets.find(w=>w.type==='marquee').palette[0],'#00ff66');
     const downloadPromise=page.waitForEvent('download');await page.locator('#tc-export').click();const download=await downloadPromise;
     const exported=path.join(__dirname,'../docs/widget-roundtrip.json');fs.mkdirSync(path.dirname(exported),{recursive:true});await download.saveAs(exported);

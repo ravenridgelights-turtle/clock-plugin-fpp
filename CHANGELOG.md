@@ -1,5 +1,15 @@
 # Changes
 
+## 1.8.0
+
+- Fix ESPN score loading when editing a scene while another scene plays or the clock is off. Show last successful fetch, next check and actual connection errors.
+- Add current live-game checkboxes and Include live alongside favorites, with deduplicated selection. Add college football and MLB to NFL/NBA/NHL.
+- Add a two-team scoreboard widget with optional cached logos, team labels, large scores, live/final status, start date and matchup. Follow a team automatically or pin a game.
+- Add opt-in sequence/playlist actions for scores, sport-specific events and wins. Baseline existing scores, claim official event IDs before commands, and support skip, bounded idle queue or explicit replacement.
+- Share adaptive polling: live league scores every 30 seconds, armed game details every 15 seconds, no detail polling after final, and next-game lookups with long idle waits. Preserve show/Remote priority and bounded resource use.
+- Add I watch on a streaming service and a 0–600 second per-scoreboard delay. Delay score/status changes and actions together in local buffers.
+- Add selection, parsing, polling, action/restart/deduplication, streaming-delay, logo, rendering and browser/PHP regression checks.
+
 ## 1.7.1
 
 - Move scene layers into the left sidebar beneath a collapsible Add widget menu.

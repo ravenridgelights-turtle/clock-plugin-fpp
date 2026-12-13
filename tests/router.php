@@ -17,6 +17,7 @@ if ($path === '/api/plugin') { header('Content-Type: application/json'); echo '[
 if ($path === '/tests/shell.css') { header('Content-Type: text/css'); readfile(__DIR__.'/shell.css'); return; }
 if (($_GET['page'] ?? '') === 'clock-api.php') { require $root.'/clock-api.php'; return; }
 if (($_GET['page'] ?? '') === 'image.php') { require $root.'/image.php'; return; }
+if (($_GET['page'] ?? '') === 'team-logo.php') { require $root.'/team-logo.php'; return; }
 if (($_GET['page'] ?? '') === 'font.php') { require $root.'/font.php'; return; }
 if (($_GET['file'] ?? '') === 'icon.png') { header('Content-Type: image/png'); readfile($root.'/icon.png'); return; }
 if (isset($_GET['file']) && strpos($_GET['file'], 'assets/') === 0 && strpos($_GET['file'], '..') === false) {

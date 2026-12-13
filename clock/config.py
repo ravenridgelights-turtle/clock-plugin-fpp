@@ -13,8 +13,10 @@ from .widget_effects import KINDS as TRANSITIONS
 
 TYPES = ('clock', 'date', 'weekday', 'weekdays', 'temperature', 'weather', 'icon',
          'humidity', 'wind', 'countdown', 'text', 'line', 'rectangle',
-         'ticker', 'tune', 'image', 'marquee')
-LEAGUES = {'nfl': 'football/nfl', 'nba': 'basketball/nba', 'nhl': 'hockey/nhl'}
+         'ticker', 'tune', 'image', 'marquee', 'scoreboard')
+LEAGUES = {'nfl': 'football/nfl', 'nba': 'basketball/nba', 'nhl': 'hockey/nhl', 'ncaaf':'football/college-football','mlb':'baseball/mlb'}
+SPORT_EVENTS={'nfl':('score','touchdown','fieldGoal','safety','win'),'ncaaf':('score','touchdown','fieldGoal','safety','win'),'nba':('score','twoPointer','threePointer','freeThrow','win'),'nhl':('score','goal','win'),'mlb':('score','run','homeRun','win')}
+
 PIXEL_FONTS = ('pixel8x8', 'pixel8x12', 'pixel8x16', 'pixel10x16', 'pixel12x20',
                'pixel16x24', 'pixel16x24bold', 'pixel24x32', 'pixel24x32bold', 'pixel7x10bold', 'pixel12x15bold')
 FONTS = ('pixel', 'compact', 'bold', 'dots', 'seven', 'sevenSolid', 'sans', 'mono', 'serif') + PIXEL_FONTS + ('sansBold','sansItalic','sansBoldItalic','monoBold','serifBold','serifItalic')
@@ -243,17 +245,52 @@ def _validate_layout(raw):
             w['gap'] = number(v.get('gap', 24), 4, 256, 'Ticker gap', True)
             leagues = v.get('leagues', ['nfl'])
             if not isinstance(leagues, list) or not leagues or any(k not in LEAGUES for k in leagues):
-                raise ValueError('Choose NFL, NBA or NHL for the sports ticker.')
+                raise ValueError('Choose NFL, college football, NBA, NHL or MLB.')
             w['leagues'] = list(dict.fromkeys(leagues))
             teams = v.get('teams', {})
             if not isinstance(teams, dict):
                 raise ValueError('Invalid team selection.')
+            w['includeLive']=bool(v.get('includeLive',False))
+            game_picks=v.get('selectedGames',{})
+            if not isinstance(game_picks,dict):raise ValueError('Invalid game selection.')
+            w['selectedGames']={}
             w['teams'] = {}
             for league in LEAGUES:
                 entries = teams.get(league, [])
                 if not isinstance(entries, list) or len(entries) > 40 or any(not isinstance(t, str) or not re.fullmatch(r'[0-9]{1,8}', t) for t in entries):
                     raise ValueError('Choose teams from the league list.')
                 w['teams'][league] = list(dict.fromkeys(entries))
+                games=game_picks.get(league,[])
+                if not isinstance(games,list) or len(games)>40 or any(not isinstance(ident,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,40}',ident) for ident in games):
+                    raise ValueError('Choose up to 40 games from the live game list per league.')
+                w['selectedGames'][league]=list(dict.fromkeys(games))
+        if w['type']=='scoreboard':
+            w['scoreboardLeague']=choice(v.get('scoreboardLeague','nfl'),LEAGUES,'scoreboard league')
+            w['scoreboardTeam']=str(v.get('scoreboardTeam',''))
+            w['scoreboardGame']=str(v.get('scoreboardGame',''))
+            if w['scoreboardTeam'] and not re.fullmatch(r'[0-9]{1,8}',w['scoreboardTeam']):raise ValueError('Choose a team from the ESPN list.')
+            if w['scoreboardGame'] and not re.fullmatch(r'[A-Za-z0-9_-]{1,40}',w['scoreboardGame']):raise ValueError('Choose a game from the ESPN list.')
+            w['scoreboardLogos']=bool(v.get('scoreboardLogos',True))
+            w['scoreboardNames']=choice(v.get('scoreboardNames','abbr'),('abbr','name'),'team label style')
+            w['scoreboardDetails']=bool(v.get('scoreboardDetails',True))
+            w['scoreboardStreaming']=bool(v.get('scoreboardStreaming',False))
+            w['scoreboardDelay']=number(v.get('scoreboardDelay',30),0,600,'Streaming delay (seconds)',True)
+            w['scoreboardActions']=bool(v.get('scoreboardActions',False))
+            w['scoreboardActionTeam']=choice(v.get('scoreboardActionTeam','follow'),('follow','home','away','both'),'scoring action team')
+            w['scoreboardBusyPolicy']=choice(v.get('scoreboardBusyPolicy','skip'),('skip','queue','replace'),'scoring playback policy')
+            actions=v.get('scoreActions',{})
+            if not isinstance(actions,dict):raise ValueError('Invalid scoring actions.')
+            w['scoreActions']={}
+            for event in SPORT_EVENTS[w['scoreboardLeague']]:
+                action=actions.get(event,{})
+                if not isinstance(action,dict):raise ValueError('Invalid scoring action.')
+                name=str(action.get('sequence',''))[:240]
+                if name and (any(ch in name for ch in ('/','\\','\0')) or name in ('.','..')):raise ValueError('Choose a sequence or playlist name, without a path.')
+                w['scoreActions'][event]=dict(sequence=name,actionType=choice(action.get('actionType','sequence'),('sequence','playlist'),'scoring action type'))
+            if w['scoreboardActions']:
+                if not any(a['sequence'] for a in w['scoreActions'].values()):raise ValueError('Choose at least one scoring sequence or playlist before enabling actions.')
+                if not (w['scoreboardTeam'] or w['scoreboardGame']):raise ValueError('Choose a team or a specific game before enabling actions.')
+                if w['scoreboardActionTeam']=='follow' and not w['scoreboardTeam']:raise ValueError('Choose a followed team, or use Home, Away or Both for actions.')
         if w['type'] == 'image':
             w['image'] = image_id(v.get('image', ''))
             w['fit'] = choice(v.get('fit', 'contain'), ('contain', 'cover', 'stretch'), 'image fit')
@@ -271,6 +308,7 @@ def _validate_layout(raw):
         c['widgets'].append(w)
     if sum(animated(w) for w in c['widgets']) > 4:
         raise ValueError('Use up to four moving text, ticker or marquee widgets per scene to limit player load.')
+    if sum(w['type']=='scoreboard' and w['scoreboardActions'] for w in c['widgets'])>8:raise ValueError('Use up to eight action-enabled scoreboards per scene.')
     return c
 
 
@@ -321,7 +359,9 @@ def validate(raw):
         if ident==selected: current=layout
         scenes.append(scene)
     if current is None: raise ValueError('Choose a valid selected scene.')
+    if sum(w['type']=='scoreboard' and w['scoreboardActions'] for s in scenes for w in s['widgets'])>8:raise ValueError('Use up to eight action-enabled scoreboards across all scenes.')
     if len(widget_ids)>320: raise ValueError('Use up to 320 widgets across all scenes (40 per scene).')
+    if sum(w['type']=='scoreboard' and w.get('scoreboardStreaming') for s in scenes for w in s['widgets'])>8:raise ValueError('Use up to eight streaming-delay scoreboards across all scenes.')
     solar=raw.get('dayNight',{})
     if not isinstance(solar,dict): raise ValueError('Invalid day/night settings.')
     daynight=dict(enabled=bool(solar.get('enabled',False)),

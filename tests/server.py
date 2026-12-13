@@ -72,13 +72,16 @@ class FppHandler(Base):
             return self.send(dict(channelOutputs=[dict(type='LEDPanelMatrix', enabled=1, panelWidth=64, panelHeight=32,
                                                         ledPanelsLayout='2x2', startChannel=1, channelCount=24576)]))
         if path.startswith('/espn/'):
-            league = path.split('/')[-2]
+            league = next((key for key,value in __import__('clock.config',fromlist=['LEAGUES']).LEAGUES.items() if path.startswith('/espn/'+value+'/')),'nfl')
             teams = [{'id':'1','displayName':'Atlanta Fixture Team','abbreviation':'ATL'}, {'id':'23','displayName':'Pittsburgh Fixture Team','abbreviation':'PIT'}]
             if path.endswith('/teams'):
                 return self.send(dict(sports=[dict(leagues=[dict(teams=[dict(team=t) for t in teams])])]))
-            return self.send(dict(events=[dict(id='fixture_'+league, date='2026-12-11T22:00:00Z',
-                status=dict(type=dict(state='in', shortDetail='Q2 04:20')), competitions=[dict(competitors=[
-                    dict(homeAway='away', team=teams[0], score='14'), dict(homeAway='home', team=teams[1], score='21')])])]))
+            def game(ident,first,second):
+                return dict(id=ident,date='2026-12-13T18:00:00Z',status=dict(displayClock='04:20',period=2,type=dict(state='in',shortDetail='Q2 04:20')),competitions=[dict(competitors=[dict(homeAway='away',team=first,score='14'),dict(homeAway='home',team=second,score='21')])])
+            games=[game('fixture_'+league,*teams),game('other_'+league,dict(id='3',displayName='Other Away Team',abbreviation='OTH'),dict(id='4',displayName='Other Home Team',abbreviation='NEW'))]
+            if path.endswith('/summary'):return self.send(dict(header=games[0],scoringPlays=[]))
+            if '/teams/' in path:return self.send(dict(team=dict(nextEvent=[])))
+            return self.send(dict(events=games))
         if path == '/fixture/fpp': return self.send(STATE)
         return self.send(dict(error='Not found: '+path), code=404)
 
@@ -141,6 +144,11 @@ class WebHandler(Base):
             if not re.fullmatch(r'[a-f0-9]{32}', ident): return self.send(b'', code=404)
             try: return self.send((CLOCK.images.root/(ident+'.png')).read_bytes(), 'image/png')
             except OSError: return self.send(b'', code=404)
+        if q.get('page') == 'team-logo.php':
+            league,team=q.get('league',''),q.get('team','')
+            if league not in ('nfl','ncaaf','nba','nhl','mlb') or not re.fullmatch(r'[0-9]{1,8}',team):return self.send(b'',code=404)
+            try:return self.send((CLOCK.data/'team-logos'/(league+'_'+team+'.png')).read_bytes(),'image/png')
+            except OSError:return self.send(b'',code=404)
         if q.get('page') == 'font.php':
             from clock.config import FONT_FILES
             font_path=FONT_FILES.get(q.get('font'))

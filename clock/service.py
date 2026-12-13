@@ -20,6 +20,9 @@ from .config import (number, animated, atomic_json, default_config, event_signat
 from .fpp import FPP, geometry, playback_busy
 from .images import Images
 from .sports import Sports
+from .team_logos import TeamLogos
+from .score_events import ScoreEvents
+from .sports_delay import SportsDelay
 from .render import compose, prepare, render
 from . import widget_effects
 from . import weather as weather_api
@@ -37,6 +40,9 @@ class Clock:
         self.config = validate(read_json(self.data/'layout.json', default_config()))
         self.images = Images(self.data/'images',self.run/'uploads')
         self.sports = sports or Sports(self.data/'sports.json', now=now)
+        self.logos=TeamLogos(self.data/'team-logos',now=now)
+        self.score_events=ScoreEvents(self.data/'sports-events.json')
+        self.sports_delay=SportsDelay();self.preview_sports_delay=SportsDelay()
         self.solar=Solar(self.fpp,now)
         self.scene_player=ScenePlayer()
         self.active_config=None
@@ -72,10 +78,10 @@ class Clock:
             weather = self.current_weather()
             return dict(config=copy.deepcopy(self.config) if include_config else dict(enabled=self.config['enabled']), status=copy.deepcopy(self.state),
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
-                        images=self.images.list(), sports=self.sports.current(),
+                        images=self.images.list(), sports=self.delayed_sports()[0],sportsUpdated=self.sports.updated(),sportsBusy=self.sports.busy,sportsPolling=self.sports.polling(),sportsActions=self.score_events.snapshot(),teamLogos=self.logos.available(),
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.7.1')
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.8.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -130,6 +136,7 @@ class Clock:
             if value:
                 self.set_state('starting', 'Clock is starting. Waiting for the next FPP check.')
             else:
+                self.score_events.reset();self.sports_delay.reset()
                 self.update_scene(False)
                 self.resume_pending, self.idle_since = False, None
                 self.release_owned()
@@ -218,6 +225,10 @@ class Clock:
         if changed:
             self.save_events()
 
+    def play_score_action(self,action):
+        self.release_owned();self.hold_until=self.now()+3;self.trigger_waiting=True
+        return self.fpp.play(action)
+
     def refresh_weather(self, force=False):
         with self.lock:
             if self.weather_busy or not self.config['weather']['enabled']:
@@ -255,6 +266,7 @@ class Clock:
                 if self.owned:
                     self.release_owned()
                 self.last_tick = now
+                self.score_events.reset();self.sports_delay.reset()
                 self.set_state('stopped', 'Clock is off. Countdown triggers are paused.')
                 return
             try:
@@ -268,6 +280,9 @@ class Clock:
                 raise
             busy = playback_busy(status)
             self.process_events(now, busy)
+            sports_view=self.sports_config()
+            delayed_scores,delayed_details=self.delayed_sports()
+            busy=self.score_events.process(sports_view,delayed_scores,delayed_details,now,busy or now<self.hold_until,self.play_score_action)
             self.last_tick = now
             if self.trigger_waiting and not busy and now >= self.hold_until:
                 self.trigger_waiting = False
@@ -350,14 +365,14 @@ class Clock:
             local_now = datetime.fromtimestamp(now,timezone.utc).astimezone(zone(self.config['timezone']))
             goals = [(w,countdown_api.target(w,local_now,self.config['timezone'])) for w in view['widgets'] if w['type']=='countdown']
             fast = any(w.get('format')!='days' and goal and goal.timestamp()>now for w,goal in goals) or any(w['type']=='clock' and w.get('seconds') for w in view['widgets'])
-            weather, scores = self.current_weather(), self.sports.current()
+            weather, scores = self.current_weather(), self.delayed_sports()[0]
             # A days-only card needs a new frame at arrival, including a target
             # with seconds, without re-rendering the whole card each second.
             arrivals = tuple((w['id'],bool(goal and goal.timestamp()<=now)) for w,goal in goals)
-            key = (self.scene_player.current,int(now) if fast else int(now)//60, arrivals, json.dumps(weather, sort_keys=True), json.dumps(scores, sort_keys=True))
+            key = (self.scene_player.current,int(now) if fast else int(now)//60, arrivals, json.dumps(weather, sort_keys=True), json.dumps(scores, sort_keys=True),json.dumps(self.logos.available(),sort_keys=True))
             stale = stale or self.frame_key != key or self.render_plan is None
             if stale:
-                self.render_plan = prepare(view,now,weather,scores,self.images,elapsed,duration)
+                self.render_plan = prepare(view,now,weather,scores,self.images,elapsed,duration,self.logos)
                 self.frame_key = key
         at = self.monotonic()
         # A single gate covers control ticks and animation ticks, so neither can
@@ -385,6 +400,20 @@ class Clock:
                 if self.update_scene(True):
                     self.output_frame(self.now(),force=previous!=self.scene_player.current,refresh=False)
 
+    def delayed_sports(self,preview=None):
+        c=preview or dict(self.config,widgets=[w for s in self.config['scenes'] for w in s['widgets']])
+        buffer=self.preview_sports_delay if preview else self.sports_delay
+        return buffer.view(c,self.sports.current(),self.sports.details(),self.now())
+
+    def sports_config(self):
+        """Warm every eligible cycle scene; scoring watches survive a tab change."""
+        phase=self.scene_player.phase
+        if self.config['playMode']=='single':
+            scenes=[s for s in self.config['scenes'] if s['enabled'] and s['id']==self.config['singleScene']]
+        else:
+            scenes=[s for s in self.config['scenes'] if s['enabled'] and (not self.config['dayNight']['enabled'] or (phase and s[phase]))]
+        return dict(self.config,widgets=[w for scene in scenes for w in scene['widgets']])
+
     def loop(self):
         logging.info('Clock service started')
         try:
@@ -396,7 +425,8 @@ class Clock:
                         next_control = start+1
                         self.tick()
                         self.refresh_weather()
-                        self.sports.refresh(self.active_config or dict(self.config,widgets=[]))
+                        self.sports.refresh(self.sports_config())
+                        self.logos.refresh(self.active_config or dict(self.config,widgets=[]),self.sports.current())
                         self.solar.refresh(self.config['dayNight'],self.config['enabled'] and self.config['playMode']=='cycle' and self.config['dayNight']['enabled'])
                         self.state['sportsError'] = self.sports.error()
                     else:
@@ -465,8 +495,9 @@ class Clock:
             return self.sports.team_list(request.get('league', ''))
         if action == 'sports':
             c = validate(request.get('config', self.config))
-            requested = self.sports.refresh(c, True)
-            return dict(requested=requested, scores=self.sports.current(), error=self.sports.error())
+            requested = self.sports.refresh(c,bool(request.get('force',True)),preview=True)
+            self.logos.refresh(c,self.sports.current(),True)
+            return dict(requested=requested,scores=self.delayed_sports(c)[0],updated=self.sports.updated(),busy=self.sports.busy,polling=self.sports.polling(),logos=self.logos.available(),error=self.sports.error())
         if action == 'upload_image':
             return self.images.upload(request.get('data'), request.get('name', 'Image'),request.get('animation'),request.get('rendering','smooth'))
         if action == 'begin_image':
@@ -486,7 +517,7 @@ class Clock:
             c=scene_layout(c,request.get('scene') or c['selectedScene'])
             elapsed=number(request.get('sceneTime',0),0,86400,'Preview scene time')
             duration=c['sceneDuration'] if request.get('finite',True) else None
-            frame=render(c,self.now(),self.current_weather(),self.sports.current(),self.images,elapsed,elapsed,duration)
+            frame=render(c,self.now(),self.current_weather(),self.delayed_sports(c)[0],self.images,elapsed,elapsed,duration,self.logos)
             stream = io.BytesIO()
             frame.save(stream, 'PNG')
             return dict(png=base64.b64encode(stream.getvalue()).decode())

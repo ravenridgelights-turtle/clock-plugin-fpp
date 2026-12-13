@@ -1,0 +1,84 @@
+"""Optional, bounded ESPN team-logo cache. Never fetch a user-supplied URL."""
+import hashlib
+import io
+import os
+import re
+import threading
+import time
+from functools import lru_cache
+from pathlib import Path
+from urllib.request import Request,build_opener,HTTPRedirectHandler
+from PIL import Image,ImageOps
+from .config import atomic_json,read_json
+from .sports import scoreboard_game
+from .image_resize import fit_image
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs):return None
+
+
+class TeamLogos:
+    def __init__(self,root,now=time.time,fetch=None):
+        self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True);self.now=now;self.fetch=fetch or self.download
+        self.index=read_json(self.root/'index.json',{});self.busy=False;self.next_check={};self.lock=threading.RLock()
+
+    @staticmethod
+    def download(url):
+        with build_opener(NoRedirect).open(Request(url,headers={'User-Agent':'TurtleClock/1.8'}),timeout=8) as r:raw=r.read(262145)
+        if len(raw)>262144:raise ValueError('Team logo exceeds 256 KiB.')
+        return raw
+
+    def available(self):
+        with self.lock:return {key:value['hash'] for key,value in self.index.items() if re.fullmatch(r'(nfl|nba|nhl|ncaaf|mlb)_[0-9]{1,8}',key) and (self.root/(key+'.png')).is_file()}
+
+    @lru_cache(maxsize=4)
+    def _read(self,key,version):
+        with Image.open(self.root/(key+'.png')) as im:return im.convert('RGBA')
+
+    def fitted(self,league,team,width,height):
+        key=league+'_'+team;version=self.available().get(key)
+        if not version:return None
+        try:return fit_image(self._read(key,version),width,height,'contain')
+        except (OSError,ValueError):return None
+
+    def refresh(self,config,scores,force=False):
+        if not force and not config.get('enabled'):return False
+        jobs=[]
+        for w in config['widgets']:
+            if w['type']!='scoreboard' or not w.get('scoreboardLogos',True):continue
+            league=w['scoreboardLeague'];game=scoreboard_game(w,scores,self.now())
+            if not game:continue
+            for side in (game['away'],game['home']):
+                ident=side['id'];url=side.get('logo','');key=league+'_'+ident
+                if not ident.isdigit() or not re.fullmatch(r'https://a\.espncdn\.com/i/teamlogos/[A-Za-z0-9_/-]+\.png',url):continue
+                jobs.append((key,url))
+        jobs=list(dict.fromkeys(jobs))[:8]
+        with self.lock:
+            if self.busy:return False
+            now=self.now();jobs=[(key,url) for key,url in jobs if now>=self.next_check.get(key,0) and (key not in self.index or now-self.index[key].get('at',0)>7*86400 or not (self.root/(key+'.png')).is_file())]
+            if not jobs:return False
+            self.busy=True
+            for key,_ in jobs:self.next_check[key]=now+600
+        def work():
+            try:
+                for key,url in jobs:
+                    try:
+                        raw=self.fetch(url)
+                        if len(raw)>262144:raise ValueError('Team logo is too large.')
+                        with Image.open(io.BytesIO(raw)) as source:
+                            if source.width*source.height>1048576 or max(source.size)>1024 or source.format not in ('PNG','JPEG','WEBP'):raise ValueError('Unsupported team logo.')
+                            logo=fit_image(ImageOps.exif_transpose(source).convert('RGBA'),128,128,'contain')
+                        stream=io.BytesIO();logo.save(stream,'PNG');data=stream.getvalue()
+                        if len(data)>65536:raise ValueError('Prepared logo is too large.')
+                        temp=self.root/(key+'.tmp');temp.write_bytes(data);os.chmod(temp,0o660);os.replace(temp,self.root/(key+'.png'))
+                        with self.lock:
+                            self.index[key]=dict(at=self.now(),hash=hashlib.sha256(data).hexdigest()[:16])
+                            while len(self.index)>64:
+                                victim=min((k for k in self.index if k not in {j[0] for j in jobs}),key=lambda k:self.index[k].get('at',0))
+                                self.index.pop(victim);(self.root/(victim+'.png')).unlink(missing_ok=True)
+                            atomic_json(self.root/'index.json',self.index)
+                    except Exception:continue  # Abbreviations remain available offline.
+            finally:
+                with self.lock:self.busy=False
+        threading.Thread(target=work,name='clock-team-logos',daemon=True).start();return True

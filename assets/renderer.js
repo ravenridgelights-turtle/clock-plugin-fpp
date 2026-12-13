@@ -327,8 +327,9 @@
     const entries=[];
     for(const league of w.leagues||['nfl']){
       const label=league.toUpperCase();if(!Object.hasOwn(scores,league)){entries.push(label+' · ESPN UNAVAILABLE');continue;}
-      const selected=new Set(w.teams?.[league]||[]),games=scores[league].filter(g=>!selected.size||selected.has(g.home.id)||selected.has(g.away.id));
-      if(!games.length)entries.push(label+' · NO GAMES IN CURRENT SCOREBOARD'+(selected.size?' FOR SELECTED TEAMS':''));
+      const selected=new Set(w.teams?.[league]||[]),picks=new Set(w.selectedGames?.[league]||[]),filtered=selected.size||picks.size||w.includeLive,seen=new Set();
+      const games=scores[league].filter(g=>{if(filtered&&!(selected.has(g.home.id)||selected.has(g.away.id)||picks.has(g.id)||(w.includeLive&&g.state==='in')))return false;if(g.id&&seen.has(g.id))return false;if(g.id)seen.add(g.id);return true;});
+      if(!games.length){const message=w.includeLive&&!selected.size&&!picks.size?'NO LIVE GAMES RIGHT NOW':picks.size||w.includeLive?'NO LIVE OR SELECTED GAMES IN CURRENT SCOREBOARD':'NO GAMES IN CURRENT SCOREBOARD'+(selected.size?' FOR SELECTED TEAMS':'');entries.push(label+' · '+message);}
       for(const g of games.slice(0,40)){
         if(g.state==='pre'){
           let when=g.detail;try{const p=parts(Date.parse(g.date),timezone);when=p.weekday.slice(0,3)+' '+pad(p.month)+'/'+pad(p.day)+' '+(p.hour%12||12)+':'+pad(p.minute)+(p.hour<12?'AM':'PM');}catch(_){}
@@ -337,6 +338,37 @@
       }
     }
     if(w.text)entries.unshift(w.text);return entries.join('   |   ').slice(0,6000);
+  }
+  function scoreboardGame(w,scores,at=Date.now()/1000){
+    if(w.scoreboardStreaming&&w.scoreboardDelay)scores=scores._delayed?.[w.id]||scores;
+    const games=scores[w.scoreboardLeague||'nfl']||[];
+    if(w.scoreboardGame)return games.find(g=>g.id===w.scoreboardGame);
+    const choices=games.filter(g=>!w.scoreboardTeam||[g.home.id,g.away.id].includes(w.scoreboardTeam)),time=g=>Date.parse(g.date)/1000||0;
+    const live=choices.find(g=>g.state==='in');if(live)return live;
+    const recent=choices.filter(g=>g.state==='post'&&at-time(g)>=0&&at-time(g)<43200).sort((a,b)=>time(b)-time(a));if(w.scoreboardTeam&&recent.length)return recent[0];
+    return choices.filter(g=>g.state==='pre').sort((a,b)=>time(a)-time(b))[0]||choices.sort((a,b)=>time(b)-time(a))[0];
+  }
+  const sportsLogos=new Map(),logoLoads=new Map();
+  function sportsLogoKey(config,scores,available){return JSON.stringify(config.widgets.filter(w=>w.type==='scoreboard'&&w.scoreboardLogos!==false).map(w=>{const g=scoreboardGame(w,scores);return [w.scoreboardLeague,g?.id,...[g?.away,g?.home].filter(Boolean).map(t=>available[w.scoreboardLeague+'_'+t.id]||'')];}));}
+  async function loadSportsLogos(config,scores,available){
+    const jobs=new Set();for(const w of config.widgets){if(w.type!=='scoreboard'||w.scoreboardLogos===false)continue;const g=scoreboardGame(w,scores);if(!g)continue;for(const t of [g.away,g.home]){const key=w.scoreboardLeague+'_'+t.id,version=available[key];if(!version)continue;const id=key+':'+version;jobs.add(id);if(!logoLoads.has(id))logoLoads.set(id,new Promise(resolve=>{const im=new Image();im.onload=()=>{memo(sportsLogos,id,im,16);resolve();};im.onerror=()=>resolve();im.src=API+'page=team-logo.php&league='+encodeURIComponent(w.scoreboardLeague)+'&team='+encodeURIComponent(t.id)+'&v='+encodeURIComponent(version);}));}}
+    for(const id of logoLoads.keys())if(!jobs.has(id))logoLoads.delete(id);await Promise.all([...jobs].map(id=>logoLoads.get(id)));
+  }
+  function scoreboard(c,w,scores,timestamp,timezone){
+    const b=ctx(c),width=c.width,height=c.height,g=scoreboardGame(w,scores,timestamp/1000);
+    function label(text,x,y,ww,hh,large=false,color=null){if(ww<1||hh<1)return;const part=surface(ww,hh),style=large?{...w,color:color||w.color,align:'center',textMotion:'none'}:{...w,font:'pixel',fontSize:0,textSizing:'fit',textDepth:0,textMotion:'none',textEffect:'none',color:color||'#dce3ec',align:'center'};paintText(part,text,style);b.drawImage(part,x,y);}
+    if(!g){label((w.scoreboardLeague||'nfl').toUpperCase(),0,0,width,Math.max(1,Math.floor(height/3)));label(Object.hasOwn(scores,w.scoreboardLeague)?'NO CURRENT GAME':'ESPN UNAVAILABLE',1,Math.floor(height/3),width-2,Math.max(1,Math.floor(height/3)));return;}
+    const footer=w.scoreboardDetails!==false&&height>=40?14:0,body=height-footer,side=Math.max(1,Math.floor(width*27/100)),middle=width-2*side,labelH=Math.max(5,Math.floor(body/7)),logoSize=Math.max(1,Math.min(side-4,body-labelH-6));
+    for(const [t,x] of [[g.away,0],[g.home,width-side]]){
+      b.fillStyle='#141923';b.fillRect(x,0,side,body);b.fillStyle=t.id===w.scoreboardTeam?w.accent||'#ffcf4a':t.color||'#303947';b.fillRect(x,0,side,2);
+      const prefix=w.scoreboardLeague+'_'+t.id+':',entry=[...sportsLogos.entries()].reverse().find(([id])=>id.startsWith(prefix));
+      if(w.scoreboardLogos!==false&&entry)b.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,logoSize,logoSize,'contain'),x+Math.floor((side-logoSize)/2),3);
+      else label(t.abbreviation,x+2,4,side-4,Math.max(1,body-labelH-8));
+      label(w.scoreboardNames==='name'?t.name:t.abbreviation,x+1,body-labelH-2,side-2,labelH);
+    }
+    label(g.state==='pre'?'VS':g.away.score+' - '+g.home.score,side+2,Math.max(2,Math.floor(body/7)),middle-4,Math.max(1,Math.floor(body*3/5)),true);
+    label(g.state==='post'?'FINAL':g.detail||(g.state==='in'?'LIVE':'UPCOMING'),side+1,Math.floor(body*3/4),middle-2,Math.max(1,Math.floor(body/5)));
+    if(footer){b.fillStyle='#38404b';b.fillRect(0,body,width,1);let start='START TBD';try{const p=parts(Date.parse(g.date),timezone);start=pad(p.month)+'/'+pad(p.day)+' '+(p.hour%12||12)+':'+pad(p.minute)+(p.hour<12?'A':'P');}catch(_){}label(start,1,body+2,Math.max(1,Math.floor(width/2)-2),5);label(g.away.abbreviation+' VS '+g.home.abbreviation,Math.floor(width/2)+1,body+2,Math.max(1,width-Math.floor(width/2)-2),5);label(w.scoreboardLeague.toUpperCase()+(g.state==='in'?' LIVE':g.state==='post'?' FINAL':' NEXT GAME'),1,body+8,width-2,5);}
   }
   function tickerLayout(t,w,height){
     const chars=Array.from(t||' ').slice(0,6000);t=chars.join('');height=Math.max(1,Math.min(512,height,w.fontSize||height));
@@ -404,6 +436,7 @@
         ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].forEach((name,i)=>{const y=Math.floor(i*c.height/7),row=surface(c.width,Math.max(1,Math.floor((i+1)*c.height/7)-y-1));paintText(row,(w.weekdayFormat==='long'?name:name.slice(0,3)).toUpperCase(),{...w,color:i===active?w.color:w.dimColor});b.drawImage(row,0,y);});
       }else if(w.type==='countdown'&&(w.countdownStyle||'plain')!=='plain')countdownCard(c,w,p,timestamp,timezone);
       else if(w.type==='ticker')ticker(c,w,w.source==='espn'?sportsText(w,scores,timezone):text({...w,type:'text'},p,weather,timestamp,timezone),elapsed);
+      else if(w.type==='scoreboard')scoreboard(c,w,scores,timestamp,timezone);
       else if(w.type==='image')image(c,w.image,w.fit,w.opacity,elapsed,config.animationFPS||2);
       else if(w.type==='marquee')marquee(c,w,elapsed);
       else if(w.type==='tune'){
@@ -427,5 +460,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,imageURL,draw,parts,targetMillis,text,sportsText,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,isMoving};
+  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,scoreboardGame,imageURL,draw,parts,targetMillis,text,sportsText,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,isMoving};
 })();

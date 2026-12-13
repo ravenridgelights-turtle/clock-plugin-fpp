@@ -529,7 +529,7 @@ def paint_countdown(tile, w, now, tz):
             row(data['unit'],tile.height-pad-footer,footer,label)
 
 
-def _paint_widget(config, w, now, weather, scores, images, elapsed=0):
+def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None):
     w=dict(w,_elapsed=elapsed)
     tile = Image.new('RGBA', (w['w'], w['h']), rgb(w['background'])+(255,) if w.get('background') else (0, 0, 0, 0))
     d = ImageDraw.Draw(tile)
@@ -549,6 +549,9 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0):
         paint_ticker(tile, w, text, elapsed)
     elif kind == 'marquee':
         paint_marquee(tile, w, elapsed)
+    elif kind == 'scoreboard':
+        from .scoreboard import paint
+        paint(tile,w,scores,now,config['timezone'],logos)
     elif kind == 'image':
         source = images.fitted(w['image'], tile.width, tile.height, w['fit'], w['opacity'],elapsed,config['animationFPS']) if images else None
         if source is not None:
@@ -597,14 +600,14 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0):
     return tile
 
 
-def paint_widget(config,w,now,weather,scores,images,elapsed=0,scene_time=None,scene_duration=None):
+def paint_widget(config,w,now,weather,scores,images,elapsed=0,scene_time=None,scene_duration=None,logos=None):
     at=elapsed if scene_time is None else scene_time
     if widget_effects.timing(w,at,scene_duration)[1]<=0:return Image.new('RGBA',(w['w'],w['h']))
-    tile=_paint_widget(config,w,now,weather,scores,images,elapsed)
+    tile=_paint_widget(config,w,now,weather,scores,images,elapsed,logos)
     return widget_effects.apply(tile,w,at,scene_duration)
 
 
-def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene_time=0,scene_duration=None):
+def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene_time=0,scene_duration=None,logos=None):
     """Flatten static runs between moving widgets, preserving exact layer order."""
     now = datetime.fromtimestamp(timestamp, timezone.utc) if timestamp is not None else datetime.now(timezone.utc)
     now = now.astimezone(zone(config['timezone']))
@@ -629,10 +632,10 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
         else:
             if group is None:
                 group = Image.new('RGBA', size)
-            group.alpha_composite(paint_widget(config, w, now, weather, scores, images,scene_time,scene_time,scene_duration), (w['x'], w['y']))
+            group.alpha_composite(paint_widget(config, w, now, weather, scores, images,scene_time,scene_time,scene_duration,logos), (w['x'], w['y']))
     if group is not None:
         layers.append(group)
-    return dict(config=config, now=now, weather=weather, scores=scores, images=images, layers=layers)
+    return dict(config=config, now=now, weather=weather, scores=scores, images=images, logos=logos, layers=layers)
 
 
 def compose(plan, elapsed=0,scene_time=None,scene_duration=None):
@@ -640,7 +643,7 @@ def compose(plan, elapsed=0,scene_time=None,scene_duration=None):
     frame = Image.new('RGBA', (config['width'], config['height']))
     for layer in plan['layers']:
         if isinstance(layer, dict):
-            tile = paint_widget(config, layer, plan['now'], plan['weather'], plan['scores'], plan['images'], elapsed,scene_time,scene_duration)
+            tile = paint_widget(config, layer, plan['now'], plan['weather'], plan['scores'], plan['images'], elapsed,scene_time,scene_duration,plan.get('logos'))
             frame.alpha_composite(tile, (layer['x'], layer['y']))
         else:
             frame.alpha_composite(layer)
@@ -650,6 +653,6 @@ def compose(plan, elapsed=0,scene_time=None,scene_duration=None):
     return im
 
 
-def render(config, timestamp=None, weather=None, scores=None, images=None, animation_time=0,scene_time=None,scene_duration=None):
+def render(config, timestamp=None, weather=None, scores=None, images=None, animation_time=0,scene_time=None,scene_duration=None,logos=None):
     scene_time=animation_time if scene_time is None else scene_time
-    return compose(prepare(config,timestamp,weather,scores,images,scene_time,scene_duration),animation_time,scene_time,scene_duration)
+    return compose(prepare(config,timestamp,weather,scores,images,scene_time,scene_duration,logos),animation_time,scene_time,scene_duration)

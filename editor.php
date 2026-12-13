@@ -126,7 +126,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   </details>
   <details class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Sports ticker information</summary>
-    <p class="small text-body-secondary mt-2 mb-0">Add a Scrolling ticker and choose ESPN scores. Select NFL, NBA or NHL, then load each team list to choose your favorites. No team picks means all teams in that league. Current scoreboards include live and final scores plus upcoming games when ESPN supplies them. Scoreboards are cached for two minutes per league; unavailable data expires after ten minutes. ESPN is an independent data source; this plugin is not affiliated with ESPN.</p>
+    <p class="small text-body-secondary mt-2 mb-0">Add a Scrolling ticker and choose ESPN scores. Choose NFL, college football, NBA, NHL or MLB. Pick favorites, individual live games, or Include live. Add Sports scoreboard for team logos, scores and optional scoring playback/streaming delay. Live scores check every 30 seconds; armed details every 15 seconds and stop at final. Idle checks wait for upcoming starts. Fetch status appears in widget settings. ESPN is an independent data source; this plugin is not affiliated with ESPN.</p>
   </details>
   <details class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Weather location</summary>
