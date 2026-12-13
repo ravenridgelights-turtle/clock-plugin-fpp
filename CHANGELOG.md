@@ -1,5 +1,14 @@
 # Changes
 
+## 1.9.0
+
+- Give scoreboard team labels, game status/clock, start time, matchup and league caption independent font, size, color, alignment and visibility controls. Clearly label the main Score / VS controls.
+- Replace fixed five-pixel footer cells with readable seven-pixel rows on 128 × 64 panels. Reflow visible footer sections, shorten long captions and use team abbreviations when full names cannot fit readably.
+- Use concise Upcoming and period/game-clock labels without changing ESPN timing or streaming delay.
+- Add optional automatic scenes for selected leagues’ live games and a Create live-game scenes now button. Copy scoreboard styling, pin each game, preserve scene enable/disable choices and avoid duplicates. New scoring playback and streaming delay start off.
+- Keep finished game scenes for manual review/removal; dismiss a deleted automatic game so it is not recreated. Preserve the 16-scene/320-widget limits and existing playback mode.
+- Reuse shared ESPN caches and schedule checks; automatic creation runs only while the clock is enabled. Verify persistence, text rendering parity, fonts, visibility, creation and background updates.
+
 ## 1.8.0
 
 - Refresh ESPN data for every enabled scene, including background scenes while a different scene is held. Add optional inline logos and full names to tickers.

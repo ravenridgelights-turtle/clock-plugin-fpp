@@ -277,6 +277,15 @@ def _validate_layout(raw):
             w['scoreboardLogos']=bool(v.get('scoreboardLogos',True))
             w['scoreboardNames']=choice(v.get('scoreboardNames','abbr'),('abbr','name'),'team label style')
             w['scoreboardDetails']=bool(v.get('scoreboardDetails',True))
+            text=v.get('scoreboardText',{})
+            if text==[]:text={}
+            if not isinstance(text,dict):raise ValueError('Invalid scoreboard text styles.')
+            w['scoreboardText']={}
+            for part in ('team','status','start','matchup','meta'):
+                style=text.get(part,{})
+                if not isinstance(style,dict):raise ValueError('Invalid scoreboard text section.')
+                w['scoreboardText'][part]=dict(font=choice(style.get('font','pixel'),FONTS,'scoreboard label font'),fontSize=number(style.get('fontSize',0),0,2048,'Scoreboard label height',True),color=color(style.get('color','#dce3ec')),align=choice(style.get('align','center'),('left','center','right'),'scoreboard label alignment'),visible=bool(style.get('visible',True)),fontRendering=choice(style.get('fontRendering','crisp'),('crisp','smooth'),'scoreboard label rendering'))
+
             w['scoreboardStreaming']=bool(v.get('scoreboardStreaming',False))
             w['scoreboardDelay']=number(v.get('scoreboardDelay',0),0,600,'Streaming delay (seconds)',True)
             w['scoreboardActions']=bool(v.get('scoreboardActions',False))
@@ -358,6 +367,10 @@ def validate(raw):
                    duration=number(value.get('duration',15),1,86400,'Scene duration',True),
                    day=bool(value.get('day',True)),night=bool(value.get('night',True)),
                    **{k:layout[k] for k in SCENE_FIELDS})
+        auto=value.get('autoGame')
+        if auto is not None:
+            if not isinstance(auto,dict) or auto.get('league') not in LEAGUES or not isinstance(auto.get('id'),str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,40}',auto['id']):raise ValueError('Invalid live-game scene marker.')
+            scene['autoGame']=dict(league=auto['league'],id=auto['id'])
         for w in scene['widgets']:
             if w['id'] in widget_ids: raise ValueError('Widget IDs must be unique across scenes. Duplicate a scene in the editor to create fresh IDs.')
             widget_ids.add(w['id'])
@@ -367,6 +380,14 @@ def validate(raw):
     if sum(w['type']=='scoreboard' and w['scoreboardActions'] for s in scenes for w in s['widgets'])>8:raise ValueError('Use up to eight action-enabled scoreboards across all scenes.')
     if len(widget_ids)>320: raise ValueError('Use up to 320 widgets across all scenes (40 per scene).')
     if sum(w['type']=='scoreboard' and w.get('scoreboardStreaming') for s in scenes for w in s['widgets'])>8:raise ValueError('Use up to eight streaming-delay scoreboards across all scenes.')
+    live=raw.get('liveScenes',{})
+    if live==[]:live={}
+    if not isinstance(live,dict):raise ValueError('Invalid live-game scene settings.')
+    leagues=live.get('leagues',['nfl'])
+    if not isinstance(leagues,list) or not leagues or any(k not in LEAGUES for k in leagues):raise ValueError('Choose a live-game scene league.')
+    ignored=live.get('ignored',[])
+    if not isinstance(ignored,list) or len(ignored)>128 or any(not isinstance(k,str) or not re.fullmatch(r'(nfl|ncaaf|nba|nhl|mlb):[A-Za-z0-9_-]{1,40}',k) for k in ignored):raise ValueError('Invalid dismissed live-game scenes.')
+    live_settings=dict(enabled=bool(live.get('enabled',False)),leagues=list(dict.fromkeys(leagues)),duration=number(live.get('duration',15),1,86400,'Live-game scene duration',True),ignored=list(dict.fromkeys(ignored)))
     solar=raw.get('dayNight',{})
     if not isinstance(solar,dict): raise ValueError('Invalid day/night settings.')
     daynight=dict(enabled=bool(solar.get('enabled',False)),
@@ -383,7 +404,7 @@ def validate(raw):
     single=raw.get('singleScene',scenes[0]['id'])
     if single not in ids: single=next((s['id'] for s in scenes if s['enabled']),scenes[0]['id'])
     current.update(version=2,scenes=scenes,selectedScene=selected,singleScene=single,
-                   playMode=choice(raw.get('playMode','single'),('single','cycle'),'scene playback mode'),dayNight=daynight)
+                   playMode=choice(raw.get('playMode','single'),('single','cycle'),'scene playback mode'),dayNight=daynight,liveScenes=live_settings)
     if len(json.dumps(current,ensure_ascii=False).encode())>MAX_LAYOUT_BYTES:
         raise ValueError('The scene collection is too large. Use less ticker text or fewer widgets (448 KiB limit).')
     return current

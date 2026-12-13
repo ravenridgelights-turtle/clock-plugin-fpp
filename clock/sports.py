@@ -89,7 +89,9 @@ def scoreboard_game(w,scores,at=None):
 
 
 def sports_widgets(config):
-    return [w for w in config['widgets'] if w['type']=='scoreboard' or (w['type']=='ticker' and w.get('source')=='espn')]
+    widgets=[w for w in config['widgets'] if w['type']=='scoreboard' or (w['type']=='ticker' and w.get('source')=='espn')]
+    if config.get('liveScenes',{}).get('enabled'):widgets.append(dict(type='ticker',source='espn',leagues=config['liveScenes']['leagues'],teams={},selectedGames={},includeLive=True))
+    return widgets
 
 
 def widget_leagues(w):return [w['scoreboardLeague']] if w['type']=='scoreboard' else w['leagues']

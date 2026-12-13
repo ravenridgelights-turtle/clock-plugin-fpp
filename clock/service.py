@@ -29,6 +29,7 @@ from . import weather as weather_api
 from . import countdown as countdown_api
 from .solar import Solar
 from .scenes import ScenePlayer
+from . import live_scenes
 
 
 class Clock:
@@ -46,6 +47,7 @@ class Clock:
         self.solar=Solar(self.fpp,now)
         self.scene_player=ScenePlayer()
         self.active_config=None
+        self.next_live_scenes=0;self.live_scene_status={}
         self.monotonic = monotonic
         self.animation_start = monotonic()
         self.last_frame_at = -float('inf')
@@ -80,8 +82,9 @@ class Clock:
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
                         images=self.images.list(), sports=self.delayed_sports()[0],sportsUpdated=self.sports.updated(),sportsBusy=self.sports.busy,sportsPolling=self.sports.polling(),sportsActions=self.score_events.snapshot(),teamLogos=self.logos.available(),
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
+                        autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.8.0')
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.9.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -122,6 +125,7 @@ class Clock:
             self.render_plan = None
             self.model_cache = None
             self.active_config=None
+            self.next_live_scenes=0
             self.last_tick = self.now()
         return self.snapshot()
 
@@ -418,6 +422,17 @@ class Clock:
         else:widgets=[dict(w,scoreboardActions=False) if w['type']=='scoreboard' and w['id'] not in eligible else w for w in widgets]
         return dict(self.config,widgets=widgets)
 
+    def sync_live_scenes(self):
+        if not self.config['enabled'] or not self.config['liveScenes']['enabled'] or self.now()<self.next_live_scenes:return
+        with self.lock:
+            self.next_live_scenes=self.now()+15
+            try:
+                c,report=live_scenes.create(self.config,self.sports.current(),self.sports.updated(),self.now())
+                if report['added']:self.configure(c)
+                self.next_live_scenes=self.now()+15
+                self.live_scene_status=dict(report,at=self.now())
+            except ValueError as exc:self.live_scene_status=dict(error=str(exc),at=self.now())
+
     def loop(self):
         logging.info('Clock service started')
         try:
@@ -430,6 +445,7 @@ class Clock:
                         self.tick()
                         self.refresh_weather()
                         self.sports.refresh(self.sports_config())
+                        self.sync_live_scenes()
                         self.logos.refresh(self.sports_config(),self.sports.current())
                         self.solar.refresh(self.config['dayNight'],self.config['enabled'] and self.config['playMode']=='cycle' and self.config['dayNight']['enabled'])
                         self.state['sportsError'] = self.sports.error()
@@ -497,6 +513,9 @@ class Clock:
             return countdown_api.preset_values(request.get('preset',''),self.now(),request.get('timezone',self.config['timezone']))
         if action == 'teams':
             return self.sports.team_list(request.get('league', ''))
+        if action == 'generate_live_scenes':
+            c=validate(request.get('config',self.config));c,report=live_scenes.create(c,self.sports.current(),self.sports.updated(),self.now())
+            return dict(config=c,report=report)
         if action == 'sports':
             c = validate(request.get('config', self.config))
             requested = self.sports.refresh(c,bool(request.get('force',True)),preview=True)

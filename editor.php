@@ -65,6 +65,15 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <button id="tc-play-scenes" type="button" class="btn btn-outline-success">Play scenes</button>
       <label class="tc-check"><input id="tc-follow-scenes" type="checkbox" class="form-check-input"> Follow playback in preview</label>
     </div>
+    <details id="tc-live-scenes-settings" class="border rounded p-2 mt-3">
+      <summary class="fw-semibold">Live-game scenes</summary>
+      <label class="tc-check mt-2"><input id="tc-live-scenes-enabled" type="checkbox" class="form-check-input"> Automatically create scenes for live games while the clock is on</label>
+      <div id="tc-live-scenes-leagues" class="tc-actions mt-2" aria-label="Live-game scene leagues"></div>
+      <label class="mt-2">New scene duration (seconds)<input id="tc-live-scenes-duration" class="form-control" type="number" min="1" max="86400" step="1" value="15"></label>
+      <button id="tc-create-live-scenes" type="button" class="btn btn-outline-primary mt-2">Create live-game scenes now</button>
+      <p id="tc-live-scenes-status" class="small text-body-secondary mt-2 mb-1" role="status"></p>
+      <p class="small text-body-secondary mb-0">One scoreboard per live game, using this scene’s scoreboard styling if available. Enable or disable each scene normally. Existing games are skipped; deleting an automatic scene dismisses that game. Finished scenes are kept for you to review or delete. Up to 16 total scenes. New scoring actions and streaming delay start off. Save settings, then use Play scenes to cycle.</p>
+    </details>
     <p id="tc-scene-status" class="small text-body-secondary mt-2 mb-1"></p>
     <p class="small text-body-secondary mb-0">Drag tab grips to set playback order. Play scene holds one scene; Play scenes honors durations and day/night settings. Click a tab to edit without switching the panels. Disabled scenes pause their countdown actions.</p>
   </section>

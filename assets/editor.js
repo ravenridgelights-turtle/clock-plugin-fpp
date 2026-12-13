@@ -60,15 +60,32 @@
     if(duplicate&&config.scenes.reduce((n,s)=>n+s.widgets.length,0)+config.widgets.length>320)throw new Error('Use up to 320 widgets across all scenes.');checkpoint();
     const scene=duplicate?clone(sceneCurrent()):{name:'Scene '+(config.scenes.length+1),enabled:true,duration:15,day:true,night:true,widgets:[],brightness:config.brightness,background:'#000000',backgroundImage:'',backgroundFit:'cover',backgroundOpacity:100};
     scene.id='scene_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6);
-    if(duplicate){scene.name+=' copy';scene.widgets.forEach(w=>{w.id=newWidget(w.type).id;w.trigger=false;w.scoreboardActions=false;});}
+    if(duplicate){delete scene.autoGame;scene.name+=' copy';scene.widgets.forEach(w=>{w.id=newWidget(w.type).id;w.trigger=false;w.scoreboardActions=false;});}
     config.scenes.splice(config.scenes.indexOf(sceneCurrent())+1,0,scene);selectScene(scene.id);changed();
     if(duplicate)message('Scene duplicated. Playback actions in the copy are off until you enable them.');
   }
-  function deleteScene(){if(config.scenes.length<=1)return;checkpoint();const id=config.selectedScene,index=config.scenes.findIndex(s=>s.id===id);config.scenes.splice(index,1);if(config.singleScene===id)config.singleScene=config.scenes[0].id;config.selectedScene=config.scenes[Math.min(index,config.scenes.length-1)].id;bindScene();selected='';changed();settings();sceneTabs();layers();properties();bounds();}
+  function deleteScene(){if(config.scenes.length<=1)return;checkpoint();const id=config.selectedScene,index=config.scenes.findIndex(s=>s.id===id),auto=config.scenes[index].autoGame;if(auto){config.liveScenes.ignored=[...new Set([...config.liveScenes.ignored,auto.league+':'+auto.id])].slice(-128);}config.scenes.splice(index,1);if(config.singleScene===id)config.singleScene=config.scenes[0].id;config.selectedScene=config.scenes[Math.min(index,config.scenes.length-1)].id;bindScene();selected='';changed();settings();sceneTabs();layers();properties();bounds();}
   function playingScene(){
     const scene=live.scene;if(!scene?.id)return null;const pool=scene.pool||[];let id=scene.id,remaining=scene.remaining;
     if(scene.mode==='cycle'&&remaining!=null&&live.status?.state==='running'&&pool.length){let elapsed=Math.max(0,now()/1000-live.serverTime);if(elapsed>=remaining){elapsed-=remaining;const total=pool.reduce((n,s)=>n+s.duration,0);elapsed%=total;let i=pool.findIndex(s=>s.id===id);do{i=(i+1)%pool.length;remaining=pool[i].duration;if(elapsed<remaining){id=pool[i].id;remaining-=elapsed;break;}elapsed-=remaining;}while(true);}else remaining-=elapsed;}
     const current=config.scenes.find(s=>s.id===id);const elapsed=scene.id===id?(scene.elapsed||0)+(live.status?.state==='running'?Math.max(0,now()/1000-live.serverTime):0):(current?.duration||scene.duration)-remaining;return {...scene,id,remaining,elapsed,name:current?.name||scene.name,duration:current?.duration||scene.duration};
+  }
+  function liveSceneSettings(){
+    $('live-scenes-enabled').checked=config.liveScenes.enabled;$('live-scenes-duration').value=config.liveScenes.duration;
+    const list=$('live-scenes-leagues');list.replaceChildren();for(const [key,title] of Object.entries(leagueNames)){const label=element('label','tc-check'),input=element('input','form-check-input');input.type='checkbox';input.checked=config.liveScenes.leagues.includes(key);input.dataset.liveSceneLeague=key;label.append(input,document.createTextNode(title));list.append(label);input.addEventListener('change',()=>{if(!input.checked&&config.liveScenes.leagues.length===1){input.checked=true;return;}checkpoint();config.liveScenes.leagues=input.checked?[...config.liveScenes.leagues,key]:config.liveScenes.leagues.filter(k=>k!==key);changed();});}
+  }
+  function mergeLiveScenes(data){
+    if(!config)return;let added=0;const ignored=new Set(config.liveScenes.ignored);for(const scene of data.autoScenes||[]){const key=scene.autoGame.league+':'+scene.autoGame.id;if(config.scenes.some(s=>s.id===scene.id)||ignored.has(key)||config.scenes.length>=16)continue;config.scenes.push(scene);added++;}if(added)sceneTabs();
+    const report=data.liveScenes||{};$('live-scenes-status').textContent=report.error||((report.added?.length?'Added '+report.added.length+' live-game scene(s). ':'')+(report.limited?'Scene limit reached; '+report.limited+' live game(s) could not be added. ':'')+(report.stale?.length?'Waiting for fresh scores for '+report.stale.map(k=>leagueNames[k]).join(', ')+'.':'')+(!report.at?'No automatic scene check yet.':''));
+  }
+  async function createLiveScenes(){
+    const button=$('create-live-scenes');button.disabled=true;try{
+      storeScene();const source=clone(config);source.liveScenes.enabled=true;let response=await api('sports',{config:source,force:true});
+      const deadline=Date.now()+50000;while(response.busy&&Date.now()<deadline&&!disposed){$('live-scenes-status').textContent='Checking current live games…';await new Promise(resolve=>setTimeout(resolve,1000));const status=await api('live');response={busy:status.sportsBusy};}
+      if(disposed)return;storeScene();const result=await api('generate_live_scenes',{config});
+      if(result.report.added.length){checkpoint();useConfig(result.config);changed();settings();sceneTabs();layers();properties();bounds();draw();}
+      const report=result.report,messageText='Created '+report.added.length+' scene(s) from '+report.live+' live game(s).'+(report.limited?' '+report.limited+' could not fit within the scene/widget limits.':'')+(report.stale.length?' Fresh score data is unavailable for '+report.stale.map(k=>leagueNames[k]).join(', ')+'.':'')+(report.added.length?' Save to apply, then choose Play scenes to cycle.':' Existing or dismissed games are skipped.');$('live-scenes-status').textContent=messageText;message(messageText);
+    }finally{button.disabled=false;}
   }
   function sceneStatus(){if(!config)return;const playing=playingScene();for(const row of $('scene-tabs').children)row.classList.toggle('playing',!!(config.enabled&&playing&&row.dataset.sortId===playing.id));$('scene-status').textContent=!config.enabled?'Clock is off.':playing?('On panels: '+playing.name+' · '+(playing.mode==='single'?'holding scene':(playing.phase?playing.phase+' cycle':'scene cycle'))+(playing.remaining!=null?' · '+Math.ceil(playing.remaining)+' seconds remaining':'')+(live.status?.state!=='running'?' · '+(live.status?.state||'starting'):'')):(live.status?.message||'Waiting for an enabled scene.');}
   function solarStatus(){const s=live.solar;if(!s){$('solar-status').textContent='Solar times load from FPP when day/night playback starts.';return;}const format=value=>new Intl.DateTimeFormat('en-US',{timeZone:s.timezone,hour:'numeric',minute:'2-digit'}).format(value*1000);$('solar-status').textContent=(s.phase?'Current period: '+s.phase+'. ':'')+(s.events?.day?'Day '+format(s.events.day)+' · Night '+format(s.events.night)+' · '+s.timezone+'. ':'')+(s.error||'');}
@@ -76,7 +93,7 @@
     if(!config||!$('show-preview').checked||document.hidden||disposed)return;
     try{
       if($('follow-scenes').checked&&!dirty){const playing=playingScene();if(playing?.id&&playing.id!==config.selectedScene)selectScene(playing.id,true,false);}
-      const nextFonts=config.widgets.flatMap(w=>[w.font,w.countdownLabelFont]).join(',');
+      const nextFonts=config.widgets.flatMap(w=>[w.font,w.countdownLabelFont,...Object.values(w.scoreboardText||{}).map(style=>style.font)]).join(',');
       if(fontKey!==nextFonts){fontKey=nextFonts;window.TurtleRenderer.loadFonts(config).then(draw).catch(()=>message('Could not load an installed font. Pixel fonts remain available.',true));}
       const weather=$('sample').checked?{temp:72,humidity:61,wind:4,code:2,isDay:true,units:config.weather.units}:live.weather||{};
       const nextImages=[config.backgroundImage,...config.widgets.map(w=>w.image||'')].join(',');
@@ -117,7 +134,7 @@
     $('model').value=config.model;updateDimensions();
     $('day-night').checked=config.dayNight.enabled;$('solar-settings').hidden=!config.dayNight.enabled;
     for(const period of ['day','night']){for(const [suffix,key] of [['start','Start'],['time','Time'],['offset','Offset']])$(period+'-'+suffix).value=config.dayNight[period+key];$(period+'-time-wrap').hidden=config.dayNight[period+'Start']!=='time';}
-    sceneControls();solarStatus();
+    sceneControls();solarStatus();liveSceneSettings();
   }
   async function detect(){
     catalog=await api('discover');
@@ -173,7 +190,7 @@
     input.addEventListener('focus',checkpoint,{once:true});
     input.addEventListener('input',()=>{
       if(type==='number'){if(input.value===''||!Number.isFinite(input.valueAsNumber))return;w[key]=['motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?input.valueAsNumber:Math.round(input.valueAsNumber);if(limits[key])w[key]=Math.max(limits[key][0],Math.min(limits[key][1],w[key]));
-        w.x=Math.max(0,Math.min(config.width-1,w.x));w.y=Math.max(0,Math.min(config.height-1,w.y));w.w=Math.max(1,Math.min(config.width-w.x,w.w));w.h=Math.max(1,Math.min(config.height-w.y,w.h));
+        if('x' in w){w.x=Math.max(0,Math.min(config.width-1,w.x));w.y=Math.max(0,Math.min(config.height-1,w.y));w.w=Math.max(1,Math.min(config.width-w.x,w.w));w.h=Math.max(1,Math.min(config.height-w.y,w.h));}
       }else w[key]=input.value;
       changed();bounds();if(key==='name')layers();
     });
@@ -303,6 +320,16 @@
       const details=element('details','mt-2');details.open=true;details.append(element('summary','','Live games · '+title));const games=element('div','tc-team-list');games.dataset.liveGames=league;details.append(games);box.append(details);
     }sportsFooter(box);
   }
+  const scoreTextSections={team:'Team labels',status:'Game status / clock',start:'Start date / time',matchup:'Matchup',meta:'League / game phase'},scoreTextSelection=new Map();
+  function scoreboardTextControls(w,grid){
+    w.scoreboardText=w.scoreboardText||{};for(const part of Object.keys(scoreTextSections))w.scoreboardText[part]={font:'pixel',fontSize:0,color:'#dce3ec',align:'center',visible:true,fontRendering:'crisp',...(w.scoreboardText[part]||{})};
+    const box=element('details','tc-wide border rounded p-2 mt-2');box.id='tc-scoreboard-text';box.open=true;box.append(element('summary','fw-semibold','Scoreboard labels and game clock'));grid.append(box);
+    box.append(element('p','small text-body-secondary','The Score / VS controls above style the large score. Choose another section here to set its font, height, color, alignment or visibility.'));
+    const pickLabel=element('label','tc-wide','Text section'),pick=element('select','form-select');pick.dataset.prop='scoreboardTextPart';for(const [key,title] of Object.entries(scoreTextSections)){const option=element('option','',title);option.value=key;pick.append(option);}const part=scoreTextSelection.get(w.id)||'team';pick.value=part;pickLabel.append(pick);box.append(pickLabel);pick.addEventListener('change',()=>{scoreTextSelection.set(w.id,pick.value);properties();});
+    const style=w.scoreboardText[part],fields=element('div','tc-prop-grid mt-2');box.append(fields);check(fields,style,'visible','Show '+scoreTextSections[part].toLowerCase());field(fields,style,'font','Section font','text',fonts,true).addEventListener('change',properties);field(fields,style,'fontSize','Section text height (0 = auto)','number',null,true);field(fields,style,'color','Section text color','color',null,true);field(fields,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
+    if(['sans','mono','serif','sansBold','sansItalic','sansBoldItalic','monoBold','serifBold','serifItalic'].includes(style.font))field(fields,style,'fontRendering','Section rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
+    box.append(element('p','small text-body-secondary','Auto keeps small-panel labels at least 7 pixels high. Long team names use abbreviations when needed; other long captions shorten. A chosen height stays fixed and clips if it exceeds the available space. Hidden footer sections free space for the others.'));
+  }
   function scoreboardControls(w,wrap){
     const box=element('div','tc-sports');box.dataset.widget=w.id;wrap.append(box);const grid=element('div','tc-prop-grid');box.append(grid);
     field(grid,w,'scoreboardLeague','Scoreboard league','text',leagueNames,true).addEventListener('change',()=>{w.scoreboardTeam='';w.scoreboardGame='';w.scoreboardActions=false;w.scoreActions={};changed();properties();});
@@ -328,13 +355,14 @@
     const hasText=!['image','marquee','rectangle','line','icon'].includes(w.type)&&!(w.type==='clock'&&w.style==='analog');
     const allDays=['weekday','weekdays'].includes(w.type)&&w.weekdayMode==='all';
     if(hasText){
-      field(grid,w,'font','Font style','text',fonts,true).addEventListener('change',properties);field(grid,w,'fontSize',w.type==='ticker'?'Text height (0 = fit; ticker max 512)':w.type==='countdown'?'Number height (0 = fit)':'Text height (0 = fit)','number',null,true);
+      field(grid,w,'font',w.type==='scoreboard'?'Score / VS font':'Font style','text',fonts,true).addEventListener('change',properties);field(grid,w,'fontSize',w.type==='ticker'?'Text height (0 = fit; ticker max 512)':w.type==='countdown'?'Number height (0 = fit)':w.type==='scoreboard'?'Score / VS height (0 = fit)':'Text height (0 = fit)','number',null,true);
       if(['sans','mono','serif','sansBold','sansItalic','sansBoldItalic','monoBold','serifBold','serifItalic'].includes(w.font))field(grid,w,'fontRendering','Font rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
-      field(grid,w,'textSizing','Text sizing','text',{fit:'Fit inside box',height:'Exact pixel height · clip overflow',native:'Native font size · clip overflow'},true);
+      field(grid,w,'textSizing',w.type==='scoreboard'?'Score / VS sizing':'Text sizing','text',{fit:'Fit inside box',height:'Exact pixel height · clip overflow',native:'Native font size · clip overflow'},true);
       const fontNote=element('p','small text-body-secondary tc-wide','Exact pixel height keeps the chosen size even when the box is smaller. Native font size uses the bitmap’s real grid height; scalable fonts use the chosen height, or 12 pixels. Fit inside box can shrink long labels. Overflow is clipped. Tickers use the box height in Fit mode and keep their chosen size in Exact or Native mode. Crisp pixels remove gray edge pixels; very small crisp text uses a readable pixel grid.');fontNote.id='tc-font-sizing-help';grid.append(fontNote);
-      field(grid,w,'align','Text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
+      field(grid,w,'align',w.type==='scoreboard'?'Score / VS alignment':'Text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
     }
-    if(!['image','marquee'].includes(w.type))field(grid,w,'color',allDays?'Today’s weekday color':w.type==='countdown'?'Number / time color':w.type==='tune'?'Station / frequency color':w.type==='icon'?'Cloud / weather color':['line','rectangle'].includes(w.type)?'Border / line color':w.type==='clock'&&w.style==='analog'?'Clock hands color':'Text color','color');
+    if(!['image','marquee'].includes(w.type))field(grid,w,'color',allDays?'Today’s weekday color':w.type==='scoreboard'?'Score / VS color':w.type==='countdown'?'Number / time color':w.type==='tune'?'Station / frequency color':w.type==='icon'?'Cloud / weather color':['line','rectangle'].includes(w.type)?'Border / line color':w.type==='clock'&&w.style==='analog'?'Clock hands color':'Text color','color');
+    if(w.type==='scoreboard')scoreboardTextControls(w,grid);
     if(w.type==='icon')field(grid,w,'accent','Sun / moon / rain color','color');
     if(w.type==='tune')field(grid,w,'accent','TUNE TO label color','color');
     if(w.type==='countdown'&&w.countdownStyle!=='plain')field(grid,w,'accent','Title / caption color','color');
@@ -343,13 +371,13 @@
     else if(w.type==='clock'&&w.style==='flip')field(grid,w,'dimColor','Flip card color','color');
     else if(['seven','sevenSolid'].includes(w.font)&&hasText&&!['weekday','weekdays','weather'].includes(w.type))field(grid,w,'dimColor','Unlit digit segments','color');
     if(hasText){
-      field(grid,w,'textDepth','3D text depth (0 = flat)','number').addEventListener('change',properties);
+      field(grid,w,'textDepth',w.type==='scoreboard'?'Score 3D depth (0 = flat)':'3D text depth (0 = flat)','number').addEventListener('change',properties);
       if(w.textDepth){field(grid,w,'depthColor','3D side color','color');field(grid,w,'depthDirection','3D direction','text',{downright:'Down / right',downleft:'Down / left',upright:'Up / right',upleft:'Up / left'},true);}
-      field(grid,w,'textMotion','Text animation','text',{none:'None',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',pop:'3D pop / grow',float:'Float',tilt:'Tilt / rock',flipHorizontal:'3D horizontal flip',flipVertical:'3D vertical flip',spin:'Spin / rotate'},true).addEventListener('change',properties);
+      field(grid,w,'textMotion',w.type==='scoreboard'?'Score animation':'Text animation','text',{none:'None',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',pop:'3D pop / grow',float:'Float',tilt:'Tilt / rock',flipHorizontal:'3D horizontal flip',flipVertical:'3D vertical flip',spin:'Spin / rotate'},true).addEventListener('change',properties);
       if(w.textMotion?.startsWith('scroll')){field(grid,w,'motionSpeed','Scroll speed (pixels / second)','number');field(grid,w,'motionGap','Scroll gap (pixels)','number');}
       else if(w.textMotion&&w.textMotion!=='none'){field(grid,w,'motionPeriod','Animation cycle (seconds)','number');if(['pop','float','tilt'].includes(w.textMotion))field(grid,w,'motionAmount','Animation amount','number');}
       grid.append(element('p','small text-body-secondary tc-wide','For a one-time 3D grow-and-hold entrance, choose In transition → 3D fly / grow below. Scrolling and rotation loop while this widget is displayed.'));
-      const effect=field(grid,w,'textEffect','Text outline / shadow','text',{none:'None',outline:'Outline',shadow:'Shadow',both:'Outline + shadow'},true);effect.addEventListener('change',properties);
+      const effect=field(grid,w,'textEffect',w.type==='scoreboard'?'Score outline / shadow':'Text outline / shadow','text',{none:'None',outline:'Outline',shadow:'Shadow',both:'Outline + shadow'},true);effect.addEventListener('change',properties);
       if(['outline','both'].includes(w.textEffect)){field(grid,w,'outlineColor','Outline color','color');field(grid,w,'outlineSize','Outline width (pixels)','number');}
       if(['shadow','both'].includes(w.textEffect)){field(grid,w,'shadowColor','Shadow color','color');field(grid,w,'shadowX','Shadow X (pixels)','number');field(grid,w,'shadowY','Shadow Y (pixels)','number');}
       if(w.textEffect&&w.textEffect!=='none')wrap.append(element('p','small text-body-secondary','Depth, outline and shadow use space inside the widget. Exact and Native sizes stay fixed; overflow is clipped.'));
@@ -455,7 +483,7 @@
     scaleWidgets(config.widgets,width/128,height/64,width,height);config.width=width;config.height=height;selected=config.widgets[0]?.id||'';changed();layers();properties();bounds();
   }
   function updateLive(data){
-    live=data;offset=data.serverTime*1000-Date.now();animationOffset=(data.animationTime||0)-performance.now()/1000;systemZone=data.systemTimezone||'UTC';
+    live=data;mergeLiveScenes(data);offset=data.serverTime*1000-Date.now();animationOffset=(data.animationTime||0)-performance.now()/1000;systemZone=data.systemTimezone||'UTC';
     $('events').replaceChildren();const events=Object.entries({...data.events,...data.sportsActions});
     if(!events.length)$('events').append(element('p','small text-body-secondary','No sequence triggers are armed.'));
     for(const [id,event] of events){const scene=config.scenes.find(s=>s.widgets.some(w=>w.id===id)),w=scene?.widgets.find(w=>w.id===id);$('events').append(element('div','tc-event',(scene?scene.name+' / ':'')+(w?.name||id)+' · '+event.state+(scene&&!scene.enabled?' (scene disabled)':'')+' · '+event.message));}
@@ -471,6 +499,9 @@
     $('add-widgets').addEventListener('toggle',()=>{localStorage.setItem('tc-add-widgets-open',String($('add-widgets').open));workspace?.refresh();});
     $('save').addEventListener('click',()=>action(save));$('start').addEventListener('click',()=>action(async()=>{await save();const data=await api('start');config.enabled=true;updateLive(data);clearTimeout(pollTimer);pollTimer=setTimeout(poll,1200);}));
     $('stop').addEventListener('click',()=>action(async()=>{const data=await api('stop');config.enabled=false;updateLive(data);}));
+    $('live-scenes-enabled').addEventListener('change',()=>{checkpoint();config.liveScenes.enabled=$('live-scenes-enabled').checked;changed();});
+    $('live-scenes-duration').addEventListener('focus',checkpoint);$('live-scenes-duration').addEventListener('input',()=>{if($('live-scenes-duration').value==='')return;config.liveScenes.duration=Math.max(1,Math.min(86400,Math.round(+$('live-scenes-duration').value)));changed();});
+    $('create-live-scenes').addEventListener('click',()=>action(createLiveScenes));
     $('add-scene').addEventListener('click',()=>action(()=>addScene()));$('duplicate-scene').addEventListener('click',()=>action(()=>addScene(true)));$('delete-scene').addEventListener('click',deleteScene);
     for(const key of ['name','duration','enabled','day','night']){$('scene-'+key).addEventListener('focus',checkpoint);$('scene-'+key).addEventListener('input',()=>{const scene=sceneCurrent();let value=['enabled','day','night'].includes(key)?$('scene-'+key).checked:key==='duration'?Number($('scene-'+key).value):$('scene-'+key).value;if(key==='duration'&&(!Number.isFinite(value)||$('scene-'+key).value===''))return;if(key==='duration')value=Math.max(1,Math.min(86400,Math.round(value)));scene[key]=value;changed();if(key==='name'||key==='enabled')sceneTabs();});}
     for(const [id,mode] of [['play-scene','play_scene'],['play-scenes','play_scenes']])$(id).addEventListener('click',()=>action(async()=>{await save();const data=await api(mode,mode==='play_scene'?{id:config.selectedScene}:{});useConfig(data.config);$('follow-scenes').checked=true;updateLive(data);draw();clearTimeout(pollTimer);pollTimer=setTimeout(poll,1200);}));
