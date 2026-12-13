@@ -248,10 +248,14 @@ def _validate_layout(raw):
                 raise ValueError('Choose NFL, college football, NBA, NHL or MLB.')
             w['leagues'] = list(dict.fromkeys(leagues))
             teams = v.get('teams', {})
+            if teams==[]:teams={}  # PHP's associative JSON bridge encodes an empty object as [].
             if not isinstance(teams, dict):
                 raise ValueError('Invalid team selection.')
+            w['sportsLogos']=bool(v.get('sportsLogos',False))
+            w['sportsNames']=choice(v.get('sportsNames','abbr'),('abbr','name'),'ticker team labels')
             w['includeLive']=bool(v.get('includeLive',False))
             game_picks=v.get('selectedGames',{})
+            if game_picks==[]:game_picks={}
             if not isinstance(game_picks,dict):raise ValueError('Invalid game selection.')
             w['selectedGames']={}
             w['teams'] = {}
@@ -274,11 +278,12 @@ def _validate_layout(raw):
             w['scoreboardNames']=choice(v.get('scoreboardNames','abbr'),('abbr','name'),'team label style')
             w['scoreboardDetails']=bool(v.get('scoreboardDetails',True))
             w['scoreboardStreaming']=bool(v.get('scoreboardStreaming',False))
-            w['scoreboardDelay']=number(v.get('scoreboardDelay',30),0,600,'Streaming delay (seconds)',True)
+            w['scoreboardDelay']=number(v.get('scoreboardDelay',0),0,600,'Streaming delay (seconds)',True)
             w['scoreboardActions']=bool(v.get('scoreboardActions',False))
             w['scoreboardActionTeam']=choice(v.get('scoreboardActionTeam','follow'),('follow','home','away','both'),'scoring action team')
             w['scoreboardBusyPolicy']=choice(v.get('scoreboardBusyPolicy','skip'),('skip','queue','replace'),'scoring playback policy')
             actions=v.get('scoreActions',{})
+            if actions==[]:actions={}
             if not isinstance(actions,dict):raise ValueError('Invalid scoring actions.')
             w['scoreActions']={}
             for event in SPORT_EVENTS[w['scoreboardLeague']]:

@@ -74,7 +74,7 @@ def game_time(game):
 
 
 def scoreboard_game(w,scores,at=None):
-    scores=scores.get('_delayed',{}).get(w.get('id'),scores) if w.get('scoreboardStreaming') and w.get('scoreboardDelay',0) else scores
+    scores=scores.get('_delayed',{}).get(w.get('id'),scores)
     games=scores.get(w.get('scoreboardLeague','nfl'),[]);ident=w.get('scoreboardGame','');team=w.get('scoreboardTeam','')
     if ident:return next((g for g in games if g['id']==ident),None)
     choices=[g for g in games if not team or team in (g['home']['id'],g['away']['id'])]
@@ -177,7 +177,9 @@ class Sports:
         result=[]
         for w in sports_widgets(config):
             if league not in widget_leagues(w):continue
-            if w['type']=='ticker':result.extend(selected_games(w,league,scores.get(league,[])))
+            if w['type']=='ticker':
+                result.extend(selected_games(w,league,scores.get(league,[])))
+                if w.get('includeLive'):result.extend(g for g in scores.get(league,[]) if g['state']=='pre')
             else:
                 game=scoreboard_game(w,scores,self.now())
                 if game:result.append(game)
@@ -258,7 +260,9 @@ class Sports:
                                     if game['id']==ident:values[i]=value['game'];break
                             self.next_detail[league+':'+ident]=self.now()+15 if (value.get('game') or {}).get('state')!='post' else 0
                     except Exception as exc:
-                        with self.lock:self.errors[league+':'+ident]='Game details: '+str(exc)[:180]
+                        with self.lock:
+                            self.errors[league+':'+ident]='Game details: '+str(exc)[:180]
+                            self.next_detail[league+':'+ident]=self.now()+120
                         logging.warning('ESPN game detail %s: %s',ident,type(exc).__name__)
                 for league,ident in teams:
                     current=self.current().get(league,[])
@@ -311,6 +315,8 @@ def ticker_text(w, scores, tz):
         if not games:entries.append(label+' · '+no_games(w,league))
         for game in games[:40]:
             away, home = game['away'], game['home']
+            away_name=away['name'] if w.get('sportsNames')=='name' else away['abbreviation']
+            home_name=home['name'] if w.get('sportsNames')=='name' else home['abbreviation']
             if game['state'] == 'pre':
                 when = game['detail']
                 try:
@@ -318,10 +324,38 @@ def ticker_text(w, scores, tz):
                     when = date.strftime('%a %m/%d %I:%M%p').replace(' 0', ' ')
                 except ValueError:
                     pass
-                entries.append(f"{label} {away['abbreviation']} @ {home['abbreviation']} · {when}")
+                entries.append(f"{label} {away_name} @ {home_name} · {when}")
             else:
-                entries.append(f"{label} {away['abbreviation']} {away['score']} - {home['abbreviation']} {home['score']} · {game['detail']}")
+                entries.append(f"{label} {away_name} {away['score']} - {home_name} {home['score']} · {game['detail']}")
     if w.get('text'):
         entries.insert(0, w['text'])
     # Fixed upper bound also limits the cached raster strip.
     return '   |   '.join(entries)[:6000]
+
+
+def ticker_parts(w,scores,tz):
+    """Text spans and optional local logos, in the same live/favorite order."""
+    parts=[];used=0
+    def text(value):
+        nonlocal used
+        value=value[:max(0,6000-used)];used+=len(value)
+        if value:parts.append(dict(text=value))
+    first=True
+    if w.get('text'):text(w['text']);first=False
+    for league in w.get('leagues',['nfl']):
+        games=selected_games(w,league,scores.get(league,[]))
+        if not games:
+            if not first:text('   |   ')
+            text(ticker_text(dict(w,leagues=[league],text=''),scores,tz));first=False
+        for g in games[:40]:
+            if used>=6000:break
+            if not first:text('   |   ')
+            first=False;text(league.upper()+' ')
+            for index,side in enumerate((g['away'],g['home'])):
+                parts.append(dict(league=league,team=side['id']))
+                label=side['name'] if w.get('sportsNames')=='name' else side['abbreviation']
+                text(' '+label+(' '+side['score'] if g['state']!='pre' else '')+(' @ ' if g['state']=='pre' else ' - ') if index==0 else ' '+label+(' '+side['score'] if g['state']!='pre' else ''))
+            # Reuse the timezone-aware, battle-tested timestamp/status formatting.
+            message=ticker_text(dict(w,leagues=[league],text='',teams={},selectedGames={league:[g['id']]},includeLive=False),{league:[g]},tz)
+            text(' · '+message.rsplit(' · ',1)[-1])
+    return parts

@@ -20,10 +20,10 @@ print(json.dumps(validate(c)))`],{cwd:root,encoding:'utf8'}));
     // Selecting ESPN loads scoreboard data without Start or Refresh.
     await page.locator('[data-game="fixture_nfl"]').waitFor();assert.equal((await call('get')).config.enabled,false);
     await page.locator('[data-load-teams="nfl"]').click();await page.locator('[data-team="1"][data-team-league="nfl"]').check();
-    await page.locator('[data-prop="includeLive"]').check();await page.locator('[data-game="other_nfl"]').check();
+    await page.locator('[data-prop="sportsLogos"]').check();await page.locator('[data-prop="sportsNames"]').selectOption('name');await page.locator('[data-prop="includeLive"]').check();await page.locator('[data-game="other_nfl"]').check();
     for(const league of ['ncaaf','mlb']){await page.locator('[data-league="'+league+'"]').check();await page.locator('[data-load-teams="'+league+'"]').click();}
     await page.locator('#tc-save').click();await page.waitForFunction(()=>!document.getElementById('tc-message').textContent.includes('Unsaved changes'));
-    let saved=(await call('get')).config,ticker=saved.widgets[0];assert.equal(ticker.includeLive,true);assert.deepEqual(ticker.selectedGames.nfl,['other_nfl']);assert.deepEqual(ticker.teams.nfl,['1']);
+    let saved=(await call('get')).config,ticker=saved.widgets[0];assert.equal(ticker.includeLive,true);assert.equal(ticker.sportsLogos,true);assert.equal(ticker.sportsNames,'name');assert.deepEqual(ticker.selectedGames.nfl,['other_nfl']);assert.deepEqual(ticker.teams.nfl,['1']);
     assert(ticker.leagues.includes('mlb'));assert(ticker.leagues.includes('ncaaf'));
     // A separate scoreboard has team/game choices and per-sport actions.
     await page.locator('[data-type="scoreboard"]').click();await page.locator('[data-prop="scoreboardTeam"]').selectOption('1');
@@ -43,17 +43,27 @@ print(json.dumps(validate(c)))`],{cwd:root,encoding:'utf8'}));
     const cases=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`import json,io,base64
 from clock.config import default_config,validate,widget
 from clock.render import render
+from clock.team_logos import TeamLogos
+import tempfile
 import sys
 sys.path.insert(0,"tests")
 from test_sports import game
+from sports_fixtures import seed_logos
+from pathlib import Path
+folder=tempfile.TemporaryDirectory();seed_logos(Path(folder.name)/'logos');logos=TeamLogos(Path(folder.name)/'logos')
 result=[]
 for league in ('nfl','ncaaf','nba','nhl','mlb'):
  for phase in ('pre','in','post'):
-  c=validate(dict(default_config(),brightness=100,timezone='America/New_York',widgets=[widget('scoreboard',0,0,128,64,scoreboardLeague=league,scoreboardTeam='1',scoreboardLogos=False,color='#ffffff')]))
-  scores={league:[game(state=phase,home=17)]};out=io.BytesIO();render(c,1797188400,scores=scores).save(out,'PNG')
+  c=validate(dict(default_config(),brightness=100,timezone='America/New_York',widgets=[widget('scoreboard',0,0,128,64,scoreboardLeague=league,scoreboardTeam='1',scoreboardLogos=True,color='#ffffff')]))
+  scores={league:[game(state=phase,home=17)]};out=io.BytesIO();render(c,1797188400,scores=scores,logos=logos).save(out,'PNG')
   result.append(dict(config=c,scores=scores,timestamp=1797188400000,png=base64.b64encode(out.getvalue()).decode(),label=league+'/'+phase))
+for league in ('nfl','ncaaf','nba','nhl','mlb'):
+ for direction in ('left','right'):
+  c=validate(dict(default_config(),brightness=100,timezone='America/New_York',widgets=[widget('ticker',0,10,128,14,source='espn',leagues=[league],sportsLogos=True,sportsNames='name',direction=direction)]))
+  scores={league:[game(home=17)]};out=io.BytesIO();render(c,1797188400,scores=scores,logos=logos,animation_time=3.5).save(out,'PNG')
+  result.append(dict(config=c,scores=scores,timestamp=1797188400000,elapsed=3.5,png=base64.b64encode(out.getvalue()).decode(),label='ticker/'+league+'/'+direction))
 print(json.dumps(result))`],{cwd:root,encoding:'utf8',maxBuffer:3*1024*1024}));
-    for(const test of cases){const result=await page.evaluate(async test=>{const native=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='data:image/png;base64,'+test.png;});const c=document.createElement('canvas'),n=document.createElement('canvas');TurtleRenderer.draw(c,test.config,test.timestamp,{},test.config.timezone,test.scores);n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(native,0,0);const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data,b=n.getContext('2d').getImageData(0,0,c.width,c.height).data;let different=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])>2||Math.abs(a[i+1]-b[i+1])>2||Math.abs(a[i+2]-b[i+2])>2)different++;return {different,png:c.toDataURL()};},test);if(result.different){fs.writeFileSync(path.join(root,'docs/panel-designer-sports-web.png'),Buffer.from(result.png.split(',')[1],'base64'));fs.writeFileSync(path.join(root,'docs/panel-designer-sports-native.png'),Buffer.from(test.png,'base64'));}assert.equal(result.different,0,'Native/preview scoreboard parity '+test.label);}
+    for(const test of cases){const result=await page.evaluate(async test=>{await TurtleRenderer.load();await TurtleRenderer.loadSportsLogos(test.config,test.scores,(await (await fetch('plugin.php?page=clock-api.php')).json()).data.teamLogos);const native=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='data:image/png;base64,'+test.png;});const c=document.createElement('canvas'),n=document.createElement('canvas');TurtleRenderer.draw(c,test.config,test.timestamp,{},test.config.timezone,test.scores,test.elapsed||0);n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(native,0,0);const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data,b=n.getContext('2d').getImageData(0,0,c.width,c.height).data;let different=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])>2||Math.abs(a[i+1]-b[i+1])>2||Math.abs(a[i+2]-b[i+2])>2)different++;return {different,png:c.toDataURL()};},test);if(result.different){fs.writeFileSync(path.join(root,'docs/panel-designer-sports-web.png'),Buffer.from(result.png.split(',')[1],'base64'));fs.writeFileSync(path.join(root,'docs/panel-designer-sports-native.png'),Buffer.from(test.png,'base64'));}assert.equal(result.different,0,'Native/preview scoreboard parity '+test.label);}
     assert.deepEqual(errors,[]);console.log('PASS: ESPN automatically loads with clock off; live/favorite/explicit selection, college football/MLB, scoreboard team/game/actions, streaming delay, saved settings and native/browser parity for five sports.');
   }finally{await call('stop').catch(()=>{});await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

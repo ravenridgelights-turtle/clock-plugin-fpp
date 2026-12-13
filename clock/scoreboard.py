@@ -12,7 +12,7 @@ def paint(tile,w,scores,now,timezone,logos=None):
     def label(text,x,y,ww,hh,large=False,color=None):
         if ww<1 or hh<1:return
         part=Image.new('RGBA',(ww,hh))
-        style=dict(w,color=color or w['color'],align='center',textMotion='none') if large else dict(w,font='pixel',fontSize=0,textSizing='fit',textDepth=0,textMotion='none',textEffect='none',color=color or '#dce3ec',align='center')
+        style=dict(w,color=color or w['color'],align='center',textMotion='none') if large else dict(w,font='compact' if hh<=10 else 'pixel',fontSize=5 if hh<=7 else 0,textSizing='fit',textDepth=0,textMotion='none',textEffect='none',color=color or '#dce3ec',align='center')
         paint_text(part,text,style);tile.alpha_composite(part,(x,y))
     if not game:
         label(w.get('scoreboardLeague','nfl').upper(),0,0,width,max(1,height//3))
@@ -30,7 +30,7 @@ def paint(tile,w,scores,now,timezone,logos=None):
         label(team['name'] if w.get('scoreboardNames')=='name' else team['abbreviation'],x+1,body-label_h-2,side-2,label_h)
     score='VS' if game['state']=='pre' else game['away']['score']+' - '+game['home']['score']
     label(score,side+2,max(2,body//7),middle-4,max(1,body*3//5),True)
-    status='FINAL' if game['state']=='post' else game.get('detail') or ('LIVE' if game['state']=='in' else 'UPCOMING')
+    status=game_status(game)
     label(status,side+1,body*3//4,middle-2,max(1,body//5))
     if footer:
         d.line((0,body,width-1,body),fill='#38404b')
@@ -41,3 +41,11 @@ def paint(tile,w,scores,now,timezone,logos=None):
         label(start,1,body+2,max(1,width//2-2),5)
         label(game['away']['abbreviation']+' VS '+game['home']['abbreviation'],width//2+1,body+2,max(1,width-width//2-2),5)
         label(w['scoreboardLeague'].upper()+(' LIVE' if game['state']=='in' else ' FINAL' if game['state']=='post' else ' NEXT GAME'),1,body+8,width-2,5)
+
+
+def game_status(game):
+    if game['state']=='post':return 'FINAL'
+    detail=game.get('detail','');clock=game.get('clock','')
+    stopped=any(word in detail.upper() for word in ('HALFTIME','END','DELAY','SUSPEND','POSTPON'))
+    if game['state']=='in' and clock and clock not in detail and not stopped:return (detail+' '+clock).strip()
+    return detail or ('LIVE' if game['state']=='in' else 'UPCOMING')

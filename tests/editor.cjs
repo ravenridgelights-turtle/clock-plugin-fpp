@@ -10,6 +10,7 @@ const { execFileSync } = require('node:child_process');
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',d=>d.accept());
+  page.on('response',async r=>{if(r.url().includes('page=clock-api.php')&&!r.ok())console.log('CLOCK_API_ERROR',r.status(),await r.text());});
   const api='http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=clock-api.php&nopage=1';
   const call=async(action,extra={})=>{const r=await context.request.post(api,{data:{action,...extra}});const result=await r.json();assert.equal(result.ok,true,result.error);return result.data;};
   const fpp=async()=>await (await context.request.get('http://127.0.0.1:9800/fixture/fpp')).json();

@@ -546,7 +546,10 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
         paint_countdown(tile,w,now,config['timezone'])
     elif kind == 'ticker':
         text = ticker_text(w, scores, config['timezone']) if w['source'] == 'espn' else content(dict(w, type='text'), now, weather, config['timezone'])
-        paint_ticker(tile, w, text, elapsed)
+        if w['source']=='espn' and w.get('sportsLogos') and w.get('textMotion') not in ('scrollUp','scrollDown'):
+            from .sports_ticker import paint
+            paint(tile,w,scores,config['timezone'],elapsed,logos)
+        else:paint_ticker(tile, w, text, elapsed)
     elif kind == 'marquee':
         paint_marquee(tile, w, elapsed)
     elif kind == 'scoreboard':

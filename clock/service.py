@@ -280,7 +280,7 @@ class Clock:
                 raise
             busy = playback_busy(status)
             self.process_events(now, busy)
-            sports_view=self.sports_config()
+            sports_view=self.sports_config(actions=True)
             delayed_scores,delayed_details=self.delayed_sports()
             busy=self.score_events.process(sports_view,delayed_scores,delayed_details,now,busy or now<self.hold_until,self.play_score_action)
             self.last_tick = now
@@ -405,14 +405,18 @@ class Clock:
         buffer=self.preview_sports_delay if preview else self.sports_delay
         return buffer.view(c,self.sports.current(),self.sports.details(),self.now())
 
-    def sports_config(self):
-        """Warm every eligible cycle scene; scoring watches survive a tab change."""
+    def sports_config(self,actions=False):
+        """Refresh every enabled scene; only eligible playback scenes arm actions."""
         phase=self.scene_player.phase
         if self.config['playMode']=='single':
             scenes=[s for s in self.config['scenes'] if s['enabled'] and s['id']==self.config['singleScene']]
         else:
             scenes=[s for s in self.config['scenes'] if s['enabled'] and (not self.config['dayNight']['enabled'] or (phase and s[phase]))]
-        return dict(self.config,widgets=[w for scene in scenes for w in scene['widgets']])
+        eligible={w['id'] for scene in scenes for w in scene['widgets']}
+        widgets=[w for scene in self.config['scenes'] if scene['enabled'] for w in scene['widgets']]
+        if actions:widgets=[w for w in widgets if w['id'] in eligible]
+        else:widgets=[dict(w,scoreboardActions=False) if w['type']=='scoreboard' and w['id'] not in eligible else w for w in widgets]
+        return dict(self.config,widgets=widgets)
 
     def loop(self):
         logging.info('Clock service started')
@@ -426,7 +430,7 @@ class Clock:
                         self.tick()
                         self.refresh_weather()
                         self.sports.refresh(self.sports_config())
-                        self.logos.refresh(self.active_config or dict(self.config,widgets=[]),self.sports.current())
+                        self.logos.refresh(self.sports_config(),self.sports.current())
                         self.solar.refresh(self.config['dayNight'],self.config['enabled'] and self.config['playMode']=='cycle' and self.config['dayNight']['enabled'])
                         self.state['sportsError'] = self.sports.error()
                     else:

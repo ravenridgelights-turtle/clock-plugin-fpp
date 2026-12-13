@@ -10,14 +10,20 @@ class SportsDelay:
     def view(self,config,scores,details,now):
         result=dict(scores);result['_delayed']={};reports=dict(details);reports['_widgets']={}
         for w in config['widgets']:
-            if w['type']!='scoreboard' or not w.get('scoreboardStreaming') or not w.get('scoreboardDelay',0):continue
-            seconds=w['scoreboardDelay'];league=w['scoreboardLeague'];game=scoreboard_game(w,scores,now)
+            if w['type']!='scoreboard':continue
+            league=w['scoreboardLeague'];game=scoreboard_game(w,scores,now)
+            report=details.get(league+':'+game['id'],{}) if game else {}
+            # A score and its scoring play must come from the same snapshot.
+            # League scores can arrive before the corresponding detail request.
+            if w.get('scoreboardActions') and report and now-report.get('at',0)<=90 and report.get('value',{}).get('game'):
+                game=report['value']['game'];result['_delayed'][w['id']]={league:[game]}
+            if not w.get('scoreboardStreaming') or not w.get('scoreboardDelay',0):continue
+            seconds=w['scoreboardDelay']
             signature=(league,w.get('scoreboardTeam'),w.get('scoreboardGame'),seconds)
             state=self.states.get(w['id'])
             if state is None or state['signature']!=signature or now<state['now']:
                 state=dict(signature=signature,shown=None,queue=[],key=None,now=now);self.states[w['id']]=state
                 while len(self.states)>8:self.states.pop(next(k for k in self.states if k!=w['id']))
-            report=details.get(league+':'+game['id'],{}) if game else {}
             payload=dict(game=game,events=report.get('value',{}).get('events',[])[-64:])
             key=json.dumps(payload,sort_keys=True)
             if state['key']!=key:

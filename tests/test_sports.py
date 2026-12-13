@@ -195,3 +195,55 @@ class StreamingTests(unittest.TestCase):
         self.assertLessEqual(len(buffer.states['scoreboard']['queue']),84)
         c['widgets'][0]['scoreboardDelay']=0;scores,_=buffer.view(c,{'nfl':[g]},{},1300);self.assertNotIn('_delayed',scores)
         with self.assertRaises(ValueError):config(scoreboardDelay=601)
+
+class GameClockTests(unittest.TestCase):
+    def test_off_or_zero_delay_keeps_espn_game_clock(self):
+        from clock.sports_delay import SportsDelay
+        from clock.scoreboard import game_status
+        c=config();self.assertEqual(c['widgets'][0]['scoreboardDelay'],0)
+        c['widgets'][0]['scoreboardStreaming']=True;buffer=SportsDelay();g=game();g['detail']='Q2'
+        for at,clock in [(1000,'04:20'),(1015,'04:05')]:
+            g['clock']=clock;scores,_=buffer.view(c,{'nfl':[copy.deepcopy(g)]},{},at)
+            self.assertNotIn('_delayed',scores);self.assertIn(clock,game_status(scoreboard_game(c['widgets'][0],scores,at)))
+        g['detail']='Halftime';g['clock']='00:00';self.assertEqual(game_status(g),'Halftime')
+
+class CoherentScoreTests(unittest.TestCase):
+    def test_armed_score_waits_for_matching_official_detail_snapshot(self):
+        from clock.sports_delay import SportsDelay
+        c=config(scoreboardActions=True,scoreActions={'touchdown':dict(sequence='TD')});w=c['widgets'][0];buffer=SportsDelay()
+        old=game();new=game(away=7);detail={'nfl:game':dict(at=1000,value=dict(game=old,events=[]))}
+        scores,_=buffer.view(c,{'nfl':[new]},detail,1005)
+        self.assertEqual(scoreboard_game(w,scores,1005)['away']['score'],'0')
+        detail['nfl:game']=dict(at=1015,value=dict(game=new,events=[dict(id='TD',team='1',kind='touchdown')]))
+        scores,_=buffer.view(c,{'nfl':[new]},detail,1015)
+        self.assertEqual(scoreboard_game(w,scores,1015)['away']['score'],'7')
+
+class BackgroundTests(unittest.TestCase):
+    def test_other_enabled_scenes_fetch_while_single_scene_is_held(self):
+        from clock.service import Clock
+        from clock.config import scene_layout
+        with tempfile.TemporaryDirectory() as tmp:
+            now=[1797188400.0];calls=[]
+            sports=Sports(Path(tmp)/'scores.json',now=lambda:now[0],fetch=lambda league,resource:calls.append((league,resource)) or dict(events=[wire(game())]))
+            clock=Clock(Path(tmp)/'data',Path(tmp)/'run',sports=sports,now=lambda:now[0])
+            c=validate(dict(default_config(),enabled=True,model='LED Panels',widgets=[]))
+            other=copy.deepcopy(c['scenes'][0]);other.update(id='sports_scene',name='Sports',widgets=config()['widgets']);c['scenes'].append(other)
+            clock.dispatch(dict(action='save',config=c));view=clock.sports_config()
+            self.assertEqual(len(view['widgets']),1);self.assertFalse(clock.sports_config(actions=True)['widgets'])
+            sports.refresh(view)
+            end=time.monotonic()+2
+            while sports.busy and time.monotonic()<end:time.sleep(.002)
+            self.assertEqual(calls,[('nfl','scoreboard')]);now[0]+=30;sports.refresh(clock.sports_config())
+            end=time.monotonic()+2
+            while sports.busy and time.monotonic()<end:time.sleep(.002)
+            self.assertEqual(len(calls),2)
+    def test_php_empty_object_round_trip_is_accepted(self):
+        c=validate(dict(default_config(),widgets=[widget('ticker',0,0,128,10,teams=[],selectedGames=[])]))
+        self.assertEqual(c['widgets'][0]['selectedGames']['nfl'],[])
+        self.assertFalse(config(scoreActions=[])['widgets'][0]['scoreboardActions'])
+    def test_ticker_logos_and_full_names_keep_live_selection(self):
+        from clock.sports import ticker_parts
+        w=validate(dict(default_config(),widgets=[widget('ticker',0,0,128,12,source='espn',sportsLogos=True,sportsNames='name',includeLive=True)]))['widgets'][0]
+        parts=ticker_parts(w,{'nfl':[game(home=17)]},'UTC');text=''.join(p.get('text','') for p in parts)
+        self.assertIn('Atlanta Falcons 0 - ',text);self.assertIn('Cleveland Browns 17',text)
+        self.assertEqual([p['team'] for p in parts if 'team' in p],['1','5'])

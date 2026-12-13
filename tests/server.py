@@ -173,6 +173,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix='turtle-clock-tests-') as tmp:
         root = Path(tmp)
         (root/'logs').mkdir()
+        from sports_fixtures import seed_logos
+        seed_logos(root/'data/team-logos')
         CONTROL = str(root/'run/control.sock')
         env = dict(os.environ, TURTLE_CLOCK_SOCKET=CONTROL, TURTLE_CLOCK_DATA=str(root/'data'), PYTHONPATH=str(ROOT))
         fpp = ThreadingHTTPServer(('127.0.0.1', 9800), FppHandler)

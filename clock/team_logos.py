@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.request import Request,build_opener,HTTPRedirectHandler
 from PIL import Image,ImageOps
 from .config import atomic_json,read_json
-from .sports import scoreboard_game
+from .sports import scoreboard_game,selected_games
 from .image_resize import fit_image
 
 
@@ -46,17 +46,21 @@ class TeamLogos:
         if not force and not config.get('enabled'):return False
         jobs=[]
         for w in config['widgets']:
-            if w['type']!='scoreboard' or not w.get('scoreboardLogos',True):continue
-            league=w['scoreboardLeague'];game=scoreboard_game(w,scores,self.now())
-            if not game:continue
-            for side in (game['away'],game['home']):
-                ident=side['id'];url=side.get('logo','');key=league+'_'+ident
-                if not ident.isdigit() or not re.fullmatch(r'https://a\.espncdn\.com/i/teamlogos/[A-Za-z0-9_/-]+\.png',url):continue
-                jobs.append((key,url))
-        jobs=list(dict.fromkeys(jobs))[:8]
+            games=[]
+            if w['type']=='scoreboard' and w.get('scoreboardLogos',True):
+                game=scoreboard_game(w,scores,self.now())
+                if game:games.append((w['scoreboardLeague'],game))
+            elif w['type']=='ticker' and w.get('source')=='espn' and w.get('sportsLogos'):
+                games.extend((league,g) for league in w['leagues'] for g in selected_games(w,league,scores.get(league,[]))[:40])
+            for league,game in games:
+                for side in (game['away'],game['home']):
+                    ident=side['id'];url=side.get('logo','');key=league+'_'+ident
+                    if not ident.isdigit() or not re.fullmatch(r'https://a\.espncdn\.com/i/teamlogos/[A-Za-z0-9_/-]+\.png',url):continue
+                    jobs.append((key,url))
+        jobs=list(dict.fromkeys(jobs))[:64]
         with self.lock:
             if self.busy:return False
-            now=self.now();jobs=[(key,url) for key,url in jobs if now>=self.next_check.get(key,0) and (key not in self.index or now-self.index[key].get('at',0)>7*86400 or not (self.root/(key+'.png')).is_file())]
+            now=self.now();jobs=[(key,url) for key,url in jobs if now>=self.next_check.get(key,0) and (key not in self.index or now-self.index[key].get('at',0)>7*86400 or not (self.root/(key+'.png')).is_file())][:8]
             if not jobs:return False
             self.busy=True
             for key,_ in jobs:self.next_check[key]=now+600
