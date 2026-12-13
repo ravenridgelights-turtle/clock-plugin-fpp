@@ -83,6 +83,7 @@ class ScoreEvents:
             for event in new:
                 if event['team'] not in selected:continue
                 handled.add(event['team']);action=w['scoreActions'].get(event['kind'],{})
+                if not action.get('sequence') and league=='mlb' and event['kind']=='homeRun':action=w['scoreActions'].get('run',{})
                 if not action.get('sequence'):action=w['scoreActions'].get('score',{})
                 cumulative=points({'score':event.get('homeScore' if event['team']==game['home']['id'] else 'awayScore',0)})
                 if cumulative and cumulative<=claims.get(event['team'],0):continue
@@ -111,6 +112,9 @@ class ScoreEvents:
             compare=lambda r:{k:v for k,v in r.items() if k not in ('seenAt','persistedAt')}
             if compare(before)!=compare(record) or now-record.get('persistedAt',0)>=60:
                 record['persistedAt']=now;self.save()
+            # Walk-off scores and the final result can arrive in one response.
+            # A configured win must not disappear behind its scoring celebration.
+            if w.get('scoreboardBusyPolicy','skip')!='queue' and any(kind=='win' for _,kind,_ in candidates):candidates=[item for item in candidates if item[1]=='win']
             for event_id,kind,action in candidates:
                 deliver(dict(widget=ident,signature=fingerprint,at=now,event=event_id,action=action,message=league.upper()+' '+kind+' · '+game['away']['abbreviation']+' vs '+game['home']['abbreviation']))
         return busy

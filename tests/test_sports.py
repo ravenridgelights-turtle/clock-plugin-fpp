@@ -247,3 +247,14 @@ class BackgroundTests(unittest.TestCase):
         parts=ticker_parts(w,{'nfl':[game(home=17)]},'UTC');text=''.join(p.get('text','') for p in parts)
         self.assertIn('Atlanta Falcons 0 - ',text);self.assertIn('Cleveland Browns 17',text)
         self.assertEqual([p['team'] for p in parts if 'team' in p],['1','5'])
+
+class FinalScoringTests(unittest.TestCase):
+    def test_walkoff_score_does_not_hide_win_and_home_run_can_use_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            c=config('mlb',scoreboardActions=True,scoreActions={'run':dict(sequence='Run'),'win':dict(sequence='Win')});ev=ScoreEvents(Path(tmp)/'events.json');g=game();sent=[]
+            report=lambda at,events:{'mlb:game':dict(at=at,value=dict(game=copy.deepcopy(g),events=events))}
+            ev.process(c,{'mlb':[g]},report(1000,[]),1000,False,sent.append)
+            g['away']['score']='1';plays=[dict(id='HR',team='1',kind='homeRun',awayScore='1',homeScore='0')]
+            ev.process(c,{'mlb':[g]},report(1015,plays),1015,False,sent.append);self.assertEqual(sent[0]['sequence'],'Run')
+            g.update(state='post',completed=True);g['away']['winner']=True;g['away']['score']='2';plays.append(dict(id='walkoff',team='1',kind='run',awayScore='2',homeScore='0'))
+            ev.process(c,{'mlb':[g]},report(1030,plays),1030,False,sent.append);self.assertEqual([a['sequence'] for a in sent],['Run','Win'])
