@@ -346,8 +346,8 @@ def validate(raw):
     source=raw.get('scenes')
     if source is None:
         source=[dict(id='scene_1',name='Scene 1',**{k:raw[k] for k in SCENE_FIELDS if k in raw})]
-    if not isinstance(source,list) or not 1<=len(source)<=16:
-        raise ValueError('A clock supports 1 to 16 scenes.')
+    if not isinstance(source,list) or not 1<=len(source)<=80:
+        raise ValueError('Use up to 16 user scenes and 64 automatic game scenes (80 total).')
     selected=raw.get('selectedScene',source[0].get('id') if isinstance(source[0],dict) else '')
     scenes=[];ids=set();widget_ids=set();current=None
     for value in source:
@@ -371,12 +371,15 @@ def validate(raw):
         if auto is not None:
             if not isinstance(auto,dict) or auto.get('league') not in LEAGUES or not isinstance(auto.get('id'),str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,40}',auto['id']):raise ValueError('Invalid live-game scene marker.')
             scene['autoGame']=dict(league=auto['league'],id=auto['id'])
+            if auto.get('finalAt'):scene['autoGame']['finalAt']=number(auto['finalAt'],0,4102444800,'Game final timestamp')
         for w in scene['widgets']:
             if w['id'] in widget_ids: raise ValueError('Widget IDs must be unique across scenes. Duplicate a scene in the editor to create fresh IDs.')
             widget_ids.add(w['id'])
         if ident==selected: current=layout
         scenes.append(scene)
     if current is None: raise ValueError('Choose a valid selected scene.')
+    if sum(not s.get('autoGame') for s in scenes)>16:raise ValueError('Use up to 16 user-created scenes.')
+    if sum(bool(s.get('autoGame')) for s in scenes)>64:raise ValueError('Use up to 64 automatic game scenes.')
     if sum(w['type']=='scoreboard' and w['scoreboardActions'] for s in scenes for w in s['widgets'])>8:raise ValueError('Use up to eight action-enabled scoreboards across all scenes.')
     if len(widget_ids)>320: raise ValueError('Use up to 320 widgets across all scenes (40 per scene).')
     if sum(w['type']=='scoreboard' and w.get('scoreboardStreaming') for s in scenes for w in s['widgets'])>8:raise ValueError('Use up to eight streaming-delay scoreboards across all scenes.')

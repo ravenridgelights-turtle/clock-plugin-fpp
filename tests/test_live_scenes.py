@@ -29,7 +29,7 @@ class LiveScenesTests(unittest.TestCase):
         _,report=create(c,{'nfl':[game('one')]},{'nfl':800},1001);self.assertEqual(report['added'],[]);self.assertIn('nfl',report['stale'])
         c['liveScenes']['ignored']=[]
         for i in range(15):c['scenes'].append(dict(copy.deepcopy(c['scenes'][0]),id='manual_'+str(i),widgets=[]))
-        new,report=create(c,{'nfl':[game('one')]},{'nfl':1000},1001);self.assertEqual(len(new['scenes']),16);self.assertEqual(report['limited'],1)
+        new,report=create(c,{'nfl':[game('one')]},{'nfl':1000},1001);self.assertEqual(len(new['scenes']),17);self.assertEqual(report['limited'],0)
     def test_auto_sources_work_without_any_sports_widget_and_manual_generation_does_not_save(self):
         c=validate(dict(default_config(),widgets=[]));c['liveScenes'].update(enabled=True,leagues=['mlb'])
         self.assertEqual(sports_widgets(c)[0]['leagues'],['mlb'])

@@ -82,9 +82,9 @@ class Clock:
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
                         images=self.images.list(), sports=self.delayed_sports()[0],sportsUpdated=self.sports.updated(),sportsBusy=self.sports.busy,sportsPolling=self.sports.polling(),sportsActions=self.score_events.snapshot(),teamLogos=self.logos.available(),
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
-                        autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),
+                        autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        serverTime=self.now(), systemTimezone=system_zone(), version='1.9.0')
+                        serverTime=self.now(), systemTimezone=system_zone(), version='1.10.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -98,6 +98,7 @@ class Clock:
 
     def configure(self, raw):
         candidate = validate(raw)
+        candidate,_=live_scenes.expire(candidate,self.sports.final_times(),self.now())
         self.images.validate_layout(candidate)
         with self.lock:
             events = copy.deepcopy(self.events)
@@ -407,7 +408,7 @@ class Clock:
     def delayed_sports(self,preview=None):
         c=preview or dict(self.config,widgets=[w for s in self.config['scenes'] for w in s['widgets']])
         buffer=self.preview_sports_delay if preview else self.sports_delay
-        return buffer.view(c,self.sports.current(),self.sports.details(),self.now())
+        return buffer.view(c,self.sports.current(c),self.sports.details(),self.now())
 
     def sports_config(self,actions=False):
         """Refresh every enabled scene; only eligible playback scenes arm actions."""
@@ -423,12 +424,13 @@ class Clock:
         return dict(self.config,widgets=widgets)
 
     def sync_live_scenes(self):
-        if not self.config['enabled'] or not self.config['liveScenes']['enabled'] or self.now()<self.next_live_scenes:return
+        managed=any(s.get('autoGame') for s in self.config['scenes'])
+        if self.now()<self.next_live_scenes or (not managed and (not self.config['enabled'] or not self.config['liveScenes']['enabled'])):return
         with self.lock:
             self.next_live_scenes=self.now()+15
             try:
-                c,report=live_scenes.create(self.config,self.sports.current(),self.sports.updated(),self.now())
-                if report['added']:self.configure(c)
+                c,report=live_scenes.create(self.config,self.sports.current(self.config),self.sports.updated(),self.now(),self.sports.final_times(),allow_create=self.config['enabled'] and self.config['liveScenes']['enabled'])
+                if report['changed']:self.configure(c)
                 self.next_live_scenes=self.now()+15
                 self.live_scene_status=dict(report,at=self.now())
             except ValueError as exc:self.live_scene_status=dict(error=str(exc),at=self.now())
@@ -514,7 +516,7 @@ class Clock:
         if action == 'teams':
             return self.sports.team_list(request.get('league', ''))
         if action == 'generate_live_scenes':
-            c=validate(request.get('config',self.config));c,report=live_scenes.create(c,self.sports.current(),self.sports.updated(),self.now())
+            c=validate(request.get('config',self.config));c,report=live_scenes.create(c,self.sports.current(c),self.sports.updated(),self.now(),self.sports.final_times())
             return dict(config=c,report=report)
         if action == 'sports':
             c = validate(request.get('config', self.config))

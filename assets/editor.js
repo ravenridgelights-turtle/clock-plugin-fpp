@@ -47,16 +47,16 @@
       pick.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();const i=config.scenes.indexOf(scene),next=config.scenes[(i+(e.key==='ArrowRight'?1:config.scenes.length-1))%config.scenes.length];selectScene(next.id);$('scene-tabs').querySelector('[data-scene="'+next.id+'"]').focus();});
       row.append(grip,pick);list.append(row);window.TurtleSort(grip,row,list,'tabs',(id,before)=>{checkpoint();config.scenes=ordered(config.scenes,id,before);changed();sceneTabs();});
     }
-    $('add-scene').disabled=config.scenes.length>=16;$('duplicate-scene').disabled=config.scenes.length>=16;$('delete-scene').disabled=config.scenes.length<=1;
+    $('add-scene').disabled=config.scenes.length>=80||config.scenes.filter(s=>!s.autoGame).length>=16;$('duplicate-scene').disabled=$('add-scene').disabled;$('delete-scene').disabled=config.scenes.length<=1;
     sceneStatus();
   }
-  function sceneControls(){const scene=sceneCurrent();if(!scene)return;for(const key of ['name','duration'])$('scene-'+key).value=scene[key];for(const key of ['enabled','day','night'])$('scene-'+key).checked=scene[key];}
+  function sceneControls(){const scene=sceneCurrent();if(!scene)return;$('scene-keep').checked=!scene.autoGame;$('scene-keep').disabled=!scene.autoGame;for(const key of ['name','duration'])$('scene-'+key).value=scene[key];for(const key of ['enabled','day','night'])$('scene-'+key).checked=scene[key];}
   function selectScene(id,following=false,redraw=true){
     if(!config.scenes.some(s=>s.id===id))return;if(!following)stopFollowing();storeScene();config.selectedScene=id;bindScene();selected='';fontKey=imageKey=emojiKey='';if(!following){previewStart=performance.now()/1000;previewHold=null;}
     settings();sceneTabs();layers();properties();bounds();schedulePreview();if(redraw)draw();
   }
   function addScene(duplicate=false){
-    if(config.scenes.length>=16)throw new Error('Use up to 16 scenes.');
+    if(config.scenes.length>=80||config.scenes.filter(s=>!s.autoGame).length>=16)throw new Error('Use up to 16 user-created scenes, plus automatic game scenes.');
     if(duplicate&&config.scenes.reduce((n,s)=>n+s.widgets.length,0)+config.widgets.length>320)throw new Error('Use up to 320 widgets across all scenes.');checkpoint();
     const scene=duplicate?clone(sceneCurrent()):{name:'Scene '+(config.scenes.length+1),enabled:true,duration:15,day:true,night:true,widgets:[],brightness:config.brightness,background:'#000000',backgroundImage:'',backgroundFit:'cover',backgroundOpacity:100};
     scene.id='scene_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6);
@@ -75,16 +75,27 @@
     const list=$('live-scenes-leagues');list.replaceChildren();for(const [key,title] of Object.entries(leagueNames)){const label=element('label','tc-check'),input=element('input','form-check-input');input.type='checkbox';input.checked=config.liveScenes.leagues.includes(key);input.dataset.liveSceneLeague=key;label.append(input,document.createTextNode(title));list.append(label);input.addEventListener('change',()=>{if(!input.checked&&config.liveScenes.leagues.length===1){input.checked=true;return;}checkpoint();config.liveScenes.leagues=input.checked?[...config.liveScenes.leagues,key]:config.liveScenes.leagues.filter(k=>k!==key);changed();});}
   }
   function mergeLiveScenes(data){
-    if(!config)return;let added=0;const ignored=new Set(config.liveScenes.ignored);for(const scene of data.autoScenes||[]){const key=scene.autoGame.league+':'+scene.autoGame.id;if(config.scenes.some(s=>s.id===scene.id)||ignored.has(key)||config.scenes.length>=16)continue;config.scenes.push(scene);added++;}if(added)sceneTabs();
-    const report=data.liveScenes||{};$('live-scenes-status').textContent=report.error||((report.added?.length?'Added '+report.added.length+' live-game scene(s). ':'')+(report.limited?'Scene limit reached; '+report.limited+' live game(s) could not be added. ':'')+(report.stale?.length?'Waiting for fresh scores for '+report.stale.map(k=>leagueNames[k]).join(', ')+'.':'')+(!report.at?'No automatic scene check yet.':''));
+    if(!config)return;storeScene();let added=0,removed=0,held=false;const ignored=new Set(config.liveScenes.ignored),at=data.serverTime||Date.now()/1000,finals=data.gameFinalTimes||{};
+    config.scenes=config.scenes.filter(scene=>{if(!scene.autoGame)return true;const key=scene.autoGame.league+':'+scene.autoGame.id,final=finals[key]||scene.autoGame.finalAt,delay=Math.max(0,...scene.widgets.map(w=>w.scoreboardStreaming?w.scoreboardDelay||0:0));if(final)scene.autoGame.finalAt=final;if(!final||at<final+delay+86400)return true;if(dirty&&scene.id===config.selectedScene){held=true;return true;}removed++;return false;});
+    if(!config.scenes.length&&data.fallbackScene){config.scenes.push(data.fallbackScene);added++;}
+    for(const scene of data.autoScenes||[]){const key=scene.autoGame.league+':'+scene.autoGame.id;if(config.scenes.some(s=>s.id===scene.id)||ignored.has(key)||config.scenes.length>=80)continue;config.scenes.push(scene);added++;}
+    if(!config.scenes.some(s=>s.id===config.selectedScene)&&config.scenes.length){config.selectedScene=config.scenes[0].id;bindScene();selected='';settings();layers();properties();bounds();}
+    if(added||removed)sceneTabs();
+    const report=data.liveScenes||{},next=Object.entries(data.sportsPolling?.leagues||{}).filter(([key])=>config.liveScenes.leagues.includes(key)).map(([,value])=>value).filter(t=>t>at),last=config.liveScenes.leagues.map(k=>data.sportsUpdated?.[k]||0).filter(Boolean),format=t=>new Date(t*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+    $('live-scenes-status').textContent=(report.error||'')+(report.added?.length?' Added '+report.added.length+' game scene(s).':'')+(report.removed?.length?' Removed '+report.removed.length+' expired final scene(s).':'')+(report.limited?' Scene/widget limit reached; '+report.limited+' game(s) could not be added.':'')+(held?' This edited game scene has expired. Keep it permanently to retain your edits; otherwise it is removed on Save.':'')+(data.sportsBusy?' Checking ESPN…':(last.length?' Last checked '+format(Math.max(...last))+'.':' Waiting for the first score update.'))+(next.length?' Next scheduled check '+format(Math.min(...next))+'.':'');
+  }
+  function protectTeamScene(w){
+    const scene=sceneCurrent();if(!scene?.autoGame)return;if(w.scoreboardGame===scene.autoGame.id&&w.scoreboardLeague===scene.autoGame.league)return;
+    if(config.scenes.filter(s=>!s.autoGame).length>=16){w.scoreboardGame=scene.autoGame.id;w.scoreboardLeague=scene.autoGame.league;w.scoreboardTeam='';message('There are already 16 user-created scenes. Remove one before keeping another.',true);return;}
+    delete scene.autoGame;sceneControls();
   }
   async function createLiveScenes(){
     const button=$('create-live-scenes');button.disabled=true;try{
       storeScene();const source=clone(config);source.liveScenes.enabled=true;let response=await api('sports',{config:source,force:true});
-      const deadline=Date.now()+50000;while(response.busy&&Date.now()<deadline&&!disposed){$('live-scenes-status').textContent='Checking current live games…';await new Promise(resolve=>setTimeout(resolve,1000));const status=await api('live');response={busy:status.sportsBusy};}
+      const deadline=Date.now()+50000;while(response.busy&&Date.now()<deadline&&!disposed){$('live-scenes-status').textContent='Checking today’s scheduled and live games…';await new Promise(resolve=>setTimeout(resolve,1000));const status=await api('live');response={busy:status.sportsBusy};}
       if(disposed)return;storeScene();const result=await api('generate_live_scenes',{config});
-      if(result.report.added.length){checkpoint();useConfig(result.config);changed();settings();sceneTabs();layers();properties();bounds();draw();}
-      const report=result.report,messageText='Created '+report.added.length+' scene(s) from '+report.live+' live game(s).'+(report.limited?' '+report.limited+' could not fit within the scene/widget limits.':'')+(report.stale.length?' Fresh score data is unavailable for '+report.stale.map(k=>leagueNames[k]).join(', ')+'.':'')+(report.added.length?' Save to apply, then choose Play scenes to cycle.':' Existing or dismissed games are skipped.');$('live-scenes-status').textContent=messageText;message(messageText);
+      if(result.report.changed){checkpoint();useConfig(result.config);changed();settings();sceneTabs();layers();properties();bounds();draw();}
+      const report=result.report,messageText='Created '+report.added.length+' scene(s) from '+report.live+' live game(s) and '+report.scheduled+' scheduled game(s) today.'+(report.limited?' '+report.limited+' could not fit within the scene/widget limits.':'')+(report.stale.length?' Fresh score data is unavailable for '+report.stale.map(k=>leagueNames[k]).join(', ')+'.':'')+(report.added.length?' Save to apply, then choose Play scenes to cycle.':' Existing or dismissed games are skipped.');$('live-scenes-status').textContent=messageText;message(messageText);
     }finally{button.disabled=false;}
   }
   function sceneStatus(){if(!config)return;const playing=playingScene();for(const row of $('scene-tabs').children)row.classList.toggle('playing',!!(config.enabled&&playing&&row.dataset.sortId===playing.id));$('scene-status').textContent=!config.enabled?'Clock is off.':playing?('On panels: '+playing.name+' · '+(playing.mode==='single'?'holding scene':(playing.phase?playing.phase+' cycle':'scene cycle'))+(playing.remaining!=null?' · '+Math.ceil(playing.remaining)+' seconds remaining':'')+(live.status?.state!=='running'?' · '+(live.status?.state||'starting'):'')):(live.status?.message||'Waiting for an enabled scene.');}
@@ -292,12 +303,12 @@
       const ids=new Set(games.map(g=>g.id));for(const id of picks)if(!ids.has(id))games.push({id,missing:true});
       for(const g of games){const label=element('label','tc-check small'),input=element('input','form-check-input');input.type='checkbox';input.dataset.game=g.id;input.dataset.gameLeague=league;input.checked=picks.includes(g.id);const favorite=!g.missing&&(w.teams?.[league]||[]).some(id=>[g.home.id,g.away.id].includes(id));label.append(input,document.createTextNode(g.missing?'Saved game '+g.id+' · no longer in scoreboard':gameLabel(g)+(favorite?' · favorite':w.includeLive&&g.state==='in'?' · included live':'')));list.append(label);input.addEventListener('change',()=>{checkpoint();w.selectedGames=w.selectedGames||{};w.selectedGames[league]=input.checked?[...picks,g.id]:picks.filter(id=>id!==g.id);changed();refreshSportsPanels();});}
     }
-    const select=box.querySelector('[data-prop="scoreboardGame"]');if(select){const games=live.sports?.[w.scoreboardLeague]||[],key=JSON.stringify([games,w.scoreboardTeam,w.scoreboardGame]);if(select.dataset.key!==key){select.dataset.key=key;select.replaceChildren();const option=element('option','','Automatic · live, recent final, then next game');option.value='';select.append(option);for(const g of games){if(w.scoreboardTeam&&![g.home.id,g.away.id].includes(w.scoreboardTeam)&&g.id!==w.scoreboardGame)continue;const o=element('option','',gameLabel(g));o.value=g.id;select.append(o);}if(w.scoreboardGame&&!games.some(g=>g.id===w.scoreboardGame)){const o=element('option','','Saved game '+w.scoreboardGame);o.value=w.scoreboardGame;select.append(o);}select.value=w.scoreboardGame;}}
+    const select=box.querySelector('[data-prop="scoreboardGame"]');if(select){const games=live.sports?.[w.scoreboardLeague]||[],key=JSON.stringify([games,w.scoreboardTeam,w.scoreboardGame]);if(select.dataset.key!==key){select.dataset.key=key;select.replaceChildren();const option=element('option','','Automatic · follow team, final for 24h, then next game');option.value='';select.append(option);for(const g of games){if(w.scoreboardTeam&&![g.home.id,g.away.id].includes(w.scoreboardTeam)&&g.id!==w.scoreboardGame)continue;const o=element('option','',gameLabel(g));o.value=g.id;select.append(o);}if(w.scoreboardGame&&!games.some(g=>g.id===w.scoreboardGame)){const o=element('option','','Saved game '+w.scoreboardGame);o.value=w.scoreboardGame;select.append(o);}select.value=w.scoreboardGame;}}
   }
   function sportsFooter(box){
     const status=element('p','small text-body-secondary mt-2');status.dataset.sportsStatus='';status.setAttribute('role','status');box.append(status);
     const refresh=element('button','btn btn-outline-secondary mt-2','Refresh ESPN scores');refresh.type='button';refresh.addEventListener('click',()=>warmSports(true));box.append(refresh);
-    box.append(element('p','small text-body-secondary','Live scoreboards check every 30 seconds; armed game details every 15 seconds. Between games, checks wait for the next start (up to 6 hours). Final games stop detail polling.'));
+    box.append(element('p','small text-body-secondary','Live scoreboard scenes check every 15 seconds; text tickers every 30 seconds. Daily rollover and scheduled checks find new games, with faster checks near kickoff. Final results keep their finish time and stop frequent polling.'));
     refreshSportsPanels();queueMicrotask(()=>warmSports());
   }
   function teamPicker(league,box,w){
@@ -332,12 +343,13 @@
   }
   function scoreboardControls(w,wrap){
     const box=element('div','tc-sports');box.dataset.widget=w.id;wrap.append(box);const grid=element('div','tc-prop-grid');box.append(grid);
-    field(grid,w,'scoreboardLeague','Scoreboard league','text',leagueNames,true).addEventListener('change',()=>{w.scoreboardTeam='';w.scoreboardGame='';w.scoreboardActions=false;w.scoreActions={};changed();properties();});
+    field(grid,w,'scoreboardLeague','Scoreboard league','text',leagueNames,true).addEventListener('change',()=>{w.scoreboardTeam='';w.scoreboardGame='';w.scoreboardActions=false;w.scoreActions={};protectTeamScene(w);changed();properties();});
     const league=w.scoreboardLeague,teams=teamCatalog[league];
     if(!teams){const load=element('button','btn btn-outline-secondary','Load '+leagueNames[league]+' teams');load.type='button';load.dataset.loadTeams=league;load.addEventListener('click',()=>action(async()=>{load.disabled=true;try{teamCatalog[league]=await api('teams',{league});if(current()?.id===w.id)properties();}finally{load.disabled=false;}}));box.append(load);}
     const choices={'':'Any team',...(teams?Object.fromEntries(teams.map(t=>[t.id,t.name])):w.scoreboardTeam?{[w.scoreboardTeam]:'Saved team '+w.scoreboardTeam}:{})};
-    field(grid,w,'scoreboardTeam','Follow team','text',choices,true).addEventListener('change',()=>{w.scoreboardGame='';if(!w.scoreboardTeam&&w.scoreboardActionTeam==='follow')w.scoreboardActions=false;changed();properties();});
-    field(grid,w,'scoreboardGame','Game selection','text',{'':'Automatic · live, recent final, then next game'},true).addEventListener('change',refreshSportsPanels);
+    field(grid,w,'scoreboardTeam','Follow team','text',choices,true).addEventListener('change',()=>{w.scoreboardGame='';if(!w.scoreboardTeam&&w.scoreboardActionTeam==='follow')w.scoreboardActions=false;protectTeamScene(w);changed();properties();});
+    field(grid,w,'scoreboardGame','Game selection','text',{'':'Automatic · follow team, final for 24h, then next game'},true).addEventListener('change',()=>{protectTeamScene(w);changed();refreshSportsPanels();});
+    box.append(element('p','small text-body-secondary','For a permanent team display, choose a team and leave Game selection on Automatic. It shows live play, the final for 24 hours, then the next matchup. A specific game remains pinned. Switching an automatic scene to team-follow mode keeps that scene permanently.'));
     field(grid,w,'scoreboardNames','Team labels','text',{abbr:'Abbreviations · readable on small panels',name:'Full names · larger panels'},true);check(box,w,'scoreboardLogos','Show team logos');check(box,w,'scoreboardDetails','Show start date and matchup footer');field(grid,w,'accent','Followed team highlight color','color',null,true);
     check(box,w,'scoreboardStreaming','I watch on a streaming service',true);if(w.scoreboardStreaming){field(grid,w,'scoreboardDelay','Streaming delay (seconds)','number',null,true);box.append(element('p','small text-body-secondary','Delay game clock, score/status changes and scoring playback together, from 0 to 600 seconds. Zero adds no delay. Save to apply. Existing scores form the starting baseline; new changes wait in a local buffer.'));}
     const actions=element('details','mt-2 border rounded p-2');actions.open=!!w.scoreboardActions||sportsActionsOpen.has(w.id);actions.addEventListener('toggle',()=>{if(actions.isConnected){if(actions.open)sportsActionsOpen.add(w.id);else sportsActionsOpen.delete(w.id);}});actions.append(element('summary','fw-semibold','Scoring sequences and playlists'));box.append(actions);
@@ -490,7 +502,7 @@
     const s=data.status;message((dirty?'Unsaved changes. ':'')+(s.error||s.message)+(s.weatherError?' '+s.weatherError:'')+(s.sportsError?' '+s.sportsError:''),s.state==='error');
     sceneStatus();solarStatus();refreshSportsPanels();
   }
-  async function save(){storeScene();const result=await api('save',{config});useConfig(result.config);dirty=false;$('unsaved').hidden=true;updateLive(result);settings();sceneTabs();imageLibrary();properties();draw();return result;}
+  async function save(){storeScene();const result=await api('save',{config});useConfig(result.config);dirty=false;$('unsaved').hidden=true;updateLive(result);settings();sceneTabs();imageLibrary();layers();properties();bounds();draw();return result;}
   async function poll(){
     clearTimeout(pollTimer);if(disposed||document.hidden||pollBusy)return;pollBusy=true;
     try{const data=await api('live');if(config)config.enabled=data.config.enabled;updateLive(data);imageLibrary();draw();warmSports();}catch(e){message(e.message,true);}finally{pollBusy=false;if(!disposed&&!document.hidden)pollTimer=setTimeout(poll,8000);}
@@ -499,6 +511,7 @@
     $('add-widgets').addEventListener('toggle',()=>{localStorage.setItem('tc-add-widgets-open',String($('add-widgets').open));workspace?.refresh();});
     $('save').addEventListener('click',()=>action(save));$('start').addEventListener('click',()=>action(async()=>{await save();const data=await api('start');config.enabled=true;updateLive(data);clearTimeout(pollTimer);pollTimer=setTimeout(poll,1200);}));
     $('stop').addEventListener('click',()=>action(async()=>{const data=await api('stop');config.enabled=false;updateLive(data);}));
+    $('scene-keep').addEventListener('change',()=>{const scene=sceneCurrent();if(!scene?.autoGame)return;if(config.scenes.filter(s=>!s.autoGame).length>=16){$('scene-keep').checked=false;message('Use up to 16 user-created scenes.',true);return;}checkpoint();delete scene.autoGame;changed();sceneControls();});
     $('live-scenes-enabled').addEventListener('change',()=>{checkpoint();config.liveScenes.enabled=$('live-scenes-enabled').checked;changed();});
     $('live-scenes-duration').addEventListener('focus',checkpoint);$('live-scenes-duration').addEventListener('input',()=>{if($('live-scenes-duration').value==='')return;config.liveScenes.duration=Math.max(1,Math.min(86400,Math.round(+$('live-scenes-duration').value)));changed();});
     $('create-live-scenes').addEventListener('click',()=>action(createLiveScenes));

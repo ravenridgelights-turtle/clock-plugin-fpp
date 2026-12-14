@@ -59,6 +59,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <label class="tc-check"><input id="tc-scene-enabled" type="checkbox" class="form-check-input"> Enabled</label>
       <label class="tc-check"><input id="tc-scene-day" type="checkbox" class="form-check-input"> Day</label>
       <label class="tc-check"><input id="tc-scene-night" type="checkbox" class="form-check-input"> Night</label>
+      <label class="tc-check"><input id="tc-scene-keep" type="checkbox" class="form-check-input"> Keep scene permanently</label>
     </div>
     <div class="tc-actions mt-3">
       <button id="tc-play-scene" type="button" class="btn btn-success">Play scene</button>
@@ -67,12 +68,12 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
     </div>
     <details id="tc-live-scenes-settings" class="border rounded p-2 mt-3">
       <summary class="fw-semibold">Live-game scenes</summary>
-      <label class="tc-check mt-2"><input id="tc-live-scenes-enabled" type="checkbox" class="form-check-input"> Automatically create scenes for live games while the clock is on</label>
+      <label class="tc-check mt-2"><input id="tc-live-scenes-enabled" type="checkbox" class="form-check-input"> Automatically manage today’s game scenes while the clock is on</label>
       <div id="tc-live-scenes-leagues" class="tc-actions mt-2" aria-label="Live-game scene leagues"></div>
       <label class="mt-2">New scene duration (seconds)<input id="tc-live-scenes-duration" class="form-control" type="number" min="1" max="86400" step="1" value="15"></label>
-      <button id="tc-create-live-scenes" type="button" class="btn btn-outline-primary mt-2">Create live-game scenes now</button>
+      <button id="tc-create-live-scenes" type="button" class="btn btn-outline-primary mt-2">Create today’s game scenes now</button>
       <p id="tc-live-scenes-status" class="small text-body-secondary mt-2 mb-1" role="status"></p>
-      <p class="small text-body-secondary mb-0">One scoreboard per live game, using this scene’s scoreboard styling if available. Enable or disable each scene normally. Existing games are skipped; deleting an automatic scene dismisses that game. Finished scenes are kept for you to review or delete. Up to 16 total scenes. New scoring actions and streaming delay start off. Save settings, then use Play scenes to cycle.</p>
+      <p class="small text-body-secondary mb-0">Scheduled games appear on their game day in the clock time zone, then switch to live tracking. Automatic scenes expire 24 hours after the final result. User-created or permanently kept scenes remain. Existing and dismissed games are skipped. Up to 64 automatic game scenes plus 16 user scenes; the widget/layout limits still apply. Scoring actions and streaming delay start off. Save settings, then use Play scenes to cycle.</p>
     </details>
     <p id="tc-scene-status" class="small text-body-secondary mt-2 mb-1"></p>
     <p class="small text-body-secondary mb-0">Drag tab grips to set playback order. Play scene holds one scene; Play scenes honors durations and day/night settings. Click a tab to edit without switching the panels. Disabled scenes pause their countdown actions.</p>
@@ -135,7 +136,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   </details>
   <details class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Sports ticker information</summary>
-    <p class="small text-body-secondary mt-2 mb-0">Add a Scrolling ticker and choose ESPN scores. Choose NFL, college football, NBA, NHL or MLB. Pick favorites, individual live games, or Include live. Add Sports scoreboard for team logos, scores and optional scoring playback/streaming delay. Live scores check every 30 seconds; armed details every 15 seconds and stop at final. Idle checks wait for upcoming starts. Fetch status appears in widget settings. ESPN is an independent data source; this plugin is not affiliated with ESPN.</p>
+    <p class="small text-body-secondary mt-2 mb-0">Add a Scrolling ticker and choose ESPN scores. Choose NFL, college football, NBA, NHL or MLB. Pick favorites, individual live games, or Include live. Add Sports scoreboard for team logos, scores and optional scoring playback/streaming delay. Live scoreboard scenes check every 15 seconds; text tickers every 30 seconds. Finals stop frequent polling. Idle checks wait for upcoming starts. Fetch status appears in widget settings. ESPN is an independent data source; this plugin is not affiliated with ESPN.</p>
   </details>
   <details class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Weather location</summary>

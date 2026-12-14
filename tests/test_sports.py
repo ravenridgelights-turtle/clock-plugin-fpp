@@ -89,11 +89,11 @@ class PollingTests(unittest.TestCase):
         end=time.monotonic()+3
         while self.sports.busy and time.monotonic()<end:time.sleep(.002)
         self.assertFalse(self.sports.busy)
-    def test_live_30_seconds_details_15_final_stops_and_next_date(self):
+    def test_live_scenes_and_details_15_seconds_final_stops_and_next_date(self):
         c=config(scoreboardActions=True,scoreActions={'touchdown':dict(sequence='TD')})
         self.sports.refresh(c);self.wait();self.assertEqual(len(self.calls),2)
         self.now[0]+=14;self.assertFalse(self.sports.refresh(c))
-        self.now[0]+=1;self.sports.refresh(c);self.wait();self.assertEqual(len(self.calls),3)
+        self.now[0]+=1;self.sports.refresh(c);self.wait();self.assertEqual(len(self.calls),4)
         self.now[0]+=15;self.games[0].update(state='post',completed=True)
         self.sports.refresh(c);self.wait();count=len(self.calls)
         self.assertEqual(self.sports.polling()['games']['nfl:game'],0)

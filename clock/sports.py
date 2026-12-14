@@ -20,7 +20,7 @@ def get_json(base, league, resource):
     if resource=='scoreboard' and league=='ncaaf':resource+='?groups=80&limit=100'
     url=base.rstrip('/')+'/'+LEAGUES[league]+'/'+resource
     limit=2097152 if resource.startswith(('summary?','teams')) else 1048576
-    request=Request(url,headers={'User-Agent':'TurtleClock/1.8 (FPP personal scoreboard)'})
+    request=Request(url,headers={'User-Agent':'TurtleClock/1.10 (FPP personal scoreboard)'})
     with urlopen(request,timeout=8) as response:raw=response.read(limit+1)
     if len(raw)>limit:raise ValueError('ESPN response is too large.')
     result=json.loads(raw)
@@ -68,6 +68,14 @@ def games_from(data):
     return result
 
 
+def iso_time(value):
+    try:return datetime.fromisoformat(str(value).replace('Z','+00:00')).timestamp()
+    except (ValueError,TypeError):return 0
+
+
+def final_time(game):return game.get('finalAt') or game_time(game)
+
+
 def game_time(game):
     try:return datetime.fromisoformat(game.get('date','').replace('Z','+00:00')).timestamp()
     except (ValueError,TypeError):return 0
@@ -81,17 +89,33 @@ def scoreboard_game(w,scores,at=None):
     live=[g for g in choices if g['state']=='in']
     if live:return live[0]
     at=time.time() if at is None else at
-    recent=sorted((g for g in choices if g['state']=='post' and 0<=at-game_time(g)<43200),key=game_time,reverse=True)
+    recent=sorted((g for g in choices if g['state']=='post' and (0<=at-final_time(g)<86400 or (not g.get('finalAt') and game_time(g)>at))),key=final_time,reverse=True)
     if team and recent:return recent[0]
     upcoming=sorted((g for g in choices if g['state']=='pre'),key=game_time)
     if upcoming:return upcoming[0]
-    return max(choices,key=game_time,default=None)
+    return recent[0] if recent else None
 
 
 def sports_widgets(config):
     widgets=[w for w in config['widgets'] if w['type']=='scoreboard' or (w['type']=='ticker' and w.get('source')=='espn')]
     if config.get('liveScenes',{}).get('enabled'):widgets.append(dict(type='ticker',source='espn',leagues=config['liveScenes']['leagues'],teams={},selectedGames={},includeLive=True))
+    managed={}
+    for scene in config.get('scenes',[]):
+        if scene.get('autoGame'):
+            game=scene['autoGame'];managed.setdefault(game['league'],[]).append(game['id'])
+    if managed:widgets.append(dict(type='ticker',source='espn',leagues=list(managed),teams={},selectedGames=managed,includeLive=False))
     return widgets
+
+
+def pins_from(config):
+    pins={k:set() for k in LEAGUES}
+    widgets=list(config.get('widgets',[]))
+    for scene in config.get('scenes',[]):
+        widgets.extend(scene['widgets'])
+        if scene.get('autoGame'):pins[scene['autoGame']['league']].add(scene['autoGame']['id'])
+    for w in widgets:
+        if w['type']=='scoreboard' and w.get('scoreboardGame'):pins[w['scoreboardLeague']].add(w['scoreboardGame'])
+    return pins
 
 
 def widget_leagues(w):return [w['scoreboardLeague']] if w['type']=='scoreboard' else w['leagues']
@@ -115,6 +139,9 @@ def event_kind(league,play):
 
 def summary_from(league,data):
     games=games_from(dict(events=[data.get('header',{})]));game=games[0] if games else None
+    if game and game['state']=='post':
+        stamp=iso_time(data.get('meta',{}).get('lastPlayWallClock'))
+        if stamp and stamp>=game_time(game):game['finalAt']=stamp
     source=data.get('scoringPlays')
     if not isinstance(source,list):source=[p for p in data.get('plays',[]) if p.get('scoringPlay') or p.get('scoreValue',0)>0]
     events=[]
@@ -132,14 +159,51 @@ def summary_from(league,data):
 class Sports:
     def __init__(self,path,now=time.time,fetch=None,base='https://site.api.espn.com/apis/site/v2/sports'):
         self.path,self.now=path,now;self.fetch=fetch or (lambda league,resource:get_json(base,league,resource))
-        self.cache=read_json(path,{});self.lock=threading.RLock();self.busy=False;self.next_check={};self.next_detail={};self.next_team={};self.errors={};self.interests={};self.preview_interests={};self.persisted=0
+        self.cache=read_json(path,{});self.lock=threading.RLock();self.busy=False
+        self.next_check={};self.next_detail={};self.next_team={};self.errors={};self.interests={};self.preview_interests={};self.persisted=0;self.pinned={};self.retry_after={};self.last_attempt={}
+
+    def _ensure(self,league):
+        entry=self.cache.setdefault(league,{})
+        entry.setdefault('finalTimes',{})
+        if 'history' not in entry:
+            entry['history']={}
+            for game in entry.get('scores',{}).get('value',[]):self._remember(league,game,entry['scores'].get('at',self.now()))
+            for source in entry.get('nextGames',{}).values():
+                for game in source.get('value',[]):self._remember(league,game,source.get('at',self.now()))
+        return entry
+
+    def _remember(self,league,game,at,verified=False):
+        entry=self._ensure(league);ident=game['id'];old=entry['history'].get(ident,{})
+        value=copy.deepcopy(game);value['observedAt']=at
+        # A stale league response must not reopen an officially completed game.
+        if old.get('state')=='post' and entry['finalTimes'].get(ident,{}).get('verified') and value['state']!='post' and not verified:return
+        if value['state']=='post':
+            final=entry['finalTimes'].get(ident,{})
+            official=value.get('finalAt') if verified and value.get('finalAt',0)<=at+300 else None
+            if official and (not final.get('verified') or not final.get('official')):
+                final=dict(at=official,verified=True,official=True)
+            elif not final:final=dict(at=value.get('finalAt') or at,verified=verified,official=bool(official))
+            elif verified:final['verified']=True
+            entry['finalTimes'][ident]=final;value['finalAt']=final['at']
+        entry['history'][ident]=value
+
+    def _prune(self,league):
+        entry=self._ensure(league);now=self.now();pins=self.pinned.get(league,set())
+        entry['history']={ident:g for ident,g in entry['history'].items() if ident in pins or (g['state']=='post' and now-final_time(g)<86400) or (g['state']=='in' and now-g.get('observedAt',0)<600) or (g['state']=='pre' and game_time(g)>now-86400)}
+        while len(entry['history'])>200:
+            keys=[k for k in entry['history'] if k not in pins] or list(entry['history'])
+            entry['history'].pop(min(keys,key=lambda k:entry['history'][k].get('observedAt',0)))
+        while len(entry['finalTimes'])>256:
+            keys=[k for k in entry['finalTimes'] if k not in pins] or list(entry['finalTimes'])
+            entry['finalTimes'].pop(min(keys,key=lambda k:entry['finalTimes'][k]['at']))
 
     def save_cache(self,force=False):
-        # Game detail baselines are in memory; restarts baseline fresh events.
-        # Avoid rewriting large play lists to the SD card every 15 seconds.
         if force or self.now()-self.persisted>=120:
-            atomic_json(self.path,{league:{k:v for k,v in entry.items() if k!='details'} for league,entry in self.cache.items()})
-            self.persisted=self.now()
+            saved={}
+            for league,entry in self.cache.items():
+                self._prune(league);saved[league]={k:v for k,v in entry.items() if k!='details'}
+                if 'scores' in saved[league]:saved[league]['scores']={k:v for k,v in entry['scores'].items() if k!='value'}
+            atomic_json(self.path,saved);self.persisted=self.now()
 
     def team_list(self,league):
         if league not in LEAGUES:raise ValueError('Choose NFL, college football, NBA, NHL or MLB.')
@@ -153,18 +217,19 @@ class Sports:
             if cache:return copy.deepcopy(cache['value'])
             raise ValueError('ESPN team list is unavailable. Try again later.') from None
 
-    def current(self):
+    def current(self,config=None):
         with self.lock:
-            now=self.now();result={}
-            for league,entry in self.cache.items():
-                source=entry.get('scores',{});age=now-source.get('at',0)
-                games=[g for g in source.get('value',[]) if age<=600 or (g['state']=='pre' and game_time(g)>now) or (g['state']=='post' and age<86400)]
-                seen={g['id'] for g in games}
-                for team in entry.get('nextGames',{}).values():
-                    for g in team.get('value',[]):
-                        if g['id'] not in seen and game_time(g)>now:games.append(g);seen.add(g['id'])
-                if games or ('scores' in entry and age<=600):result[league]=copy.deepcopy(games[:120])
+            now=self.now();result={};extra=pins_from(config) if config else {}
+            for league in list(self.cache):
+                entry=self._ensure(league);pins=self.pinned.get(league,set())|extra.get(league,set());source=entry.get('scores',{})
+                games=[g for ident,g in entry['history'].items() if (g['state']=='in' and now-g.get('observedAt',0)<=600) or (g['state']=='pre' and game_time(g)>now-1800) or (g['state']=='post' and (now-final_time(g)<86400 or ident in pins))]
+                games.sort(key=lambda g:(0 if g['id'] in pins else 1,0 if g['state']=='in' else 1 if g['state']=='pre' else 2,game_time(g) if g['state']=='pre' else -final_time(g)))
+                if games or ('scores' in entry and now-source.get('at',0)<=600):result[league]=copy.deepcopy(games[:120])
             return result
+
+    def final_times(self):
+        with self.lock:
+            return {league+':'+ident:value['at'] for league in list(self.cache) for ident,value in self._ensure(league)['finalTimes'].items()}
 
     def updated(self):
         with self.lock:return {league:entry['scores']['at'] for league,entry in self.cache.items() if 'scores' in entry}
@@ -185,106 +250,129 @@ class Sports:
             else:
                 game=scoreboard_game(w,scores,self.now())
                 if game:result.append(game)
-                if w.get('scoreboardTeam') and not w.get('scoreboardGame'):
-                    result.extend(g for g in scores.get(league,[]) if g['state']=='pre' and w['scoreboardTeam'] in (g['home']['id'],g['away']['id']))
+                if w.get('scoreboardTeam') and not w.get('scoreboardGame'):result.extend(g for g in scores.get(league,[]) if g['state']=='pre' and w['scoreboardTeam'] in (g['home']['id'],g['away']['id']))
         return result
 
     def _next(self,league,config):
         now=self.now();games=self._wanted(league,config,self.current())
-        if any(g['state']=='in' for g in games):return now+30
+        board=any(w['type']=='scoreboard' and w['scoreboardLeague']==league for w in sports_widgets(config))
+        discovery=config.get('liveScenes',{}).get('enabled') and league in config['liveScenes']['leagues']
+        if any(g['state']=='in' for g in games):return now+(15 if board or discovery else 30)
+        if any(g['state']=='pre' and -120<=now-game_time(g)<1800 for g in games):return now+(15 if board or discovery else 30)
         future=[game_time(g) for g in games if g['state']=='pre' and game_time(g)>now]
-        if future:return max(now+30,min(min(future)-60,now+21600))
-        if any(g['state']=='pre' and now-game_time(g)<1800 for g in games):return now+60
-        return now+21600
+        if future:return max(now+30,min(min(future)-60,now+(900 if discovery else 21600)))
+        return now+(300 if discovery else 21600)
 
     def refresh(self,config,force=False,preview=False):
         widgets=sports_widgets(config);leagues=list(dict.fromkeys(k for w in widgets for k in widget_leagues(w)))
         with self.lock:
             if self.busy or not leagues or (not force and not preview and not config['enabled']):return False
-            now=self.now();due=[]
+            now=self.now();day=datetime.fromtimestamp(now,zone(config.get('timezone','system'))).date().isoformat();due=[]
+            pins=pins_from(config)
+            if not preview:self.pinned=pins
             for k in leagues:
+                entry=self._ensure(k);last=entry.get('scores',{}).get('at',0)
                 interest=json.dumps([{name:w.get(name) for name in ('type','teams','includeLive','selectedGames','scoreboardTeam','scoreboardGame')} for w in widgets if k in widget_leagues(w)],sort_keys=True)
-                interests=self.preview_interests if preview else self.interests
-                changed=interests.get(k)!=interest;interests[k]=interest
-                if changed and not preview:self.next_check[k]=min(self.next_check.get(k,now),now)
-
-                last=self.cache.get(k,{}).get('scores',{}).get('at',0)
+                interests=self.preview_interests if preview else self.interests;changed=interests.get(k)!=interest;interests[k]=interest
+                if changed and not preview:self.next_check[k]=max(self.retry_after.get(k,0),min(self.next_check.get(k,now),now))
                 if force:
-                    if now-last>=10:due.append(k)
-                elif (preview and changed and now-last>=30) or now>=max(last+10,self.next_check.get(k,last+30)):due.append(k)
-            scores=self.current();summaries=[];teams=[]
+                    if now-max(last,self.last_attempt.get(k,0))>=10:due.append(k)
+                elif now<self.retry_after.get(k,0):continue
+                elif now-last>=10 and (entry.get('scores',{}).get('day')!=day or (preview and changed and now-last>=30) or now>=self.next_check.get(k,last+30)):due.append(k)
+            scores=self.current();targets={};teams=[]
             for w in widgets:
-                if w['type']=='scoreboard':
-                    league=w['scoreboardLeague'];team=w.get('scoreboardTeam');game=scoreboard_game(w,scores,self.now())
-                    if team and not w.get('scoreboardGame') and not any(g['state']=='in' or (g['state']=='pre' and game_time(g)>now) for g in scores.get(league,[]) if team in (g['home']['id'],g['away']['id'])):
-                        stamp=self.cache.get(league,{}).get('nextGames',{}).get(team,{}).get('at',0)
-                        if now>=self.next_team.get(league+':'+team,stamp+21600):teams.append((league,team))
-                    if w.get('scoreboardActions') and game:
-                        key=league+':'+game['id'];old=self.cache.get(league,{}).get('details',{}).get(game['id'],{})
-                        live=game['state']=='in' or (game['state']=='pre' and game_time(game)<=now+120)
-                        final=game['state']=='post' and (old.get('value',{}).get('game') or {}).get('state')!='post'
-                        if (live or final) and now>=self.next_detail.get(key,old.get('at',0)+15):summaries.append((league,game['id']))
-            teams=list(dict.fromkeys(teams))[:8];summaries=list(dict.fromkeys(summaries))[:8]
+                if w['type']!='scoreboard':continue
+                league=w['scoreboardLeague'];team=w.get('scoreboardTeam');game=scoreboard_game(w,scores,now)
+                if team and not w.get('scoreboardGame') and not any(g['state']=='in' or (g['state']=='pre' and game_time(g)>now) for g in scores.get(league,[]) if team in (g['home']['id'],g['away']['id'])):
+                    stamp=self.cache.get(league,{}).get('nextGames',{}).get(team,{}).get('at',0)
+                    if now>=self.next_team.get(league+':'+team,stamp+21600):teams.append((league,team))
+                if game:
+                    key=(league,game['id']);targets[key]=bool(w.get('scoreboardActions')) or targets.get(key,False)
+            for league,ids in pins.items():
+                for ident in ids:targets.setdefault((league,ident),False)
+            summaries=[]
+            for (league,ident),armed in targets.items():
+                entry=self._ensure(league);g=entry['history'].get(ident);old=entry.get('details',{}).get(ident,{})
+                known_final=entry['finalTimes'].get(ident,{})
+                missing=g is None
+                off_board=g is not None and (g['state']=='in' or (g['state']=='pre' and game_time(g)<=now+120)) and ident not in entry.get('scores',{}).get('ids',[x['id'] for x in entry.get('scores',{}).get('value',[])])
+                active=g is not None and (g['state']=='in' or (g['state']=='pre' and game_time(g)<=now+120))
+                final=g is not None and g['state']=='post' and not known_final.get('verified')
+                if (missing or final or off_board or (armed and active)) and now>=self.next_detail.get(league+':'+ident,old.get('at',0)+15):summaries.append((league,ident))
+            teams=sorted(set(teams),key=lambda pair:self.next_team.get(':'.join(pair),0))[:2]
+            summaries=sorted(set(summaries),key=lambda pair:self.next_detail.get(':'.join(pair),0))[:8]
             if not due and not teams and not summaries:return False
             self.busy=True
-            for k in due:self.next_check[k]=now+120
-            for k,ident in teams:self.next_team[k+':'+ident]=now+21600
+            for k in due:self.next_check[k]=now+120;self.last_attempt[k]=now
+            for k,ident in teams:self.next_team[k+':'+ident]=now+120
             for k,ident in summaries:self.next_detail[k+':'+ident]=now+15
         def work():
             try:
-                failed=set()
+                failed=set();team_changed=set();completed=False
                 for league in due:
                     try:
                         value=games_from(self.fetch(league,'scoreboard'))
-                        with self.lock:self.cache.setdefault(league,{})['scores']=dict(at=self.now(),value=value);self.errors.pop(league,None)
+                        with self.lock:
+                            entry=self._ensure(league)
+                            for g in value:self._remember(league,g,self.now())
+                            entry['scores']=dict(at=self.now(),day=day,ids=[g['id'] for g in value],value=value);self.errors.pop(league,None);self.retry_after.pop(league,None)
                     except Exception as exc:
                         failed.add(league)
-                        with self.lock:self.errors[league]=league.upper()+' scores unavailable: '+str(exc)[:180]
+                        with self.lock:self.errors[league]=league.upper()+' scores unavailable: '+str(exc)[:180];self.retry_after[league]=self.now()+120
                         logging.warning('ESPN %s: %s',league,type(exc).__name__)
-                # Newly discovered live games can start their detail baseline now.
+                # New live/final watched games can establish a detail baseline now.
                 fresh=self.current()
                 for w in widgets:
-                    if w['type']!='scoreboard' or not w.get('scoreboardActions'):continue
-                    game=scoreboard_game(w,fresh,self.now())
-                    if game and (game['state']=='in' or (game['state']=='pre' and game_time(game)<=self.now()+120)):
-                        pair=(w['scoreboardLeague'],game['id']);key=':'.join(pair)
-                        if pair not in summaries and self.now()>=self.next_detail.get(key,0):summaries.append(pair);self.next_detail[key]=self.now()+15
+                    if w['type']!='scoreboard':continue
+                    g=scoreboard_game(w,fresh,self.now())
+                    if not g:continue
+                    pair=(w['scoreboardLeague'],g['id']);key=':'.join(pair);known=self.cache.get(pair[0],{}).get('finalTimes',{}).get(pair[1],{})
+                    needed=(g['state']=='post' and not known.get('verified')) or (w.get('scoreboardActions') and (g['state']=='in' or (g['state']=='pre' and game_time(g)<=self.now()+120)))
+                    if needed and pair not in summaries and self.now()>=self.next_detail.get(key,0):summaries.append(pair);self.next_detail[key]=self.now()+15
                 for league,ident in summaries[:8]:
                     try:
                         value=summary_from(league,self.fetch(league,'summary?event='+ident))
+                        if not value.get('game') or value['game']['id']!=ident:raise ValueError('ESPN did not return the selected game.')
                         with self.lock:
-                            self.errors.pop(league+':'+ident,None)
-                            entry=self.cache.setdefault(league,{});details=entry.setdefault('details',{});details[ident]=dict(at=self.now(),value=value)
-                            while len(details)>8:details.pop(next(iter(details)))
-                            if value['game']:
-                                values=entry.get('scores',{}).get('value',[])
-                                for i,game in enumerate(values):
-                                    if game['id']==ident:values[i]=value['game'];break
-                            self.next_detail[league+':'+ident]=self.now()+15 if (value.get('game') or {}).get('state')!='post' else 0
+                            self.errors.pop(league+':'+ident,None);entry=self._ensure(league)
+                            entry.setdefault('details',{})[ident]=dict(at=self.now(),value=value)
+                            while len(entry['details'])>8:entry['details'].pop(next(iter(entry['details'])))
+                            self._remember(league,value['game'],self.now(),True)
+                            value['game']=copy.deepcopy(entry['history'][ident])
+                            final=value['game']['state']=='post';completed=completed or final
+                            self.next_detail[league+':'+ident]=0 if final else self.now()+15
                     except Exception as exc:
-                        with self.lock:
-                            self.errors[league+':'+ident]='Game details: '+str(exc)[:180]
-                            self.next_detail[league+':'+ident]=self.now()+120
+                        with self.lock:self.errors[league+':'+ident]='Game details: '+str(exc)[:180];self.next_detail[league+':'+ident]=self.now()+120
                         logging.warning('ESPN game detail %s: %s',ident,type(exc).__name__)
                 for league,ident in teams:
                     current=self.current().get(league,[])
                     if any(g['state']=='in' or (g['state']=='pre' and game_time(g)>self.now()) for g in current if ident in (g['home']['id'],g['away']['id'])):
                         self.next_team.pop(league+':'+ident,None);continue
                     try:
-                        data=self.fetch(league,'teams/'+ident);events=data.get('team',{}).get('nextEvent',[])
-                        value=games_from(dict(events=events))
-                        with self.lock:self.cache.setdefault(league,{}).setdefault('nextGames',{})[ident]=dict(at=self.now(),value=value[:4])
-                    except Exception as exc:logging.warning('ESPN next game %s: %s',ident,type(exc).__name__)
+                        data=self.fetch(league,'teams/'+ident);events=data.get('team',{}).get('nextEvent',[]);value=games_from(dict(events=events))
+                        future=[g for g in value if g['state'] in ('pre','in') and game_time(g)>self.now()-21600]
+                        if not future:
+                            # ESPN's nextEvent can continue pointing at yesterday's final.
+                            scheduled=games_from(self.fetch(league,'teams/'+ident+'/schedule'))
+                            future=sorted((g for g in scheduled if g['state'] in ('pre','in') and game_time(g)>self.now()-21600),key=game_time)[:2]
+                        with self.lock:
+                            entry=self._ensure(league)
+                            for g in future:self._remember(league,g,self.now())
+                            entry.setdefault('nextGames',{})[ident]=dict(at=self.now(),value=future[:2]);self.next_team[league+':'+ident]=self.now()+21600;self.errors.pop(league+':team:'+ident,None);team_changed.add(league)
+                    except Exception as exc:
+                        with self.lock:self.errors[league+':team:'+ident]='Team schedule: '+str(exc)[:180];self.next_team[league+':'+ident]=self.now()+120
                 with self.lock:
-                    for league in leagues:self.next_check[league]=self.now()+120 if league in failed else self._next(league,config)
-                    self.save_cache(any((self.cache.get(k,{}).get('details',{}).get(ident,{}).get('value',{}).get('game') or {}).get('state')=='post' for k,ident in summaries))
+                    # Only this league's own completed fetch may move its deadline later.
+                    # Summary or other-league activity must never starve an idle league.
+                    for league in due:self.next_check[league]=self.now()+120 if league in failed else self._next(league,config)
+                    for league in team_changed-set(due):self.next_check[league]=min(self.next_check.get(league,self.now()),self._next(league,config))
+                    self.save_cache(completed)
             finally:
                 with self.lock:self.busy=False
         threading.Thread(target=work,name='clock-espn',daemon=True).start();return True
 
     def error(self):
         with self.lock:return ' '.join(self.errors.values())
-
 
 def selected_games(w,league,games):
     teams=set(w.get('teams',{}).get(league,[]));picks=set(w.get('selectedGames',{}).get(league,[]))

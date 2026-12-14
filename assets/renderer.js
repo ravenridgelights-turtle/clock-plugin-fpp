@@ -345,8 +345,8 @@
     if(w.scoreboardGame)return games.find(g=>g.id===w.scoreboardGame);
     const choices=games.filter(g=>!w.scoreboardTeam||[g.home.id,g.away.id].includes(w.scoreboardTeam)),time=g=>Date.parse(g.date)/1000||0;
     const live=choices.find(g=>g.state==='in');if(live)return live;
-    const recent=choices.filter(g=>g.state==='post'&&at-time(g)>=0&&at-time(g)<43200).sort((a,b)=>time(b)-time(a));if(w.scoreboardTeam&&recent.length)return recent[0];
-    return choices.filter(g=>g.state==='pre').sort((a,b)=>time(a)-time(b))[0]||choices.sort((a,b)=>time(b)-time(a))[0];
+    const recent=choices.filter(g=>g.state==='post'&&((at-(g.finalAt||time(g))>=0&&at-(g.finalAt||time(g))<86400)||(!g.finalAt&&time(g)>at))).sort((a,b)=>(b.finalAt||time(b))-(a.finalAt||time(a)));if(w.scoreboardTeam&&recent.length)return recent[0];
+    return choices.filter(g=>g.state==='pre').sort((a,b)=>time(a)-time(b))[0]||recent[0];
   }
   function selectedSportsGames(w,league,scores){const teams=new Set(w.teams?.[league]||[]),picks=new Set(w.selectedGames?.[league]||[]),filtered=teams.size||picks.size||w.includeLive,seen=new Set();return (scores[league]||[]).filter(g=>{if(filtered&&!(teams.has(g.home.id)||teams.has(g.away.id)||picks.has(g.id)||(w.includeLive&&g.state==='in')))return false;if(g.id&&seen.has(g.id))return false;if(g.id)seen.add(g.id);return true;});}
   function sportsParts(w,scores,timezone){

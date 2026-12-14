@@ -57,7 +57,7 @@ class TeamLogos:
                     ident=side['id'];url=side.get('logo','');key=league+'_'+ident
                     if not ident.isdigit() or not re.fullmatch(r'https://a\.espncdn\.com/i/teamlogos/[A-Za-z0-9_/-]+\.png',url):continue
                     jobs.append((key,url))
-        jobs=list(dict.fromkeys(jobs))[:64]
+        jobs=list(dict.fromkeys(jobs))[:256]
         with self.lock:
             if self.busy:return False
             now=self.now();jobs=[(key,url) for key,url in jobs if now>=self.next_check.get(key,0) and (key not in self.index or now-self.index[key].get('at',0)>7*86400 or not (self.root/(key+'.png')).is_file())][:8]
@@ -78,7 +78,7 @@ class TeamLogos:
                         temp=self.root/(key+'.tmp');temp.write_bytes(data);os.chmod(temp,0o660);os.replace(temp,self.root/(key+'.png'))
                         with self.lock:
                             self.index[key]=dict(at=self.now(),hash=hashlib.sha256(data).hexdigest()[:16])
-                            while len(self.index)>64:
+                            while len(self.index)>256:
                                 victim=min((k for k in self.index if k not in {j[0] for j in jobs}),key=lambda k:self.index[k].get('at',0))
                                 self.index.pop(victim);(self.root/(victim+'.png')).unlink(missing_ok=True)
                             atomic_json(self.root/'index.json',self.index)

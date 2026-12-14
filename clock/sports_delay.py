@@ -38,7 +38,8 @@ class SportsDelay:
             state['now']=now
             while state['queue'] and state['queue'][0]['when']<=now:state['shown']=state['queue'].pop(0)
             state['queue']=state['queue'][-84:]
-            shown=state['shown'];visible=shown['payload']['game'] if shown else None
+            shown=state['shown'];visible=copy.deepcopy(shown['payload']['game']) if shown else None
+            if visible and visible.get('finalAt'):visible['finalAt']+=seconds
             result['_delayed'][w['id']]={league:[visible] if visible else []}
             if visible and shown.get('reportAt'):
                 reports['_widgets'][w['id']]=dict(at=min(now,shown['reportAt']+seconds),value=dict(game=visible,events=shown['payload']['events']))

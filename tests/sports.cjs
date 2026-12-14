@@ -55,9 +55,31 @@ print(json.dumps(validate(c)))`],{cwd:root,encoding:'utf8'}));
     let automatic=(await call('get')).config.scenes.filter(s=>s.autoGame);assert.equal(automatic.length,1);assert.equal(automatic[0].widgets[0].scoreboardGame,'other_nfl');assert.equal(automatic[0].duration,22);assert.equal(automatic[0].widgets[0].scoreboardActions,false);
     await page.locator('#tc-create-live-scenes').click();await page.waitForFunction(()=>document.getElementById('tc-create-live-scenes').disabled===false);assert.equal(await page.locator('#tc-scene-tabs [data-scene]').count(),2);
     await page.locator('#tc-scene-tabs [data-scene="'+automatic[0].id+'"]').click();await page.locator('#tc-scene-enabled').uncheck();
+    const scheduled=new Date().toISOString();await context.request.post('http://127.0.0.1:9800/fixture/sports',{data:{nba:{fixture_nba:{state:'pre',date:scheduled}}}});
     await page.locator('[data-live-scene-league="nba"]').check();await page.locator('#tc-live-scenes-enabled').check();await saveUI();await call('start');
     await until(async()=>((await call('get')).config.scenes.filter(s=>s.autoGame).length===3));
-    const updated=(await call('get')).config;assert.equal(updated.scenes.find(s=>s.id===automatic[0].id).enabled,false);assert.equal(updated.scenes.filter(s=>s.autoGame?.league==='nba').length,2);await call('stop');
+    const updated=(await call('get')).config;assert.equal(updated.scenes.find(s=>s.id===automatic[0].id).enabled,false);assert.equal(updated.scenes.filter(s=>s.autoGame?.league==='nba').length,2);
+    const today=updated.scenes.find(s=>s.autoGame?.id==='fixture_nba');assert(today,'Scheduled game appears before it goes live');assert.equal((await call('live')).sports.nba.find(g=>g.id==='fixture_nba').state,'pre');
+    await until(async()=>await page.locator('#tc-scene-tabs [data-scene]').count()===4);
+    // No Refresh click: a game changes while a different scene is selected.
+    await context.request.post('http://127.0.0.1:9800/fixture/sports',{data:{nba:{fixture_nba:{state:'in',date:scheduled,homeScore:28,clock:'03:10'}}}});
+    await until(async()=>{const g=(await call('live')).sports.nba?.find(g=>g.id==='fixture_nba');return g?.state==='in'&&g.home.score==='28'&&g.clock==='03:10';},45000);
+    // The selected, unsaved expired scene stays reviewable until Save, then cannot be resurrected.
+    await page.locator('#tc-scene-tabs [data-scene="'+automatic[0].id+'"]').click();await page.locator('#tc-scene-name').fill('Edited automatic game');
+    const finished=new Date(Date.now()-86410000).toISOString(),started=new Date(Date.now()-97210000).toISOString();
+    await context.request.post('http://127.0.0.1:9800/fixture/sports',{data:{nfl:{other_nfl:{state:'post',date:started,finished}}}});
+    await until(async()=>!(await call('get')).config.scenes.some(s=>s.id===automatic[0].id),50000);
+    await page.waitForFunction(()=>document.getElementById('tc-live-scenes-status').textContent.includes('This edited game scene has expired.'),{},{timeout:20000});
+    await saveUI();assert.equal(await page.locator('#tc-scene-tabs [data-scene="'+automatic[0].id+'"]').count(),0);
+    assert((await call('get')).config.scenes.some(s=>s.id===updated.scenes[0].id),'User-created scene survives final cleanup');
+    assert.equal(await page.locator('#tc-layers [data-sort-id="'+automatic[0].widgets[0].id+'"]').count(),0,'Expired layer is removed after Save');
+    // Turning an automatically created board into a favorite-team board makes it permanent.
+    await page.locator('#tc-scene-tabs [data-scene="'+today.id+'"]').click();await page.locator('#tc-layers .tc-layer-select').click();
+    if(await page.locator('[data-load-teams="nba"]').count())await page.locator('[data-load-teams="nba"]').click();
+    await page.locator('[data-prop="scoreboardTeam"]').selectOption('23');assert.equal(await page.locator('[data-prop="scoreboardGame"]').inputValue(),'');
+    assert.equal(await page.locator('#tc-scene-keep').isChecked(),true);assert.equal(await page.locator('#tc-scene-keep').isDisabled(),true);await saveUI();
+    assert.equal((await call('get')).config.scenes.find(s=>s.id===today.id).autoGame,undefined);
+    await call('stop');
     const cases=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`import json,io,base64
 from clock.config import default_config,validate,widget
 from clock.render import render
@@ -84,8 +106,13 @@ for league in ('nfl','ncaaf','nba','nhl','mlb'):
   c=validate(dict(default_config(),brightness=100,timezone='America/New_York',widgets=[widget('ticker',0,10,128,14,source='espn',leagues=[league],sportsLogos=True,sportsNames='name',direction=direction)]))
   scores={league:[game(home=17)]};out=io.BytesIO();render(c,1797188400,scores=scores,logos=logos,animation_time=3.5).save(out,'PNG')
   result.append(dict(config=c,scores=scores,timestamp=1797188400000,elapsed=3.5,png=base64.b64encode(out.getvalue()).decode(),label='ticker/'+league+'/'+direction))
+for age in (86399,86400,86401):
+ for pinned in (False,True):
+  now=1797188400;g=game('finished','post',home=27);g['finalAt']=now-age
+  c=validate(dict(default_config(),brightness=100,widgets=[widget('scoreboard',0,0,128,64,scoreboardTeam='1',scoreboardGame='finished' if pinned else '')]))
+  scores={'nfl':[g,game('next','pre',date='2026-12-20T18:00:00Z')]};out=io.BytesIO();render(c,now,scores=scores,logos=logos).save(out,'PNG');result.append(dict(config=c,scores=scores,timestamp=now*1000,png=base64.b64encode(out.getvalue()).decode(),label='final-window/'+str(age)+'/'+str(pinned)))
 print(json.dumps(result))`],{cwd:root,encoding:'utf8',maxBuffer:3*1024*1024}));
     for(const test of cases){const result=await page.evaluate(async test=>{await TurtleRenderer.load();await TurtleRenderer.loadFonts(test.config);await TurtleRenderer.loadSportsLogos(test.config,test.scores,(await (await fetch('plugin.php?page=clock-api.php')).json()).data.teamLogos);const native=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='data:image/png;base64,'+test.png;});const c=document.createElement('canvas'),n=document.createElement('canvas');TurtleRenderer.draw(c,test.config,test.timestamp,{},test.config.timezone,test.scores,test.elapsed||0);n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(native,0,0);const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data,b=n.getContext('2d').getImageData(0,0,c.width,c.height).data;let different=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])>2||Math.abs(a[i+1]-b[i+1])>2||Math.abs(a[i+2]-b[i+2])>2)different++;return {different,png:c.toDataURL()};},test);if(result.different){fs.writeFileSync(path.join(root,'docs/panel-designer-sports-web.png'),Buffer.from(result.png.split(',')[1],'base64'));fs.writeFileSync(path.join(root,'docs/panel-designer-sports-native.png'),Buffer.from(test.png,'base64'));}assert.equal(result.different,0,'Native/preview scoreboard parity '+test.label);}
-    assert.deepEqual(errors,[]);console.log('PASS: ESPN automatically loads with clock off; live/favorite/explicit selection, college football/MLB, scoreboard team/game/actions, streaming delay, saved settings, independent scoreboard labels/font loading/visibility live-game scene creation/idempotence/disable/background generation and native/browser parity for five sports and large/small panels.');
+    assert.deepEqual(errors,[]);console.log('PASS: ESPN automatically loads with clock off; live/favorite/explicit selection, college football/MLB, scoreboard team/game/actions, streaming delay, saved styling, today pregame creation, background live score/clock updates without Refresh, 24-hour final cleanup with unsaved edits, permanent team conversion and native/browser parity including final-window boundaries.');
   }finally{await call('stop').catch(()=>{});await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

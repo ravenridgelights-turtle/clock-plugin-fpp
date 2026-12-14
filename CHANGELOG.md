@@ -1,5 +1,14 @@
 # Changes
 
+## 1.10.0
+
+- Automatically create scenes for scheduled games on their local game day, before kickoff, then follow live play. Keep independent league refresh deadlines so busy NFL polling cannot postpone NHL discovery.
+- Remove only managed game scenes 24 hours after the confirmed final (plus streaming delay). Persist official last-play/first-observed final times across restarts and date changes; preserve user-created and permanently kept scenes.
+- Add Keep scene permanently and promote a generated scene when switched to team-follow mode. Automatic favorite-team boards show the final for 24 hours, then the next game; fall back to team schedules when ESPN nextEvent is stale.
+- Check live/near-kickoff scoreboard leagues every 15 seconds, with quiet adaptive discovery and local-date rollover checks. Stop frequent final detail polling and back off failed requests. Preserve background updates and show/Remote priority.
+- Allow 64 automatic game scenes alongside 16 user scenes; retain 320 widgets, 448 KiB layouts, one-scene rendering and service limits. Extend the disk logo cache to 256 with unchanged decoded cache bounds.
+- Reconcile automatic additions/expiry in the editor, preserve unsaved edits for review, and prevent stale Save requests from restoring expired scenes. Add multi-day, restart, pregame/live, independent timer, schedule fallback and browser retention/parity checks.
+
 ## 1.9.0
 
 - Give scoreboard team labels, game status/clock, start time, matchup and league caption independent font, size, color, alignment and visibility controls. Clearly label the main Score / VS controls.

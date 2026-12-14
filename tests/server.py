@@ -27,6 +27,7 @@ from clock.config import LEAGUES
 STATE = dict(status=dict(fppd='running', status=0, status_name='idle'),
              model=dict(Name='LED Panels', Type='Channel', StartChannel=1, ChannelCount=24576,
                         width=128, height=64, isActive=0, effectRunning=False), frames=0, commands=[], paths=[])
+STATE['sports']={}
 CONTROL = ''
 CLOCK = None
 
@@ -81,7 +82,17 @@ class FppHandler(Base):
             def game(ident,first,second):
                 return dict(id=ident,date='2026-12-13T18:00:00Z',status=dict(displayClock='04:20',period=2,type=dict(state='in',shortDetail='Q2 04:20')),competitions=[dict(competitors=[dict(homeAway='away',team=first,score='14'),dict(homeAway='home',team=second,score='21')])])
             games=[game('fixture_'+league,*teams),game('other_'+league,dict(id='3',displayName='Other Away Team',abbreviation='OTH'),dict(id='4',displayName='Other Home Team',abbreviation='NEW'))]
-            if path.endswith('/summary'):return self.send(dict(header=games[0],scoringPlays=[]))
+            overrides=STATE['sports'].get(league,{})
+            for g in games:
+                override=overrides.get(g['id'],{})
+                if 'state' in override:g['status']['type'].update(state=override['state'],completed=override['state']=='post',shortDetail='FINAL' if override['state']=='post' else 'Scheduled' if override['state']=='pre' else 'Q2 04:20')
+                if 'date' in override:g['date']=override['date']
+                for side in g['competitions'][0]['competitors']:
+                    if side['homeAway']+'Score' in override:side['score']=str(override[side['homeAway']+'Score'])
+                if 'clock' in override:g['status']['displayClock']=override['clock']
+            if path.endswith('/summary'):
+                ident=parse_qs(urlsplit(self.path).query).get('event',[''])[0];selected=next((g for g in games if g['id']==ident),games[0]);meta=dict(lastPlayWallClock=overrides.get(selected['id'],{}).get('finished',''));return self.send(dict(header=selected,meta=meta,scoringPlays=[]))
+            if path.endswith('/schedule'):return self.send(dict(events=[]))
             if '/teams/' in path:return self.send(dict(team=dict(nextEvent=[])))
             return self.send(dict(events=games))
         if path == '/fixture/fpp': return self.send(STATE)
@@ -101,6 +112,8 @@ class FppHandler(Base):
 
     def do_POST(self):
         body = json.loads(self.body())
+        if self.path == '/fixture/sports':
+            STATE['sports'].update(body);return self.send(dict(ok=True))
         if self.path == '/fixture/fpp':
             for key in ('status', 'model'):
                 if key in body: STATE[key].update(body[key])

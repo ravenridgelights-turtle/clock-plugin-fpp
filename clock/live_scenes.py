@@ -1,31 +1,66 @@
-"""Create ordinary editable scenes for fresh live games; never arm playback."""
+"""Today's editable game scenes; confirmed finals expire after 24 hours."""
 import copy
 import hashlib
-from .config import validate,widget
+from datetime import datetime
+from .config import SCENE_FIELDS,validate,widget,zone
+from .sports import game_time
 
 
 def game_key(league,ident):return league+':'+ident
 
 
-def create(config,scores,updated,now):
-    c=copy.deepcopy(config);settings=c['liveScenes'];ignored=set(settings['ignored'])
+def finish_time(scene,finals):
+    auto=scene.get('autoGame',{});return finals.get(game_key(auto.get('league',''),auto.get('id','')),auto.get('finalAt',0))
+
+
+def expire(config,finals,now):
+    c=copy.deepcopy(config);removed=[];changed=False;kept=[]
+    for scene in c['scenes']:
+        auto=scene.get('autoGame')
+        if not auto:kept.append(scene);continue
+        # User-added widgets or a switch to a permanent team board makes it a user scene.
+        widgets=scene['widgets']
+        managed=len(widgets)==1 and widgets[0]['type']=='scoreboard' and widgets[0].get('scoreboardLeague')==auto['league'] and widgets[0].get('scoreboardGame')==auto['id']
+        if not managed:scene.pop('autoGame');changed=True;kept.append(scene);continue
+        final=finish_time(scene,finals)
+        if final and auto.get('finalAt')!=final:auto['finalAt']=final;changed=True
+        delay=widgets[0].get('scoreboardDelay',0) if widgets[0].get('scoreboardStreaming') else 0
+        if final and now>=final+delay+86400:removed.append(scene['id']);changed=True
+        else:kept.append(scene)
+    if not changed:return c,dict(removed=[],changed=False)
+    if not kept:
+        kept=[dict(id='scene_live_waiting',name='Clock · waiting for games',enabled=True,duration=15,day=True,night=True,widgets=[widget('clock',0,0,c['width'],c['height'],id='waiting_clock',font='sevenSolid',color='#ffffff')],brightness=c['brightness'],background='#000000',backgroundImage='',backgroundFit='cover',backgroundOpacity=100)]
+    c['scenes']=kept
+    ids={s['id'] for s in kept}
+    if c['selectedScene'] not in ids:c['selectedScene']=next((s['id'] for s in kept if s['enabled']),kept[0]['id'])
+    if c['singleScene'] not in ids:c['singleScene']=c['selectedScene']
+    selected=next(s for s in kept if s['id']==c['selectedScene'])
+    for key in SCENE_FIELDS:c[key]=selected[key]
+    return validate(c),dict(removed=removed,changed=True)
+
+
+def create(config,scores,updated,now,finals=None,allow_create=True):
+    c,cleanup=expire(config,finals or {},now);settings=c['liveScenes'];ignored=set(settings['ignored'])
     existing={game_key(s['autoGame']['league'],s['autoGame']['id']) for s in c['scenes'] if s.get('autoGame')}
-    # A manually created board pinned to a game also counts as its existing scene.
     existing.update(game_key(w['scoreboardLeague'],w['scoreboardGame']) for s in c['scenes'] for w in s['widgets'] if w['type']=='scoreboard' and w.get('scoreboardGame'))
     template=next((w for w in c['widgets'] if w['type']=='scoreboard'),{})
-    added=[];live=0;limited=0;stale=[];total=sum(len(s['widgets']) for s in c['scenes'])
-    for league in settings['leagues']:
-        if league not in updated or now-updated[league]>120:stale.append(league);continue
-        for game in scores.get(league,[]):
-            if game['state']!='in':continue
-            live+=1;key=game_key(league,game['id'])
-            if key in existing or key in ignored:continue
-            if len(c['scenes'])>=16 or total>=320:limited+=1;continue
-            token=hashlib.sha256(key.encode()).hexdigest()[:16]
-            if any(s['id']=='live_'+token for s in c['scenes']):limited+=1;continue
-            board=widget('scoreboard',0,0,c['width'],c['height'],color='#ffffff')
-            board.update(copy.deepcopy(template));board.update(id='score_'+token,type='scoreboard',name=league.upper()+' scoreboard',x=0,y=0,w=c['width'],h=c['height'],locked=False,scoreboardLeague=league,scoreboardTeam='',scoreboardGame=game['id'],scoreboardActions=False,scoreActions={},scoreboardStreaming=False,scoreboardDelay=0,trigger=False,sequence='',target='')
-            scene=dict(id='live_'+token,name=(game['away']['abbreviation']+' @ '+game['home']['abbreviation']+' · '+league.upper())[:80],enabled=True,day=True,night=True,duration=settings['duration'],widgets=[board],brightness=c['brightness'],background='#000000',backgroundImage='',backgroundFit='cover',backgroundOpacity=100,autoGame=dict(league=league,id=game['id']))
-            c['scenes'].append(scene);existing.add(key);added.append(scene['id']);total+=1
-    # No layout writes, ID changes or playback-mode changes on repeated checks.
-    return (validate(c) if added else c),dict(added=added,live=live,limited=limited,stale=stale)
+    added=[];live=0;scheduled=0;limited=0;stale=[];total=sum(len(s['widgets']) for s in c['scenes']);automatic=sum(bool(s.get('autoGame')) for s in c['scenes'])
+    tz=zone(c['timezone']);today=datetime.fromtimestamp(now,tz).date()
+    if allow_create:
+        for league in settings['leagues']:
+            if league not in updated or now-updated[league]>120:stale.append(league);continue
+            for game in scores.get(league,[]):
+                day=datetime.fromtimestamp(game_time(game),tz).date()
+                if game['state']=='in':live+=1
+                elif game['state']=='pre' and day==today:scheduled+=1
+                else:continue
+                key=game_key(league,game['id'])
+                if key in existing or key in ignored:continue
+                if automatic>=64 or len(c['scenes'])>=80 or total>=320:limited+=1;continue
+                token=hashlib.sha256(key.encode()).hexdigest()[:16]
+                if any(s['id']=='live_'+token for s in c['scenes']):limited+=1;continue
+                board=widget('scoreboard',0,0,c['width'],c['height'],color='#ffffff')
+                board.update(copy.deepcopy(template));board.update(id='score_'+token,type='scoreboard',name=league.upper()+' scoreboard',x=0,y=0,w=c['width'],h=c['height'],locked=False,scoreboardLeague=league,scoreboardTeam='',scoreboardGame=game['id'],scoreboardActions=False,scoreActions={},scoreboardStreaming=False,scoreboardDelay=0,trigger=False,sequence='',target='')
+                scene=dict(id='live_'+token,name=(game['away']['abbreviation']+' @ '+game['home']['abbreviation']+' · '+league.upper())[:80],enabled=True,day=True,night=True,duration=settings['duration'],widgets=[board],brightness=c['brightness'],background='#000000',backgroundImage='',backgroundFit='cover',backgroundOpacity=100,autoGame=dict(league=league,id=game['id']))
+                c['scenes'].append(scene);existing.add(key);added.append(scene['id']);total+=1;automatic+=1
+    return (validate(c) if added else c),dict(added=added,removed=cleanup['removed'],changed=bool(added) or cleanup['changed'],live=live,scheduled=scheduled,limited=limited,stale=stale)
