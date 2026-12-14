@@ -160,7 +160,7 @@ class Sports:
     def __init__(self,path,now=time.time,fetch=None,base='https://site.api.espn.com/apis/site/v2/sports'):
         self.path,self.now=path,now;self.fetch=fetch or (lambda league,resource:get_json(base,league,resource))
         self.cache=read_json(path,{});self.lock=threading.RLock();self.busy=False
-        self.next_check={};self.next_detail={};self.next_team={};self.errors={};self.interests={};self.preview_interests={};self.persisted=0;self.pinned={};self.retry_after={};self.last_attempt={}
+        self.next_check={};self.next_detail={};self.next_team={};self.errors={};self.interests={};self.preview_interests={};self.persisted=0;self.pinned={};self.preview_pinned={};self.retry_after={};self.last_attempt={}
 
     def _ensure(self,league):
         entry=self.cache.setdefault(league,{})
@@ -188,7 +188,7 @@ class Sports:
         entry['history'][ident]=value
 
     def _prune(self,league):
-        entry=self._ensure(league);now=self.now();pins=self.pinned.get(league,set())
+        entry=self._ensure(league);now=self.now();pins=self.pinned.get(league,set())|self.preview_pinned.get(league,set())
         entry['history']={ident:g for ident,g in entry['history'].items() if ident in pins or (g['state']=='post' and now-final_time(g)<86400) or (g['state']=='in' and now-g.get('observedAt',0)<600) or (g['state']=='pre' and game_time(g)>now-86400)}
         while len(entry['history'])>200:
             keys=[k for k in entry['history'] if k not in pins] or list(entry['history'])
@@ -266,10 +266,11 @@ class Sports:
     def refresh(self,config,force=False,preview=False):
         widgets=sports_widgets(config);leagues=list(dict.fromkeys(k for w in widgets for k in widget_leagues(w)))
         with self.lock:
+            pins=pins_from(config)
+            if preview:self.preview_pinned=pins
+            else:self.pinned=pins
             if self.busy or not leagues or (not force and not preview and not config['enabled']):return False
             now=self.now();day=datetime.fromtimestamp(now,zone(config.get('timezone','system'))).date().isoformat();due=[]
-            pins=pins_from(config)
-            if not preview:self.pinned=pins
             for k in leagues:
                 entry=self._ensure(k);last=entry.get('scores',{}).get('at',0)
                 interest=json.dumps([{name:w.get(name) for name in ('type','teams','includeLive','selectedGames','scoreboardTeam','scoreboardGame')} for w in widgets if k in widget_leagues(w)],sort_keys=True)

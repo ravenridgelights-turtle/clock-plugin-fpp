@@ -91,6 +91,17 @@ class LifecycleTests(unittest.TestCase):
         self.now[0]+=15;self.assertFalse(s.refresh(c))
         self.now[0]=kickoff-60;s.refresh(c);self.wait(s);self.assertEqual(s.next_check['nfl'],self.now[0]+15)
         self.now[0]=kickoff;s.refresh(c);self.wait(s);self.assertEqual(s.next_check['nfl'],self.now[0]+15)
+    def test_explicit_historical_pin_remains_available_in_stopped_clock_editor(self):
+        self.now[0]=stamp('2026-12-16T12:00:00Z');old=game('old_final','post',away=13,home=27)
+        def fetch(league,resource):
+            self.calls.append(resource)
+            if resource.startswith('summary'):return dict(header=wire(old),meta=dict(lastPlayWallClock='2026-12-13T21:02:42Z'),scoringPlays=[])
+            return dict(events=[])
+        s=self.service(fetch);c=setup_config([widget('scoreboard',0,0,128,64,scoreboardGame='old_final')],enabled=False)
+        self.assertFalse(s.refresh(c));self.assertEqual(self.calls,[])
+        self.assertTrue(s.refresh(c,preview=True));self.wait(s)
+        self.assertEqual(scoreboard_game(c['widgets'][0],s.current(c),self.now[0])['home']['score'],'27')
+        restarted=Sports(s.path,now=lambda:self.now[0]);self.assertEqual(scoreboard_game(c['widgets'][0],restarted.current(c),self.now[0])['id'],'old_final')
     def test_automatic_expiry_preserves_user_scene_and_rebinds_selected_view(self):
         now=stamp('2026-12-14T20:00:00Z');c=setup_config();c,_=create(c,{'nfl':[game('managed')]},{'nfl':now},now)
         managed=c['scenes'][-1];c['selectedScene']=managed['id']
