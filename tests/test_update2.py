@@ -40,6 +40,12 @@ class PerformanceTests(unittest.TestCase):
   self.assertEqual(worker.snapshot('panels')[1]['Name'],'panels');at[0]+=3
   with self.assertRaises(RuntimeError):worker.snapshot('panels')
   self.assertFalse(worker.refresh(False,'panels'))
+ def test_explicit_start_waits_for_fresh_async_cache_without_return_delay(self):
+  from clock.service import Clock
+  from test_clock import FakeFPP
+  with tempfile.TemporaryDirectory() as tmp:
+   at=[1];c=Clock(Path(tmp)/'data',Path(tmp)/'run',FakeFPP(),monotonic=lambda:at[0]);c.configure(dict(default_config(),enabled=False,model='LED Panels',widgets=[]));c.async_player=True;c.enabled(True);c.tick();self.assertEqual(c.state['state'],'starting');self.assertFalse(c.resume_pending)
+   c.player_io.status=dict(status=0,status_name='idle');c.player_io.status_at=at[0];c.player_io.name='LED Panels';c.player_io.model=c.fpp.model('LED Panels');c.player_io.model_at=at[0];c.tick();self.assertEqual(c.state['state'],'running');self.assertFalse(c.resume_pending)
  def test_next_scene_only_prepares_near_switch_and_never_during_show(self):
   from clock.service import Clock
   class Fpp:pass

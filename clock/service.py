@@ -56,7 +56,7 @@ class Clock:
         self.monotonic = monotonic
         self.animation_start = monotonic()
         self.last_frame_at = -float('inf')
-        self.pacer=FramePacer(monotonic);self.wake=threading.Event();self.player_io=PlayerIO(self.fpp,monotonic,self.wake);self.async_player=False;self.background_blocked=False;self.prefetch_generation=0;self.prefetch_busy=False;self.prefetch=None;self.next_prefetch_check=0;self.sports_resume_after=0;self.was_background_blocked=False
+        self.pacer=FramePacer(monotonic);self.wake=threading.Event();self.player_io=PlayerIO(self.fpp,monotonic,self.wake);self.async_player=False;self.start_pending=False;self.background_blocked=False;self.prefetch_generation=0;self.prefetch_busy=False;self.prefetch=None;self.next_prefetch_check=0;self.sports_resume_after=0;self.was_background_blocked=False
         self.events = read_json(self.data/'events.json', {})
         # This lease lives only in /run, survives a service crash/restart, and never a reboot.
         self.owned = read_json(self.run/'owner.json', {}).get('model', '')
@@ -127,6 +127,7 @@ class Clock:
                 self.next_weather = 0
             if self.config['pauseDuringPlayback'] and not candidate['pauseDuringPlayback']:
                 self.resume_pending, self.idle_since = False, None
+            if candidate['enabled'] and not self.config['enabled']:self.start_pending=True
             self.events, self.config = events, candidate
             self.frame_key = None
             self.render_plan = None
@@ -146,8 +147,10 @@ class Clock:
             self.last_tick = self.now()
             atomic_json(self.data/'layout.json', self.config)
             if value:
+                self.start_pending=True
                 self.set_state('starting', 'Clock is starting. Waiting for the next FPP check.')
             else:
+                self.start_pending=False
                 self.score_events.reset();self.celebrations.reset();self.sports_delay.reset()
                 self.update_scene(False)
                 self.resume_pending, self.idle_since = False, None
@@ -288,13 +291,18 @@ class Clock:
                 return
             try:
                 status = self.player_io.snapshot(self.config['model'])[0] if self.async_player else self.fpp.status()
-            except Exception:
+            except Exception as exc:
                 self.update_scene(False)
+                if self.async_player and self.start_pending:
+                    # Explicit Start waits for its first fresh read. An empty
+                    # async cache is not an observed interruption or show.
+                    self.set_state('starting','Waiting for a fresh FPP playback check.',str(exc)[:200]);return
                 # An unavailable status cannot count as observed idle time.
                 self.resume_pending = self.config['pauseDuringPlayback'] or self.trigger_waiting
                 self.idle_since = None
                 self.release_owned()
                 raise
+            self.start_pending=False
             busy = playback_busy(status)
             self.was_background_blocked=self.background_blocked
             self.background_blocked=bool(self.config['pauseBackgroundDuringShow'] and (busy or self.resume_pending))
