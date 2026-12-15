@@ -173,6 +173,7 @@ class Clock:
         self.state.update(state=state, message=message, error=error, model=self.config['model'], updated=self.now())
 
     def update_scene(self,visible,refresh=True):
+        if not visible and self.config['enabled']:self.video.stop()
         solar=self.solar.snapshot(self.config['dayNight']) if self.config['playMode']=='cycle' and self.config['dayNight']['enabled'] else None
         previous=self.scene_player.current
         ident=self.scene_player.choose(dict(self.config,_wallTime=self.now()),self.monotonic(),solar,visible) if refresh else self.scene_player.advance(self.monotonic(),visible)

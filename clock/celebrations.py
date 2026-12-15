@@ -34,7 +34,7 @@ class Celebrations:
                     if cumulative and cumulative<=claims.get(e['team'],0):continue
                     changes.append((e['kind'],e['team']));claims[e['team']]=max(claims.get(e['team'],0),cumulative)
             for team in selected-handled:
-                if state['scores'].get(team,0)>old['scores'].get(team,0) and not (fresh and not old['detail']):changes.append(({'nhl':'goal','mlb':'run'}.get(w['scoreboardLeague'],'score'),team));claims[team]=state['scores'].get(team,0)
+                if state['scores'].get(team,0)>max(old['scores'].get(team,0),claims.get(team,0)) and not (fresh and not old['detail']):changes.append(({'nhl':'goal','mlb':'run'}.get(w['scoreboardLeague'],'score'),team));claims[team]=state['scores'].get(team,0)
             if game['state']=='post' and old['phase']!='post':
                 winners=[t for t in selected if state['scores'].get(t,0)>max((v for k,v in state['scores'].items() if k!=t),default=0)]
                 if winners and w.get('celebrationWin',True):changes.append(('win',winners[0]))
@@ -66,8 +66,12 @@ def paint(tile,w,event,age,logos=None,images=None,config=None,now=None):
     def line(coords,color='#ffffff',thick=1):d.line([(u(a),v(b)) for a,b in coords],fill=color,width=max(1,v(thick)))
     def ellipse(rect,color):d.ellipse((u(rect[0]),v(rect[1]),u(rect[2]),v(rect[3])),fill=color)
     def rect(box,color):d.rectangle((u(box[0]),v(box[1]),u(box[2]),v(box[3])),fill=color)
-    def text(value,box,scroll=False):
-        target=Image.new('RGBA',(max(1,u(box[2])),max(1,v(box[3]))));style=dict(w,font=w.get('celebrationFont','pixel'),fontSize=w.get('celebrationFontSize',0),color=w.get('celebrationColor','#ffffff'),textMotion='scrollLeft' if scroll else 'none',motionSpeed=w.get('celebrationSpeed',20),motionGap=12,textDepth=1,depthColor='#152a48',textSizing='fit',_elapsed=age);paint_text(target,value,style);area.alpha_composite(target,(u(box[0]),v(box[1])))
+    def text(value,box,scroll=False,zoom=1):
+        target=Image.new('RGBA',(max(1,u(box[2])),max(1,v(box[3]))));style=dict(w,font=w.get('celebrationFont','pixel'),fontSize=w.get('celebrationFontSize',0),color=w.get('celebrationColor','#ffffff'),textMotion='scrollLeft' if scroll else 'none',motionSpeed=w.get('celebrationSpeed',20),motionGap=12,textDepth=1,depthColor='#152a48',textSizing='fit',_elapsed=age);paint_text(target,value,style)
+        left,top=u(box[0]),v(box[1])
+        if zoom!=1:
+            scaled=target.resize((max(1,round(target.width*zoom)),max(1,round(target.height*zoom))),Image.Resampling.NEAREST);left+=(target.width-scaled.width)//2;top+=(target.height-scaled.height)//2;target=scaled
+        area.alpha_composite(target,(left,top))
     custom=w.get('celebrationCustom')
     if w.get('celebrationStyle')=='custom' and custom and custom.get('widgets'):
         sx=width/custom['width'];sy=height/custom['height'];local=dict(config or {},width=width,height=height)
@@ -105,7 +109,7 @@ def paint(tile,w,event,age,logos=None,images=None,config=None,now=None):
         elif sport=='nba':
             line([(101,4),(101,24)],'#dcecf5',2);line([(90,25),(115,25)],'#ff7033',2);line([(91,27),(98,43),(108,43),(115,27)],'#dcecf5');t=min(1,age/(duration*.5));bx=15+88*t;by=49-111*t+90*t*t;ellipse((bx-5,by-5,bx+5,by+5),'#f28a2e');line([(bx-5,by),(bx+5,by)],'#723d20')
         if kind!='win':text(title,(0,0,88,12))
-    else:text(title,(1,3,126,22),kind=='touchdown')
+    else:text(title,(1,3,126,22),kind=='touchdown',min(1,.25+max(0,age-duration*.58)*1.5) if kick else 1)
     if not graphic or kind=='win':
         size=max(1,min(width//2,height*2//5));logo=logos.fitted(event['league'],team['id'],size,size) if logos else None
         if logo is not None:area.alpha_composite(logo,((width-size)//2,height-size-max(1,height//16)))
