@@ -110,7 +110,7 @@ Every widget has an independently resizable box. Layers can be selected, reorder
 
 | Widgets | Options |
 | --- | --- |
-| Clock/time | 12/24-hour, optional seconds, digital, flip or analog style |
+| Clock/time | 12/24-hour, optional seconds; digital, flip, analog, stacked, diagonal, words, dots and ring; date/weather captions |
 | Weekday / weekday strip | Today only or all seven days; full or abbreviated names; active/inactive colors |
 | Date | MM/DD, DD/MM, YYYY-MM-DD or MON DD |
 | Weather | Temperature, condition text, icon, humidity and wind |
@@ -121,16 +121,12 @@ Every widget has an independently resizable box. Layers can be selected, reorder
 | Scrolling ticker | Custom show text/templates or ESPN scores; NFL/college football/NBA/NHL/MLB; favorites and live games; direction, gap, speed |
 | Image | Uploaded PNG/JPEG/WebP or animated GIF, normalized locally; resize, fit/crop/stretch, opacity and layer position |
 | Marquee border | Chase, blink or solid; one to six custom colors; bulb length/gap, border thickness and speed |
+| Video / stream | Uploaded or FPP clips, direct HTTP(S), RTSP and public YouTube; optional non-live looping; one on-demand decoder |
+| Shape | Circle, square, triangle, diamond, star, heart, tree, snowflake and hexagon |
+| Birthday | Local annual calendar, optional ages, editable greeting and birthday-only scenes |
 | Dividers/borders | Resizable lines and outlined rectangles |
 
-There are **26 font choices**: Pixel 5 × 7, Compact 3 × 5, Bold Pixel 7 × 9,
-Dot Matrix, beveled/joined Seven Segment, native bold 7 × 10 and 12 × 15,
-plus Pixel 8 × 8, 8 × 12, narrow 8 × 16, 10 × 16, 12 × 20, 16 × 24,
-bold 16 × 24, 24 × 32 and bold 24 × 32. Scalable local typefaces include
-Sans Serif regular/bold/italic/bold italic, Monospace regular/bold and Serif
-regular/bold/italic. These use Debian's local DejaVu fonts; nothing is fetched
-from a font CDN and Windows-only fonts are not required. All original layout
-font IDs remain valid. Large canvases support up to 262,144 pixels.
+Choose a **font family**, then its **style** or **pixel design/native grid**. Built-ins include Classic Pixel, Compact Pixel, Bold Pixel, Dot Matrix and Seven Segment. Pixel grid variants stay grouped rather than repeating the family list. Installed DejaVu and Liberation typefaces provide regular/bold/italic/bold italic, with other valid installed TTF/OTF families discovered locally. Nothing is fetched from a font CDN and Windows-only fonts are not required. Original layout font IDs remain valid; unavailable installed faces fall back safely. Large canvases support up to 262,144 pixels.
 
 **Font style chooses the shape; Text sizing and Text height choose the size.**
 
@@ -305,7 +301,7 @@ Automatic game scenes remain through the final, then are removed **24 hours afte
 
 Existing game scenes are skipped, including disabled ones or manually pinned scoreboards. Deleting an automatic scene dismisses that game so it does not immediately return. There is room for **64 automatic game scenes plus 16 user scenes**, so yesterday’s finals do not fill the original manual-scene allowance. The **320 widgets / 448 KiB layout** limits still apply. The browser receives additions and expiry without replacing unsaved user edits. An expired scene currently being edited stays reviewable until Save, with a Keep option; Save applies the same cleanup as the player. If the last scene expires, a simple waiting clock remains. Auto creation stops while the clock is off; known final cleanup still runs locally.
 
-**Scoring sequences and playlists** are off initially. Select a followed team or specific game, configure event targets, then enable. Football offers touchdown, field goal, safety, general score and win; NBA offers two/three-pointer, free throw, general score and win; NHL offers goal and win; MLB offers run, home run and win. Specific event targets override the general score target; MLB home runs fall back to the Run target when no separate home-run target is set. A configured Win takes priority when a final score and win arrive together, unless the idle queue policy is chosen to play both. Official event details determine event types; touchdown/home-run/shot types are never guessed from a point delta. Events already present when monitoring starts or restarts form a baseline and do not play. Events are durably consumed before a command, and uncertain command outcomes never retry. Actions watch eligible playback scenes, including other scenes in a cycle; merely opening an editor tab does not arm it. A copied widget/scene has actions off. Up to eight scoreboards can have actions enabled across all scenes.
+**Scoring sequences and playlists** are off initially. Select a followed team or specific game, configure event targets, then enable. Football offers touchdown, field goal, extra point, safety, general score and win; NBA offers two/three-pointer, free throw, general score and win; NHL offers goal and win; MLB offers run, home run and win. Specific event targets override the general score target; MLB home runs fall back to the Run target when no separate home-run target is set. A configured Win takes priority when a final score and win arrive together, unless the idle queue policy is chosen to play both. Official event details determine event types; touchdown/home-run/shot types are never guessed from a point delta. Events already present when monitoring starts or restarts form a baseline and do not play. Events are durably consumed before a command, and uncertain command outcomes never retry. Actions watch eligible playback scenes, including other scenes in a cycle; merely opening an editor tab does not arm it. A copied widget/scene has actions off. Up to eight scoreboards can have actions enabled across all scenes.
 
 Choose how scoring handles busy FPP playback: **Skip** preserves the current show, **Wait for idle** keeps a bounded queue for up to 60 seconds, and **Replace** explicitly interrupts current playback. Only one command starts per control check; queued scoring actions are not replayed after a restart. Show/MultiSync playback still takes priority over clock overlay output, and the existing return delay applies afterward.
 
@@ -336,7 +332,7 @@ to replace an older prepared image; already lost detail cannot be recovered by
 reinstalling alone. The
 normal FPP HTTP page works; no external GIF service or browser codec feature
 is needed. Native playback and preview use the same local frame sheet. Set
-**Animation rate → 5 fps** for smoother fireworks, or retain **2 fps** for a
+**Animation rate → 5, 10 or 20 fps** for smoother prepared fireworks, or retain **2 fps** for a
 lighter load. Fast GIFs play more slowly at the selected cap; long pauses are
 preserved. Animation loops while the scene is displayed and restarts when the
 scene changes. Show playback and the return delay still hide the whole clock.
@@ -418,7 +414,7 @@ The daemon checks time once per second. This is best-effort countdown timing, wi
 - Reinstall preserves layout, images and countdown outcomes. A normal uninstall removes this plugin's data, service and runtime files. Export a layout first if you want to retain it across removal.
 - “Panel size changed”: refresh detection and save the resized layout.
 - “Another overlay owns this model”: stop that overlay/effect before starting the clock on the same model.
-- “Clock service is offline”: inspect the plugin log and Plugin Manager installation output. Required packages are `python3-pil` and `fonts-dejavu-core`, declared for FPP to install.
+- “Clock service is offline”: inspect the plugin log and Plugin Manager installation output. Required packages are `python3-pil`, `fonts-dejavu-core`, `fonts-dejavu-extra`, `fonts-liberation2`, `ffmpeg` and `yt-dlp`, declared for FPP to install.
 
 Weather is optional and attributed to [Open-Meteo](https://open-meteo.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Location searches send search text; forecasts send the chosen coordinates and units. There is no telemetry or public control listener.
 
@@ -434,6 +430,6 @@ The GitHub workflow also checks PHP/shell syntax and runs browser integration ag
 
 For local browser development, `python3 tests/server.py` serves a test shell on loopback port 9801 and the FPP mock on port 9800. `--php` uses a local PHP interpreter and the actual socket bridge. Run `npm install`, install Playwright Chromium, and `npm test` in another terminal. Development fixtures are never launched by the installed plugin.
 
-Code is GPL-2.0-or-later. Larger bundled pixel font derivatives are generated from DejaVu Mono; their license is in assets/PIXEL_FONT_LICENSE.txt. Small block alphabets use the plugin's LED glyphs and hand-drawn bold capitals/digits. Font generation is a development-only tool (tools/build_pixel_fonts.py); it never runs on the player. DejaVu fonts and Pillow are installed separately under their own licenses.
+Code is GPL-2.0-or-later. Larger bundled pixel font derivatives are generated from DejaVu Mono; their license is in assets/PIXEL_FONT_LICENSE.txt. Small block alphabets use the plugin's LED glyphs and hand-drawn bold capitals/digits. Font generation is a development-only tool (tools/build_pixel_fonts.py); it never runs on the player. DejaVu/Liberation fonts, Pillow, FFmpeg and yt-dlp are installed separately under their own licenses.
 
 Text color controls are specific to the selected widget: sun/moon/rain for weather icons, today/other weekdays for a weekday strip, unlit segments for seven-segment digits, and dial markers for analog clocks. Other widgets hide unused accent/dial controls. Text widgets offer **None**, **Outline**, **Shadow**, or **Outline + shadow**, with separate colors and pixel widths/offsets. Effects reserve room inside the widget and stay clipped to its box.

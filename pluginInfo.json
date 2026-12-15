@@ -53,6 +53,18 @@
         "what": "Team-logo image paths and normal request information for displayed scoreboards with logos enabled",
         "why": "Download whitelisted ESPN team-logo paths for optional scoreboard/ticker logos, normalize locally and cache up to 256 logos for seven days. No redirects or user-supplied remote image URLs.",
         "alwaysOn": false
+      },
+      {
+        "to": "FPP address selected in scoring-event settings",
+        "what": "Read-only peer/file/model catalog requests and explicitly armed sequence, playlist or effect commands",
+        "why": "Select files on that player and trigger its configured scoring or win action. No network scan or background remote-shell access.",
+        "alwaysOn": false
+      },
+      {
+        "to": "Video/RTSP URL selected by the user; YouTube when selected",
+        "what": "The chosen media URL, embedded stream credentials if supplied, and normal network request information. YouTube resolution uses locally installed yt-dlp.",
+        "why": "Decode a visible silent video widget or a viewed preview. Decoder work stops off-scene, when its preview lease expires, and during show pauses.",
+        "alwaysOn": false
       }
     ],
     "collects": [],
@@ -62,6 +74,10 @@
       {
         "kind": "service",
         "what": "Adds clock-plugin-fpp.service, a low-priority Python renderer with a private Unix control socket and CPU/memory limits. Uninstall removes it."
+      },
+      {
+        "kind": "packages",
+        "what": "Declares Debian Pillow, DejaVu Core/Extra, Liberation fonts, FFmpeg and yt-dlp dependencies for FPP Plugin Manager to resolve."
       }
     ],
     "closedCode": false,
