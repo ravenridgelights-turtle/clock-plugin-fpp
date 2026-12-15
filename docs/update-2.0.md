@@ -4,7 +4,7 @@
 
 Update or reinstall **Turtle Clock** in FPP Plugin Manager, then open the panel designer. Existing layouts, uploads and consumed score-command records are preserved. The plugin now declares FFmpeg, yt-dlp, DejaVu Extra and Liberation font packages in addition to Pillow and DejaVu Core. No FPP core files or output/channel configurations are edited.
 
-For a PocketBeagle 2, start with **10 fps** in **Panel and clock settings**. Try 20 fps on the desired layout and watch the preview caption's measured panel render rate. The setting is a target: the CPU budget and measured render/transport time can lower it. Existing layouts keep their saved 2 or 5 fps setting until changed. Re-upload an original GIF at the higher target to prepare additional frames; raising the playback target cannot reconstruct frames discarded during an earlier upload.
+For a PocketBeagle 2, start with **10 fps** in **Panel and clock settings**. Try 20 fps on the desired layout and watch the preview caption's measured panel render rate. The setting is a target: the CPU budget and measured render/transport time can lower it. Existing layouts keep their saved 2 or 5 fps setting until changed. The editor prepares GIFs at a minimum of 5 fps, or at 10/20 fps when selected. Re-upload an original GIF at the higher target to prepare additional frames; raising the playback target cannot reconstruct frames discarded during an earlier upload.
 
 ## Sports scenes
 

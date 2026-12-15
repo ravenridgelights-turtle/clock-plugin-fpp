@@ -656,7 +656,8 @@ class Clock:
             c=scene_layout(c,request.get('scene') or c['selectedScene'])
             elapsed=number(request.get('sceneTime',0),0,86400,'Preview scene time')
             duration=c['sceneDuration'] if request.get('finite',True) else None
-            frame=render(c,self.now(),self.current_weather(),self.delayed_sports(c)[0],self.images,elapsed,elapsed,duration,self.logos)
+            timestamp=number(request.get('timestamp',self.now()),0,4102444800,'Preview timestamp')
+            frame=render(c,timestamp,self.current_weather(),self.delayed_sports(c)[0],self.images,elapsed,elapsed,duration,self.logos)
             stream = io.BytesIO()
             frame.save(stream, 'PNG')
             return dict(png=base64.b64encode(stream.getvalue()).decode())

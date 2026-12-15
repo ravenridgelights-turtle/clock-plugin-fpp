@@ -255,7 +255,7 @@
   async function uploadBytes(bytes,name,animation=null,rendering=$('gif-rendering').value){
     let token='';
     try{
-      const upload=await api('begin_image',{size:bytes.length,name,width:config.width,height:config.height,animation,rendering,fps:config.animationFPS||2});token=upload.token;
+      const upload=await api('begin_image',{size:bytes.length,name,width:config.width,height:config.height,animation,rendering,fps:Math.max(5,config.animationFPS)||2});token=upload.token;
       for(let offset=0;offset<bytes.length;offset+=upload.chunkBytes){$('upload-status').textContent='Uploading '+Math.round(offset/bytes.length*100)+'%…';await api('image_part',{token,offset,data:encodeBytes(bytes.subarray(offset,offset+upload.chunkBytes))});}
       $('upload-status').textContent='Preparing animation for the panel…';let state=await api('finish_image',{token}),start=Date.now();
       while(state.state!=='done'){

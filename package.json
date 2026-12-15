@@ -3,7 +3,7 @@
   "private": true,
   "version": "2.0.0",
   "scripts": {
-    "test": "node tests/editor.cjs && node tests/gif.cjs && node tests/transitions.cjs && node tests/workspace.cjs && node tests/sports.cjs && node tests/designer2.cjs"
+    "test": "node tests/run.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

@@ -1,0 +1,8 @@
+// Each suite resets its fixture; run every suite so a failure does not hide later regressions.
+const {spawnSync}=require('node:child_process');
+let failed=false;
+for(const suite of ['editor','gif','transitions','workspace','sports','designer2']){
+ const result=spawnSync(process.execPath,[`tests/${suite}.cjs`],{stdio:'inherit',timeout:180000});
+ if(result.status!==0||result.error){failed=true;console.error(`FAIL ${suite}: ${result.error?.message||'exit '+result.status}`);}
+}
+process.exit(failed?1:0);
