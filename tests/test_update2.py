@@ -79,6 +79,20 @@ class CelebrationTests(unittest.TestCase):
   custom=dict(width=60,height=48,widgets=[widget('text',0,0,60,24,text='{event} {team}',color='#ff00ff'),widget('shape',20,26,20,20,id='star')]);self.w['celebrationCustom']=custom;self.w['celebrationStyle']='custom';c=validate(self.c);event=dict(kind='win',team=self.g['away'],league='nfl',sceneStart=0,duration=10);im=render(c,self.now,scores={'nfl':[self.g],'_celebrations':{self.w['id']:event}},animation_time=1);self.assertIn((255,0,255),im.getdata())
   custom['widgets']=[widget('scoreboard',0,0,60,48)]
   with self.assertRaises(ValueError):validate(self.c)
+ def test_win_without_cached_logo_labels_the_team_once(self):
+  event=dict(kind='win',team=self.g['away'],league='nfl',duration=10)
+  with patch('clock.render.paint_text') as draw:
+   paint(Image.new('RGBA',(128,64)),self.w,event,1)
+   labels=[call.args[1] for call in draw.call_args_list];self.assertEqual(labels.count('ATL'),1)
+ def test_custom_team_logo_uses_normal_widget_visibility_and_fade(self):
+  self.w.update(celebrationStyle='custom',celebrationCustom=dict(width=60,height=48,widgets=[widget('image',0,0,60,48,celebrationTeamLogo=True,startDelay=1,inTransition='fade',inSeconds=1)]))
+  event=dict(kind='win',team=self.g['away'],league='nfl',duration=10)
+  a=Image.new('RGBA',(128,64));b=a.copy();paint(a,self.w,event,.5);paint(b,self.w,event,2.5);self.assertNotEqual(a.tobytes(),b.tobytes())
+ def test_changing_streaming_delay_baselines_the_current_score(self):
+  from clock.score_events import ScoreEvents
+  with tempfile.TemporaryDirectory() as tmp:
+   c=config(celebrationEnabled=True,scoreboardActions=True,scoreActions={'touchdown':dict(sequence='TD')});events=ScoreEvents(Path(tmp)/'events.json');sent=[];self.visual.process(c,{'nfl':[self.g]},self.report([]),self.now);events.process(c,{'nfl':[self.g]},self.report([]),self.now,False,sent.append)
+   c['widgets'][0].update(scoreboardStreaming=True,scoreboardDelay=45);self.g['away']['score']='7';report=self.report([self.event('previous')]);events.process(c,{'nfl':[self.g]},report,self.now+1,False,sent.append);self.visual.process(c,{'nfl':[self.g]},report,self.now+1);self.assertFalse(sent);self.assertFalse(self.visual.queue.get(self.w['id']))
  def test_extra_point_has_its_own_official_event_kind(self):self.assertEqual(event_kind('nfl',dict(type=dict(text='Extra Point Good'))),'extraPoint')
  def test_visual_only_details_fetch_at_baseline_and_score_change_not_each_tick(self):
   with tempfile.TemporaryDirectory() as tmp:

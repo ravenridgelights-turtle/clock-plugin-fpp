@@ -12,7 +12,7 @@ def points(side):
 
 
 def signature(w):
-    keys=('scoreboardLeague','scoreboardTeam','scoreboardGame','scoreboardActionTeam','scoreboardBusyPolicy','scoreActions')
+    keys=('scoreboardLeague','scoreboardTeam','scoreboardGame','scoreboardActionTeam','scoreboardBusyPolicy','scoreActions','scoreboardStreaming','scoreboardDelay')
     return hashlib.sha256(json.dumps([w.get(k) for k in keys],sort_keys=True).encode()).hexdigest()[:24]
 
 

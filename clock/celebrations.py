@@ -21,7 +21,7 @@ class Celebrations:
             report=details.get('_widgets',{}).get(ident,details.get(w['scoreboardLeague']+':'+game['id'],{}));fresh=bool(report and now-report.get('at',0)<=90)
             events=report.get('value',{}).get('events',[]) if fresh else []
             if fresh and report.get('value',{}).get('game') and report.get('at',0)>=game.get('observedAt',0):game=report['value']['game']
-            sig=(game['id'],w.get('scoreboardTeam'),w.get('celebrationTeam','both'));old=self.records.get(ident)
+            sig=(game['id'],w.get('scoreboardTeam'),w.get('celebrationTeam','both'),w.get('scoreboardStreaming'),w.get('scoreboardDelay'));old=self.records.get(ident)
             state=dict(sig=sig,scores={t['id']:points(t) for t in (game['home'],game['away'])},phase=game['state'],seen=[e['id'] for e in events][-512:],detail=fresh,at=now)
             self.records[ident]=state
             if not old or old['sig']!=sig or now-old['at']>180:continue
@@ -79,9 +79,13 @@ def paint(tile,w,event,age,logos=None,images=None,config=None,now=None):
             item=copy.deepcopy(source);item.update(x=round(item['x']*sx),y=round(item['y']*sy),w=max(1,round(item['w']*sx)),h=max(1,round(item['h']*sy)))
             for field in ('text','textTemplate','label','station'):
                 if field in item:item[field]=item[field].replace('{team}',team.get('abbreviation','')).replace('{teamName}',team.get('name','')).replace('{event}',title).replace('{points}',str(team.get('score','')))
-            if item.get('celebrationTeamLogo') and logos:
-                logo=logos.fitted(event['league'],team['id'],item['w'],item['h'])
-                if logo is not None:area.alpha_composite(logo,(item['x'],item['y']))
+            if item.get('celebrationTeamLogo'):
+                from .layers import apply as layer_apply,blend
+                from .widget_effects import apply as transition
+                logo=logos.fitted(event['league'],team['id'],item['w'],item['h']) if logos else None
+                if logo is None:
+                    logo=Image.new('RGBA',(item['w'],item['h']));paint_text(logo,team.get('abbreviation',''),dict(item,font='pixel',fontSize=0,textSizing='fit'))
+                blend(area,transition(layer_apply(logo,item,age),item,age,duration),(item['x'],item['y']),item.get('blendMode','normal'))
             elif now is not None:
                 part=paint_widget(local,item,now,{}, {},images,age,age,duration,logos)
                 from .layers import blend
@@ -113,6 +117,6 @@ def paint(tile,w,event,age,logos=None,images=None,config=None,now=None):
     if not graphic or kind=='win':
         size=max(1,min(width//2,height*2//5));logo=logos.fitted(event['league'],team['id'],size,size) if logos else None
         if logo is not None:area.alpha_composite(logo,((width-size)//2,height-size-max(1,height//16)))
-        else:text(team.get('abbreviation',''),(4,34,120,22))
+        elif kind!='win':text(team.get('abbreviation',''),(4,34,120,22))
         if kind=='win':text(title,(2,0,124,12));text(team.get('abbreviation',''),(2,50,124,12))
     tile.alpha_composite(area,(x,y))
