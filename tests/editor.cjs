@@ -39,7 +39,7 @@ const { execFileSync } = require('node:child_process');
     await page.locator('#tc-return-delay').fill('2');
     await page.locator('#tc-sample').check();
     await page.locator('.tc-widget[data-id="clock"]').click();
-    assert.equal(await page.locator('[data-prop="font"] option').count(),26);
+    assert.ok(await page.locator('[data-prop="font"] option').count()>=8);assert.equal(await page.locator('[data-prop="font"] option').allTextContents().then(a=>new Set(a).size),await page.locator('[data-prop="font"] option').count());
     const selected=page.locator('.tc-widget[data-id="clock"]');
     const before=await selected.boundingBox();
     await page.mouse.move(before.x+before.width/2,before.y+before.height/2);

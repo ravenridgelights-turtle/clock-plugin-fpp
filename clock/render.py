@@ -112,7 +112,8 @@ def outline_metrics(text, font, height):
     # The setting is visible text height, not a font's em square. Avoid the
     # usual 25-40% blank ascent/descent space, including in scrolling text.
     size = max(1,height)
-    sample = text if text.strip() else 'H'
+    sample = ''.join(part for part,is_emoji in emoji.runs(text) if not is_emoji)
+    sample = sample if sample.strip() else 'H'
     for _ in range(3):
         f = ttf(font,size)
         box = f.getbbox(sample)
@@ -379,9 +380,9 @@ def plain_raster(text, font, height, color, dark, max_width, reference='',clip=F
         else:base=base.resize((width,height),Image.Resampling.NEAREST if font.endswith('Crisp') else Image.Resampling.LANCZOS)
         if font.endswith('Crisp'):
             base.putalpha(base.getchannel('A').point(lambda value:255 if value>=112 else 0))
-            ink=base.getchannel('A').getbbox()
-            if reference==text and ink and (ink[1] or ink[3]!=height):
-                base=base.crop((0,ink[1],base.width,ink[3])).resize((base.width,height),Image.Resampling.NEAREST)
+        ink=base.getchannel('A').getbbox()
+        if reference==text and ink and (ink[1] or ink[3]!=height):
+            base=base.crop((0,ink[1],base.width,ink[3])).resize((base.width,height),Image.Resampling.NEAREST if font.endswith('Crisp') else Image.Resampling.LANCZOS)
         return base
     else:
         font=font_for_height(font,height)

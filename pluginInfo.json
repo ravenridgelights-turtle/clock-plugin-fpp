@@ -12,7 +12,9 @@
   "dependencies": {
     "packages": [
       "python3-pil",
-      "fonts-dejavu-core"
+      "fonts-dejavu-core",
+      "fonts-dejavu-extra",
+      "fonts-liberation2"
     ]
   },
   "versions": [

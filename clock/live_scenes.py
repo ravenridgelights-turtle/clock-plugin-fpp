@@ -1,4 +1,4 @@
-"""Today's editable game scenes; confirmed finals expire after 24 hours."""
+"""Manage selected leagues' game scenes and retire confirmed 24-hour finals."""
 import copy
 import hashlib
 from datetime import datetime
@@ -14,7 +14,7 @@ def finish_time(scene,finals):
 
 
 def expire(config,finals,now):
-    c=copy.deepcopy(config);removed=[];changed=False;kept=[]
+    c=copy.deepcopy(config);removed=[];changed=False;kept=[];leagues=set(c['liveScenes']['leagues'])
     for scene in c['scenes']:
         auto=scene.get('autoGame')
         if not auto:kept.append(scene);continue
@@ -22,6 +22,7 @@ def expire(config,finals,now):
         widgets=scene['widgets']
         managed=len(widgets)==1 and widgets[0]['type']=='scoreboard' and widgets[0].get('scoreboardLeague')==auto['league'] and widgets[0].get('scoreboardGame')==auto['id']
         if not managed:scene.pop('autoGame');changed=True;kept.append(scene);continue
+        if auto['league'] not in leagues:removed.append(scene['id']);changed=True;continue
         final=finish_time(scene,finals)
         if final and auto.get('finalAt')!=final:auto['finalAt']=final;changed=True
         delay=widgets[0].get('scoreboardDelay',0) if widgets[0].get('scoreboardStreaming') else 0
@@ -39,12 +40,12 @@ def expire(config,finals,now):
     return validate(c),dict(removed=removed,changed=True)
 
 
-def create(config,scores,updated,now,finals=None,allow_create=True):
+def create(config,scores,updated,now,finals=None,allow_create=True,restore_leagues=()):
     c,cleanup=expire(config,finals or {},now);settings=c['liveScenes'];ignored=set(settings['ignored'])
     existing={game_key(s['autoGame']['league'],s['autoGame']['id']) for s in c['scenes'] if s.get('autoGame')}
     existing.update(game_key(w['scoreboardLeague'],w['scoreboardGame']) for s in c['scenes'] for w in s['widgets'] if w['type']=='scoreboard' and w.get('scoreboardGame'))
     template=next((w for w in c['widgets'] if w['type']=='scoreboard'),{})
-    added=[];live=0;scheduled=0;limited=0;stale=[];total=sum(len(s['widgets']) for s in c['scenes']);automatic=sum(bool(s.get('autoGame')) for s in c['scenes'])
+    added=[];live=0;scheduled=0;limited=0;stale=[];restored=0;total=sum(len(s['widgets']) for s in c['scenes']);automatic=sum(bool(s.get('autoGame')) for s in c['scenes'])
     tz=zone(c['timezone']);today=datetime.fromtimestamp(now,tz).date()
     if allow_create:
         for league in settings['leagues']:
@@ -55,6 +56,7 @@ def create(config,scores,updated,now,finals=None,allow_create=True):
                 elif game['state']=='pre' and day==today:scheduled+=1
                 else:continue
                 key=game_key(league,game['id'])
+                if league in restore_leagues and key in ignored:ignored.remove(key);restored+=1
                 if key in existing or key in ignored:continue
                 if automatic>=64 or len(c['scenes'])>=80 or total>=320:limited+=1;continue
                 token=hashlib.sha256(key.encode()).hexdigest()[:16]
@@ -63,4 +65,5 @@ def create(config,scores,updated,now,finals=None,allow_create=True):
                 board.update(copy.deepcopy(template));board.update(id='score_'+token,type='scoreboard',name=league.upper()+' scoreboard',x=0,y=0,w=c['width'],h=c['height'],locked=False,scoreboardLeague=league,scoreboardTeam='',scoreboardGame=game['id'],scoreboardActions=False,scoreActions={},scoreboardStreaming=False,scoreboardDelay=0,trigger=False,sequence='',target='')
                 scene=dict(id='live_'+token,name=(game['away']['abbreviation']+' @ '+game['home']['abbreviation']+' · '+league.upper())[:80],enabled=True,day=True,night=True,duration=settings['duration'],widgets=[board],brightness=c['brightness'],background='#000000',backgroundImage='',backgroundFit='cover',backgroundOpacity=100,autoGame=dict(league=league,id=game['id']))
                 c['scenes'].append(scene);existing.add(key);added.append(scene['id']);total+=1;automatic+=1
-    return (validate(c) if added else c),dict(added=added,removed=cleanup['removed'],changed=bool(added) or cleanup['changed'],live=live,scheduled=scheduled,limited=limited,stale=stale)
+    if restored:c['liveScenes']['ignored']=[key for key in settings['ignored'] if key in ignored]
+    return (validate(c) if added or restored else c),dict(added=added,removed=cleanup['removed'],changed=bool(added or restored) or cleanup['changed'],restored=restored,live=live,scheduled=scheduled,limited=limited,stale=stale)

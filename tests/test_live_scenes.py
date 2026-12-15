@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from clock.config import default_config,validate,widget
-from clock.live_scenes import create
+from clock.live_scenes import create,expire
 from clock.service import Clock
 from clock.sports import Sports,sports_widgets
 from test_sports import game
@@ -42,7 +42,45 @@ class LiveScenesTests(unittest.TestCase):
             saved=clock.snapshot();self.assertEqual(len(saved['autoScenes']),1)
             reloaded=Clock(Path(tmp)/'data',Path(tmp)/'run',sports=sports,now=lambda:1001);reloaded.sync_live_scenes();self.assertEqual(len(reloaded.config['scenes']),2)
     def test_settings_and_markers_are_validated(self):
-        for value in ({'leagues':[]},{'leagues':['bad']},{'ignored':['bad:123']},{'duration':0}):
+        self.assertEqual(validate(dict(default_config(),liveScenes={'leagues':[]}))['liveScenes']['leagues'],[])
+        for value in ({'leagues':'nfl'},{'leagues':['bad']},{'ignored':['bad:123']},{'duration':0}):
             with self.assertRaises(ValueError):validate(dict(default_config(),liveScenes=value))
         c=self.config();c['scenes'][0]['autoGame']=dict(league='nfl',id='../bad')
         with self.assertRaises(ValueError):validate(c)
+    def test_unchecking_league_removes_only_managed_scenes_and_repairs_selection(self):
+        c,_=create(self.config(),{'nfl':[game('football')],'mlb':[game('baseball')]},{'nfl':1000,'mlb':1000},1000)
+        removed=c['scenes'][-1];removed['enabled']=False;c['selectedScene']=c['singleScene']=removed['id']
+        for key in ('widgets','brightness','background','backgroundImage','backgroundFit','backgroundOpacity'):c[key]=removed[key]
+        c['liveScenes']['leagues']=['nfl'];new,report=expire(c,{},1000)
+        self.assertEqual(report['removed'],[removed['id']]);self.assertEqual(len(new['scenes']),2);self.assertEqual(new['widgets'],new['scenes'][0]['widgets']);self.assertEqual(new['selectedScene'],new['singleScene']);self.assertEqual(new['liveScenes']['ignored'],[])
+        new['liveScenes']['leagues'].append('mlb');again,report=create(new,{'mlb':[game('baseball')]},{'mlb':1000},1000)
+        self.assertEqual(report['added'],[removed['id']]);self.assertEqual(len(again['scenes']),3)
+    def test_kept_manual_and_user_extended_scenes_survive_league_removal(self):
+        c,_=create(self.config(),{'mlb':[game('kept'),game('extended'),game('remove')]},{'mlb':1000},1000)
+        c['scenes'][1].pop('autoGame');c['scenes'][2]['widgets'].append(widget('text',0,0,12,8,id='custom_note',text='Dad'))
+        c['liveScenes']['leagues']=['nfl'];new,report=expire(c,{},1000)
+        self.assertEqual(len(report['removed']),1);self.assertEqual(len(new['scenes']),3);self.assertFalse(any(s.get('autoGame') for s in new['scenes']))
+    def test_all_leagues_can_be_cleared_and_last_scene_becomes_waiting_clock(self):
+        c=validate(dict(default_config(),enabled=False,widgets=[],liveScenes=dict(enabled=True,leagues=['mlb'])))
+        c,_=create(c,{'mlb':[game('only')]},{'mlb':1000},1000);last=c['scenes'][-1];c['scenes']=[last];c['selectedScene']=c['singleScene']=last['id']
+        for key in ('widgets','brightness','background','backgroundImage','backgroundFit','backgroundOpacity'):c[key]=last[key]
+        c['liveScenes']['leagues']=[];new,report=expire(c,{},1000)
+        self.assertEqual(report['removed'],[last['id']]);self.assertEqual(new['widgets'][0]['type'],'clock');self.assertEqual(new['selectedScene'],'scene_live_waiting')
+        with tempfile.TemporaryDirectory() as tmp:
+            calls=[];sports=Sports(Path(tmp)/'scores.json',now=lambda:1000,fetch=lambda *args:calls.append(args))
+            self.assertFalse(sports.refresh(dict(new,enabled=True)));self.assertEqual(calls,[])
+    def test_explicit_recreate_restores_dismissed_today_games_only_in_requested_league(self):
+        c=self.config();c['liveScenes']['ignored']=['nfl:football','mlb:baseball','mlb:old']
+        scores={'nfl':[game('football')],'mlb':[game('baseball'),game('old','post')]};updated={'nfl':1000,'mlb':1000}
+        normal,report=create(c,scores,updated,1000);self.assertEqual(report['added'],[])
+        restored,report=create(c,scores,updated,1000,restore_leagues=['mlb']);self.assertEqual(report['restored'],1);self.assertEqual(len(report['added']),1);self.assertEqual(restored['liveScenes']['ignored'],['nfl:football','mlb:old'])
+    def test_checkbox_search_fetches_only_requested_league_and_never_saves_or_arms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls=[];sports=Sports(Path(tmp)/'scores.json',now=lambda:1000,fetch=lambda league,resource:calls.append((league,resource)) or dict(events=[]))
+            clock=Clock(Path(tmp)/'data',Path(tmp)/'run',sports=sports,now=lambda:1000);c=self.config();before=copy.deepcopy(clock.config)
+            clock.dispatch(dict(action='sports',config=c,force=True,league='mlb'))
+            import time
+            deadline=time.monotonic()+2
+            while sports.busy and time.monotonic()<deadline:time.sleep(.002)
+            self.assertEqual(calls,[('mlb','scoreboard')]);self.assertEqual(clock.config,before)
+            with self.assertRaises(ValueError):clock.dispatch(dict(action='sports',config=c,league='invalid'))

@@ -33,8 +33,8 @@ print(json.dumps(validate(c)))`],{cwd:root,encoding:'utf8'}));
     await page.locator('[data-prop="scoreboardGame"]').selectOption('fixture_nfl');
     const textPanel=page.locator('#tc-scoreboard-text');
     await textPanel.locator('[data-prop="scoreboardTextPart"]').selectOption('team');
-    await textPanel.locator('[data-prop="font"]').selectOption('pixel8x8');await textPanel.locator('[data-prop="fontSize"]').fill('8');await textPanel.locator('[data-prop="color"]').fill('#ff00ff');
-    await textPanel.locator('[data-prop="scoreboardTextPart"]').selectOption('status');await textPanel.locator('[data-prop="font"]').selectOption('monoBold');await textPanel.locator('[data-prop="fontSize"]').fill('10');await textPanel.locator('[data-prop="color"]').fill('#00ffff');
+    await textPanel.locator('[data-prop="font"]').selectOption('pixel');await textPanel.locator('[data-prop="fontStyle"]').selectOption('pixel8x8');await textPanel.locator('[data-prop="fontSize"]').fill('8');await textPanel.locator('[data-prop="color"]').fill('#ff00ff');
+    await textPanel.locator('[data-prop="scoreboardTextPart"]').selectOption('status');await textPanel.locator('[data-prop="font"]').selectOption('mono');await textPanel.locator('[data-prop="fontStyle"]').selectOption('bold');await textPanel.locator('[data-prop="fontSize"]').fill('10');await textPanel.locator('[data-prop="color"]').fill('#00ffff');
     await page.waitForFunction(()=>[...document.fonts].some(f=>f.family==='TC-monoBold'&&f.status==='loaded'));
     await textPanel.locator('[data-prop="scoreboardTextPart"]').selectOption('meta');await textPanel.locator('[data-prop="visible"]').uncheck();
 
@@ -79,6 +79,32 @@ print(json.dumps(validate(c)))`],{cwd:root,encoding:'utf8'}));
     await page.locator('[data-prop="scoreboardTeam"]').selectOption('23');assert.equal(await page.locator('[data-prop="scoreboardGame"]').inputValue(),'');
     assert.equal(await page.locator('#tc-scene-keep').isChecked(),true);assert.equal(await page.locator('#tc-scene-keep').isDisabled(),true);await saveUI();
     assert.equal((await call('get')).config.scenes.find(s=>s.id===today.id).autoGame,undefined);
+    // League removal is immediate in the editor and survives old player polling data.
+    const nbaAuto=(await call('get')).config.scenes.find(s=>s.autoGame?.league==='nba');
+    await page.locator('#tc-scene-tabs [data-scene="'+nbaAuto.id+'"]').click();
+    await page.locator('[data-live-scene-league="nba"]').uncheck();
+    assert.equal(await page.locator('#tc-scene-tabs [data-scene="'+nbaAuto.id+'"]').count(),0);
+    assert.equal(await page.locator('#tc-scene-tabs [data-scene="'+today.id+'"]').count(),1,'Permanent NBA scene survives');
+    assert((await call('get')).config.scenes.some(s=>s.id===nbaAuto.id),'Panel changes wait for Save');
+    const polled=page.waitForResponse(r=>r.url().includes('page=clock-api.php')&&r.request().method()==='POST'&&r.request().postDataJSON()?.action==='live');
+    await polled;await page.waitForTimeout(100);assert.equal(await page.locator('#tc-scene-tabs [data-scene="'+nbaAuto.id+'"]').count(),0,'A stale poll must not restore an unchecked league');
+    await saveUI();assert.equal((await call('get')).config.scenes.some(s=>s.autoGame?.league==='nba'),false);
+    // Rechecking searches this league and restores scenes without the Create button.
+    const searched=page.waitForRequest(r=>r.url().includes('page=clock-api.php')&&r.method()==='POST'&&r.postDataJSON()?.action==='sports'&&r.postDataJSON()?.league==='nba');
+    await page.locator('[data-live-scene-league="nba"]').check();await searched;
+    await until(async()=>await page.locator('#tc-scene-tabs [data-scene="'+nbaAuto.id+'"]').count()===1);
+    await until(async()=>!await page.locator('#tc-create-live-scenes').isDisabled());await saveUI();
+    // Explicit Create also restores a game that the user manually deleted.
+    await page.locator('#tc-scene-tabs [data-scene="'+nbaAuto.id+'"]').click();await page.locator('#tc-delete-scene').click();
+    await page.locator('#tc-create-live-scenes').click();await until(async()=>await page.locator('#tc-scene-tabs [data-scene="'+nbaAuto.id+'"]').count()===1);await until(async()=>!await page.locator('#tc-create-live-scenes').isDisabled());await saveUI();
+    assert(!(await call('get')).config.liveScenes.ignored.includes('nba:'+nbaAuto.autoGame.id));
+    await page.locator('[data-live-scene-league="nfl"]').uncheck();await page.locator('[data-live-scene-league="nba"]').uncheck();
+    assert.equal(await page.locator('#tc-create-live-scenes').isDisabled(),true);await saveUI();
+    const none=(await call('get')).config;assert.deepEqual(none.liveScenes.leagues,[]);assert.equal(none.scenes.some(s=>s.autoGame),false);assert(none.scenes.some(s=>s.id===today.id));
+    // A search finishing after its league was unchecked cannot resurrect it.
+    await page.route('**/*page=clock-api.php*',async route=>{const req=route.request();if(req.method()==='POST'&&req.postDataJSON()?.action==='sports'&&req.postDataJSON()?.league==='nhl'){const response=await route.fetch();await new Promise(r=>setTimeout(r,1000));await route.fulfill({response});}else await route.continue();});
+    await page.locator('[data-live-scene-league="nhl"]').check();await page.locator('[data-live-scene-league="nhl"]').uncheck();await page.waitForTimeout(1800);
+    assert.equal(await page.locator('#tc-scene-tabs [data-scene]').count(),none.scenes.length);await page.unroute('**/*page=clock-api.php*');await saveUI();
     await call('stop');
     const cases=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`import json,io,base64
 from clock.config import default_config,validate,widget

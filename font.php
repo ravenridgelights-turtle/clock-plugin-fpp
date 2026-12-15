@@ -1,20 +1,19 @@
 <?php
 if (!isset($settings)) { http_response_code(403); exit; }
-$files = [
-    'sans' => '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-    'mono' => '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
-    'sansBold' => '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-    'sansItalic' => '/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf',
-    'sansBoldItalic' => '/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf',
-    'monoBold' => '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf',
-    'serifBold' => '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf',
-    'serifItalic' => '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf',
-    'serif' => '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf'
-];
-$key = $_GET['font'] ?? '';
-if (!isset($files[$key]) || !is_file($files[$key])) { http_response_code(404); exit; }
-header('Content-Type: font/ttf');
-header('Cache-Control: private, max-age=86400');
-if (ob_get_level()) { ob_clean(); }
-readfile($files[$key]);
+try {
+    $key = $_GET['font'] ?? '';
+    if (!preg_match('/^[A-Za-z0-9_]{1,80}$/D', $key)) { throw new RuntimeException('Invalid font.'); }
+    $socket = @stream_socket_client('unix://' . (getenv('TURTLE_CLOCK_SOCKET') ?: '/run/clock-plugin-fpp/control.sock'), $errno, $errstr, 1);
+    if ($socket === false) { throw new RuntimeException('Font service unavailable.'); }
+    stream_set_timeout($socket, 3);
+    fwrite($socket, json_encode(['action' => 'font_file', 'font' => $key]) . "\n");
+    $response = json_decode(fgets($socket, 4096), true);
+    fclose($socket);
+    $path = !empty($response['ok']) ? realpath($response['data']['path'] ?? '') : false;
+    if (!$path || (!str_starts_with($path, '/usr/share/fonts/') && !str_starts_with($path, '/usr/local/share/fonts/')) || !is_file($path)) { throw new RuntimeException('Font unavailable.'); }
+    header('Content-Type: ' . (str_ends_with(strtolower($path), '.otf') ? 'font/otf' : 'font/ttf'));
+    header('Cache-Control: private, max-age=86400');
+    if (ob_get_level()) { ob_clean(); }
+    readfile($path);
+} catch (Throwable $e) { http_response_code(404); }
 exit;

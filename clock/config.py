@@ -17,14 +17,7 @@ TYPES = ('clock', 'date', 'weekday', 'weekdays', 'temperature', 'weather', 'icon
 LEAGUES = {'nfl': 'football/nfl', 'nba': 'basketball/nba', 'nhl': 'hockey/nhl', 'ncaaf':'football/college-football','mlb':'baseball/mlb'}
 SPORT_EVENTS={'nfl':('score','touchdown','fieldGoal','safety','win'),'ncaaf':('score','touchdown','fieldGoal','safety','win'),'nba':('score','twoPointer','threePointer','freeThrow','win'),'nhl':('score','goal','win'),'mlb':('score','run','homeRun','win')}
 
-PIXEL_FONTS = ('pixel8x8', 'pixel8x12', 'pixel8x16', 'pixel10x16', 'pixel12x20',
-               'pixel16x24', 'pixel16x24bold', 'pixel24x32', 'pixel24x32bold', 'pixel7x10bold', 'pixel12x15bold')
-FONTS = ('pixel', 'compact', 'bold', 'dots', 'seven', 'sevenSolid', 'sans', 'mono', 'serif') + PIXEL_FONTS + ('sansBold','sansItalic','sansBoldItalic','monoBold','serifBold','serifItalic')
-FONT_FILES = dict(sans='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-                  mono='/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
-                  serif='/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf')
-FONT_FILES.update(dict(sansBold='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',sansItalic='/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf',sansBoldItalic='/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf',monoBold='/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf',serifBold='/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf',serifItalic='/usr/share/fonts/truetype/dejavu/DejaVuSerif-Italic.ttf'))
-FONT_FILES.update({key+'Crisp':value for key,value in list(FONT_FILES.items())})
+from .fonts import FONTS, FONT_FILES, PIXELS as PIXEL_FONTS, normalize as normalize_font
 SCENE_FIELDS = ('widgets','brightness','background','backgroundImage','backgroundFit','backgroundOpacity')
 MAX_LAYOUT_BYTES = 448*1024
 
@@ -165,7 +158,7 @@ def _validate_layout(raw):
                  color=color(v.get('color', '#42a5ff')), background=color(v.get('background', ''), True),
                  accent=color(v.get('accent', '#ffcf4a')), dimColor=color(v.get('dimColor', '#17283d')),
                  text=str(v.get('text', ''))[:6000 if v['type']=='ticker' else 500], locked=bool(v.get('locked', False)),
-                 font=v.get('font', 'pixel'), align=v.get('align', 'center'),
+                 font=normalize_font(v.get('font','pixel'),v.get('fontFamily',''),v.get('fontStyle','regular')), align=v.get('align', 'center'),
                  style=v.get('style', 'digital'),
                  fontSize=number(v.get('fontSize', 0), 0, 2048, 'Text height', True))
         if w['font'] not in FONTS or w['align'] not in ('left', 'center', 'right'):
@@ -387,7 +380,7 @@ def validate(raw):
     if live==[]:live={}
     if not isinstance(live,dict):raise ValueError('Invalid live-game scene settings.')
     leagues=live.get('leagues',['nfl'])
-    if not isinstance(leagues,list) or not leagues or any(k not in LEAGUES for k in leagues):raise ValueError('Choose a live-game scene league.')
+    if not isinstance(leagues,list) or any(k not in LEAGUES for k in leagues):raise ValueError('Choose supported live-game scene leagues.')
     ignored=live.get('ignored',[])
     if not isinstance(ignored,list) or len(ignored)>128 or any(not isinstance(k,str) or not re.fullmatch(r'(nfl|ncaaf|nba|nhl|mlb):[A-Za-z0-9_-]{1,40}',k) for k in ignored):raise ValueError('Invalid dismissed live-game scenes.')
     live_settings=dict(enabled=bool(live.get('enabled',False)),leagues=list(dict.fromkeys(leagues)),duration=number(live.get('duration',15),1,86400,'Live-game scene duration',True),ignored=list(dict.fromkeys(ignored)))

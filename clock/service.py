@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import (number, animated, atomic_json, default_config, event_signature, read_json,
-                     system_zone, target_date, validate, zone, scene_layout, scene_widgets)
+                     system_zone, target_date, validate, zone, scene_layout, scene_widgets, LEAGUES)
 from .fpp import FPP, geometry, playback_busy
 from .images import Images
 from .sports import Sports
@@ -513,14 +513,30 @@ class Clock:
             return self.snapshot()
         if action == 'countdown_preset':
             return countdown_api.preset_values(request.get('preset',''),self.now(),request.get('timezone',self.config['timezone']))
+        if action == 'font_catalog':
+            from .fonts import catalog
+            return catalog()
+        if action == 'font_file':
+            from .fonts import file_for
+            return dict(path=file_for(request.get('font','')))
         if action == 'teams':
             return self.sports.team_list(request.get('league', ''))
         if action == 'generate_live_scenes':
-            c=validate(request.get('config',self.config));c,report=live_scenes.create(c,self.sports.current(c),self.sports.updated(),self.now(),self.sports.final_times())
+            c=validate(request.get('config',self.config));restore=()
+            if request.get('restoreDismissed'):
+                league=request.get('league')
+                if league is not None and (not isinstance(league,str) or league not in LEAGUES):raise ValueError('Choose a supported ESPN league.')
+                restore=[league] if league else c['liveScenes']['leagues']
+            c,report=live_scenes.create(c,self.sports.current(c),self.sports.updated(),self.now(),self.sports.final_times(),restore_leagues=restore)
             return dict(config=c,report=report)
         if action == 'sports':
             c = validate(request.get('config', self.config))
-            requested = self.sports.refresh(c,bool(request.get('force',True)),preview=True)
+            source=c
+            if 'league' in request:
+                league=request['league']
+                if not isinstance(league,str) or league not in LEAGUES:raise ValueError('Choose a supported ESPN league.')
+                source=dict(c,widgets=[],scenes=[],liveScenes=dict(c['liveScenes'],enabled=True,leagues=[league]))
+            requested = self.sports.refresh(source,bool(request.get('force',True)),preview=True)
             self.logos.refresh(c,self.sports.current(),True)
             return dict(requested=requested,scores=self.delayed_sports(c)[0],updated=self.sports.updated(),busy=self.sports.busy,polling=self.sports.polling(),logos=self.logos.available(),error=self.sports.error())
         if action == 'upload_image':

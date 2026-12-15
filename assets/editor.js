@@ -5,7 +5,8 @@
   const sceneFields=['widgets','brightness','background','backgroundImage','backgroundFit','backgroundOpacity'];
   const labels={clock:'Clock / time',date:'Date',weekday:'Day of week',weekdays:'Weekday strip',temperature:'Temperature',weather:'Weather text',icon:'Weather icon',humidity:'Humidity',wind:'Wind speed',countdown:'Countdown',text:'Custom text',line:'Divider',rectangle:'Border',ticker:'Scrolling ticker',tune:'Tune To station',image:'Image',marquee:'Marquee border',scoreboard:'Sports scoreboard'};
   const fonts={sansBold:'Sans serif · Bold',sansItalic:'Sans serif · Italic',sansBoldItalic:'Sans serif · Bold italic',monoBold:'Monospace · Bold',serifBold:'Serif · Bold',serifItalic:'Serif · Italic',pixel7x10bold:'Pixel bold 7 × 10',pixel12x15bold:'Pixel bold 12 × 15',pixel:'Pixel 5 × 7',compact:'Compact 3 × 5',bold:'Bold pixel 7 × 9',dots:'Dot matrix',seven:'Seven segment · beveled',sevenSolid:'Seven segment · joined',sans:'Sans serif',mono:'Monospace',serif:'Serif',pixel8x8:'Pixel 8 × 8',pixel8x12:'Pixel 8 × 12',pixel8x16:'Pixel narrow 8 × 16',pixel10x16:'Pixel 10 × 16',pixel12x20:'Pixel 12 × 20',pixel16x24:'Pixel 16 × 24',pixel16x24bold:'Pixel bold 16 × 24',pixel24x32:'Pixel 24 × 32',pixel24x32bold:'Pixel bold 24 × 32'};
-  let workspace=null;
+  let fontCatalog=[];
+  let workspace=null,liveScenesBusy=false,leagueSearchRunning=false;const leagueSearches=new Set();
   let config,selected='',catalog={models:[],sequences:[],playlists:[]},live={},offset=0,systemZone='UTC',dirty=false,undo=[],redo=[],timer=null,pollTimer=null,disposed=false,pollBusy=false,previewGeneration=0,fontKey='',imageKey='',emojiKey='',timerRate=0,animationOffset=0,teamCatalog={};
   function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
   function message(text,error=false){$('message').textContent=text;$('message').className='alert py-2 '+(error?'alert-danger':'alert-secondary');}
@@ -72,31 +73,41 @@
   }
   function liveSceneSettings(){
     $('live-scenes-enabled').checked=config.liveScenes.enabled;$('live-scenes-duration').value=config.liveScenes.duration;
-    const list=$('live-scenes-leagues');list.replaceChildren();for(const [key,title] of Object.entries(leagueNames)){const label=element('label','tc-check'),input=element('input','form-check-input');input.type='checkbox';input.checked=config.liveScenes.leagues.includes(key);input.dataset.liveSceneLeague=key;label.append(input,document.createTextNode(title));list.append(label);input.addEventListener('change',()=>{if(!input.checked&&config.liveScenes.leagues.length===1){input.checked=true;return;}checkpoint();config.liveScenes.leagues=input.checked?[...config.liveScenes.leagues,key]:config.liveScenes.leagues.filter(k=>k!==key);changed();});}
+    $('create-live-scenes').disabled=liveScenesBusy||!config.liveScenes.leagues.length;
+    const list=$('live-scenes-leagues');list.replaceChildren();for(const [key,title] of Object.entries(leagueNames)){const label=element('label','tc-check'),input=element('input','form-check-input');input.type='checkbox';input.checked=config.liveScenes.leagues.includes(key);input.dataset.liveSceneLeague=key;label.append(input,document.createTextNode(title));list.append(label);input.addEventListener('change',()=>{const checked=input.checked;checkpoint();config.liveScenes.leagues=checked?[...config.liveScenes.leagues,key]:config.liveScenes.leagues.filter(k=>k!==key);if(!checked)leagueSearches.delete(key);changed();const removed=mergeLiveScenes(live);$('create-live-scenes').disabled=liveScenesBusy||!config.liveScenes.leagues.length;draw();if(checked){leagueSearches.add(key);void action(searchCheckedLeagues);}else message((removed?'Removed '+removed+' automatic game scene(s). ':'')+'Save to apply league choices to the panels. User-created and permanently kept scenes remain.');});}
   }
+  function waitingScene(){return {id:'scene_live_waiting',name:'Clock · waiting for games',enabled:true,duration:15,day:true,night:true,widgets:[{...newWidget('clock'),id:'waiting_clock',w:config.width,h:config.height,font:'sevenSolid',color:'#ffffff'}],brightness:config.brightness,background:'#000000',backgroundImage:'',backgroundFit:'cover',backgroundOpacity:100};}
   function mergeLiveScenes(data){
-    if(!config)return;storeScene();let added=0,removed=0,held=false;const ignored=new Set(config.liveScenes.ignored),at=data.serverTime||Date.now()/1000,finals=data.gameFinalTimes||{};
-    config.scenes=config.scenes.filter(scene=>{if(!scene.autoGame)return true;const key=scene.autoGame.league+':'+scene.autoGame.id,final=finals[key]||scene.autoGame.finalAt,delay=Math.max(0,...scene.widgets.map(w=>w.scoreboardStreaming?w.scoreboardDelay||0:0));if(final)scene.autoGame.finalAt=final;if(!final||at<final+delay+86400)return true;if(dirty&&scene.id===config.selectedScene){held=true;return true;}removed++;return false;});
-    if(!config.scenes.length&&data.fallbackScene){config.scenes.push(data.fallbackScene);added++;}
-    for(const scene of data.autoScenes||[]){const key=scene.autoGame.league+':'+scene.autoGame.id;if(config.scenes.some(s=>s.id===scene.id)||ignored.has(key)||config.scenes.length>=80)continue;config.scenes.push(scene);added++;}
-    if(!config.scenes.some(s=>s.id===config.selectedScene)&&config.scenes.length){config.selectedScene=config.scenes[0].id;bindScene();selected='';settings();layers();properties();bounds();}
+    if(!config)return 0;storeScene();let added=0,removed=0,held=false;const ignored=new Set(config.liveScenes.ignored),leagues=new Set(config.liveScenes.leagues),at=data.serverTime||Date.now()/1000,finals=data.gameFinalTimes||{};
+    config.scenes=config.scenes.filter(scene=>{if(!scene.autoGame)return true;const board=scene.widgets[0],managed=scene.widgets.length===1&&board.type==='scoreboard'&&board.scoreboardLeague===scene.autoGame.league&&board.scoreboardGame===scene.autoGame.id;if(!managed)return true;if(!leagues.has(scene.autoGame.league)){removed++;return false;}const key=scene.autoGame.league+':'+scene.autoGame.id,final=finals[key]||scene.autoGame.finalAt,delay=Math.max(0,...scene.widgets.map(w=>w.scoreboardStreaming?w.scoreboardDelay||0:0));if(final)scene.autoGame.finalAt=final;if(!final||at<final+delay+86400)return true;if(dirty&&scene.id===config.selectedScene){held=true;return true;}removed++;return false;});
+    if(!config.scenes.length){config.scenes.push(data.fallbackScene||waitingScene());added++;}
+    for(const scene of data.autoScenes||[]){const key=scene.autoGame.league+':'+scene.autoGame.id;if(!leagues.has(scene.autoGame.league)||config.scenes.some(s=>s.id===scene.id)||ignored.has(key)||config.scenes.length>=80)continue;config.scenes.push(scene);added++;}
+    if(!config.scenes.some(s=>s.id===config.selectedScene)){config.selectedScene=(config.scenes.find(s=>s.enabled)||config.scenes[0]).id;bindScene();selected='';settings();layers();properties();bounds();}
+    if(!config.scenes.some(s=>s.id===config.singleScene))config.singleScene=config.selectedScene;
     if(added||removed)sceneTabs();
     const report=data.liveScenes||{},next=Object.entries(data.sportsPolling?.leagues||{}).filter(([key])=>config.liveScenes.leagues.includes(key)).map(([,value])=>value).filter(t=>t>at),last=config.liveScenes.leagues.map(k=>data.sportsUpdated?.[k]||0).filter(Boolean),format=t=>new Date(t*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
-    $('live-scenes-status').textContent=(report.error||'')+(report.added?.length?' Added '+report.added.length+' game scene(s).':'')+(report.removed?.length?' Removed '+report.removed.length+' expired final scene(s).':'')+(report.limited?' Scene/widget limit reached; '+report.limited+' game(s) could not be added.':'')+(held?' This edited game scene has expired. Keep it permanently to retain your edits; otherwise it is removed on Save.':'')+(data.sportsBusy?' Checking ESPN…':(last.length?' Last checked '+format(Math.max(...last))+'.':' Waiting for the first score update.'))+(next.length?' Next scheduled check '+format(Math.min(...next))+'.':'');
+    $('live-scenes-status').textContent=(report.error||'')+(report.added?.length?' Added '+report.added.length+' game scene(s).':'')+(report.removed?.length?' Removed '+report.removed.length+' automatic game scene(s).':'')+(report.limited?' Scene/widget limit reached; '+report.limited+' game(s) could not be added.':'')+(held?' This edited game scene has expired. Keep it permanently to retain your edits; otherwise it is removed on Save.':'')+(liveScenesBusy||data.sportsBusy?' Checking ESPN…':(!leagues.size?' No leagues selected for automatic scenes.':last.length?' Last checked '+format(Math.max(...last))+'.':' Waiting for the first score update.'))+(next.length?' Next scheduled check '+format(Math.min(...next))+'.':'');
+    return removed;
   }
   function protectTeamScene(w){
     const scene=sceneCurrent();if(!scene?.autoGame)return;if(w.scoreboardGame===scene.autoGame.id&&w.scoreboardLeague===scene.autoGame.league)return;
     if(config.scenes.filter(s=>!s.autoGame).length>=16){w.scoreboardGame=scene.autoGame.id;w.scoreboardLeague=scene.autoGame.league;w.scoreboardTeam='';message('There are already 16 user-created scenes. Remove one before keeping another.',true);return;}
     delete scene.autoGame;sceneControls();
   }
-  async function createLiveScenes(){
-    const button=$('create-live-scenes');button.disabled=true;try{
-      storeScene();const source=clone(config);source.liveScenes.enabled=true;let response=await api('sports',{config:source,force:true});
-      const deadline=Date.now()+50000;while(response.busy&&Date.now()<deadline&&!disposed){$('live-scenes-status').textContent='Checking today’s scheduled and live games…';await new Promise(resolve=>setTimeout(resolve,1000));const status=await api('live');response={busy:status.sportsBusy};}
-      if(disposed)return;storeScene();const result=await api('generate_live_scenes',{config});
-      if(result.report.changed){checkpoint();useConfig(result.config);changed();settings();sceneTabs();layers();properties();bounds();draw();}
+  async function searchCheckedLeagues(){
+    if(leagueSearchRunning||liveScenesBusy)return;leagueSearchRunning=true;
+    try{while(leagueSearches.size&&!disposed){const league=leagueSearches.values().next().value;leagueSearches.delete(league);if(config.liveScenes.leagues.includes(league))await action(()=>createLiveScenes(league));}}
+    finally{leagueSearchRunning=false;}
+  }
+  async function createLiveScenes(league=null){
+    if(liveScenesBusy||!config.liveScenes.leagues.length)return;
+    const button=$('create-live-scenes');liveScenesBusy=true;button.disabled=true;try{
+      storeScene();const source=clone(config);source.liveScenes.enabled=true;const request={config:source,force:true,...(league?{league}:{})};let response=await api('sports',request),requested=response.requested;
+      const deadline=Date.now()+50000;while(response.busy&&Date.now()<deadline&&!disposed){if(league&&!config.liveScenes.leagues.includes(league))return;$('live-scenes-status').textContent='Checking '+(league?leagueNames[league]:'today’s scheduled and live games')+'…';await new Promise(resolve=>setTimeout(resolve,1000));const status=await api('live');response={busy:status.sportsBusy};if(!response.busy&&!requested){response=await api('sports',request);requested=response.requested;}}
+      if(disposed||(league&&!config.liveScenes.leagues.includes(league)))return;storeScene();const dismissed=new Set(config.liveScenes.ignored);const result=await api('generate_live_scenes',{config,restoreDismissed:true,...(league?{league}:{})});
+      if(result.report.changed){checkpoint();const restored=new Set(result.config.liveScenes.ignored);config.liveScenes.ignored=config.liveScenes.ignored.filter(key=>!dismissed.has(key)||restored.has(key));const finals={...live.gameFinalTimes};for(const scene of result.config.scenes)if(scene.autoGame?.finalAt)finals[scene.autoGame.league+':'+scene.autoGame.id]=scene.autoGame.finalAt;mergeLiveScenes({...live,autoScenes:result.config.scenes.filter(s=>s.autoGame),gameFinalTimes:finals,serverTime:now()/1000,fallbackScene:result.config.scenes.find(s=>s.id==='scene_live_waiting'),liveScenes:result.report});changed();settings();sceneTabs();layers();properties();bounds();draw();}
       const report=result.report,messageText='Created '+report.added.length+' scene(s) from '+report.live+' live game(s) and '+report.scheduled+' scheduled game(s) today.'+(report.limited?' '+report.limited+' could not fit within the scene/widget limits.':'')+(report.stale.length?' Fresh score data is unavailable for '+report.stale.map(k=>leagueNames[k]).join(', ')+'.':'')+(report.added.length?' Save to apply, then choose Play scenes to cycle.':' Existing or dismissed games are skipped.');$('live-scenes-status').textContent=messageText;message(messageText);
-    }finally{button.disabled=false;}
+    }finally{liveScenesBusy=false;button.disabled=!config.liveScenes.leagues.length;if(!leagueSearchRunning&&leagueSearches.size)void action(searchCheckedLeagues);}
   }
   function sceneStatus(){if(!config)return;const playing=playingScene();for(const row of $('scene-tabs').children)row.classList.toggle('playing',!!(config.enabled&&playing&&row.dataset.sortId===playing.id));$('scene-status').textContent=!config.enabled?'Clock is off.':playing?('On panels: '+playing.name+' · '+(playing.mode==='single'?'holding scene':(playing.phase?playing.phase+' cycle':'scene cycle'))+(playing.remaining!=null?' · '+Math.ceil(playing.remaining)+' seconds remaining':'')+(live.status?.state!=='running'?' · '+(live.status?.state||'starting'):'')):(live.status?.message||'Waiting for an enabled scene.');}
   function solarStatus(){const s=live.solar;if(!s){$('solar-status').textContent='Solar times load from FPP when day/night playback starts.';return;}const format=value=>new Intl.DateTimeFormat('en-US',{timeZone:s.timezone,hour:'numeric',minute:'2-digit'}).format(value*1000);$('solar-status').textContent=(s.phase?'Current period: '+s.phase+'. ':'')+(s.events?.day?'Day '+format(s.events.day)+' · Night '+format(s.events.night)+' · '+s.timezone+'. ':'')+(s.error||'');}
@@ -187,6 +198,14 @@
     $('layers').replaceChildren();config.widgets.forEach(w=>{const row=element('div','tc-layer'),pick=element('button','btn tc-layer-select '+(w.id===selected?'btn-primary':'btn-outline-secondary'),w.name+(w.locked?' 🔒':'')),grip=element('button','btn tc-grip','⠿');row.dataset.sortId=w.id;grip.type='button';grip.setAttribute('aria-label','Reorder widget '+w.name);grip.addEventListener('pointerdown',stopFollowing);pick.type='button';pick.title=w.name;pick.setAttribute('aria-pressed',String(w.id===selected));pick.addEventListener('click',()=>{stopFollowing();select(w.id);});row.append(grip,pick);$('layers').append(row);
       window.TurtleSort(grip,row,$('layers'),'vertical',(id,before)=>{checkpoint();config.widgets=ordered(config.widgets,id,before);changed();layers();bounds();});
     });
+  }
+  function isOSFont(font){return /^os_/.test(font||'')||fontCatalog.some(f=>f.source==='Installed OS font'&&Object.values(f.styles).includes(font));}
+  function fontControls(grid,w,key='font',title='Font family'){
+    const family=fontCatalog.find(f=>Object.values(f.styles).includes(w[key]))||{id:w[key],name:fonts[w[key]]||w[key],source:'Saved pixel font',styles:{regular:w[key]}},items=fontCatalog.some(f=>f.id===family.id)?fontCatalog:[...fontCatalog,family],style=Object.keys(family.styles).find(k=>family.styles[k]===w[key])||'regular';
+    const view={font:family.id,fontStyle:style},labels={regular:'Regular',bold:'Bold',italic:'Italic',boldItalic:'Bold italic',beveled:'Beveled'};
+    const pick=field(grid,view,'font',title,'text',Object.fromEntries(items.map(f=>[f.id,f.name+' · '+(f.source==='Installed OS font'?'OS font':'pixel')])),true);pick.dataset.prop=key;
+    pick.addEventListener('change',()=>{const next=items.find(f=>f.id===view.font);w[key]=next.styles[style]||next.styles.regular||Object.values(next.styles)[0];changed();properties();});
+    if(Object.keys(family.styles).length>1){const face=field(grid,view,'fontStyle',family.source==='Installed OS font'?'Font style':'Pixel design / native grid','text',Object.fromEntries(Object.keys(family.styles).map(k=>[k,labels[k]||fonts[k]||k])),true);face.dataset.fontFor=key;face.addEventListener('change',()=>{w[key]=family.styles[view.fontStyle];changed();properties();});}
   }
   function field(grid,w,key,title,type='text',options=null,wide=false){
     const label=element('label',wide?'tc-wide':''),input=element(options?'select':'input',options?'form-select':'form-control');label.append(document.createTextNode(title));
@@ -337,8 +356,8 @@
     const box=element('details','tc-wide border rounded p-2 mt-2');box.id='tc-scoreboard-text';box.open=true;box.append(element('summary','fw-semibold','Scoreboard labels and game clock'));grid.append(box);
     box.append(element('p','small text-body-secondary','The Score / VS controls above style the large score. Choose another section here to set its font, height, color, alignment or visibility.'));
     const pickLabel=element('label','tc-wide','Text section'),pick=element('select','form-select');pick.dataset.prop='scoreboardTextPart';for(const [key,title] of Object.entries(scoreTextSections)){const option=element('option','',title);option.value=key;pick.append(option);}const part=scoreTextSelection.get(w.id)||'team';pick.value=part;pickLabel.append(pick);box.append(pickLabel);pick.addEventListener('change',()=>{scoreTextSelection.set(w.id,pick.value);properties();});
-    const style=w.scoreboardText[part],fields=element('div','tc-prop-grid mt-2');box.append(fields);check(fields,style,'visible','Show '+scoreTextSections[part].toLowerCase());field(fields,style,'font','Section font','text',fonts,true).addEventListener('change',properties);field(fields,style,'fontSize','Section text height (0 = auto)','number',null,true);field(fields,style,'color','Section text color','color',null,true);field(fields,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
-    if(['sans','mono','serif','sansBold','sansItalic','sansBoldItalic','monoBold','serifBold','serifItalic'].includes(style.font))field(fields,style,'fontRendering','Section rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
+    const style=w.scoreboardText[part],fields=element('div','tc-prop-grid mt-2');box.append(fields);check(fields,style,'visible','Show '+scoreTextSections[part].toLowerCase());fontControls(fields,style,'font','Section font');field(fields,style,'fontSize','Section text height (0 = auto)','number',null,true);field(fields,style,'color','Section text color','color',null,true);field(fields,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
+    if(isOSFont(style.font))field(fields,style,'fontRendering','Section rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
     box.append(element('p','small text-body-secondary','Auto keeps small-panel labels at least 7 pixels high. Long team names use abbreviations when needed; other long captions shorten. A chosen height stays fixed and clips if it exceeds the available space. Hidden footer sections free space for the others.'));
   }
   function scoreboardControls(w,wrap){
@@ -367,8 +386,8 @@
     const hasText=!['image','marquee','rectangle','line','icon'].includes(w.type)&&!(w.type==='clock'&&w.style==='analog');
     const allDays=['weekday','weekdays'].includes(w.type)&&w.weekdayMode==='all';
     if(hasText){
-      field(grid,w,'font',w.type==='scoreboard'?'Score / VS font':'Font style','text',fonts,true).addEventListener('change',properties);field(grid,w,'fontSize',w.type==='ticker'?'Text height (0 = fit; ticker max 512)':w.type==='countdown'?'Number height (0 = fit)':w.type==='scoreboard'?'Score / VS height (0 = fit)':'Text height (0 = fit)','number',null,true);
-      if(['sans','mono','serif','sansBold','sansItalic','sansBoldItalic','monoBold','serifBold','serifItalic'].includes(w.font))field(grid,w,'fontRendering','Font rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
+      fontControls(grid,w,'font',w.type==='scoreboard'?'Score / VS font':'Font family');field(grid,w,'fontSize',w.type==='ticker'?'Text height (0 = fit; ticker max 512)':w.type==='countdown'?'Number height (0 = fit)':w.type==='scoreboard'?'Score / VS height (0 = fit)':'Text height (0 = fit)','number',null,true);
+      if(isOSFont(w.font))field(grid,w,'fontRendering','Font rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
       field(grid,w,'textSizing',w.type==='scoreboard'?'Score / VS sizing':'Text sizing','text',{fit:'Fit inside box',height:'Exact pixel height · clip overflow',native:'Native font size · clip overflow'},true);
       const fontNote=element('p','small text-body-secondary tc-wide','Exact pixel height keeps the chosen size even when the box is smaller. Native font size uses the bitmap’s real grid height; scalable fonts use the chosen height, or 12 pixels. Fit inside box can shrink long labels. Overflow is clipped. Tickers use the box height in Fit mode and keep their chosen size in Exact or Native mode. Crisp pixels remove gray edge pixels; very small crisp text uses a readable pixel grid.');fontNote.id='tc-font-sizing-help';grid.append(fontNote);
       field(grid,w,'align',w.type==='scoreboard'?'Score / VS alignment':'Text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
@@ -452,7 +471,7 @@
         field(grid,w,'countdownTitle','Event title','text',null,true);
         const mode=field(grid,w,'countdownIconMode','Icon','text',{event:'Holiday / event icon',month:'Current month’s icon',custom:'Custom emoji',none:'No icon'},true);mode.addEventListener('change',properties);
         if(w.countdownIconMode==='custom')field(grid,w,'countdownIcon','Icon / emoji (Windows: Win + .)','text',null,true);
-        field(grid,w,'countdownLabelFont','Title / caption font','text',fonts,true);
+        fontControls(grid,w,'countdownLabelFont','Title / caption font');
         wrap.append(element('p','small text-body-secondary mt-2','Holiday cards work best around 100 × 32 pixels or larger. Compact badge fits a shorter box. Drag to resize everything together.'));
       }
       if(w.countdownPreset!=='custom'){
@@ -552,7 +571,7 @@
   async function init(){
     $('add-widgets').open=localStorage.getItem('tc-add-widgets-open')==='true';workspace=window.TurtleWorkspace(document.getElementById('turtle-clock'));
     $('show-preview').checked=localStorage.getItem('tc-show-preview')!=='false';
-    try{const initial=await api('get');useConfig(initial.config);updateLive(initial);palette();wire();settings();sceneTabs();imageLibrary();layers();properties();await previewToggle();await detect();pollTimer=setTimeout(poll,8000);}
+    try{const [initial,installedFonts]=await Promise.all([api('get'),api('font_catalog')]);fontCatalog=installedFonts;useConfig(initial.config);updateLive(initial);palette();wire();settings();sceneTabs();imageLibrary();layers();properties();await previewToggle();await detect();pollTimer=setTimeout(poll,8000);}
     catch(e){message(e.message,true);for(const id of ['save','start','stop'])$(id).disabled=true;}
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
