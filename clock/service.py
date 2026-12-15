@@ -535,7 +535,14 @@ class Clock:
         widgets=[w for scene in self.config['scenes'] if scene['enabled'] for w in scene['widgets']]
         if actions:widgets=[w for w in widgets if w['id'] in eligible]
         else:widgets=[dict(w,scoreboardActions=False) if w['type']=='scoreboard' and w['id'] not in eligible else w for w in widgets]
-        return dict(self.config,widgets=widgets,scenes=[s for s in self.config['scenes'] if s['enabled']])
+        # Managed disabled games still need their final summary to expire on
+        # time. Keep only their metadata while discovery is enabled; their
+        # widgets/actions never join the active interest list.
+        manager=self.config['liveScenes'];scenes=[]
+        for scene in self.config['scenes']:
+            if scene['enabled']:scenes.append(scene)
+            elif manager['enabled'] and scene.get('autoGame',{}).get('league') in manager['leagues']:scenes.append(dict(scene,widgets=[]))
+        return dict(self.config,widgets=widgets,scenes=scenes)
 
     def sync_live_scenes(self):
         managed=any(s.get('autoGame') for s in self.config['scenes'])

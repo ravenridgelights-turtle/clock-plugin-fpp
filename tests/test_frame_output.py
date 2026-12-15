@@ -146,6 +146,9 @@ class PacingAndPreparationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             c=Clock(Path(tmp)/'data',Path(tmp)/'run');raw=validate(dict(default_config(),widgets=[]));other=copy.deepcopy(raw['scenes'][0]);other.update(id='game',enabled=False,autoGame=dict(league='nhl',id='game'));other['widgets']=[widget('scoreboard',0,0,128,64,id='board',scoreboardLeague='nhl',scoreboardGame='game')];raw['scenes'].append(other);c.configure(raw)
             source=c.sports_config();self.assertFalse(source['widgets']);self.assertFalse(c.sports.refresh(source,preview=True))
+            raw['liveScenes'].update(enabled=True,leagues=['nhl']);c.configure(raw);source=c.sports_config()
+            from clock.sports import pins_from
+            self.assertFalse(source['widgets']);self.assertIn('game',pins_from(source)['nhl'],'Managed disabled games need final metadata for automatic expiry');self.assertFalse(next(s for s in source['scenes'] if s.get('autoGame'))['widgets'])
     def test_non_sports_scene_does_not_copy_or_serialize_historical_scores(self):
         with tempfile.TemporaryDirectory() as tmp:
             c=Clock(Path(tmp)/'data',Path(tmp)/'run');view=validate(dict(default_config(),widgets=[widget('ticker',0,0,128,10,source='custom',text='WELCOME')]))
