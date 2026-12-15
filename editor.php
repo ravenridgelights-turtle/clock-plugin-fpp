@@ -113,6 +113,13 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
           <div id="tc-bounds" class="tc-bounds"></div>
         </div>
         <p id="tc-preview-caption" class="small text-body-secondary mb-0 mt-3">Live preview · drag a widget to move it; drag its corner to resize.</p>
+        <details id="tc-performance" class="small mt-2">
+          <summary>Output performance</summary>
+          <p id="tc-performance-summary" class="mb-1 mt-2">Waiting for a performance sample.</p>
+          <p class="text-body-secondary mb-1">Output counts frame updates handed to FPP. Panel scan refresh is separate; still content sends fewer updates.</p>
+          <button id="tc-copy-performance" type="button" class="btn btn-sm btn-outline-secondary">Copy performance details</button>
+          <pre id="tc-performance-details" class="mt-2 mb-0" style="max-height:140px;overflow:auto;white-space:pre-wrap"></pre>
+        </details>
       </div>
       <div id="tc-preview-off" class="border rounded p-4 text-body-secondary" hidden>Preview is off. Preview rendering and requests are stopped. Your panel clock keeps running.</div>
       <div class="tc-actions mt-3">

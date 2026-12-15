@@ -646,11 +646,12 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
 def paint_widget(config,w,now,weather,scores,images,elapsed=0,scene_time=None,scene_duration=None,logos=None):
     at=elapsed if scene_time is None else scene_time
     if widget_effects.timing(w,at,scene_duration)[1]<=0:return Image.new('RGBA',(w['w'],w['h']))
-    tile=_paint_widget(config,w,now,weather,scores,images,elapsed,logos)
+    tile=w.get('_baseTile')
+    if tile is None:tile=_paint_widget(config,w,now,weather,scores,images,elapsed,logos)
     return widget_effects.apply(layer_effects.apply(tile,w,elapsed),w,at,scene_duration)
 
 
-def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene_time=0,scene_duration=None,logos=None):
+def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene_time=0,scene_duration=None,logos=None,previous=None):
     """Flatten static runs between moving widgets, preserving exact layer order."""
     now = datetime.fromtimestamp(timestamp, timezone.utc) if timestamp is not None else datetime.now(timezone.utc)
     now = now.astimezone(zone(config['timezone']))
@@ -665,8 +666,17 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
     if moving_background:
         layers=[background,dict(type='image',image=config['backgroundImage'],x=0,y=0,w=size[0],h=size[1],fit=config['backgroundFit'],opacity=config['backgroundOpacity'])]
         group=None
-    for w in config['widgets']:
+    base_tiles={};base_pixels=0;max_base_pixels=min(1048576,size[0]*size[1]*8)
+    old_bases=(previous or {}).get('baseTiles',{})
+    for original in config['widgets']:
+        w=original
         stage=widget_effects.timing(w,scene_time,scene_duration)[0]
+        intrinsic=animated(dict(w,layerAnimate=False)) or (w['type']=='image' and images and images.is_animated(w['image'])) or (w['type']=='scoreboard' and w['id'] in scores.get('_celebrations',{}))
+        pixels=w['w']*w['h']
+        if stage not in (0,4) and not intrinsic and base_pixels+pixels<=max_base_pixels:
+            base=old_bases.get(w['id'])
+            if base is None:base=_paint_widget(config,w,now,weather,scores,images,scene_time,logos)
+            base_tiles[w['id']]=base;base_pixels+=pixels;w=dict(w,_baseTile=base)
         if (w['type']=='scoreboard' and w['id'] in scores.get('_celebrations',{})) or w.get('blendMode','normal')!='normal' or stage in (1,3) or (stage not in (0,4) and (animated(w) or (w['type']=='image' and images and images.is_animated(w['image'])))):
             if group is not None:
                 layers.append(group)
@@ -678,7 +688,11 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
             group.alpha_composite(paint_widget(config, w, now, weather, scores, images,scene_time,scene_time,scene_duration,logos), (w['x'], w['y']))
     if group is not None:
         layers.append(group)
-    return dict(config=config, now=now, weather=weather, scores=scores, images=images, logos=logos, layers=layers)
+    return dict(config=config, now=now, weather=weather, scores=scores, images=images, logos=logos, layers=layers,baseTiles=base_tiles)
+
+
+@lru_cache(maxsize=100)
+def brightness_lut(value):return [round(i*value/100) for i in range(256)]*3
 
 
 def compose(plan, elapsed=0,scene_time=None,scene_duration=None):
@@ -692,7 +706,7 @@ def compose(plan, elapsed=0,scene_time=None,scene_duration=None):
             frame.alpha_composite(layer)
     im = frame.convert('RGB')
     if config['brightness'] < 100:
-        im = im.point([round(i*config['brightness']/100) for i in range(256)]*3)
+        im = im.point(brightness_lut(config['brightness']))
     return im
 
 

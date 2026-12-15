@@ -27,7 +27,7 @@ class PerformanceTests(unittest.TestCase):
   for _ in range(20):p.observe(.002,.004);at[0]+=.05
   self.assertAlmostEqual(p.interval(20),.05);self.assertAlmostEqual(p.snapshot(20)['renderFPS'],20)
   for _ in range(80):p.observe(.024,.03);at[0]+=.2
-  self.assertGreaterEqual(p.interval(20),.199);self.assertLessEqual(p.snapshot(20)['effectiveLimit'],5.1)
+  self.assertGreaterEqual(p.interval(20),.053);self.assertLessEqual(p.snapshot(20)['effectiveLimit'],18.8)
  def test_read_worker_does_not_block_animation_and_status_expires_closed(self):
   class Fpp:
    def status(self):gate.wait(1);return dict(status=0)
@@ -53,7 +53,7 @@ class PerformanceTests(unittest.TestCase):
    at=[0];c=Clock(Path(tmp)/'data',Path(tmp)/'run',Fpp(),monotonic=lambda:at[0],now=lambda:1797292800)
    raw=validate(dict(default_config(),enabled=True,model='panels',widgets=[]));first=raw['scenes'][0];first['duration']=10;second=copy.deepcopy(first);second.update(id='second',name='Second');third=copy.deepcopy(first);third.update(id='third',name='Third');raw['scenes']+=[second,third];raw['playMode']='cycle';c.configure(raw);c.resume_pending=False;c.update_scene(True);c.state['state']='running'
    calls=[]
-   with patch('clock.service.prepare',side_effect=lambda view,*args:calls.append(view['sceneDuration']) or {'sentinel':True}):
+   with patch('clock.service.prepare',side_effect=lambda view,*args,**kw:calls.append(view['sceneDuration']) or {'sentinel':True}),patch('clock.service.compose'):
     c.prepare_next_scene();self.assertFalse(c.prefetch_busy);self.assertEqual(calls,[]);at[0]=8.5;c.prepare_next_scene();end=time.monotonic()+1
     while c.prefetch_busy and time.monotonic()<end:time.sleep(.002)
     self.assertEqual(c.prefetch['key'][0],'second');self.assertEqual(len(calls),1);at[0]=9.6;c.prepare_next_scene();self.assertEqual(len(calls),1);c.background_blocked=True;c.prefetch=None;at[0]=9.8;c.prepare_next_scene();self.assertIsNone(c.prefetch)

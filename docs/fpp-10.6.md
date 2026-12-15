@@ -5,6 +5,7 @@ Reviewed the official **10.6 tag**, release notes and command/API source for thi
 | Integration | 10.6 review / implementation |
 |---|---|
 | Plugin endpoint collection | Root `api.php` remains declaration-only. Page RPC stays in `clock-api.php`; core API requests cannot execute the clock handler. |
+| Local RGB frame output | The published model `/mmap` endpoint and packed width/height/flags/RGB buffer match in 10.5 and 10.6. Only existing writable FPP buffers are mapped; HTTP remains the fallback. |
 | Overlay models / pixel data | Existing `/api/overlays/models` and model `/data?fmt=rgb&autoEnable=true&stopEffect=false`, `/clear` and `/state` paths are retained. Model names are URL encoded. |
 | Panel detection | Reads the channel-output setting/public config-file API without writing FPP core configuration. |
 | Playback/show priority | Reads `/api/fppd/status`, including sequence/bridge/testing states. Overlay ownership and return delay remain in force. |
@@ -23,6 +24,9 @@ For an existing 10.5/10.5.1 installation, the official release says a normal FPP
 Sources:
 
 - [Official 10.6 release](https://github.com/FalconChristmas/fpp/releases/tag/10.6)
+- [10.5 shared-buffer header](https://github.com/FalconChristmas/fpp/blob/10.5/src/overlays/PixelOverlayModel.h)
+- [10.6 shared-buffer header](https://github.com/FalconChristmas/fpp/blob/10.6/src/overlays/PixelOverlayModel.h)
+- [10.6 overlay buffer implementation](https://github.com/FalconChristmas/fpp/blob/10.6/src/overlays/PixelOverlayModel.cpp)
 - [10.6 HTTP API](https://github.com/FalconChristmas/fpp/blob/10.6/src/httpAPI.cpp)
 - [10.6 MultiSync peer serialization](https://github.com/FalconChristmas/fpp/blob/10.6/src/MultiSync.cpp)
 - [10.6 native effect commands](https://github.com/FalconChristmas/fpp/blob/10.6/src/commands/EventCommands.cpp)

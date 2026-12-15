@@ -4,7 +4,7 @@
 
 Update or reinstall **Turtle Clock** in FPP Plugin Manager, then open the panel designer. Existing layouts, uploads and consumed score-command records are preserved. The plugin now declares FFmpeg, yt-dlp, DejaVu Extra and Liberation font packages in addition to Pillow and DejaVu Core. No FPP core files or output/channel configurations are edited.
 
-For a PocketBeagle 2, start with **10 fps** in **Panel and clock settings**. Try 20 fps on the desired layout and watch the preview caption's measured panel render rate. The setting is a target: the CPU budget and measured render/transport time can lower it. Existing layouts keep their saved 2 or 5 fps setting until changed. The editor prepares GIFs at a minimum of 5 fps, or at 10/20 fps when selected. Re-upload an original GIF at the higher target to prepare additional frames; raising the playback target cannot reconstruct frames discarded during an earlier upload.
+For a PocketBeagle 2, start with **10 fps** in **Panel and clock settings**. Try 20 fps on the desired layout and watch the preview caption's accepted Output rate. The setting is a target: the CPU budget and measured render/transport time can lower it. Existing layouts keep their saved 2 or 5 fps setting until changed. The editor prepares GIFs at a minimum of 5 fps, or at 10/20 fps when selected. Re-upload an original GIF at the higher target to prepare additional frames; raising the playback target cannot reconstruct frames discarded during an earlier upload.
 
 ## Sports scenes
 
@@ -55,4 +55,12 @@ The browser stops drawing/loading preview assets when preview is unchecked, off-
 
 **Pause background work during shows** defaults on. During a show and the return delay, rendering, look-ahead, decoding, routine weather/sports/logo fetching and new solar refreshes pause. In-flight read-only requests can finish; subsequent requests in a batch stop. A small FPP status check remains so the clock knows when it may return. Countdown deadlines keep their explicit busy policy. Scoring commands baseline fresh scores on resumption, avoiding playback of old touchdowns after a show.
 
-The service retains `CPUQuota=15%` of one core, `MemoryHigh=96M`, `MemoryMax=160M` and `TasksMax=24`. It does not reserve 20 fps regardless of load. See [performance measurements](performance.md) and [FPP 10.6 compatibility](fpp-10.6.md).
+Version 2.0.1 uses a 45% working CPU budget under `CPUQuota=60%` of one core, with `MemoryHigh=96M`, `MemoryMax=160M` and `TasksMax=24`. It does not reserve 20 fps regardless of load. See [performance measurements](performance.md) and [FPP 10.6 compatibility](fpp-10.6.md).
+
+## 2.0.1: animation pacing and frame output
+
+The original 2.0.0 renderer inherited a 15%-of-one-core service ceiling and a 12% pacing budget. It also charged scene preparation to ongoing animation pacing, counted other worker threads as rendering CPU time and sent every frame over HTTP. These restrictions could keep a 10/20 fps target far below its requested rate and make scene changes disturb later frames.
+
+Local RGB output now uses FPP's existing shared overlay buffer when available. Whole frames are published atomically and wait for FPP acknowledgement, without overwriting a pending frame. A short wait preserves subsequent frame deadlines and does not redraw into a busy buffer. A persistent local connection to the same published RGB HTTP endpoint handles unwritable/unsupported buffers, with the normal public API as fallback; no FPP buffer permissions or configuration are changed. Static artwork is reused throughout fades/slides, and the next scene is warmed using its expected display time. Scene preparation is measured separately from steady rendering. Disabled automatic game scenes no longer keep their leagues polling when automatic game management is off.
+
+**Update or Reinstall through FPP Plugin Manager** to regenerate the service unit with the revised CPU limit and resolve `libatomic1`. Settings/layouts are preserved. Set the animation target to 10 or 20 fps and test a moving ticker. **Output performance → Copy performance details** includes separate accepted-output/render rates, render/send/scene-load costs, transport, actual service CPU quota and recent throttling where supported. This is the plugin's frame-update rate, separate from panel scan refresh. An unchanged clock correctly sends fewer updates. The target is not a guarantee for every layout or player; see [performance test scope](performance.md).

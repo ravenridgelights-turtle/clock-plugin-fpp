@@ -129,8 +129,22 @@
       const timing=previewTiming();window.TurtleRenderer.draw($('canvas'),config,now(),weather,tz(),live.sports||{},timing.elapsed,timing.duration);bounds();
       $('preview-time').max=sceneCurrent()?.duration||15;$('preview-time').value=Math.min(+$('preview-time').max,timing.elapsed);$('preview-seconds').textContent=timing.elapsed.toFixed(1)+' s';
       sceneStatus();
-      $('preview-caption').textContent=($('sample').checked?'Sample weather · ':'Live preview · ')+config.width+' × '+config.height+' · Drag to move; drag the corner to resize.'+(previewHold!=null?' · Preview paused. Replay to resume.':'')+(live.performance?' · Panels '+live.performance.renderFPS+' / '+live.performance.targetFPS+' fps target':'');
+      $('preview-caption').textContent=($('sample').checked?'Sample weather · ':'Live preview · ')+config.width+' × '+config.height+' · Drag to move; drag the corner to resize.'+(previewHold!=null?' · Preview paused. Replay to resume.':'')+(live.performance?' · Output '+(live.performance.outputFPS??live.performance.renderFPS)+' / '+live.performance.targetFPS+' fps target':'');
     }catch(e){message('Preview: '+e.message,true);}
+  }
+  function performanceReport(){
+    return {version:live.version,canvas:config?[config.width,config.height]:null,clockState:live.status?.state,scene:live.scene?.name,enabledScenes:config?.scenes.filter(s=>s.enabled).length,animationTarget:config?.animationFPS,performance:live.performance||{}};
+  }
+  function performanceStatus(){
+    const output=$('performance-summary'),details=$('performance-details'),p=live.performance;if(!output||!p)return;
+    output.textContent='Output '+(p.outputFPS??p.renderFPS)+' fps · Rendering '+p.renderFPS+' fps · Render '+(p.renderMilliseconds??p.frameMilliseconds)+' ms · Send '+(p.sendMilliseconds??0)+' ms · Scene load '+(p.prepareMilliseconds??0)+' ms · '+(p.transport==='shared-memory'?'FPP shared buffer':p.transport==='fpp-http'?'FPP local HTTP':'HTTP output')+(p.cpuLimitPercent!=null?' · CPU limit '+p.cpuLimitPercent+'%':'')+(p.cpuThrottledPercent?' · CPU throttled '+p.cpuThrottledPercent+'%':'');
+    details.textContent=JSON.stringify(performanceReport(),null,2);
+  }
+  async function copyPerformance(){
+    const value=JSON.stringify(performanceReport(),null,2);let copied=false;
+    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value);copied=true;}}catch(_){}
+    if(!copied){const area=element('textarea');area.value=value;area.style.position='fixed';area.style.top='0';document.body.append(area);area.select();try{copied=document.execCommand('copy');}finally{area.remove();}}
+    message(copied?'Performance details copied.':'Select the text under Output performance to copy it.');
   }
   function schedulePreview(){
     if(!config||!$('show-preview').checked||!previewInView||previewPaused()||document.hidden||disposed){clearInterval(timer);timer=null;timerRate=0;return;}
@@ -604,7 +618,7 @@
     if(!events.length)$('events').append(element('p','small text-body-secondary','No sequence triggers are armed.'));
     for(const [id,event] of events){const scene=config.scenes.find(s=>s.widgets.some(w=>w.id===id)),w=scene?.widgets.find(w=>w.id===id);$('events').append(element('div','tc-event',(scene?scene.name+' / ':'')+(w?.name||id)+' · '+event.state+(scene&&!scene.enabled?' (scene disabled)':'')+' · '+event.message));}
     const s=data.status;message((dirty?'Unsaved changes. ':'')+(s.error||s.message)+(s.weatherError?' '+s.weatherError:'')+(s.sportsError?' '+s.sportsError:''),s.state==='error');
-    sceneStatus();solarStatus();refreshSportsPanels();if(wasPaused&&!previewPaused()&&previewInView)void action(previewToggle);else schedulePreview();
+    sceneStatus();solarStatus();refreshSportsPanels();performanceStatus();if(wasPaused&&!previewPaused()&&previewInView)void action(previewToggle);else schedulePreview();
   }
   async function save(){if(customSession)throw new Error('Save or cancel the animation canvas first.');storeScene();const result=await api('save',{config});useConfig(result.config);dirty=false;$('unsaved').hidden=true;updateLive(result);settings();sceneTabs();imageLibrary();layers();properties();bounds();draw();return result;}
   async function poll(){if(customSession){pollTimer=setTimeout(poll,8000);return;}
@@ -639,7 +653,7 @@
     $('apply-preset').addEventListener('click',()=>action(()=>preset($('preset').value)));
     $('undo').addEventListener('click',()=>{if(!undo.length)return;storeScene();redo.push(clone(config));useConfig(undo.pop());selected='';changed();settings();sceneTabs();layers();properties();bounds();historyButtons();});
     $('redo').addEventListener('click',()=>{if(!redo.length)return;storeScene();undo.push(clone(config));useConfig(redo.pop());selected='';changed();settings();sceneTabs();layers();properties();bounds();historyButtons();});
-    $('replay-preview').addEventListener('click',replayPreview);$('preview-time').addEventListener('input',()=>{stopFollowing();previewHold=+$('preview-time').value;draw();});
+    $('copy-performance').addEventListener('click',()=>action(copyPerformance));$('replay-preview').addEventListener('click',replayPreview);$('preview-time').addEventListener('input',()=>{stopFollowing();previewHold=+$('preview-time').value;draw();});
     $('output-preview').addEventListener('click',()=>action(async()=>{if(!$('show-preview').checked)return;const generation=previewGeneration;const timing=previewTiming();const r=await api('preview',{config,sceneTime:timing.elapsed,finite:timing.duration!=null});if(!$('show-preview').checked||generation!==previewGeneration)return;$('actual').src='data:image/png;base64,'+r.png;$('actual-wrap').hidden=false;$('actual-wrap').scrollIntoView({block:'start'});}));
     $('actual-close').addEventListener('click',()=>{$('actual-wrap').hidden=true;$('actual').removeAttribute('src');$('workspace').scrollIntoView({block:'start'});});
     $('export').addEventListener('click',()=>action(exportLayout));

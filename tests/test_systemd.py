@@ -26,6 +26,9 @@ class ServiceDefinition(unittest.TestCase):
         text = self.verify('/home/fpp/media/plugins/clock-plugin-fpp',
                            '/home/fpp/media/plugindata/clock-plugin-fpp', '/home/fpp/media/logs')
         self.assertIn('WorkingDirectory=/home/fpp/media/plugins/clock-plugin-fpp\n', text)
+        self.assertIn('CPUQuota=60%\n',text)
+        self.assertIn('Nice=10\n',text)
+        self.assertIn('MemoryMax=160M\n',text)
 
     def test_relocated_path_with_spaces_and_literal_percent(self):
         text = self.verify('/media/Show Storage 100%/plugins/clock-plugin-fpp',

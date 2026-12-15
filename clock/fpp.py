@@ -1,14 +1,22 @@
-"""Use FPP's public, Apache-proxied APIs. No core config writes."""
+"""FPP public controls and its local shared overlay buffer. No core config writes."""
 import json
+import http.client
 import math
+import time
+from pathlib import Path
 import urllib.error
 import urllib.parse
 import urllib.request
 
 
 class FPP:
-    def __init__(self, base='http://127.0.0.1'):
+    def __init__(self, base='http://127.0.0.1',shm_root=None,now=time.monotonic):
         self.base = base.rstrip('/')
+        local=urllib.parse.urlsplit(self.base)
+        self.local_output=local.scheme=='http' and local.hostname in ('localhost','127.0.0.1','::1') and local.port in (None,80) and local.path in ('','/')
+        self.shm_root=Path(shm_root) if shm_root is not None else (Path('/dev/shm') if self.local_output else None)
+        self.output_connection=None;self.output_retry=0
+        self.now=now;self.writer=None;self.writer_name='';self.writer_retry=0;self.transport='http';self.transport_note='';self.backpressure=0
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def request(self, path, data=None, method='GET', binary=False):
@@ -59,11 +67,72 @@ class FPP:
     def model_path(name):
         return '/api/overlays/model/' + urllib.parse.quote(name, safe='')
 
+    def close_frame_writer(self):
+        if self.writer is not None:self.writer.close();self.writer=None
+        if self.output_connection is not None:self.output_connection.close();self.output_connection=None
+        self.writer_name=''
+
+    def http_frame(self,name,data):
+        path=self.model_path(name)+'/data?fmt=rgb&autoEnable=true&stopEffect=false'
+        # This is the same published route Apache proxies to fppd. Reuse a
+        # loopback connection when shm permissions/format prevent mapping;
+        # never probe another host or use it for scoring commands.
+        if self.local_output and self.now()>=self.output_retry:
+            try:
+                if self.output_connection is None:self.output_connection=http.client.HTTPConnection('127.0.0.1',32322,timeout=.5)
+                self.output_connection.request('PUT',path[len('/api'):],body=data,headers={'Content-Type':'application/octet-stream','Accept':'application/json'})
+                response=self.output_connection.getresponse();body=response.read(65536)
+                if response.status!=200 or not response.isclosed():raise ValueError('FPP frame handoff failed.')
+                result=json.loads(body)
+                if not isinstance(result,dict) or str(result.get('Status',result.get('status',''))).lower().startswith(('error','fail')):raise ValueError('FPP rejected the RGB frame.')
+                self.transport='fpp-http';return True
+            except (OSError,http.client.HTTPException,ValueError):
+                if self.output_connection is not None:self.output_connection.close();self.output_connection=None
+                self.output_retry=self.now()+30
+        self.request(path,data,'PUT',True);self.transport='http';return True
+
+    def output_status(self):
+        if self.writer is not None and self.writer.valid():self.writer.acknowledge()
+        return dict(transport=self.transport,transportNote=self.transport_note,bufferWaits=self.backpressure,
+                    bufferPending=bool(self.writer and self.writer.pending))
+
+    def frame_ready(self):
+        if self.writer is None:return True
+        try:
+            ready=self.writer.ready()
+            if not ready:self.backpressure+=1
+            return ready
+        except (OSError,ValueError):
+            # frame() reopens a replaced buffer or uses the regular API.
+            return True
+
     def frame(self, name, image):
-        return self.request(self.model_path(name) + '/data?fmt=rgb&autoEnable=true&stopEffect=false',
-                            image.tobytes(), 'PUT', True)
+        if self.writer is not None and (name!=self.writer_name or image.size!=self.writer.size):
+            self.close_frame_writer();self.writer_retry=0
+        if self.shm_root is not None and self.writer is None and self.now()>=self.writer_retry:
+            self.writer_retry=self.now()+30
+            try:
+                from .frame_output import SharedFrame
+                self.request(self.model_path(name)+'/mmap',{},'PUT')
+                self.writer=SharedFrame(self.shm_root,name,image.size,self.now);self.writer_name=name
+                # Enabling once starts FPP's overlay-output loop. Frame writes
+                # after this use only the officially shared overlay buffer.
+                self.request(self.model_path(name)+'/state',{'State':1},'PUT')
+                self.transport='shared-memory';self.transport_note=''
+            except (OSError,ValueError,AttributeError,RuntimeError) as exc:
+                self.close_frame_writer();self.transport='http';self.transport_note='Local shared buffer unavailable; using the RGB HTTP API. '+str(exc)[:180]
+        data=image.tobytes()
+        if self.writer is not None:
+            try:
+                accepted=self.writer.write(data)
+                if not accepted:self.backpressure+=1
+                return accepted
+            except (OSError,ValueError):
+                self.close_frame_writer();self.writer_retry=self.now()+1;self.transport='http';self.transport_note='FPP changed the shared buffer; reconnecting.'
+        return self.http_frame(name,data)
 
     def release(self, name):
+        self.close_frame_writer()
         self.request(self.model_path(name) + '/clear')
         self.request(self.model_path(name) + '/state', {'State': 0}, 'PUT')
 

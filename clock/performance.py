@@ -5,14 +5,56 @@ import time
 from collections import deque
 
 
+class Resources:
+ """Read only this service's cgroup counters, at most once per second."""
+ def __init__(self,now=time.monotonic,path=None):
+  self.now=now;self.path=path;self.next_read=0;self.previous=None;self.value={}
+ def snapshot(self):
+  if self.now()<self.next_read:return dict(self.value)
+  self.next_read=self.now()+1
+  try:
+   from pathlib import Path
+   if self.path is None:
+    entry=next(line.split(':',2)[2] for line in Path('/proc/self/cgroup').read_text().splitlines() if line.startswith('0::'))
+    # A cgroup namespace can present / here. Neither path is user supplied.
+    candidate=Path('/sys/fs/cgroup')/entry.lstrip('/')
+    self.path=candidate if (candidate/'cpu.stat').is_file() else Path('/sys/fs/cgroup')
+   path=Path(self.path);stats={k:int(v) for k,v in (line.split() for line in (path/'cpu.stat').read_text().splitlines())}
+   quota,period=(path/'cpu.max').read_text().split();limit=None if quota=='max' else int(quota)/int(period)
+   value=dict(cpuLimitPercent=round(limit*100,1) if limit is not None else None,cpuThrottledPeriods=stats.get('nr_throttled',0),cpuThrottledPercent=0)
+   current=(self.now(),stats.get('throttled_usec',0),stats.get('usage_usec',0))
+   if self.previous and current[0]>self.previous[0]:
+    span=(current[0]-self.previous[0])*1e6
+    value['cpuThrottledPercent']=round(max(0,(current[1]-self.previous[1])/span*100),1)
+    value['cpuUsedPercent']=round(max(0,(current[2]-self.previous[2])/span*100),1)
+   self.previous=current;self.value=value
+  except (OSError,ValueError,StopIteration):pass
+  return dict(self.value)
+
+
 class FramePacer:
- def __init__(self,now=time.monotonic):self.now=now;self.cpu=0;self.wall=0;self.frames=deque(maxlen=80)
- def observe(self,cpu,wall):
-  self.cpu=cpu if not self.frames else self.cpu*.85+cpu*.15;self.wall=wall if not self.frames else self.wall*.85+wall*.15;self.frames.append(self.now())
- def interval(self,target):return max(1/target,self.cpu/.12,self.wall*1.05)
+ """Pace steady frames, never amortize a scene-load spike into later frames."""
+ def __init__(self,now=time.monotonic,budget=.45):
+  self.now=now;self.budget=budget;self.cpu=0;self.render_cpu=0;self.wall=0;self.output=0;self.frames=deque(maxlen=120);self.sent=deque(maxlen=120);self.samples=deque(maxlen=12);self.prepare=0;self.prepare_cpu=0;self.backpressure=False;self.resources=Resources(now);self.last_resource={}
+ def observe(self,cpu,wall,output=0,accepted=True,changed=True,output_cpu=0):
+  self.samples.append((max(0,cpu+output_cpu),max(0,wall),max(0,output),max(0,cpu)))
+  def usual(index):
+   values=sorted(row[index] for row in self.samples);return values[min(len(values)-1,int((len(values)-1)*.75))]
+  self.cpu=usual(0);self.wall=usual(1);self.output=usual(2);self.render_cpu=usual(3);self.frames.append(self.now());self.backpressure=changed and not accepted
+  if accepted and changed:self.sent.append(self.now())
+ def preparation(self,wall,cpu=0):self.prepare=max(0,wall);self.prepare_cpu=max(0,cpu)
+ def refresh_resources(self):
+  self.last_resource=self.resources.snapshot();cap=self.last_resource.get('cpuLimitPercent')
+  self.budget=min(.45,cap/100*.8) if cap and cap>0 else .45
+ def interval(self,target):return max(1/target,self.cpu/max(.01,self.budget),(self.wall+self.output)*1.02)
  def snapshot(self,target):
-  recent=[t for t in self.frames if self.now()-t<=5];rate=(len(recent)-1)/(recent[-1]-recent[0]) if len(recent)>1 and recent[-1]>recent[0] else 0
-  return dict(targetFPS=target,renderFPS=round(rate,1),frameMilliseconds=round(self.wall*1000,1),effectiveLimit=round(1/self.interval(target),1))
+  def recent(items):return [t for t in items if self.now()-t<=5]
+  def rate(items):return round((len(items)-1)/(items[-1]-items[0]),1) if len(items)>1 and items[-1]>items[0] else 0
+  rendered=recent(self.frames);sent=recent(self.sent);limit=1/self.interval(target)
+  reason='target'
+  if self.backpressure:reason='FPP buffer busy'
+  elif limit<target*.9:reason='render CPU budget' if self.cpu/max(.01,self.budget)>=(self.wall+self.output)*1.02 else 'frame handoff' if self.output>self.wall else 'render time'
+  return dict(targetFPS=target,renderFPS=rate(rendered),outputFPS=rate(sent),frameMilliseconds=round((self.wall+self.output)*1000,2),renderMilliseconds=round(self.wall*1000,2),renderCPUMilliseconds=round(self.render_cpu*1000,2),frameCPUMilliseconds=round(self.cpu*1000,2),sendMilliseconds=round(self.output*1000,2),prepareMilliseconds=round(self.prepare*1000,2),prepareCPUMilliseconds=round(self.prepare_cpu*1000,2),effectiveLimit=round(limit,1),limiting=reason,maxOutputGapMilliseconds=round(max((b-a for a,b in zip(sent,sent[1:])),default=0)*1000,1),cpuBudgetPercent=round(self.budget*100,1),**self.last_resource)
 
 
 class PlayerIO:
@@ -38,6 +80,9 @@ class PlayerIO:
     with self.lock:self.busy=False
     self.wake.set()
   threading.Thread(target=work,name='clock-player-read',daemon=True).start();return True
+ def mark_active(self,name):
+  with self.lock:
+   if self.name==name and self.model is not None:self.model=dict(self.model,isActive=1)
  def snapshot(self,name):
   with self.lock:
    if self.status is None or self.now()-self.status_at>2.5:raise RuntimeError(self.error or 'Waiting for a fresh FPP playback status.')

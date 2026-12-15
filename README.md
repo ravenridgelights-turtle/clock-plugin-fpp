@@ -2,11 +2,13 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
-## Version 2.0
+## Version 2.0.1
+
+Fixes low animation rates and stalls around scene changes: local shared-buffer output, reusable transition artwork, steady frame deadlines and separate scene-load timing. The preview now shows accepted **Output fps**, with expandable render/send/load/CPU diagnostics. **Update or Reinstall in FPP Plugin Manager** so the service receives the revised CPU limit and dependencies; saved layouts remain. See [performance details and test scope](docs/performance.md).
 
 [What changed and how to use it](docs/update-2.0.md): game-scene restoration, installed OS font family/style controls, perspective train text, scoring and winning animations, a custom widget-animation canvas, local/remote FPP commands, birthday calendar, clock faces, layer color/blending, shapes and video/RTSP/YouTube widgets.
 
-The active scene renders on demand, one next scene can prepare near a switch, and hidden previews and show pauses sleep. Animation targets are 2, 5, 10 or 20 fps with adaptive pacing under the existing CPU/memory limits. See the [FPP 10.6 compatibility review](docs/fpp-10.6.md).
+The active scene renders on demand, one next scene can prepare near a switch, and hidden previews and show pauses sleep. Animation targets are 2, 5, 10 or 20 fps with adaptive pacing under bounded CPU/memory limits. See the [FPP 10.6 compatibility review](docs/fpp-10.6.md).
 
 ## Recovery for version 1.0.0
 
@@ -278,7 +280,7 @@ Runtime design:
 - Clock canvas is 128 × 64 by default; no video stream, WebGL, browser process, third-party UI framework or per-pixel API requests on the player.
 - Polls FPP playback once per second while enabled and only the selected overlay model every two seconds. A stopped clock makes no playback/model polls.
 - Weather requests run off the rendering thread every **ten minutes** while enabled. Failed requests back off; cached readings disappear after an hour.
-- Low scheduling priority, **CPUQuota=15% of one CPU**, MemoryHigh=96 MiB and MemoryMax=160 MiB. These are service limits, not claims about measured PocketBeagle consumption.
+- Low scheduling priority, **CPUQuota=60% of one CPU**, with a 45% working budget, MemoryHigh=96 MiB and MemoryMax=160 MiB. These are service limits, not claims about measured PocketBeagle consumption.
 - Layouts and trigger outcomes are written only when changed; no per-second SD-card state file writes. Short-lived ownership state is kept in `/run`.
 
 Development-host reference only: the 128 × 64 bank starter rendered in approximately **1.3 ms per frame**; a cached color-emoji ticker plus marquee composited in about **0.4 ms per frame**. The standalone reference process peaked around **25 MiB RSS**. PocketBeagle v2 hardware measurements remain to be made. Prefer pixel fonts, no seconds, and no unnecessary widgets for the lightest layout.
