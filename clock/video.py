@@ -34,6 +34,8 @@ class Video:
         self.proc=None;self.worker=None;self.generation=0;self.key=None;self.latest=None;self.error='';self.frame_at=0;self.preview_until=0;self.active=False;self.retry_at=0;self.failed_key=None;self.resolved={}
         for p in self.root.glob('*.part'):p.unlink(missing_ok=True)
     def files(self):
+        with self.lock:return self._files()
+    def _files(self):
         result=[dict(id=k,name=v['name'],size=v['size'],source='upload') for k,v in self.index.items() if (self.root/(k+v['ext'])).is_file()]
         if self.media.is_dir():result.extend(dict(id='fpp:'+p.name,name=p.name,size=p.stat().st_size,source='fpp') for p in sorted(self.media.iterdir()) if p.is_file() and p.suffix.lower() in EXTS and not p.is_symlink())
         return result[:128]
