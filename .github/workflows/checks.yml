@@ -29,7 +29,7 @@ jobs:
         run: sudo /usr/bin/python3 tests/install_lifecycle.py
       - name: Frame handoff under the real service CPU and memory limits
         run: |
-          sudo systemd-run --quiet --wait --pipe --collect --unit=turtle-frame-budget-check -p CPUQuota=60% -p MemoryMax=160M -p TasksMax=24 -p "WorkingDirectory=$PWD" /usr/bin/python3 -m unittest discover -s tests -p test_frame_output.py -v
+          sudo systemd-run --quiet --wait --pipe --collect --unit=turtle-frame-budget-check -p CPUQuota=60% -p CPUWeight=20 -p Nice=10 -p MemoryHigh=96M -p MemoryMax=160M -p TasksMax=24 -p "WorkingDirectory=$PWD" /usr/bin/python3 -m unittest discover -s tests -p test_frame_output.py -v
       - name: Browser and daemon integration with real PHP bridge
         run: |
           python tests/server.py --php &

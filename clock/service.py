@@ -586,9 +586,8 @@ class Clock:
                         self.last_error = str(e)
                 self.prepare_next_scene()
                 moving = self.config['enabled'] and self.active_config and self.render_plan is not None and self.model_cache is not None and self.state['state'] == 'running' and self.animation_needed()
-                # Pace from the last rendered frame, rather than the start of
-                # the control tick: preparing a new layout can take time, and
-                # waking early would repeatedly miss the animation rate gate.
+                # Keep absolute frame deadlines across short acknowledgement
+                # waits. Control/status ticks have their own slower cadence.
                 deadline_at=min(next_control,self.frame_retry if self.frame_retry is not None else self.next_frame_at) if moving or self.frame_retry is not None else next_control
                 visual=self.visual_deadline(self.monotonic())
                 if visual is not None:deadline_at=min(deadline_at,visual)
