@@ -26,9 +26,11 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <label>Background image<select id="tc-background-image" class="form-select"></select></label>
       <label>Background image fit<select id="tc-background-fit" class="form-select"><option value="cover">Fill / crop</option><option value="contain">Fit inside</option><option value="stretch">Stretch</option></select></label>
       <label>Background image opacity<input id="tc-background-opacity" class="form-control" type="number" min="0" max="100"></label>
-      <label>Animation rate<select id="tc-animation-fps" class="form-select"><option value="2">2 fps · lighter load</option><option value="5">5 fps · smoother</option></select></label>
+      <label>Animation rate<select id="tc-animation-fps" class="form-select"><option value="2">2 fps · lighter load</option><option value="5">5 fps · smoother</option><option value="10">10 fps · faster</option><option value="20">20 fps · highest target</option></select></label>
       <label class="tc-check"><input id="tc-day-night" type="checkbox" class="form-check-input"> Use day/night scene cycles</label>
       <label class="tc-check"><input id="tc-pause" type="checkbox" class="form-check-input"> Pause during sequences, playlists, tests and bridge input</label>
+      <label class="tc-check"><input id="tc-pause-background" type="checkbox" class="form-check-input"> Pause background work during shows</label>
+      <label>Prepare next scene (seconds before switch)<input id="tc-preload-seconds" class="form-control" type="number" min="0" max="5"></label>
       <label>Return delay (seconds)<input id="tc-return-delay" type="number" min="0" max="600" step="1" class="form-control" aria-describedby="tc-return-delay-help"><span id="tc-return-delay-help" class="small text-body-secondary d-block mt-1">Wait after playback ends. Each new song restarts the delay. 0 = immediate return.</span></label>
     </div>
     <div id="tc-solar-settings" class="mt-3" hidden>
@@ -46,6 +48,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
     <p class="small text-body-secondary mb-0 mt-2">Panel dimensions and names come from FPP. Wiring, rotations and hardware brightness stay in FPP’s Panels tab. Clock brightness can only dim that setting.</p>
     <p id="tc-detect-warning" class="small text-warning mb-0 mt-2" hidden></p>
   </details>
+  <details class="border rounded p-3 mb-3" id="tc-birthday-calendar"><summary class="fw-semibold">Birthday calendar</summary><p class="small text-body-secondary">Birthdays repeat every year in the clock time zone. Add a Birthday widget, or mark a scene Show only on birthdays. Birth year is optional.</p><div id="tc-birthdays"></div></details>
   <section class="tc-scenes border rounded p-3 mb-3" aria-label="Clock scenes">
     <div id="tc-scene-tabs" class="tc-scene-tabs" role="tablist" aria-label="Scene previews"></div>
     <div class="tc-actions mt-2">
@@ -59,6 +62,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <label class="tc-check"><input id="tc-scene-enabled" type="checkbox" class="form-check-input"> Enabled</label>
       <label class="tc-check"><input id="tc-scene-day" type="checkbox" class="form-check-input"> Day</label>
       <label class="tc-check"><input id="tc-scene-night" type="checkbox" class="form-check-input"> Night</label>
+      <label class="tc-check"><input id="tc-scene-birthdayOnly" type="checkbox" class="form-check-input"> Show only on birthdays</label>
       <label class="tc-check"><input id="tc-scene-keep" type="checkbox" class="form-check-input"> Keep scene permanently</label>
     </div>
     <div class="tc-actions mt-3">
@@ -164,6 +168,9 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   </details>
 </div>
 <script defer src="<?= $tcAsset ?>assets/widget-effects.js"></script>
+<script defer src="<?= $tcAsset ?>assets/layer-effects.js"></script>
+<script defer src="<?= $tcAsset ?>assets/clock-widgets.js"></script>
+<script defer src="<?= $tcAsset ?>assets/celebrations.js"></script>
 <script defer src="<?= $tcAsset ?>assets/renderer.js"></script>
 <script defer src="<?= $tcAsset ?>assets/sort.js"></script>
 <script defer src="<?= $tcAsset ?>assets/workspace.js"></script>

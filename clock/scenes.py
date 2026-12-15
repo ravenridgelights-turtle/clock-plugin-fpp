@@ -12,7 +12,10 @@ class ScenePlayer:
     def choose(self,config,at,solar=None,visible=False):
         mode=config.get('playMode','single');automatic=mode=='cycle' and config['dayNight']['enabled']
         phase=(solar or {}).get('phase') if automatic else None
-        scenes=config['scenes']
+        from .birthdays import upcoming
+        import time
+        active=bool(upcoming(config,config.get('_wallTime',time.time()))) if any(s.get('birthdayOnly') for s in config['scenes']) else False
+        scenes=[s for s in config['scenes'] if not s.get('birthdayOnly') or active]
         if mode=='single':pool=[s for s in scenes if s['id']==config['singleScene'] and s['enabled']]
         else:pool=[s for s in scenes if s['enabled'] and (not automatic or (phase and s[phase]))]
         self.error=''
@@ -25,6 +28,10 @@ class ScenePlayer:
             self.current=pool[0]['id'] if pool else None
             self.remaining=pool[0]['duration'] if pool else 0
             self.last_at=None;self.elapsed=0;self.signature=signature
+        return self.advance(at,visible)
+
+    def advance(self,at,visible=False):
+        pool=self.pool;mode=self.mode
         if self.last_at is not None:self.elapsed+=max(0,at-self.last_at)
         if mode=='cycle' and len(pool)>1 and self.last_at is not None:
             self.remaining-=max(0,at-self.last_at)
@@ -41,6 +48,11 @@ class ScenePlayer:
                     debt-=duration
         self.last_at=at if visible and pool else None
         return self.current
+
+    def timing(self,at):
+        scene=next((s for s in self.pool if s['id']==self.current),None)
+        elapsed=self.elapsed+(max(0,at-self.last_at) if self.last_at is not None else 0)
+        return elapsed,scene['duration'] if scene and self.mode=='cycle' and len(self.pool)>1 else None
 
     def snapshot(self,at):
         scene=next((s for s in self.pool if s['id']==self.current),None)

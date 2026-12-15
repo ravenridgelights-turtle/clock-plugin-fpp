@@ -2,6 +2,12 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.0
+
+[What changed and how to use it](docs/update-2.0.md): game-scene restoration, installed OS font family/style controls, perspective train text, scoring and winning animations, a custom widget-animation canvas, local/remote FPP commands, birthday calendar, clock faces, layer color/blending, shapes and video/RTSP/YouTube widgets.
+
+The active scene renders on demand, one next scene can prepare near a switch, and hidden previews and show pauses sleep. Animation targets are 2, 5, 10 or 20 fps with adaptive pacing under the existing CPU/memory limits. See the [FPP 10.6 compatibility review](docs/fpp-10.6.md).
+
 ## Recovery for version 1.0.0
 
 **Version 1.0.0 has a critical API-loading bug. Use 1.0.2 or later.** FPP
@@ -148,7 +154,7 @@ text appearance on the matrix, without a browser or 3D engine on the player.
 Depth/outline/shadow use room inside the widget. Exact/Native sizing keeps its
 chosen height and clips at the widget edge; enlarge the box to leave space.
 Motion affects the text, keeping a widget's background stationary. Animated
-text shares the four-moving-widgets-per-scene limit and the global 2/5 fps cap.
+text shares the four-moving-widgets-per-scene limit and the global 2/5/10/20 fps target.
 Show playback, Remote/MultiSync and the return delay keep priority.
 
 On desktop, the scene controls sit above the three editor columns. Expand
@@ -198,7 +204,7 @@ Scene age counts time actually displayed, including in held mode. Shows and the
 return delay freeze the scene/widget timeline. Cycles restart each entrance;
 **Play scene** restarts the chosen scene's entrances. Tickers and GIFs use this
 same visible timeline. Control/status checks remain once per second. Only active
-transitions animate at the existing 2/5 fps; finished static widgets are cached.
+transitions animate at the selected 2/5/10/20 fps target; finished static widgets are cached.
 Temporary entrances/exits do not consume the four recurring-moving-widget slots.
 
 Use **Replay scene preview** to test the selected scene's entrances and exits.
@@ -272,7 +278,7 @@ The live editor preview runs in **your browser**, without sending frames to the 
 
 Runtime design:
 
-- Still layouts use at most **one frame per second**, with unchanged-frame suppression. A normal clock without seconds typically sends only one frame each minute. Moving tickers and marquees use **2 or 5 fps**, selectable in Panel and clock settings, with at most four moving widgets. **2 fps is the default** to favor lighter player load. Static content between moving layers is cached so layer order is preserved. Prefer 2 fps for lighter load; scrolling is visibly stepped at this rate.
+- Still layouts use at most **one frame per second**, with unchanged-frame suppression. A normal clock without seconds typically sends only one frame each minute. Moving tickers and marquees use **2, 5, 10 or 20 fps targets**, selectable in Panel and clock settings, with at most four moving widgets. **2 fps is the default** to favor lighter player load. Static content between moving layers is cached so layer order is preserved. Prefer 2 fps for lighter load; scrolling is visibly stepped at this rate.
 - Clock canvas is 128 × 64 by default; no video stream, WebGL, browser process, third-party UI framework or per-pixel API requests on the player.
 - Polls FPP playback once per second while enabled and only the selected overlay model every two seconds. A stopped clock makes no playback/model polls.
 - Weather requests run off the rendering thread every **ten minutes** while enabled. Failed requests back off; cached readings disappear after an hour.

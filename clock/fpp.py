@@ -68,11 +68,8 @@ class FPP:
         self.request(self.model_path(name) + '/state', {'State': 0}, 'PUT')
 
     def play(self, w):
-        name = w['sequence']
-        if w['actionType'] == 'sequence' and not name.lower().endswith('.fseq'):
-            name += '.fseq'
-        return self.request('/api/command', {'command': 'Start Playlist',
-                            'args': [name, 'false', 'false', 'false'], 'multisyncCommand': False}, 'POST')
+        from .remote import payload,client
+        return client(self,w.get('host','')).request('/api/command',payload(w),'POST')
 
     def panel_outputs(self):
         # FPP 10.5's Panels tab saves channeloutputs.json. "co-other" is the

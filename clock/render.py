@@ -13,7 +13,7 @@ from .sports import ticker_text
 from . import emoji
 from . import countdown as countdown_api
 from . import text_effects
-from . import widget_effects
+from . import widget_effects, layers as layer_effects
 from .weather import condition
 
 GLYPHS = json.loads((Path(__file__).parent.parent / 'assets/glyphs.json').read_text())
@@ -76,6 +76,21 @@ def content(w, now, weather, tz):
                       weather=content(dict(type='weather'), now, weather, tz), ampm=now.strftime('%p'))
         return re.sub(r'\{(\w+)\}', lambda m: tokens.get(m[1].lower(), m[0]), w.get('text', ''))
     return ''
+
+
+def part_style(w,part):
+    result=dict(w,**w.get('textStyles',{}).get(part,{}));result['_partText']=w.get('textStyles',{}).get(part,{}).get('text','')
+    if part!='value':result['textMotion']='none'
+    return result
+
+
+def shown_content(w,now,weather,tz):
+    raw=content(w,now,weather,tz)
+    if not w.get('textTemplate'):return raw
+    template=w['textTemplate'].replace('{value}',raw)
+    extra={'year':str(now.year),'month':str(now.month),'monthName':now.strftime('%B'),'day':str(now.day),'hour':str(now.hour%12 or 12),'minute':f'{now.minute:02}','second':f'{now.second:02}','weekdayShort':now.strftime('%a')}
+    template=re.sub(r'\{(\w+)\}',lambda m:extra.get(m[1],m[0]),template)
+    return content(dict(type='text',text=template),now,weather,tz)
 
 
 @lru_cache(maxsize=80)
@@ -204,8 +219,15 @@ def text_image(text, font, color, dark):
 
 
 def paint_text(im,text,w):
+    if not w.get('visible',True):return
+    if w.get('_partText'):text=w['_partText'].replace('{value}',text)
     motion=w.get('textMotion','none')
-    if motion.startswith('scroll'):
+    if motion in ('trainToward','trainAway'):
+        scroll=dict(w,textMotion='none',speed=w.get('motionSpeed',10),gap=w.get('motionGap',24),direction='left' if motion=='trainToward' else 'right')
+        base=Image.new('RGBA',(im.width*2,im.height))
+        text_effects.paint(base,scroll,lambda target:_paint_ticker(target,scroll,text,w.get('_elapsed',0)))
+        im.alpha_composite(text_effects.perspective(base,im.width,w.get('motionAmount',3)))
+    elif motion.startswith('scroll'):
         scroll=dict(w,textMotion='none',speed=w.get('motionSpeed',10),gap=w.get('motionGap',24),direction='right' if motion=='scrollRight' else 'left')
         callback=(lambda target:_paint_ticker(target,scroll,text,w.get('_elapsed',0))) if motion in ('scrollLeft','scrollRight') else (lambda target:_paint_vertical(target,scroll,text,w.get('_elapsed',0),motion=='scrollDown'))
         text_effects.paint(im,scroll,callback)
@@ -437,7 +459,7 @@ def ticker_layout(text, font, font_size, height):
 
 
 def paint_ticker(tile,w,text,elapsed):
-    if w.get('textMotion','none').startswith('scroll'):
+    if w.get('textMotion','none').startswith(('scroll','train')):
         paint_text(tile,text,dict(w,_elapsed=elapsed));return
     text_effects.paint(tile,w,lambda target:_paint_ticker(target,w,text,elapsed))
 
@@ -510,7 +532,7 @@ def paint_countdown(tile, w, now, tz):
     if not data['title']:
         title_height = 0
     if title_height:
-        row(data['title'],pad,title_height,label)
+        row(data['title'],pad,title_height,part_style(label,'title'))
     top = pad+title_height+(1 if title_height else 0)
     available = max(1,tile.height-pad-top)
     if data['done']:
@@ -527,7 +549,7 @@ def paint_countdown(tile, w, now, tz):
         footer = max(1,available//4) if data['unit'] else 0
         row(data['value'],top,max(1,available-footer-(1 if footer else 0)),w)
         if footer:
-            row(data['unit'],tile.height-pad-footer,footer,label)
+            row(data['unit'],tile.height-pad-footer,footer,part_style(label,'caption'))
 
 
 def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None):
@@ -540,9 +562,15 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
         for index, name in enumerate(names):
             y0, y1 = index*tile.height//7, (index+1)*tile.height//7
             row = Image.new('RGBA', (tile.width, max(1, y1-y0-1)))
-            paint_text(row, (name[:3] if w.get('weekdayFormat', 'short') == 'short' else name).upper(),
+            paint_text(row, (w.get('textTemplate') or '{value}').replace('{value}',(name[:3] if w.get('weekdayFormat', 'short') == 'short' else name).upper()),
                        dict(w, color=w['color'] if index == now.weekday() else w['dimColor']))
             tile.alpha_composite(row, (0, y0))
+    elif kind == 'birthday':
+        from .birthdays import paint
+        paint(tile,w,config,now)
+    elif kind == 'clock' and (w.get('style') in ('stacked','diagonal','words','dots','ring') or w.get('style')=='digital' and any(w.get(key) for key in ('clockShowDate','clockShowWeather','clockShowAmPm'))):
+        from .clock_faces import paint
+        paint(tile,w,now,config,weather)
     elif kind == 'countdown' and w.get('countdownStyle','plain') != 'plain':
         paint_countdown(tile,w,now,config['timezone'])
     elif kind == 'ticker':
@@ -551,13 +579,24 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
             from .sports_ticker import paint
             paint(tile,w,scores,config['timezone'],elapsed,logos)
         else:paint_ticker(tile, w, text, elapsed)
+    elif kind == 'shape':
+        from .shapes import paint
+        paint(tile,w)
     elif kind == 'marquee':
         paint_marquee(tile, w, elapsed)
     elif kind == 'scoreboard':
         from .scoreboard import paint
         paint(tile,w,scores,now,config['timezone'],logos)
+        event=scores.get('_celebrations',{}).get(w['id'])
+        if event:
+            from .celebrations import paint as celebrate
+            celebrate(tile,w,event,max(0,elapsed-event.get('sceneStart',0)),logos,images,config,now)
+    elif kind == 'video':
+        media=getattr(images,'media',None);source=media.frame(w) if media else None
+        if source is not None:tile.alpha_composite(source)
+        else:paint_text(tile,'VIDEO',dict(w,font='pixel',fontSize=0))
     elif kind == 'image':
-        source = images.fitted(w['image'], tile.width, tile.height, w['fit'], w['opacity'],elapsed,config['animationFPS']) if images else None
+        source = images.fitted(w['image'], tile.width, tile.height, w['fit'], w['opacity'],elapsed,config['animationFPS'],tuple(w.get(k,0) for k in ('cropLeft','cropTop','cropRight','cropBottom'))) if images else None
         if source is not None:
             tile.alpha_composite(source)
     elif kind == 'tune':
@@ -567,10 +606,10 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
         else:
             h = max(1, tile.height//3)
             label = Image.new('RGBA', (tile.width, h))
-            paint_text(label, w['label'], dict(w, color=w['accent']))
+            paint_text(label, w['label'], part_style(dict(w,color=w['accent']),'label'))
             tile.alpha_composite(label)
             value = Image.new('RGBA', (tile.width, max(1, tile.height-h-1)))
-            paint_text(value, station, w)
+            paint_text(value, station, part_style(w,'value'))
             tile.alpha_composite(value, (0, h+1))
     elif kind == 'icon':
         paint_icon(tile, w, weather)
@@ -600,7 +639,7 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
             ImageDraw.Draw(card).line((0, tile.height//2, cw-1, tile.height//2), fill=rgb(w.get('background') or config['background']))
             tile.paste(card, (i*(cw+gap), 0))
     else:
-        paint_text(tile, content(w, now, weather, config['timezone']), w)
+        paint_text(tile, shown_content(w, now, weather, config['timezone']), w)
     return tile
 
 
@@ -608,7 +647,7 @@ def paint_widget(config,w,now,weather,scores,images,elapsed=0,scene_time=None,sc
     at=elapsed if scene_time is None else scene_time
     if widget_effects.timing(w,at,scene_duration)[1]<=0:return Image.new('RGBA',(w['w'],w['h']))
     tile=_paint_widget(config,w,now,weather,scores,images,elapsed,logos)
-    return widget_effects.apply(tile,w,at,scene_duration)
+    return widget_effects.apply(layer_effects.apply(tile,w,elapsed),w,at,scene_duration)
 
 
 def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene_time=0,scene_duration=None,logos=None):
@@ -628,7 +667,7 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
         group=None
     for w in config['widgets']:
         stage=widget_effects.timing(w,scene_time,scene_duration)[0]
-        if stage in (1,3) or (stage not in (0,4) and (animated(w) or (w['type']=='image' and images and images.is_animated(w['image'])))):
+        if (w['type']=='scoreboard' and w['id'] in scores.get('_celebrations',{})) or w.get('blendMode','normal')!='normal' or stage in (1,3) or (stage not in (0,4) and (animated(w) or (w['type']=='image' and images and images.is_animated(w['image'])))):
             if group is not None:
                 layers.append(group)
                 group = None
@@ -648,7 +687,7 @@ def compose(plan, elapsed=0,scene_time=None,scene_duration=None):
     for layer in plan['layers']:
         if isinstance(layer, dict):
             tile = paint_widget(config, layer, plan['now'], plan['weather'], plan['scores'], plan['images'], elapsed,scene_time,scene_duration,plan.get('logos'))
-            frame.alpha_composite(tile, (layer['x'], layer['y']))
+            layer_effects.blend(frame,tile,(layer['x'],layer['y']),layer.get('blendMode','normal'))
         else:
             frame.alpha_composite(layer)
     im = frame.convert('RGB')

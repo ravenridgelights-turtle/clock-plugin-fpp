@@ -13,7 +13,7 @@
   const imageURL=id=>API+'page=image.php&image='+encodeURIComponent(id);
   async function loadImages(config,entries=null){
     if(entries){const ids=new Set(entries.map(im=>im.id));for(const id of imageInfo.keys())if(!ids.has(id)){images.delete(id);imageLoads.delete(id);imageInfo.delete(id);}for(const im of entries)imageInfo.set(im.id,im);}
-    const ids=[config.backgroundImage,...config.widgets.filter(w=>w.type==='image').map(w=>w.image)].filter(Boolean);
+    const ids=[config.backgroundImage,...config.widgets.flatMap(w=>[...(w.type==='image'?[w.image]:[]),...(w.celebrationCustom?.widgets||[]).filter(a=>a.type==='image').map(a=>a.image)])].filter(Boolean);
     await Promise.all([...new Set(ids)].map(id=>{if(!imageLoads.has(id))imageLoads.set(id,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{images.set(id,im);resolve();};im.onerror=()=>reject(new Error('Could not load an uploaded image.'));im.src=imageURL(id);}));return imageLoads.get(id);}));
   }
   function imageFrame(id,elapsed,fps){
@@ -23,13 +23,13 @@
   }
   function isMoving(config,entries=null){
     const moving=id=>!!(entries?entries.find(im=>im.id===id):imageInfo.get(id))?.animation;
-    return config.widgets.some(window.TurtleEffects.configured)||moving(config.backgroundImage)||config.widgets.some(w=>(w.textMotion&&w.textMotion!=='none'&&!['image','line','rectangle','marquee','icon'].includes(w.type)&&!(w.type==='clock'&&w.style==='analog'))||w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')||(w.type==='image'&&moving(w.image)));
+    return window.TurtleCelebrations?.active()||config.widgets.some(w=>w.layerAnimate||window.TurtleEffects.configured(w))||moving(config.backgroundImage)||config.widgets.some(w=>(w.textMotion&&w.textMotion!=='none'&&!['image','line','rectangle','marquee','icon'].includes(w.type)&&!(w.type==='clock'&&w.style==='analog'))||['ticker','video'].includes(w.type)||(w.type==='marquee'&&w.marqueeStyle!=='solid')||(w.type==='image'&&moving(w.image)));
   }
-  function image(c,id,fit,opacity=100,elapsed=0,fps=2){
+  function image(c,id,fit,opacity=100,elapsed=0,fps=2,crop={}){
     const im=images.get(id);if(!im)return;
     const anim=imageInfo.get(id)?.animation,index=imageFrame(id,elapsed,fps),sw=anim?.width||im.width,sh=anim?.height||im.height,sx=anim?(index%anim.columns)*sw:0,sy=anim?Math.floor(index/anim.columns)*sh:0;
     const b=ctx(c);b.save();b.globalAlpha=opacity/100;
-    b.drawImage(imageRaster(id,index,im,sx,sy,sw,sh,c.width,c.height,fit),0,0);b.restore();
+    const left=Math.floor(sw*(crop.cropLeft||0)/100),top=Math.floor(sh*(crop.cropTop||0)/100),right=Math.floor(sw*(crop.cropRight||0)/100),bottom=Math.floor(sh*(crop.cropBottom||0)/100);b.drawImage(imageRaster(id+JSON.stringify([left,top,right,bottom]),index,im,sx+left,sy+top,Math.max(1,sw-left-right),Math.max(1,sh-top-bottom),c.width,c.height,fit),0,0);b.restore();
   }
   function imageWeights(source,count,virtual,offset){
     const scale=source/virtual,out=[];
@@ -55,7 +55,7 @@
     b.putImageData(target,Math.max(0,dx),Math.max(0,dy));return memo(imageRasters,key,result,16);
   }
   async function loadFonts(config){
-    await Promise.all([...new Set(config.widgets.flatMap(w=>[w.font,w.countdownLabelFont,...Object.values(w.scoreboardText||{}).map(style=>style.font)]))].filter(n=>isOutline(n||'')).map(name=>{
+    await Promise.all([...new Set(config.widgets.flatMap(w=>[w.font,w.countdownLabelFont,w.celebrationFont,...(w.celebrationCustom?.widgets||[]).map(a=>a.font),...Object.values(w.scoreboardText||{}).map(style=>style.font),...Object.values(w.textStyles||{}).map(style=>style.font)]))].filter(n=>isOutline(n||'')).map(name=>{
       if(!fontLoads.has(name))fontLoads.set(name,(async()=>{const font=new FontFace('TC-'+name,'url("'+API+'page=font.php&font='+name+'")');await font.load();document.fonts.add(font);stripCache.clear();layoutCache.clear();outlineCache.clear();})().catch(error=>{fontLoads.delete(name);throw error;}));
       return fontLoads.get(name);
     }));
@@ -261,7 +261,8 @@
   function animateText(layer,w,elapsed){
     const amount=w.motionAmount||3,phase=Math.max(0,elapsed)*2*Math.PI/(w.motionPeriod||3),sine=Math.floor(256*Math.sin(phase)+.5),cosine=Math.floor(256*Math.cos(phase)+.5);
     let sx=256,sy=256,shear=0,dy=0,angle=0;
-    if(w.textMotion==='pop')sx=sy=256-Math.floor(amount*16*(256-cosine)/512);
+    if(['approach','recede'].includes(w.textMotion)){let t=(Math.max(0,elapsed)/(w.motionPeriod||3))%1;if(w.textMotion==='recede')t=1-t;sx=sy=Math.floor(256*(.05+3.45*t)+.5);}
+    else if(w.textMotion==='pop')sx=sy=256-Math.floor(amount*16*(256-cosine)/512);
     else if(w.textMotion==='float')dy=Math.floor(amount*sine/256+.5);
     else if(w.textMotion==='tilt'){sx=256-Math.floor(amount*8*Math.abs(sine)/256);shear=Math.floor(amount*8*sine/256+.5);}
     else if(['flipHorizontal','flipVertical'].includes(w.textMotion)){const flip=Math.abs(cosine)<8?(cosine>=0?8:-8):cosine;if(w.textMotion==='flipHorizontal')sx=flip;else sy=flip;}
@@ -290,8 +291,15 @@
     }
     ctx(output).drawImage(layer,0,0);if(moving)ctx(c).drawImage(animateText(output,w,w._elapsed||0),0,0);
   }
+  function paintTrain(c,t,w){
+    const base=surface(c.width*2,c.height),scroll={...w,textMotion:'none',speed:w.motionSpeed||10,gap:w.motionGap??24,direction:w.textMotion==='trainToward'?'left':'right'};textEffects(base,scroll,target=>plainTicker(target,scroll,t,w._elapsed||0));
+    const width=c.width,height=c.height,k=.15+.15*(w.motionAmount||3),cx=width/2,cy=height/2,d0=1+k*cx/width,a=(1-cx*k/width)/d0,cc=(cx*d0-cx)/d0,dd=-cy*k/width/d0,ee=1/d0,ff=(cy*d0-cy)/d0,gg=-k/width/d0,source=ctx(base).getImageData(0,0,base.width,height).data,pixels=ctx(c).createImageData(width,height);
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){const den=gg*(x+.5)+1,sx=Math.floor((a*(x+.5)+cc)/den),sy=Math.floor((dd*(x+.5)+ee*(y+.5)+ff)/den);if(sx>=0&&sx<base.width&&sy>=0&&sy<height)pixels.data.set(source.subarray((sy*base.width+sx)*4,(sy*base.width+sx)*4+4),(y*width+x)*4);}ctx(c).putImageData(pixels,0,0);
+  }
   function paintText(c,t,w){
-    const motion=w.textMotion||'none';if(motion.startsWith('scroll')){
+    if(w.visible===false)return;
+    if(w._partText)t=w._partText.replaceAll('{value}',t);
+    const motion=w.textMotion||'none';if(['trainToward','trainAway'].includes(motion)){paintTrain(c,t,w);return;}if(motion.startsWith('scroll')){
       const scroll={...w,textMotion:'none',speed:w.motionSpeed||10,gap:w.motionGap??24,direction:motion==='scrollRight'?'right':'left'};
       textEffects(c,scroll,target=>['scrollLeft','scrollRight'].includes(motion)?plainTicker(target,scroll,t,w._elapsed||0):verticalText(target,scroll,t,w._elapsed||0,motion==='scrollDown'));
     }else textEffects(c,w,target=>plainText(target,t,w));
@@ -362,7 +370,7 @@
       }
     }return parts;
   }
-  function logoTargets(config,scores){const result=new Map();for(const w of config.widgets){let games=[];if(w.type==='scoreboard'&&w.scoreboardLogos!==false){const g=scoreboardGame(w,scores);if(g)games=[[w.scoreboardLeague,g]];}else if(w.type==='ticker'&&w.source==='espn'&&w.sportsLogos)games=(w.leagues||['nfl']).flatMap(l=>selectedSportsGames(w,l,scores).slice(0,40).map(g=>[l,g]));for(const [league,g] of games)for(const t of [g.away,g.home])if(result.size<64)result.set(league+'_'+t.id,{league,team:t.id});}return [...result.values()];}
+  function logoTargets(config,scores){const result=new Map();for(const w of config.widgets){let games=[];if(w.type==='scoreboard'&&w.scoreboardLogos!==false){const g=scoreboardGame(w,scores);if(g)games=[[w.scoreboardLeague,g]];else{const team=scores._teams?.[w.scoreboardLeague]?.[w.scoreboardTeam];if(team)games=[[w.scoreboardLeague,{home:team,away:team}]];}}else if(w.type==='ticker'&&w.source==='espn'&&w.sportsLogos)games=(w.leagues||['nfl']).flatMap(l=>selectedSportsGames(w,l,scores).slice(0,40).map(g=>[l,g]));for(const [league,g] of games)for(const t of [g.away,g.home])if(result.size<64)result.set(league+'_'+t.id,{league,team:t.id});}return [...result.values()];}
   const sportsLogos=new Map(),logoLoads=new Map(),richLayouts=new Map();
   function sportsLogoKey(config,scores,available){return JSON.stringify(logoTargets(config,scores).map(t=>[t.league,t.team,available[t.league+'_'+t.team]||'']));}
   async function loadSportsLogos(config,scores,available){
@@ -398,8 +406,8 @@
   function scoreboardStatus(g,league){const detail=gameStatus(g),stopped=['HALFTIME','END','DELAY','SUSPEND','POSTPON','CANCEL'].some(word=>detail.toUpperCase().includes(word));if(g.state==='pre')return stopped?detail:'UPCOMING';if(league==='mlb')return g.detail||(g.state==='post'?'FINAL':'LIVE');if(g.state==='in'&&!stopped&&g.clock&&Number.isInteger(g.period)&&g.period>0&&league!=='mlb'){const limit=league==='nhl'?3:4,prefix=g.period<=limit?(league==='nhl'?'P':'Q')+g.period:'OT'+(g.period>limit+1?g.period-limit:'');return prefix+' '+g.clock;}return detail;}
   function scoreboard(c,w,scores,timestamp,timezone){
     const b=ctx(c),width=c.width,height=c.height,layout=scoreboardGeometry(w,width,height),g=scoreboardGame(w,scores,timestamp/1000);
-    function label(text,rect,part,fallback=''){const [x,y,ww,hh]=rect;if(ww<1||hh<1||!scoreTextStyle(w,part).visible)return;const planned=scoreLabelPlan(text,w,part,ww,hh,fallback),target=surface(ww,hh);paintText(target,planned.text,planned.style);b.drawImage(target,x,y);}
-    if(!g){label((w.scoreboardLeague||'nfl').toUpperCase(),[0,0,width,Math.max(1,Math.floor(height/3))],'meta');label(Object.hasOwn(scores,w.scoreboardLeague)?'NO CURRENT GAME':'ESPN UNAVAILABLE',[1,Math.floor(height/3),width-2,Math.max(1,Math.floor(height/3))],'status');return;}
+    function label(text,rect,part,fallback=''){const [x,y,ww,hh]=rect;if(ww<1||hh<1||!scoreTextStyle(w,part).visible)return;const planned=scoreLabelPlan((scoreTextStyle(w,part).text||'').replaceAll('{value}',text)||text,w,part,ww,hh,fallback),target=surface(ww,hh);paintText(target,planned.text,planned.style);b.drawImage(target,x,y);}
+    if(!g){const team=scores._teams?.[w.scoreboardLeague]?.[w.scoreboardTeam];if(team){const padding=Math.max(1,Math.floor(height/32)),size=Math.max(1,Math.min(Math.floor(width/2),Math.floor(height*3/8))),entry=teamLogo(w.scoreboardLeague,team.id);if(w.scoreboardLogos!==false&&entry)b.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,size,size,'contain'),Math.floor((width-size)/2),padding);else label(team.abbreviation,[padding,padding,width-2*padding,size],'team');const top=padding+size,row=Math.max(1,Math.floor((height-top-4*padding)/4)),name=w.scoreboardTeamLabel||team.shortName||team.name,words=name.split(/\s+/),cut=Math.ceil(words.length/2),names=name.length>18&&words.length>1?[words.slice(0,cut).join(' '),words.slice(cut).join(' ')]:[name];names.forEach((value,i)=>label(value,[padding,top+i*row,width-2*padding,names.length>1?row:2*row],'team'));label(w.scoreboardWaitingTitle??'NEXT GAME',[padding,top+2*row+padding,width-2*padding,row],'meta');label(w.scoreboardWaitingText??'Schedule not announced',[padding,top+3*row+2*padding,width-2*padding,row],'status');return;}label((w.scoreboardLeague||'nfl').toUpperCase(),[0,0,width,Math.max(1,Math.floor(height/3))],'meta');label(Object.hasOwn(scores,w.scoreboardLeague)?'NO CURRENT GAME':'ESPN UNAVAILABLE',[1,Math.floor(height/3),width-2,Math.max(1,Math.floor(height/3))],'status');return;}
     const {pad:padding,body,side}=layout;
     for(const [t,x] of [[g.away,0],[g.home,width-side]]){
       b.fillStyle='#141923';b.fillRect(x,0,side,body);b.fillStyle=t.id===w.scoreboardTeam?w.accent||'#ffcf4a':t.color||'#303947';b.fillRect(x,0,side,padding);
@@ -450,7 +458,7 @@
     }
     return base;
   }
-  function ticker(c,w,t,elapsed){if(w.textMotion?.startsWith('scroll'))paintText(c,t,{...w,_elapsed:elapsed});else textEffects(c,w,target=>plainTicker(target,w,t,elapsed));}
+  function ticker(c,w,t,elapsed){if(w.textMotion?.startsWith('scroll')||w.textMotion?.startsWith('train'))paintText(c,t,{...w,_elapsed:elapsed});else textEffects(c,w,target=>plainTicker(target,w,t,elapsed));}
   function plainTicker(c,w,t,elapsed){
     const chosen=textHeight(w,c.height,512);w={...w,font:textFont(w),fontSize:chosen};
     const layout=tickerLayout(t,w,chosen),period=layout.total+(w.gap||24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
@@ -466,25 +474,33 @@
       if(y===0)b.fillRect(x,0,1,thickness);else if(x===c.width-1)b.fillRect(c.width-thickness,y,thickness,1);else if(y===c.height-1)b.fillRect(x,c.height-thickness,1,thickness);else b.fillRect(0,y,thickness,1);
     });
   }
+  function shownText(w,p,weather,timestamp,timezone){const value=text(w,p,weather,timestamp,timezone);if(!w.textTemplate)return value;const months=['January','February','March','April','May','June','July','August','September','October','November','December'],extra={value,year:p.year,month:p.month,monthName:months[p.month-1],day:p.day,hour:p.hour%12||12,minute:pad(p.minute),second:pad(p.second),weekdayShort:p.weekday.slice(0,3)},template=w.textTemplate.replace(/\{(\w+)\}/g,(match,key)=>Object.hasOwn(extra,key)?extra[key]:match);return text({type:'text',text:template},p,weather,timestamp,timezone);}
   function draw(canvas,config,timestamp,weather,timezone,scores={},elapsed=0,sceneDuration=null){
     if(!glyphs)return;
-    const p=parts(timestamp,timezone);canvas.width=config.width;canvas.height=config.height;const d=ctx(canvas);d.fillStyle=config.background;d.fillRect(0,0,canvas.width,canvas.height);
+    const p=parts(timestamp,timezone);canvas.width=config.width;canvas.height=config.height;const d=ctx(canvas);if(!config._transparent){d.fillStyle=config.background;d.fillRect(0,0,canvas.width,canvas.height);}
     if(config.backgroundImage)image(canvas,config.backgroundImage,config.backgroundFit,config.backgroundOpacity,elapsed,config.animationFPS||2);
     for(const sourceWidget of config.widgets){
       const w={...sourceWidget,_elapsed:elapsed};if(window.TurtleEffects.timing(w,elapsed,sceneDuration)[1]<=0)continue;const c=surface(w.w,w.h),b=ctx(c);if(w.background){b.fillStyle=w.background;b.fillRect(0,0,c.width,c.height);}
       if(['weekday','weekdays'].includes(w.type)&&(w.weekdayMode||(w.type==='weekdays'?'all':'current'))==='all'){
         const active=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].indexOf(p.weekday);
-        ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].forEach((name,i)=>{const y=Math.floor(i*c.height/7),row=surface(c.width,Math.max(1,Math.floor((i+1)*c.height/7)-y-1));paintText(row,(w.weekdayFormat==='long'?name:name.slice(0,3)).toUpperCase(),{...w,color:i===active?w.color:w.dimColor});b.drawImage(row,0,y);});
-      }else if(w.type==='countdown'&&(w.countdownStyle||'plain')!=='plain')countdownCard(c,w,p,timestamp,timezone);
+        ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].forEach((name,i)=>{const y=Math.floor(i*c.height/7),row=surface(c.width,Math.max(1,Math.floor((i+1)*c.height/7)-y-1));paintText(row,(w.textTemplate||'{value}').replaceAll('{value}',(w.weekdayFormat==='long'?name:name.slice(0,3)).toUpperCase()),{...w,color:i===active?w.color:w.dimColor});b.drawImage(row,0,y);});
+      }else if(w.type==='birthday')TurtleClockWidgets.paintBirthday(c,w,p,config,paintText);
+      else if(w.type==='clock'&&(['stacked','diagonal','words','dots','ring'].includes(w.style)||w.style==='digital'&&(w.clockShowDate||w.clockShowWeather||w.clockShowAmPm)))TurtleClockWidgets.clock(c,w,p,config,weather,timestamp,timezone,paintText,shownText);
+      else if(w.type==='countdown'&&(w.countdownStyle||'plain')!=='plain')countdownCard(c,w,p,timestamp,timezone);
       else if(w.type==='ticker'&&w.source==='espn'&&w.sportsLogos&&!['scrollUp','scrollDown'].includes(w.textMotion))richSportsTicker(c,w,scores,timezone,elapsed);
       else if(w.type==='ticker')ticker(c,w,w.source==='espn'?sportsText(w,scores,timezone):text({...w,type:'text'},p,weather,timestamp,timezone),elapsed);
-      else if(w.type==='scoreboard')scoreboard(c,w,scores,timestamp,timezone);
-      else if(w.type==='image')image(c,w.image,w.fit,w.opacity,elapsed,config.animationFPS||2);
+      else if(w.type==='scoreboard'){
+        scoreboard(c,w,scores,timestamp,timezone);const event=TurtleCelebrations.event(w,scores,elapsed);
+        if(event)TurtleCelebrations.paint(c,w,event,Math.max(0,elapsed-(event.sceneStart||0)),{paintText,geometry:scoreboardGeometry,logo:(target,league,id,x,y,width,height)=>{const entry=teamLogo(league,id);if(!entry)return false;target.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,width,height,'contain'),x,y);return true;},drawWidget:(target,item,width,height,age,duration)=>{const cc=surface(width,height);draw(cc,{...config,_transparent:true,width,height,background:'#000000',backgroundImage:'',brightness:100,widgets:[item]},timestamp,weather,timezone,{},age,duration);target.drawImage(cc,0,0);}});
+      }
+      else if(w.type==='video'){const frame=window.TurtleVideo?.frame(w.id);if(frame)b.drawImage(frame,0,0,w.w,w.h);else paintText(c,'VIDEO',{...w,font:'pixel',fontSize:0});}
+      else if(w.type==='image'){if(w.celebrationTeamLogo)paintText(c,'TEAM',{...w,font:'pixel',fontSize:0});else image(c,w.image,w.fit,w.opacity,elapsed,config.animationFPS||2,w);}
+      else if(w.type==='shape')TurtleLayers.shape(c,w);
       else if(w.type==='marquee')marquee(c,w,elapsed);
       else if(w.type==='tune'){
         const station=((w.station||'')+' '+(w.band||'')).trim();
         if(w.tuneLayout==='inline')paintText(c,((w.label||'')+' '+station).trim(),w);
-        else{const h=Math.max(1,Math.floor(c.height/3)),label=surface(c.width,h),value=surface(c.width,Math.max(1,c.height-h-1));paintText(label,w.label||'',{...w,color:w.accent});b.drawImage(label,0,0);paintText(value,station,w);b.drawImage(value,0,h+1);}
+        else{const h=Math.max(1,Math.floor(c.height/3)),label=surface(c.width,h),value=surface(c.width,Math.max(1,c.height-h-1));paintText(label,w.label||'',TurtleClockWidgets.part({...w,color:w.accent},'label'));b.drawImage(label,0,0);paintText(value,station,TurtleClockWidgets.part(w,'value'));b.drawImage(value,0,h+1);}
       }
       else if(w.type==='icon')icon(c,w,weather);
       else if(w.type==='line'){b.fillStyle=w.color;b.fillRect(0,0,c.width,c.height);}
@@ -497,8 +513,8 @@
       }else if(w.type==='clock'&&w.style==='flip'){
         const ts=text(w,p,weather,timestamp,timezone).split(':'),cw=Math.max(1,Math.floor((c.width-(ts.length-1)*2)/ts.length));
         ts.forEach((t,i)=>{const card=surface(cw,c.height),cc=ctx(card);cc.fillStyle=w.dimColor;cc.fillRect(0,0,cw,c.height);paintText(card,t,w);cc.fillStyle=w.background||config.background;cc.fillRect(0,Math.floor(c.height/2),cw,1);b.drawImage(card,i*(cw+2),0);});
-      }else paintText(c,text(w,p,weather,timestamp,timezone),w);
-      d.drawImage(window.TurtleEffects.apply(c,w,elapsed,sceneDuration),w.x,w.y);
+      }else paintText(c,shownText(w,p,weather,timestamp,timezone),w);
+      TurtleLayers.blend(d,window.TurtleEffects.apply(TurtleLayers.apply(c,w,elapsed),w,elapsed,sceneDuration),w.x,w.y,w.blendMode||'normal');
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }

@@ -49,7 +49,7 @@ class ScoreEvents:
             if busy and policy=='skip':
                 record.update(state='skipped',message=item['message']+' · FPP was busy; playback preserved.');self.save();return
             record.update(state='attempted',message=item['message']+' · command submitted; no automatic retry.');self.save()
-            attempted=True;busy=True
+            attempted=True;busy=busy or not item['action'].get('host')
             try:
                 play(dict(item['action'],busyPolicy=policy));record.update(state='fired',message=item['message']+' · FPP accepted playback.')
             except Exception as exc:record.update(state='error',message='Playback outcome unknown; event will not retry: '+str(exc)[:150])

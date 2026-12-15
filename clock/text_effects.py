@@ -9,6 +9,10 @@ def motion(w, elapsed):
     mode=w.get('textMotion','none');amount=w.get('motionAmount',3)
     phase=max(0,elapsed)*2*math.pi/w.get('motionPeriod',3)
     sine=math.floor(256*math.sin(phase)+.5);cosine=math.floor(256*math.cos(phase)+.5)
+    if mode in ('approach','recede'):
+        t=(max(0,elapsed)/w.get('motionPeriod',3))%1
+        if mode=='recede':t=1-t
+        scale=math.floor(256*(.05+3.45*t)+.5);return scale,scale,0,0
     if mode=='pop':
         scale=256-math.floor(amount*16*(256-cosine)/512)
         return scale,scale,0,0
@@ -65,3 +69,9 @@ def paint(im,w,draw):
         output.alpha_composite(color)
     output.alpha_composite(layer)
     if moving:im.alpha_composite(animate(output,w,w.get('_elapsed',0)))
+
+
+def perspective(layer,width,amount=3):
+    k=.15+.15*amount;cx=width/2;cy=layer.height/2;d0=1+k*cx/width
+    coefficients=((1-cx*k/width)/d0,0,(cx*d0-cx)/d0,-cy*k/width/d0,1/d0,(cy*d0-cy)/d0,-k/width/d0,0)
+    return layer.transform((width,layer.height),Image.Transform.PERSPECTIVE,coefficients,Image.Resampling.NEAREST)

@@ -21,7 +21,7 @@ class NoRedirect(HTTPRedirectHandler):
 class TeamLogos:
     def __init__(self,root,now=time.time,fetch=None):
         self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True);self.now=now;self.fetch=fetch or self.download
-        self.index=read_json(self.root/'index.json',{});self.busy=False;self.next_check={};self.lock=threading.RLock()
+        self.index=read_json(self.root/'index.json',{});self.busy=False;self.next_check={};self.lock=threading.RLock();self.suspended=False
 
     @staticmethod
     def download(url):
@@ -36,20 +36,30 @@ class TeamLogos:
     def _read(self,key,version):
         with Image.open(self.root/(key+'.png')) as im:return im.convert('RGBA')
 
+    def versions(self):
+        with self.lock:return {key:value['hash'] for key,value in self.index.items()}
+
+    @lru_cache(maxsize=16)
+    def _fit(self,key,version,width,height):return fit_image(self._read(key,version),width,height,'contain')
+
     def fitted(self,league,team,width,height):
-        key=league+'_'+team;version=self.available().get(key)
+        key=league+'_'+team
+        with self.lock:version=self.index.get(key,{}).get('hash')
         if not version:return None
-        try:return fit_image(self._read(key,version),width,height,'contain')
+        try:return self._fit(key,version,width,height)
         except (OSError,ValueError):return None
 
     def refresh(self,config,scores,force=False):
-        if not force and not config.get('enabled'):return False
+        if not force and (not config.get('enabled') or self.suspended):return False
         jobs=[]
         for w in config['widgets']:
             games=[]
             if w['type']=='scoreboard' and w.get('scoreboardLogos',True):
                 game=scoreboard_game(w,scores,self.now())
                 if game:games.append((w['scoreboardLeague'],game))
+                else:
+                    team=scores.get('_teams',{}).get(w['scoreboardLeague'],{}).get(w.get('scoreboardTeam'))
+                    if team:games.append((w['scoreboardLeague'],dict(home=team,away=team)))
             elif w['type']=='ticker' and w.get('source')=='espn' and w.get('sportsLogos'):
                 games.extend((league,g) for league in w['leagues'] for g in selected_games(w,league,scores.get(league,[]))[:40])
             for league,game in games:
@@ -67,6 +77,7 @@ class TeamLogos:
         def work():
             try:
                 for key,url in jobs:
+                    if self.suspended and not force:break
                     try:
                         raw=self.fetch(url)
                         if len(raw)>262144:raise ValueError('Team logo is too large.')

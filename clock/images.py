@@ -54,6 +54,7 @@ def animation_info(value, size):
 
 class Images:
     def __init__(self, root, uploads=None):
+        self.suspended=False
         self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True)
         self.pending=Path(uploads) if uploads else self.root/'pending'
         self.pending.mkdir(parents=True,exist_ok=True)
@@ -83,7 +84,7 @@ class Images:
         png,info=self._normalize(raw,256,256,animation,rendering=rendering)
         return self._store(png,info,name)
 
-    def _normalize(self,raw,width,height,animation=None,cancel=lambda:False,rendering='panel'):
+    def _normalize(self,raw,width,height,animation=None,cancel=lambda:False,rendering='panel',fps=5):
         rendering=choice(rendering,('panel','led','smooth'),'GIF rendering')
         try:
             with Image.open(io.BytesIO(raw)) as source:
@@ -97,7 +98,7 @@ class Images:
                     png=stream.getvalue()
                     if len(png)>MAX_SHEET_BYTES:raise ValueError('Prepared animation is too large.')
                     return png,dict(width=anim['width'],height=anim['height'],animation=anim,format='GIF',rendering=rendering)
-                if source.format=='GIF':return self._gif(source,width,height,cancel,rendering)
+                if source.format=='GIF':return self._gif(source,width,height,cancel,rendering,fps)
                 if source.format not in ('PNG','JPEG','WEBP'):raise ValueError('Choose a PNG, JPEG, WebP or GIF image.')
                 if source.width*source.height>MAX_PIXELS or max(source.size)>1024:
                     raise ValueError('Image is too large. Use the editor uploader to resize it first.')
@@ -106,7 +107,7 @@ class Images:
         except (UnidentifiedImageError,OSError,Image.DecompressionBombError,EOFError) as exc:
             raise ValueError('Could not read that image. Choose a complete, valid image file.') from exc
 
-    def _gif(self,source,width,height,cancel,rendering):
+    def _gif(self,source,width,height,cancel,rendering,fps=5):
         if source.width*source.height>MAX_SOURCE_PIXELS or max(source.size)>2048:
             raise ValueError('Use a GIF up to 2048 pixels per side and 2,097,152 total pixels. A panel-sized GIF works best.')
         deadline=time.monotonic()+60
@@ -129,6 +130,10 @@ class Images:
             size=(max(1,int(size[0]*scale)),max(1,int(size[1]*scale)))
         frames=[];starts=[];at=0;next_at=0;trimmed=False;decoded=0;last=None
         for index in range(MAX_SOURCE_FRAMES):
+            if self.suspended:
+                paused=time.monotonic()
+                while self.suspended and not cancel():time.sleep(.1)
+                deadline+=time.monotonic()-paused
             if cancel():raise ValueError('Image upload cancelled.')
             if time.monotonic()>deadline:raise ValueError('GIF preparation took too long. Use a smaller GIF.')
             if decoded+source.width*source.height>MAX_DECODE_PIXELS:trimmed=True;break
@@ -141,7 +146,7 @@ class Images:
             # convert(). Decode once here; playback reads only the prepared PNG.
             if at>=next_at or not frames:
                 frame=gif_resize(source.convert('RGBA'),size,rendering)
-                frames.append(frame);starts.append(at);next_at=at+200
+                frames.append(frame);starts.append(at);next_at=at+1000/fps
             # Keep the final state for a very short multi-frame GIF, instead
             # of turning every sub-200ms animation into a static first frame.
             if len(frames)==1 and index>0:
@@ -190,7 +195,8 @@ class Images:
             self.index[ident]=dict(name=label,**info);atomic_json(self.root/'index.json',self.index)
             return dict(id=ident,**self.index[ident])
 
-    def begin(self,name,size,width=256,height=256,animation=None,rendering='panel'):
+    def begin(self,name,size,width=256,height=256,animation=None,rendering='panel',fps=5):
+        fps=choice(fps,(2,5,10,20),'GIF preparation frame rate')
         rendering=choice(rendering,('panel','led','smooth'),'GIF rendering')
         size=number(size,1,MAX_UPLOAD,'GIF upload size',True)
         width=number(width,1,2048,'Image width',True);height=number(height,1,2048,'Image height',True)
@@ -199,7 +205,7 @@ class Images:
                 if self.job['state']=='processing' or time.monotonic()-self.job['touched']<300:raise ValueError('An image upload is already in progress.')
                 self.job['path'].unlink(missing_ok=True)
             token=secrets.token_hex(16);path=self.pending/(token+'.part');path.touch(mode=0o600)
-            self.job=dict(token=token,path=path,state='uploading',received=0,size=size,width=width,height=height,name=str(name)[:80],animation=animation,rendering=rendering,touched=time.monotonic(),cancel=False)
+            self.job=dict(token=token,path=path,state='uploading',received=0,size=size,width=width,height=height,name=str(name)[:80],animation=animation,rendering=rendering,fps=fps,touched=time.monotonic(),cancel=False)
             return dict(token=token,chunkBytes=196608)
 
     def _job(self,token):
@@ -226,7 +232,7 @@ class Images:
         def work():
             try:
                 raw=job['path'].read_bytes()
-                png,info=self._normalize(raw,job['width'],job['height'],job['animation'],lambda:job['cancel'],job['rendering'])
+                png,info=self._normalize(raw,job['width'],job['height'],job['animation'],lambda:job['cancel'],job['rendering'],job.get('fps',5))
                 if job['cancel']:raise ValueError('Image upload cancelled.')
                 result=self._store(png,info,job['name'])
                 with self.lock:job.update(state='done',result=result)
@@ -255,7 +261,7 @@ class Images:
 
     def remove(self,ident,config):
         image_id(ident)
-        if config.get('backgroundImage')==ident or any(s.get('backgroundImage')==ident for s in config.get('scenes',[])) or any(w.get('image')==ident for w in scene_widgets(config)):
+        if config.get('backgroundImage')==ident or any(s.get('backgroundImage')==ident for s in config.get('scenes',[])) or any(w.get('image')==ident or any(a.get('image')==ident for a in w.get('celebrationCustom',{}).get('widgets',[])) for w in scene_widgets(config)):
             raise ValueError('That image is used in the saved layout. Remove it from the layout and save first.')
         with self.lock:
             self.index.pop(ident,None);atomic_json(self.root/'index.json',self.index)
@@ -276,22 +282,24 @@ class Images:
 
     def frame_index(self,ident,elapsed=0,fps=5):
         if not self.is_animated(ident):return 0
-        ends,total=self._timeline(ident,max(1,min(5,fps)))
+        ends,total=self._timeline(ident,max(1,min(20,fps)))
         return min(len(ends)-1,bisect.bisect_right(ends,(max(0,elapsed)*1000+1e-6)%total))
 
-    def fitted(self,ident,width,height,fit='contain',opacity=100,elapsed=0,fps=5):
+    def fitted(self,ident,width,height,fit='contain',opacity=100,elapsed=0,fps=5,crop=(0,0,0,0)):
         image_id(ident)
         if not ident:return None
-        try:return self._fitted(ident,width,height,fit,opacity,self.frame_index(ident,elapsed,fps))
+        try:return self._fitted(ident,width,height,fit,opacity,self.frame_index(ident,elapsed,fps),tuple(crop))
         except (OSError,ValueError,KeyError):return None
 
     @lru_cache(maxsize=16)
-    def _fitted(self,ident,width,height,fit,opacity,frame):
+    def _fitted(self,ident,width,height,fit,opacity,frame,crop=(0,0,0,0)):
         source=self._sheet(ident);anim=self.index.get(ident,{}).get('animation')
         if anim:
             x=(frame%anim['columns'])*anim['width'];y=(frame//anim['columns'])*anim['height']
             im=source.crop((x,y,x+anim['width'],y+anim['height']))
         else:im=source.copy()
+        if any(crop):
+            left,top,right,bottom=crop;im=im.crop((int(im.width*left/100),int(im.height*top/100),max(int(im.width*left/100)+1,im.width-int(im.width*right/100)),max(int(im.height*top/100)+1,im.height-int(im.height*bottom/100))))
         im=fit_image(im,width,height,fit)
         if opacity<100:im.putalpha(im.getchannel('A').point([round(i*opacity/100) for i in range(256)]))
         return im

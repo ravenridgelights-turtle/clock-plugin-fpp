@@ -16,7 +16,9 @@ class SportsDelay:
             # A score and its scoring play must come from the same snapshot.
             # League scores can arrive before the corresponding detail request.
             if w.get('scoreboardActions') and report and now-report.get('at',0)<=90 and report.get('value',{}).get('game'):
-                game=report['value']['game'];result['_delayed'][w['id']]={league:[game]}
+                official=report['value']['game']
+                if game['state']!=official['state'] or any(game[side]['score']!=official[side]['score'] for side in ('home','away')):game=official
+                result['_delayed'][w['id']]={league:[game]}
             if not w.get('scoreboardStreaming') or not w.get('scoreboardDelay',0):continue
             seconds=w['scoreboardDelay']
             signature=(league,w.get('scoreboardTeam'),w.get('scoreboardGame'),seconds)

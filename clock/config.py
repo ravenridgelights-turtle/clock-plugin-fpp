@@ -13,9 +13,9 @@ from .widget_effects import KINDS as TRANSITIONS
 
 TYPES = ('clock', 'date', 'weekday', 'weekdays', 'temperature', 'weather', 'icon',
          'humidity', 'wind', 'countdown', 'text', 'line', 'rectangle',
-         'ticker', 'tune', 'image', 'marquee', 'scoreboard')
+         'ticker', 'tune', 'image', 'marquee', 'scoreboard', 'shape', 'birthday', 'video')
 LEAGUES = {'nfl': 'football/nfl', 'nba': 'basketball/nba', 'nhl': 'hockey/nhl', 'ncaaf':'football/college-football','mlb':'baseball/mlb'}
-SPORT_EVENTS={'nfl':('score','touchdown','fieldGoal','safety','win'),'ncaaf':('score','touchdown','fieldGoal','safety','win'),'nba':('score','twoPointer','threePointer','freeThrow','win'),'nhl':('score','goal','win'),'mlb':('score','run','homeRun','win')}
+SPORT_EVENTS={'nfl':('score','touchdown','fieldGoal','extraPoint','safety','win'),'ncaaf':('score','touchdown','fieldGoal','extraPoint','safety','win'),'nba':('score','twoPointer','threePointer','freeThrow','win'),'nhl':('score','goal','win'),'mlb':('score','run','homeRun','win')}
 
 from .fonts import FONTS, FONT_FILES, PIXELS as PIXEL_FONTS, normalize as normalize_font
 SCENE_FIELDS = ('widgets','brightness','background','backgroundImage','backgroundFit','backgroundOpacity')
@@ -102,10 +102,10 @@ def choice(value, options, name):
 
 
 def animated(w):
-    return w['type'] == 'ticker' or (w['type'] == 'marquee' and w.get('marqueeStyle', 'chase') != 'solid') or (w.get('textMotion','none')!='none' and w['type'] not in ('image','line','rectangle','marquee','icon') and not (w['type']=='clock' and w.get('style')=='analog'))
+    return bool(w.get('layerAnimate')) or w['type'] in ('ticker','video') or (w['type'] == 'marquee' and w.get('marqueeStyle', 'chase') != 'solid') or (w.get('textMotion','none')!='none' and w['type'] not in ('image','line','rectangle','marquee','icon') and not (w['type']=='clock' and w.get('style')=='analog'))
 
 
-def _validate_layout(raw):
+def _validate_layout(raw, nested=False):
     if not isinstance(raw, dict):
         raise ValueError('The layout must be a JSON object.')
     c = default_config()
@@ -124,8 +124,10 @@ def _validate_layout(raw):
     c['backgroundImage'] = image_id(raw.get('backgroundImage', ''))
     c['backgroundFit'] = choice(raw.get('backgroundFit', 'cover'), ('cover', 'contain', 'stretch'), 'background fit')
     c['backgroundOpacity'] = number(raw.get('backgroundOpacity', 100), 0, 100, 'Background opacity', True)
-    c['animationFPS'] = choice(raw.get('animationFPS', 2), (2, 5), 'animation frame rate')
+    c['animationFPS'] = choice(raw.get('animationFPS', 2), (2,5,10,20), 'animation frame rate')
     c['pauseDuringPlayback'] = bool(raw.get('pauseDuringPlayback', True))
+    c['pauseBackgroundDuringShow']=bool(raw.get('pauseBackgroundDuringShow',True))
+    c['preloadSeconds']=number(raw.get('preloadSeconds',2),0,5,'Next-scene look-ahead',True)
     c['returnDelay'] = number(raw.get('returnDelay', 10), 0, 600, 'Return delay', True)
     weather = raw.get('weather', {})
     if not isinstance(weather, dict):
@@ -163,6 +165,31 @@ def _validate_layout(raw):
                  fontSize=number(v.get('fontSize', 0), 0, 2048, 'Text height', True))
         if w['font'] not in FONTS or w['align'] not in ('left', 'center', 'right'):
             raise ValueError('Invalid font or text alignment.')
+        w['blendMode']=choice(v.get('blendMode','normal'),('normal','add','screen','multiply','difference','lighten','darken','overlay'),'layer blending')
+        w['layerOpacity']=number(v.get('layerOpacity',100),0,100,'Layer opacity',True)
+        for key,lo,hi,default in (('layerBrightness',0,200,100),('layerContrast',-100,100,0),('layerHue',-180,180,0),('layerSaturation',0,200,100),('layerScale',1,400,100),('layerScaleEnd',1,400,100),('layerRotate',-360,360,0),('layerRotateEnd',-360,360,0),('layerX',-200,200,0),('layerY',-200,200,0),('layerXEnd',-200,200,0),('layerYEnd',-200,200,0)):
+            w[key]=number(v.get(key,default),lo,hi,key,True)
+        w['layerAnimate']=bool(v.get('layerAnimate',False));w['layerLoop']=bool(v.get('layerLoop',True));w['layerSeconds']=number(v.get('layerSeconds',5),.5,120,'Layer animation seconds')
+        w['layerFlipX']=bool(v.get('layerFlipX',False));w['layerFlipY']=bool(v.get('layerFlipY',False));w['chromaKey']=bool(v.get('chromaKey',False));w['chromaColor']=color(v.get('chromaColor','#000000'));w['chromaTolerance']=number(v.get('chromaTolerance',0),0,255,'Chroma tolerance',True)
+        palette=v.get('colorPalette',[])
+        if not isinstance(palette,list) or len(palette)>8:raise ValueError('Use up to eight palette colors.')
+        w['colorPalette']=[color(item) for item in palette];w['paletteMode']=choice(v.get('paletteMode','original'),('original','tint','horizontal','luminance'),'palette mode')
+        if w['type']=='shape':
+            from .shapes import KINDS
+            w['shape']=choice(v.get('shape','star'),KINDS,'shape');w['shapeFilled']=bool(v.get('shapeFilled',True));w['shapeThickness']=number(v.get('shapeThickness',1),1,8,'Shape thickness',True)
+        w['textTemplate']=str(v.get('textTemplate',''))[:500]
+        styles=v.get('textStyles',{})
+        if styles==[]:styles={}
+        if not isinstance(styles,dict) or len(styles)>12:raise ValueError('Use up to twelve text sections.')
+        w['textStyles']={}
+        for part,style in styles.items():
+            if part not in ('title','caption','label','value','hour','minute','date','weather','ampm','unit','band') or not isinstance(style,dict):raise ValueError('Invalid text section.')
+            w['textStyles'][part]=dict(font=normalize_font(style.get('font',w['font'])),fontSize=number(style.get('fontSize',0),0,2048,'Section font size',True),color=color(style.get('color',w['color'])),align=choice(style.get('align','center'),('left','center','right'),'section alignment'),visible=bool(style.get('visible',True)),text=str(style.get('text',''))[:200],fontRendering=choice(style.get('fontRendering',w.get('fontRendering','crisp')),('crisp','smooth'),'section rendering'))
+        if w['type']=='clock':
+            for key in ('clockShowDate','clockShowWeather','clockShowAmPm','clockLeadingZero'):w[key]=bool(v.get(key,False))
+            w['clockDateFormat']=str(v.get('clockDateFormat','%a %b %d'))[:80]
+        if w['type']=='birthday':
+            w['birthdayPerson']=str(v.get('birthdayPerson',''))[:80];w['birthdayDays']=number(v.get('birthdayDays',0),0,366,'Upcoming birthday days',True);w['birthdayAge']=bool(v.get('birthdayAge',True));w['birthdayGreeting']=str(v.get('birthdayGreeting','HAPPY BIRTHDAY'))[:100];w['birthdayEmpty']=str(v.get('birthdayEmpty',''))[:100]
         w['textEffect'] = choice(v.get('textEffect','none'),('none','outline','shadow','both'),'text effect')
         w['fontRendering'] = choice(v.get('fontRendering','crisp'),('crisp','smooth'),'font rendering')
         w['textSizing'] = choice(v.get('textSizing','fit'),('fit','height','native'),'text sizing')
@@ -174,7 +201,7 @@ def _validate_layout(raw):
         w['textDepth']=number(v.get('textDepth',0),0,8,'3D text depth',True)
         w['depthColor']=color(v.get('depthColor','#6b1820'))
         w['depthDirection']=choice(v.get('depthDirection','downright'),('downright','downleft','upright','upleft'),'3D depth direction')
-        w['textMotion']=choice(v.get('textMotion','none'),('none','pop','float','tilt','scrollLeft','scrollRight','scrollUp','scrollDown','flipHorizontal','flipVertical','spin'),'Text motion')
+        w['textMotion']=choice(v.get('textMotion','none'),('none','pop','float','tilt','scrollLeft','scrollRight','scrollUp','scrollDown','flipHorizontal','flipVertical','spin','trainToward','trainAway','approach','recede'),'Text motion')
         w['motionPeriod']=number(v.get('motionPeriod',3),.5,60,'Text animation period')
         w['motionAmount']=number(v.get('motionAmount',3),1,8,'Text animation amount',True)
         w['motionSpeed']=number(v.get('motionSpeed',10),1,80,'Text scroll speed',True)
@@ -185,7 +212,7 @@ def _validate_layout(raw):
         w['startDelay']=number(v.get('startDelay',0),0,86400,'Widget start delay')
         w['displaySeconds']=number(v.get('displaySeconds',0),0,86400,'Widget display seconds')
         w['transitionEase']=choice(v.get('transitionEase','smooth'),('linear','smooth'),'Transition easing')
-        if w['style'] not in ('digital', 'flip', 'analog'):
+        if w['style'] not in ('digital','flip','analog','stacked','diagonal','words','dots','ring'):
             raise ValueError('Invalid clock style.')
         w['x'] = number(v.get('x', 0), 0, c['width'] - 1, 'Widget X', True)
         w['y'] = number(v.get('y', 0), 0, c['height'] - 1, 'Widget Y', True)
@@ -209,7 +236,7 @@ def _validate_layout(raw):
             w['countdownIcon'] = str(v.get('countdownIcon',''))[:32]
             if any(ord(ch)<32 for ch in w['countdownTitle']+w['countdownIcon']):
                 raise ValueError('Use a single line for the countdown title and icon.')
-            w['countdownLabelFont'] = choice(v.get('countdownLabelFont','pixel'),FONTS,'countdown label font')
+            w['countdownLabelFont'] = normalize_font(v.get('countdownLabelFont','pixel'))
             w['repeatYearly'] = bool(v.get('repeatYearly',False)) and w['countdownPreset']!='custom' and not w['trigger']
 
         w['sequence'] = str(v.get('sequence', ''))[:240]
@@ -262,6 +289,25 @@ def _validate_layout(raw):
                     raise ValueError('Choose up to 40 games from the live game list per league.')
                 w['selectedGames'][league]=list(dict.fromkeys(games))
         if w['type']=='scoreboard':
+            w['celebrationEnabled']=bool(v.get('celebrationEnabled',True));w['celebrationWin']=bool(v.get('celebrationWin',True))
+            w['celebrationStyle']=choice(v.get('celebrationStyle','sport'),('sport','custom'),'celebration style');w['celebrationArea']=choice(v.get('celebrationArea','center'),('center','full'),'celebration area');w['celebrationTeam']=choice(v.get('celebrationTeam','both'),('both','follow','home','away'),'celebration team')
+            for key,default in (('celebrationSeconds',7),('celebrationWinSeconds',10)):w[key]=number(v.get(key,default),2,30,'Celebration seconds')
+            w['celebrationFont']=normalize_font(v.get('celebrationFont','pixel'));w['celebrationFontSize']=number(v.get('celebrationFontSize',0),0,2048,'Celebration font size',True);w['celebrationColor']=color(v.get('celebrationColor','#ffffff'));w['celebrationSpeed']=number(v.get('celebrationSpeed',20),1,80,'Celebration scroll speed',True)
+            palette=v.get('celebrationPalette',[])
+            if not isinstance(palette,list) or len(palette)>8:raise ValueError('Use up to eight celebration colors.')
+            w['celebrationPalette']=[color(item) for item in palette]
+            labels=v.get('celebrationLabels',{}) or {}
+            if not isinstance(labels,dict):raise ValueError('Invalid celebration labels.')
+            from .celebrations import TITLES
+            w['celebrationLabels']={kind:str(value)[:100] for kind,value in labels.items() if kind in TITLES}
+            custom=v.get('celebrationCustom')
+            if custom:
+                if not isinstance(custom,dict) or len(custom.get('widgets',[]))>8:raise ValueError('Use up to eight custom celebration widgets.')
+                allowed=('text','shape','image','marquee','line','rectangle','clock','tune','ticker')
+                if nested or any(item.get('type') not in allowed or item.get('source')=='espn' for item in custom.get('widgets',[]) if isinstance(item,dict)):raise ValueError('Use text, shapes, pictures and clock widgets in custom celebrations.')
+                cw=number(custom.get('width',60),8,512,'Celebration canvas width',True);ch=number(custom.get('height',48),8,512,'Celebration canvas height',True)
+                inner=_validate_layout(dict(raw,widgets=custom['widgets'],width=cw,height=ch),True)
+                w['celebrationCustom']=dict(width=cw,height=ch,widgets=inner['widgets'])
             w['scoreboardLeague']=choice(v.get('scoreboardLeague','nfl'),LEAGUES,'scoreboard league')
             w['scoreboardTeam']=str(v.get('scoreboardTeam',''))
             w['scoreboardGame']=str(v.get('scoreboardGame',''))
@@ -270,6 +316,8 @@ def _validate_layout(raw):
             w['scoreboardLogos']=bool(v.get('scoreboardLogos',True))
             w['scoreboardNames']=choice(v.get('scoreboardNames','abbr'),('abbr','name'),'team label style')
             w['scoreboardDetails']=bool(v.get('scoreboardDetails',True))
+            for key,default in (('scoreboardWaitingTitle','NEXT GAME'),('scoreboardWaitingText','Schedule not announced'),('scoreboardTeamLabel','')):
+                w[key]=str(v.get(key,default))[:100]
             text=v.get('scoreboardText',{})
             if text==[]:text={}
             if not isinstance(text,dict):raise ValueError('Invalid scoreboard text styles.')
@@ -277,7 +325,7 @@ def _validate_layout(raw):
             for part in ('team','status','start','matchup','meta'):
                 style=text.get(part,{})
                 if not isinstance(style,dict):raise ValueError('Invalid scoreboard text section.')
-                w['scoreboardText'][part]=dict(font=choice(style.get('font','pixel'),FONTS,'scoreboard label font'),fontSize=number(style.get('fontSize',0),0,2048,'Scoreboard label height',True),color=color(style.get('color','#dce3ec')),align=choice(style.get('align','center'),('left','center','right'),'scoreboard label alignment'),visible=bool(style.get('visible',True)),fontRendering=choice(style.get('fontRendering','crisp'),('crisp','smooth'),'scoreboard label rendering'))
+                w['scoreboardText'][part]=dict(font=normalize_font(style.get('font','pixel')),fontSize=number(style.get('fontSize',0),0,2048,'Scoreboard label height',True),color=color(style.get('color','#dce3ec')),align=choice(style.get('align','center'),('left','center','right'),'scoreboard label alignment'),visible=bool(style.get('visible',True)),fontRendering=choice(style.get('fontRendering','crisp'),('crisp','smooth'),'scoreboard label rendering'),text=str(style.get('text',''))[:200])
 
             w['scoreboardStreaming']=bool(v.get('scoreboardStreaming',False))
             w['scoreboardDelay']=number(v.get('scoreboardDelay',0),0,600,'Streaming delay (seconds)',True)
@@ -293,12 +341,20 @@ def _validate_layout(raw):
                 if not isinstance(action,dict):raise ValueError('Invalid scoring action.')
                 name=str(action.get('sequence',''))[:240]
                 if name and (any(ch in name for ch in ('/','\\','\0')) or name in ('.','..')):raise ValueError('Choose a sequence or playlist name, without a path.')
-                w['scoreActions'][event]=dict(sequence=name,actionType=choice(action.get('actionType','sequence'),('sequence','playlist'),'scoring action type'))
+                from .remote import action as validate_action
+                w['scoreActions'][event]=validate_action(action)
             if w['scoreboardActions']:
                 if not any(a['sequence'] for a in w['scoreActions'].values()):raise ValueError('Choose at least one scoring sequence or playlist before enabling actions.')
                 if not (w['scoreboardTeam'] or w['scoreboardGame']):raise ValueError('Choose a team or a specific game before enabling actions.')
                 if w['scoreboardActionTeam']=='follow' and not w['scoreboardTeam']:raise ValueError('Choose a followed team, or use Home, Away or Both for actions.')
+        if w['type']=='video':
+            from .video import url as video_url
+            w['videoSource']=choice(v.get('videoSource','file'),('file','url'),'video source');w['videoFile']=str(v.get('videoFile',''))[:250];w['videoUrl']=video_url(v.get('videoUrl',''));w['videoLoop']=bool(v.get('videoLoop',True));w['videoLive']=bool(v.get('videoLive',False));w['videoStart']=number(v.get('videoStart',0),0,86400,'Video start (seconds)');w['fit']=choice(v.get('fit','contain'),('contain','cover','stretch'),'video fit')
+            if w['videoFile'] and not (re.fullmatch(r'[a-f0-9]{32}',w['videoFile']) or w['videoFile'].startswith('fpp:') and '/' not in w['videoFile'][4:] and '\\' not in w['videoFile'][4:]):raise ValueError('Choose a video from the library.')
+        for key in ('cropLeft','cropRight','cropTop','cropBottom'):w[key]=number(v.get(key,0),0,99,'Picture crop (%)',True)
+        if w['cropLeft']+w['cropRight']>=100 or w['cropTop']+w['cropBottom']>=100:raise ValueError('Picture crop must leave some of the image visible.')
         if w['type'] == 'image':
+            w['celebrationTeamLogo']=bool(v.get('celebrationTeamLogo',False)) if nested else False
             w['image'] = image_id(v.get('image', ''))
             w['fit'] = choice(v.get('fit', 'contain'), ('contain', 'cover', 'stretch'), 'image fit')
             w['opacity'] = number(v.get('opacity', 100), 0, 100, 'Image opacity', True)
@@ -315,6 +371,7 @@ def _validate_layout(raw):
         c['widgets'].append(w)
     if sum(animated(w) for w in c['widgets']) > 4:
         raise ValueError('Use up to four moving text, ticker or marquee widgets per scene to limit player load.')
+    if sum(w['type']=='video' for w in c['widgets'])>1:raise ValueError('Use one video widget per scene to limit decoder load.')
     if sum(w['type']=='scoreboard' and w['scoreboardActions'] for w in c['widgets'])>8:raise ValueError('Use up to eight action-enabled scoreboards per scene.')
     return c
 
@@ -358,7 +415,7 @@ def validate(raw):
         if any(ord(ch)<32 for ch in name): raise ValueError('Use a single line for the scene name.')
         scene=dict(id=ident,name=name,enabled=bool(value.get('enabled',True)),
                    duration=number(value.get('duration',15),1,86400,'Scene duration',True),
-                   day=bool(value.get('day',True)),night=bool(value.get('night',True)),
+                   day=bool(value.get('day',True)),night=bool(value.get('night',True)),birthdayOnly=bool(value.get('birthdayOnly',False)),
                    **{k:layout[k] for k in SCENE_FIELDS})
         auto=value.get('autoGame')
         if auto is not None:
@@ -384,6 +441,18 @@ def validate(raw):
     ignored=live.get('ignored',[])
     if not isinstance(ignored,list) or len(ignored)>128 or any(not isinstance(k,str) or not re.fullmatch(r'(nfl|ncaaf|nba|nhl|mlb):[A-Za-z0-9_-]{1,40}',k) for k in ignored):raise ValueError('Invalid dismissed live-game scenes.')
     live_settings=dict(enabled=bool(live.get('enabled',False)),leagues=list(dict.fromkeys(leagues)),duration=number(live.get('duration',15),1,86400,'Live-game scene duration',True),ignored=list(dict.fromkeys(ignored)))
+    birthdays=raw.get('birthdays',[])
+    if not isinstance(birthdays,list) or len(birthdays)>100:raise ValueError('Use up to 100 birthdays.')
+    birthday_list=[];birthday_ids=set()
+    for item in birthdays:
+        if not isinstance(item,dict):raise ValueError('Invalid birthday.')
+        ident=str(item.get('id',''));name=str(item.get('name','')).strip()[:100];birthday=str(item.get('date',''))
+        if not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',ident) or ident in birthday_ids or not name:raise ValueError('Each birthday needs a name and unique ID.')
+        try:datetime.strptime('2000-'+birthday,'%Y-%m-%d')
+        except ValueError:raise ValueError('Choose a valid birthday month and day.') from None
+        year=item.get('year')
+        if year not in (None,''):year=number(year,1900,2200,'Birth year',True)
+        birthday_ids.add(ident);birthday_list.append(dict(id=ident,name=name,date=birthday,year=year or None))
     solar=raw.get('dayNight',{})
     if not isinstance(solar,dict): raise ValueError('Invalid day/night settings.')
     daynight=dict(enabled=bool(solar.get('enabled',False)),
@@ -400,7 +469,7 @@ def validate(raw):
     single=raw.get('singleScene',scenes[0]['id'])
     if single not in ids: single=next((s['id'] for s in scenes if s['enabled']),scenes[0]['id'])
     current.update(version=2,scenes=scenes,selectedScene=selected,singleScene=single,
-                   playMode=choice(raw.get('playMode','single'),('single','cycle'),'scene playback mode'),dayNight=daynight,liveScenes=live_settings)
+                   birthdays=birthday_list,playMode=choice(raw.get('playMode','single'),('single','cycle'),'scene playback mode'),dayNight=daynight,liveScenes=live_settings)
     if len(json.dumps(current,ensure_ascii=False).encode())>MAX_LAYOUT_BYTES:
         raise ValueError('The scene collection is too large. Use less ticker text or fewer widgets (448 KiB limit).')
     return current

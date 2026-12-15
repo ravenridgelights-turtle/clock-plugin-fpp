@@ -26,6 +26,7 @@ def wire(g):
 
 
 def config(league='nfl',**kw):
+    kw.setdefault('celebrationEnabled',False)
     return validate(dict(default_config(),enabled=True,model='LED Panels',brightness=100,widgets=[widget('scoreboard',0,0,128,64,scoreboardLeague=league,scoreboardTeam='1',**kw)]))
 
 

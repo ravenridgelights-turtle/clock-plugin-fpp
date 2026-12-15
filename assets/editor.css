@@ -47,3 +47,5 @@
 @media(max-width:999px){.tc-app #tc-layers{max-height:18rem;overflow:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable}}
 
 .tc-app #tc-workspace,.tc-app #tc-actual-wrap{scroll-margin-top:var(--tc-sticky-top,5.5rem)}
+
+.tc-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.35rem}.tc-calendar-day{min-height:3rem;overflow-wrap:anywhere;font-size:.8rem;text-align:left}
