@@ -96,8 +96,11 @@ class FPP:
         return dict(transport=self.transport,transportNote=self.transport_note,bufferWaits=self.backpressure,
                     bufferPending=bool(self.writer and self.writer.pending))
 
-    def frame_ready(self):
+    def frame_ready(self,activate=False):
         if self.writer is None:return True
+        # Preserve autoEnable when an owned model was disabled outside the
+        # clock. Otherwise FPP cannot consume an already pending shm frame.
+        if activate:self.request(self.model_path(self.writer_name)+'/state',{'State':1},'PUT')
         try:
             ready=self.writer.ready()
             if not ready:self.backpressure+=1

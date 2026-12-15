@@ -80,6 +80,7 @@ class SharedOutputTests(unittest.TestCase):
                 for _ in range(20):
                     self.assertTrue(fpp.frame('LED Panels',frame));fpp.writer.store(fpp.writer.pointer,3<<8,3)
                 self.assertEqual(sum(p.endswith('/mmap') for p in fpp.paths),1);self.assertEqual(sum(p.endswith('/state') for p in fpp.paths),1);self.assertFalse(any('/data?' in p for p in fpp.paths));self.assertEqual(fpp.output_status()['transport'],'shared-memory')
+                fpp.frame('LED Panels',frame);fpp.overlay['isActive']=0;self.assertFalse(fpp.frame_ready(activate=True));self.assertEqual(fpp.overlay['isActive'],1,'An observed disabled model must be enabled again, including with a pending frame');fpp.writer.store(fpp.writer.pointer,3<<8,3);self.assertTrue(fpp.frame_ready())
                 fpp.release('LED Panels');self.assertIsNone(fpp.writer)
             finally:fpp.close_frame_writer()
     def test_api_fallback_and_missing_atomics_preserve_display(self):

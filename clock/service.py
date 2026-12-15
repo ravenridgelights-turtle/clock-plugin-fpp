@@ -432,7 +432,7 @@ class Clock:
         if moving and not force and (at<(self.frame_retry if retry else self.next_frame_at)-.001):return
         if not stale and not moving and not force and not retry:return
         ready=getattr(self.fpp,'frame_ready',None)
-        if ready and not ready():
+        if ready and not ready(activate=force and not (self.model_cache or {}).get('isActive')):
             self.frame_retry=self.monotonic()+.003;self.pacer.backpressure=True;return
         render_start=time.monotonic();render_cpu=time.thread_time()
         frame=compose(self.render_plan,elapsed,elapsed,duration);data=frame.tobytes()
