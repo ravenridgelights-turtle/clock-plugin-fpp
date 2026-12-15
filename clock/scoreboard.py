@@ -41,7 +41,7 @@ def geometry(w,width,height):
 
 def label_plan(text,w,part,width,height,fallback=''):
     from .render import plain_measure,text_font
-    style=text_style(w,part);size=style['fontSize'] or height
+    style=text_style(w,part);size=min(style['fontSize'] or height,height)
     if not style['fontSize']:
         minimum=min(7,height)
         while size>minimum and plain_measure(text,text_font(style),size)[0]>width:

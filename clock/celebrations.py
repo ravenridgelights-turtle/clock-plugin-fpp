@@ -57,18 +57,48 @@ class Celebrations:
         return result
 
 
+def layout(w,width,height,title,kind):
+    """Reserve distinct caption, illustration and team-label bands in pixels."""
+    from .render import plain_measure,text_font
+    pad=max(1,height//64);inner=max(1,width-2*pad)
+    minimum=min(max(7,height*7//47),max(1,(height-4*pad)//3))
+    if height<18 or width<18:
+        return dict(captions=[dict(text=title,box=(0,0,width,height),scroll=kind=='touchdown')],art=None,team=None,minimum=minimum)
+    font=text_font(dict(w,font=w.get('celebrationFont','pixel')));wanted=w.get('celebrationFontSize',0)
+    measure=lambda text:plain_measure(text,font,min(wanted or minimum,max(1,height//3)))[0]
+    words=title.split();lines=[title]
+    if kind!='touchdown' and len(words)>1 and measure(title)>inner:
+        split=min(range(1,len(words)),key=lambda i:max(measure(' '.join(words[:i])),measure(' '.join(words[i:]))))
+        lines=[' '.join(words[:split]),' '.join(words[split:])]
+    header=min(max(1,height*2//5),max(height*28//100,(wanted or minimum)*len(lines)+pad*(len(lines)+1)))
+    captions=[];available=max(1,header-pad*(len(lines)-1))
+    for i,value in enumerate(lines):
+        top=pad+available*i//len(lines)+pad*i;bottom=pad+available*(i+1)//len(lines)+pad*i
+        hh=max(1,bottom-top);scroll=kind=='touchdown' or plain_measure(value,font,min(minimum,hh))[0]>inner
+        captions.append(dict(text=value,box=(pad,top,inner,hh),scroll=scroll))
+    label=min(max(minimum,height*16//100),max(1,height//4))
+    team=(pad,height-pad-label,inner,label);top=pad+header+pad;bottom=team[1]-pad
+    return dict(captions=captions,art=(pad,top,inner,max(1,bottom-top)),team=team,minimum=minimum)
+
+
 def paint(tile,w,event,age,logos=None,images=None,config=None,now=None):
-    """Draw in the board center by default; logos at the sides remain visible."""
+    """One readable headline; all moving art stays below its reserved band."""
     from .render import paint_text,paint_widget
     from .scoreboard import geometry
     g=geometry(w,*tile.size);full=w.get('celebrationArea','center')=='full';x=0 if full else g['side'];y=0;width=tile.width if full else tile.width-2*g['side'];height=tile.height if full else g['body'];width=max(1,width);height=max(1,height)
-    area=Image.new('RGBA',(width,height),'#081425');d=ImageDraw.Draw(area);kind=event['kind'];team=event['team'];duration=event.get('duration',7);progress=max(0,min(1,age/duration));palette=w.get('celebrationPalette') or [team.get('color','#ffcf4a'),'#ffffff','#42a5ff','#ff3b4e'];title=w.get('celebrationLabels',{}).get(kind) or TITLES.get(kind,'SCORE!');u=lambda a:round(a*width/128);v=lambda a:round(a*height/64)
-    def line(coords,color='#ffffff',thick=1):d.line([(u(a),v(b)) for a,b in coords],fill=color,width=max(1,v(thick)))
-    def ellipse(rect,color):d.ellipse((u(rect[0]),v(rect[1]),u(rect[2]),v(rect[3])),fill=color)
-    def rect(box,color):d.rectangle((u(box[0]),v(box[1]),u(box[2]),v(box[3])),fill=color)
-    def text(value,box,scroll=False,zoom=1):
-        target=Image.new('RGBA',(max(1,u(box[2])),max(1,v(box[3]))));style=dict(w,font=w.get('celebrationFont','pixel'),fontSize=w.get('celebrationFontSize',0),color=w.get('celebrationColor','#ffffff'),textMotion='scrollLeft' if scroll else 'none',motionSpeed=w.get('celebrationSpeed',20),motionGap=12,textDepth=1,depthColor='#152a48',textSizing='fit',_elapsed=age);paint_text(target,value,style)
-        left,top=u(box[0]),v(box[1])
+    area=Image.new('RGBA',(width,height),'#081425');kind=event['kind'];team=event['team'];duration=event.get('duration',7);palette=w.get('celebrationPalette') or [team.get('color','#ffcf4a'),'#ffffff','#42a5ff','#ff3b4e'];title=w.get('celebrationLabels',{}).get(kind) or TITLES.get(kind,'SCORE!')
+    def primitives(surface):
+        d=ImageDraw.Draw(surface);u=lambda a:round(a*surface.width/128);v=lambda a:round(a*surface.height/64)
+        def line(coords,color='#ffffff',thick=1):d.line([(u(a),v(b)) for a,b in coords],fill=color,width=max(1,v(thick)))
+        def ellipse(rect,color):d.ellipse((u(rect[0]),v(rect[1]),u(rect[2]),v(rect[3])),fill=color)
+        def rect(box,color):d.rectangle((u(box[0]),v(box[1]),u(box[2]),v(box[3])),fill=color)
+        def polygon(coords,color):d.polygon([(u(a),v(b)) for a,b in coords],fill=color)
+        return line,ellipse,rect,polygon
+    def text(value,box,scroll=False,zoom=1,minimum=1):
+        left,top,ww,hh=box;target=Image.new('RGBA',(max(1,ww),max(1,hh)))
+        size=min(hh,w.get('celebrationFontSize') or (hh if kind=='touchdown' or not scroll else minimum))
+        style=dict(w,font=w.get('celebrationFont','pixel'),fontSize=size,color=w.get('celebrationColor','#ffffff'),align='center',visible=True,_partText='',textMotion='scrollLeft' if scroll else 'none',motionSpeed=w.get('celebrationSpeed',20),motionGap=12,textDepth=0,textEffect='none',textSizing='height' if scroll else 'fit',_elapsed=age)
+        paint_text(target,value,style)
         if zoom!=1:
             scaled=target.resize((max(1,round(target.width*zoom)),max(1,round(target.height*zoom))),Image.Resampling.NEAREST);left+=(target.width-scaled.width)//2;top+=(target.height-scaled.height)//2;target=scaled
         area.alpha_composite(target,(left,top))
@@ -91,32 +121,40 @@ def paint(tile,w,event,age,logos=None,images=None,config=None,now=None):
                 from .layers import blend
                 blend(area,part,(item['x'],item['y']),item.get('blendMode','normal'))
         tile.alpha_composite(area,(x,y));return
+    planned=layout(w,width,height,title,kind);line,ellipse,rect,polygon=primitives(area)
     for i in range(30 if kind in ('touchdown','win','homeRun') else 12):
         cx=(i*37+math.floor(age*13)*(i%3+1))%128;cy=(i*19+math.floor(age*(9+i%5)))%68-4;rect((cx,cy,cx+1+(i%2),cy+1),palette[i%len(palette)])
-    kick=kind in ('fieldGoal','extraPoint');sport=event.get('league','');graphic=age<duration*.58 and (kick or sport in ('mlb','nhl','nba') or kind=='win')
-    if graphic:
-        if kick:
-            rect((0,45,128,64),'#105c2e')
-            for i in range(5):line([(i*32,45),(i*32-24,64)],'#cbdecf')
-            line([(91,8),(91,35),(119,35),(119,8)],'#ffdf50',2);line([(105,35),(105,50)],'#ffdf50',2)
-            ellipse((17,27,25,35),palette[0]);line([(21,35),(21,47),(15,58)],palette[1],2);k=min(1,age/(duration*.4));line([(21,47),(28+k*9,53-k*15)],palette[1],2);line([(21,38),(31,42)],palette[1],2)
-            ball=min(1,max(0,(age/duration-.12)/.40));bx=34+ball*73;by=48-75*ball+38*ball*ball;ellipse((bx-2,by-1,bx+2,by+1),'#bf7739')
-            text('KICK!',(0,0,65,13))
-        elif kind=='win':
-            rect((47,12,81,35),'#ffcf4a');ellipse((45,5,83,24),'#ffe468');line([(47,13),(36,13),(39,31),(53,35)],'#ffcf4a',3);line([(81,13),(92,13),(89,31),(75,35)],'#ffcf4a',3);rect((61,30,67,43),'#ffcf4a');rect((49,43,79,47),'#ffcf4a')
-        elif sport=='nhl':
-            rect((0,31,128,64),'#dcecf5');line([(96,17),(121,23),(121,48),(96,45),(96,17)],'#fb334c',2)
-            for i in range(4):line([(97+i*6,19+i),(97+i*6,46+i//2)],'#9aaab5')
-            puck=min(1,age/(duration*.48));ellipse((12+91*puck,49-13*puck,21+91*puck,52-13*puck),'#141923')
-        elif sport=='mlb':
-            d.polygon([(u(64),v(22)),(u(107),v(49)),(u(64),v(61)),(u(21),v(49))],fill='#a67645');line([(64,24),(105,49),(64,60),(23,49),(64,24)],'#ffffff');t=min(1,age/(duration*.5));bx=20+95*t;by=55-130*t+95*t*t;ellipse((bx-3,by-3,bx+3,by+3),'#ffffff');line([(12,58),(35,32)],'#d9a355',3)
-        elif sport=='nba':
-            line([(101,4),(101,24)],'#dcecf5',2);line([(90,25),(115,25)],'#ff7033',2);line([(91,27),(98,43),(108,43),(115,27)],'#dcecf5');t=min(1,age/(duration*.5));bx=15+88*t;by=49-111*t+90*t*t;ellipse((bx-5,by-5,bx+5,by+5),'#f28a2e');line([(bx-5,by),(bx+5,by)],'#723d20')
-        if kind!='win':text(title,(0,0,88,12))
-    else:text(title,(1,3,126,22),kind=='touchdown',min(1,.25+max(0,age-duration*.58)*1.5) if kick else 1)
-    if not graphic or kind=='win':
-        size=max(1,min(width//2,height*2//5));logo=logos.fitted(event['league'],team['id'],size,size) if logos else None
-        if logo is not None:area.alpha_composite(logo,((width-size)//2,height-size-max(1,height//16)))
-        elif kind!='win':text(team.get('abbreviation',''),(4,34,120,22))
-        if kind=='win':text(title,(2,0,124,12));text(team.get('abbreviation',''),(2,50,124,12))
+    kick=kind in ('fieldGoal','extraPoint');sport=event.get('league','');graphic=bool(planned['art']) and age<duration*.58 and (kick or sport in ('mlb','nhl','nba') or kind=='win')
+    if planned['art']:
+        ax,ay,aw,ah=planned['art'];art=Image.new('RGBA',(aw,ah));line,ellipse,rect,polygon=primitives(art)
+        if graphic:
+            if kick:
+                rect((0,45,128,64),'#105c2e')
+                for i in range(5):line([(i*32,45),(i*32-24,64)],'#cbdecf')
+                line([(91,8),(91,35),(119,35),(119,8)],'#ffdf50',2);line([(105,35),(105,50)],'#ffdf50',2)
+                ellipse((17,27,25,35),palette[0]);line([(21,35),(21,47),(15,58)],palette[1],2);k=min(1,age/(duration*.4));line([(21,47),(28+k*9,53-k*15)],palette[1],2);line([(21,38),(31,42)],palette[1],2)
+                ball=min(1,max(0,(age/duration-.12)/.40));bx=34+ball*73;by=48-75*ball+38*ball*ball;ellipse((bx-2,by-1,bx+2,by+1),'#bf7739')
+            elif kind=='win':
+                rect((47,12,81,35),'#ffcf4a');ellipse((45,5,83,24),'#ffe468');line([(47,13),(36,13),(39,31),(53,35)],'#ffcf4a',3);line([(81,13),(92,13),(89,31),(75,35)],'#ffcf4a',3);rect((61,30,67,43),'#ffcf4a');rect((49,43,79,47),'#ffcf4a')
+            elif sport=='nhl':
+                rect((0,31,128,64),'#dcecf5');line([(96,17),(121,23),(121,48),(96,45),(96,17)],'#fb334c',2)
+                for i in range(4):line([(97+i*6,19+i),(97+i*6,46+i//2)],'#9aaab5')
+                puck=min(1,age/(duration*.48));ellipse((12+91*puck,49-13*puck,21+91*puck,52-13*puck),'#141923')
+            elif sport=='mlb':
+                polygon([(64,22),(107,49),(64,61),(21,49)],'#a67645');line([(64,24),(105,49),(64,60),(23,49),(64,24)],'#ffffff');t=min(1,age/(duration*.5));bx=20+95*t;by=55-130*t+95*t*t;ellipse((bx-3,by-3,bx+3,by+3),'#ffffff');line([(12,58),(35,32)],'#d9a355',3)
+            elif sport=='nba':
+                line([(101,4),(101,24)],'#dcecf5',2);line([(90,25),(115,25)],'#ff7033',2);line([(91,27),(98,43),(108,43),(115,27)],'#dcecf5');t=min(1,age/(duration*.5));bx=15+88*t;by=49-111*t+90*t*t;ellipse((bx-5,by-5,bx+5,by+5),'#f28a2e');line([(bx-5,by),(bx+5,by)],'#723d20')
+        else:
+            size=max(1,min(aw,ah));logo=logos.fitted(event['league'],team['id'],size,size) if logos else None
+            if logo is not None:art.alpha_composite(logo,((aw-size)//2,(ah-size)//2))
+        area.alpha_composite(art,(ax,ay))
+        label=planned['team']
+        # The fallback abbreviation is the team identity, so draw it once.
+        if label:
+            lx,ly,lw,lh=label;area.paste('#081425',(lx,ly,lx+lw,ly+lh));text(team.get('abbreviation',''),label)
+    # Clear confetti from text bands, then paint each caption exactly once.
+    for caption in planned['captions']:
+        cx,cy,cw,ch=caption['box'];area.paste('#081425',(cx,cy,cx+cw,cy+ch))
+        zoom=min(1,.25+max(0,age-duration*.58)*1.5) if kick and not graphic else 1
+        text(caption['text'],caption['box'],caption['scroll'],zoom,planned['minimum'])
     tile.alpha_composite(area,(x,y))

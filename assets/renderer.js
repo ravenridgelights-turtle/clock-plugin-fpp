@@ -399,7 +399,7 @@
     return {pad,body,side,footer,teamH,statusH,logo:Math.max(1,Math.min(side-2*pad,body-teamH-4*pad)),score:[side+pad,3*pad,Math.max(1,middle-2*pad),Math.max(1,body-5*pad-statusH)],status:[side+pad,body-pad-statusH,Math.max(1,middle-2*pad),statusH]};
   }
   function scoreLabelPlan(text,w,part,width,height,fallback=''){
-    const style=scoreTextStyle(w,part);let size=style.fontSize||height;
+    const style=scoreTextStyle(w,part);let size=Math.min(style.fontSize||height,height);
     if(!style.fontSize){const minimum=Math.min(7,height);while(size>minimum&&plainMeasure(text,textFont(style),size)[0]>width)size=Math.max(minimum,Math.min(size-1,Math.floor(size*width/plainMeasure(text,textFont(style),size)[0])));if(fallback&&plainMeasure(text,textFont(style),size)[0]>width)text=fallback;if(plainMeasure(text,textFont(style),size)[0]>width){let shortened=text;while(shortened&&plainMeasure(shortened+'..',textFont(style),size)[0]>width)shortened=Array.from(shortened).slice(0,-1).join('');text=shortened?shortened+'..':'';}}
     return {text,style:{...w,...style,fontSize:Math.max(1,size),textSizing:'height',textDepth:0,textMotion:'none',textEffect:'none'}};
   }
@@ -518,5 +518,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,scoreboardGame,scoreboardGeometry,scoreLabelPlan,scoreboardStatus,imageURL,draw,parts,targetMillis,text,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,isMoving};
+  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,scoreboardGame,scoreboardGeometry,scoreLabelPlan,scoreboardStatus,imageURL,draw,parts,targetMillis,text,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
 })();

@@ -2,9 +2,11 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
-## Version 2.0.1
+## Version 2.0.2
 
-Fixes low animation rates and stalls around scene changes: local shared-buffer output, reusable transition artwork, steady frame deadlines and separate scene-load timing. The preview now shows accepted **Output fps**, with expandable render/send/load/CPU diagnostics. **Update or Reinstall in FPP Plugin Manager** so the service receives the revised CPU limit and dependencies; saved layouts remain. See [performance details and test scope](docs/performance.md).
+Scoring and winning animations now draw each caption once, with separate caption, sport-art and team-label areas. Long captions wrap or scroll at a readable size; oversized footer fonts fit their rows. Overlapping scoreboards are identified in the inspector so transparent layers do not disguise a second score/footer.
+
+Version 2.0.1 fixes low animation rates and stalls around scene changes: local shared-buffer output, reusable transition artwork, steady frame deadlines and separate scene-load timing. The preview now shows accepted **Output fps**, with expandable render/send/load/CPU diagnostics. **Update or Reinstall in FPP Plugin Manager** so the service receives the revised CPU limit and dependencies; saved layouts remain. See [performance details and test scope](docs/performance.md).
 
 [What changed and how to use it](docs/update-2.0.md): game-scene restoration, installed OS font family/style controls, perspective train text, scoring and winning animations, a custom widget-animation canvas, local/remote FPP commands, birthday calendar, clock faces, layer color/blending, shapes and video/RTSP/YouTube widgets.
 

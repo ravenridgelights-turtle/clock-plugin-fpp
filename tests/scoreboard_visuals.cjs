@@ -1,0 +1,50 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+(async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']}),context=await browser.newContext({viewport:{width:1560,height:1080}}),page=await context.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ const api='http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=clock-api.php&nopage=1';
+ async function call(action,extra={}){const r=await context.request.post(api,{data:{action,...extra}}),v=await r.json();assert.equal(v.ok,true,v.error);return v.data;}
+ async function ready(){await page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));await page.locator('#tc-preview-wrap').scrollIntoViewIfNeeded();await page.evaluate(()=>TurtleRenderer.load());}
+ const cases=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`import sys,json,io,base64
+sys.path.insert(0,'tests')
+from test_sports import game
+from clock.config import default_config,validate,widget
+from clock.render import render
+from clock.scoreboard import geometry
+from clock.celebrations import layout,TITLES
+out=[];g=game();timestamp=1797292817
+for width,height in ((128,64),(384,192)):
+ for kind,title in TITLES.items():
+  for age in (.5,6.7):
+   w=widget('scoreboard',0,0,width,height,id='board',scoreboardGame=g['id'],font='pixel',color='#ffffff',celebrationFont='pixel',celebrationFontSize=0)
+   c=validate(dict(default_config(),width=width,height=height,enabled=False,model='LED Panels',brightness=100,timezone='UTC',widgets=[w]));w=c['widgets'][0]
+   league={'goal':'nhl','run':'mlb','homeRun':'mlb','twoPointer':'nba','threePointer':'nba','freeThrow':'nba'}.get(kind,'nfl');w['scoreboardLeague']=league
+   e=dict(kind=kind,team=g['away'],league=league,sceneStart=0,duration=10 if kind=='win' else 7);scores={league:[g],'_celebrations':{'board':e}}
+   image=render(c,timestamp,scores=scores,animation_time=age);stream=io.BytesIO();image.save(stream,format='PNG');geom=geometry(w,width,height);plan=layout(w,width-2*geom['side'],geom['body'],title,kind)
+   out.append(dict(name=kind,config=c,scores=scores,event=e,age=age,plan=plan,side=geom['side'],timestamp=timestamp,png=base64.b64encode(stream.getvalue()).decode()))
+print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
+ try{
+  const initial=structuredClone(cases[0].config);initial.width=128;initial.height=64;initial.widgets[0].w=128;initial.widgets[0].h=64;initial.widgets[0].scoreboardGame='fixture_nfl';initial.scenes[0].widgets=initial.widgets;
+  await call('stop');await call('save',{config:initial});await call('sports',{league:'nfl',config:initial});await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
+  for(const row of cases){
+   const result=await page.evaluate(async row=>{
+    await TurtleRenderer.loadFonts(row.config);TurtleCelebrations.clear();const c=document.createElement('canvas');TurtleRenderer.draw(c,row.config,row.timestamp*1000,{},'UTC',row.scores,row.age,15);
+    const image=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src='data:image/png;base64,'+row.png;}),native=document.createElement('canvas');native.width=c.width;native.height=c.height;native.getContext('2d').drawImage(image,0,0);
+    const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data,b=native.getContext('2d').getImageData(0,0,c.width,c.height).data;let bad=0,total=0;
+    for(const {box} of row.plan.captions){const [x,y,w,h]=box;for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++){const i=(yy*c.width+xx+row.side)*4;total++;if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])bad++;}}
+    const labels=[],tile=document.createElement('canvas');tile.width=c.width;tile.height=c.height;TurtleCelebrations.paint(tile,row.config.widgets[0],row.event,row.age,{paintText:(c,text,style)=>labels.push({text,height:c.height,fontSize:style.fontSize}),geometry:TurtleRenderer.scoreboardGeometry,logo:()=>false,drawWidget:()=>{}});
+    const plan=TurtleCelebrations.layout(row.config.widgets[0],c.width-2*row.side,TurtleRenderer.scoreboardGeometry(row.config.widgets[0],c.width,c.height).body,TurtleCelebrations.titles[row.name],row.name);
+    return {bad,total,labels,plan};
+   },row);
+   assert.deepEqual(result.plan,row.plan,row.name+' layout parity');assert.equal(result.bad,0,row.name+' caption pixels must match panel output at '+row.age+'s');const labels=result.labels.filter(v=>v.text!==row.event.team.abbreviation);assert.equal(labels.map(v=>v.text).join(' '),row.plan.captions.map(v=>v.text).join(' '),row.name+' must paint its title once');assert(result.labels.every(v=>v.fontSize<=v.height));
+  }
+  await page.locator('#tc-layers [data-sort-id="board"] .tc-layer-select').click();
+  await page.evaluate(()=>{const draw=TurtleRenderer.draw;TurtleRenderer.draw=(canvas,config,...args)=>{window.scoreboardTestConfig=structuredClone(config);return draw(canvas,config,...args);};});
+  await page.locator('[data-prop="scoreboardDetails"]').uncheck();await page.waitForFunction(()=>window.scoreboardTestConfig?.widgets[0].scoreboardDetails===false);assert.equal(await page.evaluate(()=>TurtleRenderer.scoreboardGeometry(scoreboardTestConfig.widgets[0],128,64).body),64);
+  await page.locator('[data-prop="scoreboardDetails"]').check();await page.waitForFunction(()=>window.scoreboardTestConfig?.widgets[0].scoreboardDetails===true);assert(await page.evaluate(()=>TurtleRenderer.scoreboardGeometry(scoreboardTestConfig.widgets[0],128,64).body)<64);
+  const lower={...initial.widgets[0],id:'lower',name:'Lower scoreboard'},upper={...initial.widgets[0],id:'upper',name:'Upper scoreboard',scoreboardDetails:false};initial.widgets=[lower,upper];initial.scenes[0].widgets=initial.widgets;await call('save',{config:initial});await page.reload();await ready();await page.locator('#tc-layers [data-sort-id="upper"] .tc-layer-select').click();await page.locator('[data-scoreboard-overlap]').waitFor();await page.getByRole('button',{name:'Select overlapping scoreboard'}).click();assert.equal(await page.locator('[data-prop="name"]').inputValue(),'Lower scoreboard');await page.getByRole('button',{name:'Delete',exact:true}).click();await page.locator('#tc-layers [data-sort-id="upper"] .tc-layer-select').click();assert.equal(await page.locator('[data-scoreboard-overlap]').count(),0);assert.equal(await page.locator('[data-prop="scoreboardDetails"]').isChecked(),false);
+  assert.deepEqual(errors,[]);console.log('PASS scoreboard visuals: every sport and win caption, both phases and panel sizes, exact browser/panel caption parity, footer toggles and overlapping-scoreboard guidance');
+ }finally{await call('stop').catch(()=>{});await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1);});
