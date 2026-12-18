@@ -44,6 +44,7 @@ class Clock:
         self.config = validate(read_json(self.data/'layout.json', default_config()))
         self.images = Images(self.data/'images',self.run/'uploads')
         self.video=Video(self.data/'videos',self.data.parent.parent/'videos',monotonic);self.images.media=self.video;self.video_preview_check=0
+        self.video.reserve=self.images.reserve=self.config['storageReserveMiB']
         self.sports = sports or Sports(self.data/'sports.json', now=now)
         self.logos=TeamLogos(self.data/'team-logos',now=now)
         self.score_events=ScoreEvents(self.data/'sports-events.json')
@@ -86,9 +87,13 @@ class Clock:
     def snapshot(self, include_config=True):
         with self.lock:
             weather = self.current_weather()
-            return dict(config=copy.deepcopy(self.config) if include_config else dict(enabled=self.config['enabled']), status=copy.deepcopy(self.state),
+            catalogs={}
+            if include_config:
+                used={w.get('videoFile') for w in scene_widgets(self.config)}
+                catalogs=dict(images=self.images.list(self.config),videos=self.video.files(used=used))
+            return dict(**catalogs,config=copy.deepcopy(self.config) if include_config else dict(enabled=self.config['enabled']), status=copy.deepcopy(self.state),
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
-                        images=self.images.list(),videos=self.video.files(),video=self.video.snapshot(), sports=self.visual_scores(self.active_config or scene_layout(self.config)),sportsUpdated=self.sports.updated(),sportsBusy=self.sports.busy,sportsPolling=self.sports.polling(),sportsActions=self.score_events.snapshot(),teamLogos=self.logos.available(),
+                        video=self.video.snapshot(), sports=self.visual_scores(self.active_config or scene_layout(self.config)),sportsUpdated=self.sports.updated(),sportsBusy=self.sports.busy,sportsPolling=self.sports.polling(),sportsActions=self.score_events.snapshot(),teamLogos=self.logos.available(),
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
@@ -131,6 +136,7 @@ class Clock:
                 self.resume_pending, self.idle_since = False, None
             if candidate['enabled'] and not self.config['enabled']:self.start_pending=True
             self.events, self.config = events, candidate
+            self.video.reserve=self.images.reserve=candidate['storageReserveMiB']
             self.frame_key = None
             self.render_plan = None
             self.frame_retry=None;self.next_frame_at=0
@@ -700,6 +706,10 @@ class Clock:
             frame=self.video.frame(w);stream=io.BytesIO()
             if frame is not None:frame.save(stream,'PNG')
             return dict(png=base64.b64encode(stream.getvalue()).decode() if frame is not None else '',**self.video.snapshot())
+        if action in ('media_page','media_storage'):
+            from . import storage
+            if action=='media_storage':return storage.report(self.images,self.video)
+            return storage.page(self.images,self.video,request)
         if action == 'upload_image':
             return self.images.upload(request.get('data'), request.get('name', 'Image'),request.get('animation'),request.get('rendering','smooth'))
         if action == 'begin_image':
@@ -713,7 +723,7 @@ class Clock:
         if action == 'delete_image':
             with self.lock:
                 self.images.remove(request.get('id', ''), self.config)
-                return self.images.list()
+                return self.images.list(self.config)
         if action == 'preview':
             c = validate(request.get('config', self.config))
             c=scene_layout(c,request.get('scene') or c['selectedScene'])

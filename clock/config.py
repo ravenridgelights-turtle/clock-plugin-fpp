@@ -131,6 +131,7 @@ def _validate_layout(raw, nested=False):
         raise ValueError('This clock supports up to 262144 pixels per canvas.')
     c['timezone'] = str(raw.get('timezone', 'system'))
     zone(c['timezone'])
+    c['storageReserveMiB']=number(raw.get('storageReserveMiB',128),32,1048576,'FPP storage reserve',True)
     c['brightness'] = number(raw.get('brightness', 70), 1, 100, 'Brightness', True)
     c['background'] = color(raw.get('background', '#000000'))
     c['backgroundImage'] = image_id(raw.get('backgroundImage', ''))

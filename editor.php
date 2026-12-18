@@ -143,13 +143,30 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   </div>
   <div id="tc-actual-wrap" class="border rounded p-3 mt-3" hidden><strong>Background renderer preview</strong><p class="small text-body-secondary">Uses your current editor layout and actual weather data. This is one frame; the panels are unchanged.</p><img id="tc-actual" alt="Output frame from the FPP clock renderer"><button id="tc-actual-close" type="button" class="btn btn-sm btn-outline-secondary mt-2">Close</button></div>
   <details class="border rounded p-3 mt-3" id="tc-image-library">
-    <summary class="fw-semibold">Images and backgrounds</summary>
-    <p class="small text-body-secondary mt-2">Upload a PNG, JPEG, WebP or animated GIF. Still images are resized in your browser. GIFs (up to 8 MB) are prepared once for the selected panel and loop at the chosen 2 or 5 fps; fast clips may play more slowly. Preparation limits each GIF to 100 frames, 20 seconds and a small shared frame sheet; larger clips are reduced or shortened. Use 5 fps for smoother fireworks. Images stay on this FPP. Use an image as the whole display background, or add an Image widget and move it in the layer list. Later widgets appear on top.</p>
+    <summary class="fw-semibold">Media library · images, GIFs and video</summary>
+    <div class="tc-media-toolbar mt-3">
+      <input type="search" id="tc-media-search" class="form-control" aria-label="Search media" placeholder="Search images, GIFs and videos" maxlength="100">
+      <select id="tc-media-kind" class="form-select" aria-label="Media type"><option value="all">All media</option><option value="image">Images</option><option value="gif">GIFs</option><option value="video">Videos</option></select>
+      <select id="tc-media-sort" class="form-select" aria-label="Sort media"><option value="name">Name</option><option value="size">Largest first</option><option value="kind">Type</option></select>
+      <select id="tc-media-view" class="form-select" aria-label="Media view"><option value="grid">Grid</option><option value="list">List</option></select>
+      <button type="button" class="btn btn-outline-secondary" id="tc-media-refresh">Refresh</button>
+    </div>
+    <p class="small text-body-secondary mt-2">Tap a thumbnail to preview it. Use on panel updates a selected matching widget or adds a new one. For a new video, upload through a Video widget or FPP File Manager.</p>
+    <details><summary>GIF preparation settings</summary>
     <label class="d-block mb-2">GIF resizing<select id="tc-gif-rendering" class="form-select mt-1"><option value="panel">Panel pixels · xLights style</option><option value="led">Bright trails · LED detail</option><option value="smooth">Smooth · keep proportions</option></select><span class="small text-body-secondary">Panel pixels prepares the GIF at your display’s resolution. Bright trails emphasizes fine lights. Smooth keeps original proportions. Re-upload an older GIF to use the new resizing.</span></label>
-    <label class="btn btn-outline-secondary mb-2">Upload image<input id="tc-upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.gif" hidden></label>
+    <p class="small">GIFs up to 8 MiB are prepared at the selected frame rate, with up to 100 frames and 20 seconds per clip. Large clips may be reduced or shortened.</p></details>
+    <label class="btn btn-outline-secondary my-2">Upload image or GIF<input id="tc-upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.gif" hidden></label>
     <span id="tc-upload-status" role="status" class="small"></span>
-    <div id="tc-images"></div>
-    <p class="small text-body-secondary mb-0 mt-2">Up to 24 small images. Export layout includes its images; reinstall keeps them. Remove images from the saved layout before deleting them here.</p>
+    <div id="tc-media-viewer" hidden></div>
+    <div class="tc-media-grid" id="tc-images"></div>
+    <div class="tc-actions my-3">
+      <button type="button" id="tc-media-prev" class="btn btn-outline-secondary" disabled>Previous</button>
+      <span class="small" role="status" id="tc-media-count"></span>
+      <button type="button" id="tc-media-next" class="btn btn-outline-secondary" disabled>Next</button>
+    </div>
+    <h3 class="h6">FPP storage</h3><div id="tc-media-space"></div>
+    <label class="mt-2">Keep free for FPP (MiB)<input type="number" min="32" max="1048576" id="tc-reserve" class="form-control"></label>
+    <small>Save layout to change the reserve. Delete unused media only after saving your edits.</small>
   </details>
   <details class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Sports ticker information</summary>
@@ -189,4 +206,5 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/sort.js"></script>
 <script defer src="<?= $tcAsset ?>assets/workspace.js"></script>
 <script defer src="<?= $tcAsset ?>assets/team-picker.js"></script>
+<script defer src="<?= $tcAsset ?>assets/media-library.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

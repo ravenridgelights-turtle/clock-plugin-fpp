@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 from PIL import Image
+from . import storage
 from .config import atomic_json,read_json,number,choice
 from .image_resize import fit_image
 
@@ -30,15 +31,17 @@ def url(value):
 
 class Video:
     def __init__(self,root,media=None,now=time.monotonic):
+        self.reserve=storage.DEFAULT_RESERVE
         self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True);self.media=Path(media) if media else self.root;self.now=now;self.lock=threading.RLock();self.index=read_json(self.root/'index.json',{});self.job=None
         self.proc=None;self.worker=None;self.generation=0;self.key=None;self.latest=None;self.error='';self.frame_at=0;self.preview_until=0;self.active=False;self.retry_at=0;self.failed_key=None;self.resolved={}
         for p in self.root.glob('*.part'):p.unlink(missing_ok=True)
-    def files(self):
-        with self.lock:return self._files()
-    def _files(self):
-        result=[dict(id=k,name=v['name'],size=v['size'],source='upload') for k,v in self.index.items() if (self.root/(k+v['ext'])).is_file()]
+    def files(self,all_files=False,used=()):
+        with self.lock:entries=list(self.index.items())
+        return self._files(entries,all_files,used)
+    def _files(self,entries,all_files,used):
+        result=[dict(id=k,name=v['name'],size=v['size'],source='upload') for k,v in entries if (self.root/(k+v['ext'])).is_file()]
         if self.media.is_dir():result.extend(dict(id='fpp:'+p.name,name=p.name,size=p.stat().st_size,source='fpp') for p in sorted(self.media.iterdir()) if p.is_file() and p.suffix.lower() in EXTS and not p.is_symlink())
-        return result[:128]
+        return result if all_files else result[:128]+[v for v in result[128:] if v['id'] in used]
     def path(self,ident):
         if ident.startswith('fpp:'):
             name=ident[4:]
@@ -53,7 +56,7 @@ class Video:
         if ext not in EXTS:raise ValueError('Choose an MP4, WebM, MKV, MOV, AVI, M4V or TS video.')
         with self.lock:
             if self.job and self.now()-self.job['at']<300:raise ValueError('Finish or cancel the current video upload.')
-            if len(self.index)>=12 or sum(v['size'] for v in self.index.values())+size>256*1024*1024:raise ValueError('The video library supports twelve clips and 256 MiB total.')
+            storage.require_space(self.root,size+storage.MIB,self.reserve)
             if self.job:Path(self.job['path']).unlink(missing_ok=True)
             token=os.urandom(16).hex();path=self.root/(token+'.part');path.touch();self.job=dict(token=token,path=str(path),name=name,size=size,received=0,ext=ext,at=self.now())
             return dict(token=token)
@@ -65,7 +68,12 @@ class Video:
             try:raw=base64.b64decode(data,validate=True)
             except ValueError:raise ValueError('Invalid video chunk.') from None
             if not raw or offset+len(raw)>job['size']:raise ValueError('Invalid video chunk size.')
-            with open(job['path'],'ab') as f:f.write(raw)
+            try:
+                storage.require_space(self.root,job['size']-offset+storage.MIB,self.reserve)
+                with open(job['path'],'ab') as f:f.write(raw)
+            except (ValueError,OSError):
+                Path(job['path']).unlink(missing_ok=True);self.job=None
+                raise
             job['received']+=len(raw);job['at']=self.now();return dict(received=job['received'])
     def finish(self,token):
         with self.lock:
@@ -76,7 +84,20 @@ class Video:
                 stream=json.loads(check.stdout)['streams'][0]
                 if stream['width']*stream['height']>2097152:raise ValueError('Use video up to 1920 × 1080. A small panel-sized clip needs much less CPU.')
                 with open(job['path'],'rb') as f:ident=hashlib.file_digest(f,'sha256').hexdigest()[:32]
-                os.replace(job['path'],self.root/(ident+job['ext']));self.index[ident]=dict(name=job['name'],ext=job['ext'],size=job['size']);atomic_json(self.root/'index.json',self.index);return dict(id=ident,files=self.files())
+                known=self.index.get(ident,{})
+                ext=known.get('ext',job['ext'])
+                dest=self.root/(ident+ext)
+                created=not dest.exists()
+                if created:os.replace(job['path'],dest)
+                else:Path(job['path']).unlink(missing_ok=True)
+                updated=dict(self.index)
+                updated[ident]=dict(name=job['name'],ext=ext,size=job['size'])
+                try:atomic_json(self.root/'index.json',updated)
+                except Exception:
+                    if created:dest.unlink(missing_ok=True)
+                    raise
+                self.index=updated
+                return dict(id=ident,files=self.files(used=[ident]))
             except (OSError,ValueError,KeyError,IndexError,subprocess.SubprocessError) as exc:
                 Path(job['path']).unlink(missing_ok=True);raise ValueError('Could not read this video. Check that FFmpeg is installed and use a complete video file.') from exc
             finally:self.job=None

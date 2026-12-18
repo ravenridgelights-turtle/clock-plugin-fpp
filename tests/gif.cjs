@@ -48,6 +48,15 @@ print(json.dumps(dict(photo=base64.b64encode(image.getvalue()).decode(),config=c
     await page.locator('#tc-upload').setInputFiles({name:'Still image sample.png',mimeType:'image/png',buffer:Buffer.from(fixture.photo,'base64')});
     await until(async()=>(await page.locator('#tc-upload-status').textContent()).includes('Uploaded Still image sample.png'));
     saved=await call('get');const still=saved.images.find(im=>im.name==='Still image sample.png');assert.ok(still);
+    await page.locator('#tc-media-kind').selectOption('gif');
+    await page.locator('#tc-media-search').fill('sparks');
+    await until(async()=>await page.locator('#tc-images article').count()===1&&await page.locator('#tc-images').textContent().then(t=>t.includes('sparks')));
+    await page.getByRole('button',{name:'Preview Transparent sparks.gif',exact:true}).click();
+    await page.locator('#tc-media-viewer canvas').waitFor();await page.getByRole('button',{name:'Close preview',exact:true}).click();
+    await page.locator('#tc-media-space progress').waitFor();
+    assert.match(await page.locator('#tc-media-space').textContent(),/reserved/);
+    assert.equal((await call('live')).images,undefined,'Periodic updates omit image catalogs');
+    await page.locator('#tc-image-library > summary').click();
     const served=await context.request.get('http://127.0.0.1:9801/plugin.php?page=image.php&image='+fireworks.id);
     assert.equal(served.status(),200);assert.match(served.headers()['content-type'],/image\/png/,'Prepared frames are served locally as a sanitized PNG sheet');
 

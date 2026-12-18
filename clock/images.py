@@ -15,14 +15,13 @@ from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+from . import storage
 from .config import atomic_json, image_id, read_json, scene_widgets, animated, number, choice
 
 from .image_resize import gif_resize,fit_image
 
 MAX_PIXELS = 65536
 MAX_BYTES = 350000
-MAX_IMAGES = 24
-MAX_GIFS = 6
 MAX_UPLOAD = 8*1024*1024
 MAX_SOURCE_PIXELS = 2097152
 MAX_DECODE_PIXELS = 64*1024*1024
@@ -54,6 +53,7 @@ def animation_info(value, size):
 
 class Images:
     def __init__(self, root, uploads=None):
+        self.reserve=storage.DEFAULT_RESERVE
         self.suspended=False
         self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True)
         self.pending=Path(uploads) if uploads else self.root/'pending'
@@ -61,9 +61,17 @@ class Images:
         for path in self.pending.glob('*.part'):path.unlink(missing_ok=True)
         self.lock=threading.RLock();self.index=read_json(self.root/'index.json',{});self.job=None
 
-    def list(self):
+    def list(self,config=None):
+        # The menu is a shortcut. The paginated library exposes the whole collection.
         with self.lock:
-            return [dict(id=k,**v) for k,v in self.index.items() if (self.root/(k+'.png')).is_file()]
+            ids=self.index
+            if config is not None:
+                used={s.get('backgroundImage') for s in config.get('scenes',[config])}
+                for w in scene_widgets(config):
+                    used.add(w.get('image'))
+                    used.update(a.get('image') for a in w.get('celebrationCustom',{}).get('widgets',[]))
+                ids=dict.fromkeys(list(self.index)[-96:]+sorted(i for i in used if i and i in self.index))
+            return [dict(id=k,**self.index[k]) for k in ids if (self.root/(k+'.png')).is_file()]
 
     def is_animated(self,ident):
         return bool(self.index.get(ident,{}).get('animation'))
@@ -183,16 +191,24 @@ class Images:
         signature=png+(json.dumps(info['animation'],sort_keys=True).encode() if info.get('animation') else b'')
         ident=hashlib.sha256(signature).hexdigest()[:32]
         with self.lock:
-            if ident not in self.index and len(self.index)>=MAX_IMAGES:raise ValueError('The image library is full (24 images). Remove an unused image first.')
-            if info.get('animation') and ident not in self.index and sum(bool(v.get('animation')) for v in self.index.values())>=MAX_GIFS:
-                raise ValueError('Use up to six animated GIFs in the image library. Remove an unused GIF first.')
+            # Reserve room for atomic metadata replacement and the normalized file.
+            index_path=self.root/'index.json'
+            overhead=(index_path.stat().st_size if index_path.exists() else 0)+16384
+            storage.require_space(self.root,len(png)+overhead,self.reserve)
             path=self.root/(ident+'.png')
-            if not path.exists():
+            created=not path.exists()
+            if created:
                 temp=self.root/(ident+'.tmp')
                 try:temp.write_bytes(png);os.chmod(temp,0o660);os.replace(temp,path)
                 finally:temp.unlink(missing_ok=True)
             label=re.sub(r'[\x00-\x1f]','',str(name))[:80] or 'Image'
-            self.index[ident]=dict(name=label,**info);atomic_json(self.root/'index.json',self.index)
+            updated=dict(self.index)
+            updated[ident]=dict(name=label,**info)
+            try:atomic_json(index_path,updated)
+            except Exception:
+                if created:path.unlink(missing_ok=True)
+                raise
+            self.index=updated
             return dict(id=ident,**self.index[ident])
 
     def begin(self,name,size,width=256,height=256,animation=None,rendering='panel',fps=5):
@@ -204,6 +220,7 @@ class Images:
             if self.job and self.job['state'] in ('uploading','processing'):
                 if self.job['state']=='processing' or time.monotonic()-self.job['touched']<300:raise ValueError('An image upload is already in progress.')
                 self.job['path'].unlink(missing_ok=True)
+            storage.check_staging(self.pending,self.root,size,self.reserve)
             token=secrets.token_hex(16);path=self.pending/(token+'.part');path.touch(mode=0o600)
             self.job=dict(token=token,path=path,state='uploading',received=0,size=size,width=width,height=height,name=str(name)[:80],animation=animation,rendering=rendering,fps=fps,touched=time.monotonic(),cancel=False)
             return dict(token=token,chunkBytes=196608)
@@ -220,7 +237,12 @@ class Images:
             job=self._job(token)
             if job['state']!='uploading' or isinstance(offset,bool) or offset!=job['received'] or not raw or offset+len(raw)>job['size']:
                 raise ValueError('Unexpected image chunk. Start the upload again.')
-            with job['path'].open('ab') as stream:stream.write(raw)
+            try:
+                storage.check_staging(self.pending,self.root,job['size']-offset,self.reserve)
+                with job['path'].open('ab') as stream:stream.write(raw)
+            except (ValueError,OSError):
+                job['path'].unlink(missing_ok=True);job['state']='error';job['error']='Insufficient storage during upload.'
+                raise
             job['received']+=len(raw);job['touched']=time.monotonic()
             return dict(received=job['received'],size=job['size'])
 

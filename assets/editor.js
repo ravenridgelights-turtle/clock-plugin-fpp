@@ -179,6 +179,7 @@
   }
   function scaleWidgets(widgets,sx,sy,width,height){widgets.forEach(w=>{w.x=Math.min(width-1,Math.max(0,Math.round(w.x*sx)));w.y=Math.min(height-1,Math.max(0,Math.round(w.y*sy)));w.w=Math.max(1,Math.min(width-w.x,Math.round(w.w*sx)));w.h=Math.max(1,Math.min(height-w.y,Math.round(w.h*sy)));if(w.fontSize)w.fontSize=Math.max(1,Math.round(w.fontSize*sy));});}
   function settings(){
+    $('reserve').value=config.storageReserveMiB||128;
     for(const [id,key] of [['timezone','timezone'],['brightness','brightness'],['background','background'],['background-fit','backgroundFit'],['background-opacity','backgroundOpacity'],['animation-fps','animationFPS'],['return-delay','returnDelay'],['preload-seconds','preloadSeconds']])$(id).value=config[key];
     imageOptions($('background-image'),config.backgroundImage);$('pause').checked=config.pauseDuringPlayback;$('pause-background').checked=config.pauseBackgroundDuringShow;$('weather-enabled').checked=config.weather.enabled;$('units').value=config.weather.units;
     $('latitude').value=config.weather.latitude??'';$('longitude').value=config.weather.longitude??'';$('location-label').value=config.weather.label;
@@ -350,16 +351,32 @@
     for(const im of live.images||[]){const o=element('option','',im.name+' · '+im.width+' × '+im.height+(im.animation?' · GIF · '+im.animation.frames+' frames':''));o.value=im.id;select.append(o);}
     if(value&&!(live.images||[]).some(im=>im.id===value)){const o=element('option','', 'Missing uploaded image');o.value=value;select.append(o);}select.value=value||'';
   }
-  function imageLibrary(){
-    const wrap=$('images');wrap.replaceChildren();
-    for(const im of live.images||[]){
-      const row=element('div','tc-asset');row.append(element('span','small',im.name+' · '+im.width+' × '+im.height+(im.animation?' · GIF · '+im.animation.frames+' frames':'')));
-      for(const [title,fn] of [['Use as background',()=>{checkpoint();config.backgroundImage=im.id;changed();settings();}],['Add image widget',()=>{addWidget('image');current().image=im.id;changed();properties();}],['Delete image',async()=>{
-        storeScene();if(config.scenes.some(s=>s.backgroundImage===im.id||s.widgets.some(w=>w.image===im.id||(w.celebrationCustom?.widgets||[]).some(item=>item.image===im.id))))throw new Error('Remove this image from every scene and save before deleting it.');
-        live.images=await api('delete_image',{id:im.id});imageLibrary();settings();properties();
-      }]]){const b=element('button','btn btn-sm btn-outline-secondary',title);b.type='button';b.addEventListener('click',()=>action(fn));row.append(b);}wrap.append(row);
+  let mediaBrowser;
+  function imageLibrary(){mediaBrowser?.refresh();}
+  function mediaUses(file){
+    storeScene();
+    return config.scenes.filter(s=>s.backgroundImage===file.id||s.widgets.some(w=>
+      (file.kind==='video'?w.videoFile===file.id:w.image===file.id)||(w.celebrationCustom?.widgets||[]).some(item=>item.image===file.id))).map(s=>s.name);
+  }
+  function useMedia(file,background){
+    const video=file.kind==='video',type=video?'video':'image',key=video?'videos':'images';
+    live[key]=[...(live[key]||[]).filter(x=>x.id!==file.id),file];
+    if(background){checkpoint();config.backgroundImage=file.id;}
+    else{
+      if(current()?.type!==type){
+        const before=current();addWidget(type);if(current()===before||current()?.type!==type)return;
+      }else checkpoint();
+      if(video){Object.assign(current(),{videoFile:file.id,videoSource:'file',videoLive:false});}
+      else{current().image=file.id;current().celebrationTeamLogo=false;}
     }
-    if(!(live.images||[]).length)wrap.append(element('p','small text-body-secondary','No images uploaded yet.'));
+    imageKey='';changed();settings();properties();draw();$('workspace').scrollIntoView({block:'start'});
+  }
+  async function removeMedia(file){
+    if(mediaUses(file).length)throw new Error('Remove this file from the layout and save before deleting it.');
+    const video=file.kind==='video';
+    await api(video?'delete_video':'delete_image',{id:file.id});
+    const key=video?'videos':'images';live[key]=live[key].filter(item=>item.id!==file.id);
+    settings();properties();imageKey='';draw();
   }
   function encodeBytes(bytes){let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);}
   async function uploadBytes(bytes,name,animation=null,rendering=$('gif-rendering').value){
@@ -404,7 +421,7 @@
     const input=$('import'),file=input.files[0];if(!file)return;
     try{
       if(file.size>32*1024*1024)throw new Error('Layout file is too large.');const raw=JSON.parse(await file.text()),assets=raw.assets||[];
-      if(!Array.isArray(assets)||assets.length>24)throw new Error('Invalid image bundle.');delete raw.assets;
+      if(!Array.isArray(assets)||assets.length>3200)throw new Error('Invalid image bundle.');delete raw.assets;raw.storageReserveMiB=config.storageReserveMiB;
       const next=await api('validate',{config:raw}),map={};
       for(const im of assets){const uploaded=im.animation?await uploadBytes(Uint8Array.from(atob(im.data),ch=>ch.charCodeAt(0)),im.name,im.animation,im.rendering||'smooth'):await api('upload_image',{data:im.data,name:im.name});map[im.id]=uploaded.id;live.images=[...(live.images||[]).filter(i=>i.id!==uploaded.id),uploaded];}
       for(const scene of next.scenes){scene.backgroundImage=map[scene.backgroundImage]||scene.backgroundImage;scene.widgets.forEach(w=>{if(w.image)w.image=map[w.image]||w.image;for(const item of w.celebrationCustom?.widgets||[])if(item.image)item.image=map[item.image]||item.image;});}
@@ -615,7 +632,7 @@
   function videoControls(w,wrap){
     const box=element('div','border rounded p-2 mt-2'),grid=element('div','tc-prop-grid');box.append(grid);wrap.append(box);field(grid,w,'videoSource','Video source','text',{file:'Uploaded or FPP video file',url:'HTTP, RTSP or YouTube URL'},true).addEventListener('change',properties);
     if(w.videoSource==='url'){field(grid,w,'videoUrl','Video / stream URL','url',null,true);check(grid,w,'videoLive','This is a live stream');}
-    else{field(grid,w,'videoFile','Video file','text',Object.fromEntries([['','Choose video'],...(live.videos||[]).map(f=>[f.id,(f.source==='fpp'?'FPP · ':'')+f.name])]),true);const upload=element('input','form-control');upload.type='file';upload.accept='video/*,.mkv,.ts';upload.setAttribute('aria-label','Upload video');upload.addEventListener('change',()=>action(async()=>{const file=upload.files[0];if(!file)return;if(file.size>64*1024*1024)throw new Error('Use a video up to 64 MiB.');upload.disabled=true;let token;try{const job=await api('begin_video',{name:file.name,size:file.size});token=job.token;for(let offset=0;offset<file.size;offset+=98304){const bytes=new Uint8Array(await file.slice(offset,offset+98304).arrayBuffer());let raw='';for(const byte of bytes)raw+=String.fromCharCode(byte);await api('video_part',{token,offset,data:btoa(raw)});message('Uploading video · '+Math.min(100,Math.round((offset+bytes.length)/file.size*100))+'%');}const result=await api('finish_video',{token});live.videos=result.files;w.videoFile=result.id;changed();properties();message('Video uploaded. Save to apply to panels.');}catch(e){if(token)await api('cancel_video',{token}).catch(()=>{});throw e;}finally{upload.disabled=false;}}));box.append(upload);const refresh=element('button','btn btn-outline-secondary mt-2','Refresh FPP Videos');refresh.type='button';refresh.addEventListener('click',()=>action(async()=>{live.videos=await api('video_files');properties();}));box.append(refresh);
+    else{field(grid,w,'videoFile','Video file','text',Object.fromEntries([['','Choose video'],...(live.videos||[]).map(f=>[f.id,(f.source==='fpp'?'FPP · ':'')+f.name])]),true);const upload=element('input','form-control');upload.type='file';upload.accept='video/*,.mkv,.ts';upload.setAttribute('aria-label','Upload video');upload.addEventListener('change',()=>action(async()=>{const file=upload.files[0];if(!file)return;if(file.size>64*1024*1024)throw new Error('Use a video up to 64 MiB.');upload.disabled=true;let token;try{const job=await api('begin_video',{name:file.name,size:file.size});token=job.token;for(let offset=0;offset<file.size;offset+=98304){const bytes=new Uint8Array(await file.slice(offset,offset+98304).arrayBuffer());let raw='';for(const byte of bytes)raw+=String.fromCharCode(byte);await api('video_part',{token,offset,data:btoa(raw)});message('Uploading video · '+Math.min(100,Math.round((offset+bytes.length)/file.size*100))+'%');}const result=await api('finish_video',{token});live.videos=result.files;w.videoFile=result.id;changed();properties();imageLibrary();message('Video uploaded. Save to apply to panels.');}catch(e){if(token)await api('cancel_video',{token}).catch(()=>{});throw e;}finally{upload.disabled=false;}}));box.append(upload);const refresh=element('button','btn btn-outline-secondary mt-2','Refresh FPP Videos');refresh.type='button';refresh.addEventListener('click',()=>action(async()=>{live.videos=await api('video_files');properties();}));box.append(refresh);
       if(w.videoFile&&!w.videoFile.startsWith('fpp:')){const del=element('button','btn btn-outline-danger mt-2','Delete unused uploaded video');del.type='button';del.addEventListener('click',()=>action(async()=>{live.videos=await api('delete_video',{id:w.videoFile});w.videoFile='';changed();properties();}));box.append(del);}}
     check(grid,w,'videoLoop','Loop non-live video');field(grid,w,'videoStart','Start at (seconds, non-live)','number');field(grid,w,'fit','Video fit','text',{contain:'Fit inside',cover:'Fill / crop',stretch:'Stretch'},true);const status=element('p','small text-body-secondary mt-2','One decoder runs for the visible video. It sleeps off-scene and during shows. Preview uses 2 fps; panel playback uses the chosen target rate.');status.id='tc-video-status';box.append(status);box.append(element('p','small text-body-secondary','Use a direct video/stream URL; a webpage usually is not a video source. YouTube uses the installed yt-dlp resolver and depends on the source being available. Protected streams and sign-in pages are unsupported. Uploading a panel-sized clip uses less CPU than decoding an HD stream.'));
   }
@@ -767,6 +784,7 @@
       field(grid,w,'label','Label','text',null,true);field(grid,w,'station','Station / frequency','text',null,true);field(grid,w,'band','Band / suffix','text',null,true);
       field(grid,w,'tuneLayout','Tune To layout','text',{stacked:'Label above station',inline:'One line'},true);
     }
+    if(w.type==='video'||w.type==='image')tool(wrap,'Browse the media library','Browse media',()=>$('open-media').click());
     if(w.type==='video')videoControls(w,wrap);
     if(w.type==='image'){pictureControls(w,wrap);for(const [key,title] of [['cropLeft','Crop left (%)'],['cropRight','Crop right (%)'],['cropTop','Crop top (%)'],['cropBottom','Crop bottom (%)']])field(grid,w,key,title,'number');if(customSession)check(grid,w,'celebrationTeamLogo','Use scoring team logo');
       const choices=Object.fromEntries([['','Choose an image…'],...(live.images||[]).map(im=>[im.id,im.name+' · '+im.width+' × '+im.height+(im.animation?' · GIF · '+im.animation.frames+' frames':'')])]);
@@ -853,7 +871,7 @@
     scaleWidgets(config.widgets,width/128,height/64,width,height);config.width=width;config.height=height;selected=config.widgets[0]?.id||'';changed();layers();properties();bounds();
   }
   function updateLive(data){
-    const wasPaused=previewPaused();live=data;mergeLiveScenes(data);offset=data.serverTime*1000-Date.now();animationOffset=(data.animationTime||0)-performance.now()/1000;systemZone=data.systemTimezone||'UTC';
+    const wasPaused=previewPaused();live={images:live.images||[],videos:live.videos||[],...data};if(wasPaused!==previewPaused())imageLibrary();mergeLiveScenes(data);offset=data.serverTime*1000-Date.now();animationOffset=(data.animationTime||0)-performance.now()/1000;systemZone=data.systemTimezone||'UTC';
     $('events').replaceChildren();const events=Object.entries({...data.events,...data.sportsActions});
     if(!events.length)$('events').append(element('p','small text-body-secondary','No sequence triggers are armed.'));
     for(const [id,event] of events){const scene=config.scenes.find(s=>s.widgets.some(w=>w.id===id)),w=scene?.widgets.find(w=>w.id===id);$('events').append(element('div','tc-event',(scene?scene.name+' / ':'')+(w?.name||id)+' · '+event.state+(scene&&!scene.enabled?' (scene disabled)':'')+' · '+event.message));}
@@ -863,9 +881,11 @@
   async function save(){if(customSession)throw new Error('Save or cancel the animation canvas first.');storeScene();const result=await api('save',{config});useConfig(result.config);dirty=false;$('unsaved').hidden=true;updateLive(result);settings();sceneTabs();imageLibrary();layers();properties();bounds();draw();return result;}
   async function poll(){if(customSession){pollTimer=setTimeout(poll,8000);return;}
     clearTimeout(pollTimer);if(disposed||document.hidden||pollBusy)return;pollBusy=true;
-    try{const data=await api('live');if(config)config.enabled=data.config.enabled;updateLive(data);imageLibrary();draw();warmSports();}catch(e){message(e.message,true);}finally{pollBusy=false;if(!disposed&&!document.hidden)pollTimer=setTimeout(poll,8000);}
+    try{const data=await api('live');if(config)config.enabled=data.config.enabled;updateLive(data);draw();warmSports();}catch(e){message(e.message,true);}finally{pollBusy=false;if(!disposed&&!document.hidden)pollTimer=setTimeout(poll,8000);}
   }
   function wire(){
+    mediaBrowser=TurtleMedia({$,api,tool,element,apply:useMedia,remove:removeMedia,uses:mediaUses,canRun:()=>!disposed&&!previewPaused()});
+    $('reserve').addEventListener('change',()=>{checkpoint();config.storageReserveMiB=Math.max(32,Math.min(1048576,Math.round(+$('reserve').value||128)));$('reserve').value=config.storageReserveMiB;changed();});
     $('add-widgets').addEventListener('toggle',()=>{localStorage.setItem('tc-add-widgets-open',String($('add-widgets').open));workspace?.refresh();});
     $('save').addEventListener('click',()=>action(save));$('start').addEventListener('click',()=>action(async()=>{await save();const data=await api('start');config.enabled=true;updateLive(data);clearTimeout(pollTimer);pollTimer=setTimeout(poll,1200);}));
     $('stop').addEventListener('click',()=>action(async()=>{const data=await api('stop');config.enabled=false;updateLive(data);}));
