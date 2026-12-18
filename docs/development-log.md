@@ -1,0 +1,24 @@
+# Turtle Clock verification log
+
+## Baseline • 2.0.2 • cfc4b5c
+
+The 254-test local run finished in 52.6 seconds. 252 passed, with two PHP discovery checks skipped locally because PHP is absent. The browser executable is also absent here. Use the existing CI job for the real PHP bridge, Chromium and resource-constrained service tests. No physical controller is connected. Keep all user layouts, recordings, image files, locations, actions and host names out of Git.
+
+All nine scenes, 58 widgets and six embedded assets passed local validation. Tested five points per scene with ten frames per point at 128 × 64. The animated single-picture scene averaged 0.206 ms in compose, the first scene 1.43 ms and the process peaked at 39,528 KiB. These are desktop development measurements. No physical refresh or network performance is implied.
+
+## Diagnoses and implementation order
+
+1. Reproduced the 16-pixel radio ticker shrinking to 12 pixels with effects and 14 with a thinner outline. The two scroll controls competed. At a requested 20 px, the old outline path chose 27 px for capitals and 160 px for a period. It then cropped and stretched ink again. Three of five imported OS selections fell back on this host. The specific Greek font is absent, so use a synthetic abnormal face as well as installed fonts. Validate glyphs before catalog admission, bound allocations, add a stable baseline mode and keep legacy ink sizing available.
+2. Use the same text path for nested formatting. Keep old field names and FPP trigger semantics.
+3. The current renderer prepares a fitted widget before movement. Separate artwork geometry from the viewport, use scene time for travel and a separate GIF clock. Keep unchanged art cached.
+4. Reverse the list presentation only. The renderer and saved scene must continue drawing back to front.
+5. Live and final footers currently reuse kickoff time. Keep data synchronized with the delayed game snapshot. Never trigger commands from metadata.
+6. The waiting card depends on a transient profile. Retain selected identity and load catalogs asynchronously with request deduplication.
+7. Stored assets and working memory have separate constraints. Inspect the mounted media filesystem before writes and keep decode budgets.
+8. Current scaling rounds already rounded values. Preserve source coordinates separately. Keep preview, import and device output isolated.
+9. Build reusable design controls on tested layout primitives.
+10. Rerun native, integration, constrained-service and private regressions. Record outstanding device verification.
+
+## Resume
+
+Phase 1 in progress. Start with the font catalog and text metrics. Follow [Part Q](development-roadmap.md#part-q--implementation-order) in order. Unchecked items are still open unless marked implemented pending testing below.
