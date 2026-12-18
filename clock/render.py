@@ -773,6 +773,7 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
     base_tiles={};base_pixels=0;max_base_pixels=min(1048576,size[0]*size[1]*8)
     old_bases=(previous or {}).get('baseTiles',{})
     for original in config['widgets']:
+        if original.get('hidden'):continue
         w=original
         stage=widget_effects.timing(w,scene_time,scene_duration)[0]
         intrinsic=animated(dict(w,layerAnimate=False)) or (w['type']=='image' and images and images.is_animated(w['image'])) or (w['type']=='scoreboard' and w['id'] in scores.get('_celebrations',{}))

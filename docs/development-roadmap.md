@@ -5,7 +5,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Review the 2.0.2 source, supplied plan, design references and both demonstrations.
 - [x] Run the native baseline, reproduce the ticker and type problems and measure the private layout.
 - [x] Record the complete scope, phase order and resumption instructions.
-- [ ] Phase 1 in progress. See the verification log.
+- [ ] Phase 4 in integration testing. See the verification log for open tasks in phases 1–3.
 
 An empty box means remaining work or unverified behavior. The log separates work in progress, implemented changes, tests and blockers. Only check a box after verification. The findings in Part B are historical reports, not acceptance results.
 

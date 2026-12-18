@@ -69,11 +69,11 @@ class Images:
         return bool(self.index.get(ident,{}).get('animation'))
 
     def moving(self,config):
-        return self.is_animated(config.get('backgroundImage')) or any(animated(w) or (w['type']=='image' and self.is_animated(w.get('image'))) for w in config['widgets'])
+        return self.is_animated(config.get('backgroundImage')) or any(animated(w) or (w['type']=='image' and self.is_animated(w.get('image'))) for w in config['widgets'] if not w.get('hidden'))
 
     def validate_layout(self,config):
         for scene in config.get('scenes',[config]):
-            count=int(self.is_animated(scene.get('backgroundImage')))+sum(animated(w) or (w['type']=='image' and self.is_animated(w.get('image'))) for w in scene['widgets'])
+            count=int(self.is_animated(scene.get('backgroundImage')))+sum(animated(w) or (w['type']=='image' and self.is_animated(w.get('image'))) for w in scene['widgets'] if not w.get('hidden'))
             if count>4:raise ValueError('Use up to four moving widgets per scene, including animated GIF backgrounds, GIF widgets, animated text, tickers and marquees.')
 
     def upload(self,encoded,name='Image',animation=None,rendering='smooth'):

@@ -532,7 +532,7 @@ class Clock:
         from .birthdays import upcoming
         if any(s.get('birthdayOnly') for s in scenes):scenes=[s for s in scenes if not s.get('birthdayOnly') or upcoming(self.config,self.now())]
         eligible={w['id'] for scene in scenes for w in scene['widgets']}
-        widgets=[w for scene in self.config['scenes'] if scene['enabled'] for w in scene['widgets']]
+        widgets=[w for scene in self.config['scenes'] if scene['enabled'] for w in scene['widgets'] if not w.get('hidden')]
         if actions:widgets=[w for w in widgets if w['id'] in eligible]
         else:widgets=[dict(w,scoreboardActions=False) if w['type']=='scoreboard' and w['id'] not in eligible else w for w in widgets]
         # Managed disabled games still need their final summary to expire on
@@ -620,7 +620,7 @@ class Clock:
             return self.snapshot(False)
         if action == 'status':
             with self.lock:
-                upcoming = [w for w in scene_widgets(self.config,True) if w['trigger'] and self.events.get(w['id'], {}).get('state') == 'armed']
+                upcoming = [w for w in scene_widgets(self.config,True) if not w.get('hidden') and w['trigger'] and self.events.get(w['id'], {}).get('state') == 'armed']
                 upcoming.sort(key=lambda w: target_date(w['target'], self.config['timezone']).timestamp())
                 return dict(enabled=self.config['enabled'], status=copy.deepcopy(self.state),
                             scene=self.scene_player.snapshot(self.monotonic()),

@@ -21,7 +21,7 @@ All nine scenes, 58 widgets and six embedded assets passed local validation. Tes
 
 ## Resume
 
-Phase 1 in progress. Start with the font catalog and text metrics. Follow [Part Q](development-roadmap.md#part-q--implementation-order) in order. Unchecked items are still open unless marked implemented pending testing below.
+Phases 1–4 have working changes. Check integration for the designer, then continue the sports data and team card work. Follow [Part Q](development-roadmap.md#part-q--implementation-order) in order. Unchecked items are still open unless marked implemented pending testing below.
 
 ### Phase 1 • implemented, integration pending
 
@@ -36,3 +36,9 @@ Both renderers now support explicit line breaks, word wrapping, line spacing, pa
 ### Phase 3 • picture motion implemented, integration pending
 
 Added clock/pictures.py and assets/pictures.js, wired the existing config, editor, renderer, animation scheduler and GIF test harness. Pixel speed or duration controls travel. A second clock controls GIF timing and optional hold on the last frame. Tested the private 128 × 64 animation at 48 × 24 with a 120% end scale over a clock. At 0, 1, 2, 3 and 4 seconds, left/right, vertical and two diagonal passes had no visible pixels at either endpoint and visible artwork at all intermediate samples. All modes passed a synthetic moving PNG test. A fitted art frame is capped at 65,536 pixels for the existing bounded cache. No extra network or storage work. Automated crop trimming, video extension, more text motion and on-device measurements remain open. Add the image as a widget and use the full-panel travel button for a moving backdrop.
+
+### Phase 4 • layer and inspector changes under test
+
+Both import tests on 906397c timed out because the confirmation started with capitalized “Imported” and the two existing assertions expect “imported”. Restored the lowercase status and normalized empty PHP style arrays to objects. The other five browser suites and native checks passed on that commit. Added targeted native coverage for the actual layer order and a hidden foreground. The display list now reverses the order for presentation and converts it back when editing. Data and compositing order are unchanged. Added a categorized picker, template drawer, search, eight resize handles, alignment buttons, sectioned inspector, lock and visibility toggles. Hidden layers stay in the project and pause their output and actions. Existing 2.0 readers ignore the new visibility field, so avoid downgrading with hidden armed commands. No new fetches or animation clocks.
+
+Files include editor.php, assets/editor.js, editor.css, renderer.js, sort.js, clock/config.py, images.py, service.py, render.py and tests. The workspace test now verifies front-first navigation and nested drag scrolling. The native visibility and physical pixel order test passed. Grouping, reusable components, zoom, more inspector sections and touch testing remain open.

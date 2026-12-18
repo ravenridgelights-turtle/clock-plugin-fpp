@@ -255,6 +255,7 @@ json.dump(results,sys.stdout)
     await call('stop');
     // Return to the original static bank layout for ownership/countdown checks.
     await page.locator('#tc-background-image').selectOption('');
+    await page.locator('#tc-templates > summary').click();
     await page.locator('#tc-preset').selectOption('countdown-halloween');await page.locator('#tc-apply-preset').click();
     await until(async()=>await page.locator('[data-prop="countdownTitle"]').count()>0&&(await page.locator('[data-prop="countdownTitle"]').inputValue())==='HALLOWEEN');
     await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));

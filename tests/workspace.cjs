@@ -50,10 +50,15 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
     assert.equal(await page.locator('#tc-inspector').evaluate(el=>el.scrollTop),0);
     assert.match(await page.locator('#tc-layers [data-sort-id="layer_39"] .tc-layer-select').getAttribute('title'),/Long layer name 39/);
     const order=await page.locator('#tc-layers .tc-layer').evaluateAll(rows=>rows.map(r=>r.dataset.sortId));
-    await page.locator('#tc-layers [data-sort-id="layer_39"] .tc-grip').focus();await page.keyboard.press('ArrowUp');
-    const changed=await page.locator('#tc-layers .tc-layer').evaluateAll(rows=>rows.map(r=>r.dataset.sortId));assert.notDeepEqual(changed,order);assert.equal(changed.at(-2),'layer_39');
+    await page.locator('#tc-layers [data-sort-id="layer_39"] .tc-grip').focus();assert.equal(order[0],'layer_39');assert.equal(order.at(-1),'holiday');await page.keyboard.press('ArrowDown');
+    const changed=await page.locator('#tc-layers .tc-layer').evaluateAll(rows=>rows.map(r=>r.dataset.sortId));assert.notDeepEqual(changed,order);assert.equal(changed[1],'layer_39');
+    await page.locator('#tc-layer-search').fill('Long layer name 39');assert.equal(await page.locator('#tc-layers .tc-layer:visible').count(),1);
+    await page.locator('#tc-layer-search').fill('');
+    const toggle=page.locator('#tc-layers [data-sort-id="layer_39"] [data-toggle="hidden"]');
+    await toggle.click();assert.equal(await page.locator('.tc-widget[data-id="layer_39"]').isVisible(),false);
+    await toggle.click();assert.equal(await page.locator('.tc-widget[data-id="layer_39"]').isVisible(),true);
     await page.locator('#tc-library').evaluate(el=>{el.scrollTop=el.scrollHeight;});
-    const grip=page.locator('#tc-layers [data-sort-id="layer_39"] .tc-grip');await grip.scrollIntoViewIfNeeded();await page.waitForTimeout(80);
+    const grip=page.locator('#tc-layers .tc-grip').last();await grip.scrollIntoViewIfNeeded();await page.waitForTimeout(80);
     const g=await grip.boundingBox(),pane=await page.locator('#tc-library').boundingBox(),scroll=await page.locator('#tc-library').evaluate(el=>el.scrollTop),body=await page.evaluate(()=>scrollY);
     await page.mouse.move(g.x+g.width/2,g.y+g.height/2);await page.mouse.down();await page.mouse.move(g.x+g.width/2,pane.y+8,{steps:8});await page.waitForTimeout(180);
     assert.ok(await page.locator('#tc-library').evaluate(el=>el.scrollTop)<scroll,'Layer drag auto-scrolls its sidebar');assert.ok(Math.abs(body-await page.evaluate(()=>scrollY))<2,'Layer drag does not scroll the page');await page.mouse.up();

@@ -49,3 +49,30 @@
 .tc-app #tc-workspace,.tc-app #tc-actual-wrap{scroll-margin-top:var(--tc-sticky-top,5.5rem)}
 
 .tc-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.35rem}.tc-calendar-day{min-height:3rem;overflow-wrap:anywhere;font-size:.8rem;text-align:left}
+
+/* Library and layer order share a column without sharing a long picker. */
+.tc-app .tc-palette{max-height:24vh;overflow:auto;overscroll-behavior:contain;grid-template-columns:1fr}
+.tc-app .tc-picker-group{display:grid;gap:.25rem;min-width:0}
+.tc-app .tc-picker-group strong,.tc-app .tc-stack-label{font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;margin:.5rem 0 .25rem}
+.tc-app .tc-picker-group button{padding:.3rem .5rem;white-space:normal;min-height:2rem}
+.tc-app .tc-stack-label{font-weight:600;color:var(--bs-secondary-color,currentColor)}
+.tc-app .tc-layer .tc-grip{font-variant-numeric:tabular-nums;font-size:.77rem;width:1.55rem;padding:0;flex:none}
+.tc-app .tc-order,.tc-app .tc-align{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.2rem}
+.tc-app .tc-align{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tc-app .tc-layer-library .tc-layer-select{white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:.4rem;font-size:.92rem}
+.tc-app .tc-layer-select small{display:block;opacity:.8;font-size:.74rem;margin-top:.25rem}
+.tc-app .tc-layer-switches{display:grid;gap:.14rem}
+.tc-app .tc-layer-switches button{padding:0;font-size:.77rem;min-height:1.55rem;min-width:1.65rem}
+.tc-app .tc-group{border-top:1px solid var(--bs-border-color);padding:.45rem 0}
+.tc-app .tc-group summary{cursor:pointer}
+.tc-app .tc-resize{display:none;position:absolute;background:var(--tc-accent);border:1px solid var(--bs-body-bg);width:.7rem;height:.7rem;pointer-events:auto;z-index:2}
+.tc-app .selected:not(.locked) .tc-resize{display:block}
+.tc-app .tc-resize.nw,.tc-app .tc-resize.n,.tc-app .tc-resize.ne{top:-.35rem}
+.tc-app .tc-resize.sw,.tc-app .tc-resize.s{bottom:-.35rem}
+.tc-app .tc-resize.nw,.tc-app .tc-resize.sw,.tc-app .tc-resize.w{left:-.35rem}
+.tc-app .tc-resize.ne,.tc-app .tc-resize.e{right:-.35rem}
+.tc-app .tc-resize.w,.tc-app .tc-resize.e{top:calc(50% - .35rem);cursor:ew-resize}
+.tc-app .tc-resize.n,.tc-app .tc-resize.s{left:calc(50% - .35rem);cursor:ns-resize}
+.tc-app .tc-resize.nw{cursor:nwse-resize}
+.tc-app .tc-resize.sw,.tc-app .tc-resize.ne{cursor:nesw-resize}
+.tc-app .tc-widget[hidden],.tc-app .tc-layer[hidden],.tc-app .tc-picker-group[hidden],.tc-app .tc-picker-group button[hidden]{display:none!important}

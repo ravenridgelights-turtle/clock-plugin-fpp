@@ -5,7 +5,7 @@
     handle.addEventListener('keydown',e=>{
       const delta=['ArrowUp','ArrowLeft'].includes(e.key)?-1:['ArrowDown','ArrowRight'].includes(e.key)?1:0;
       if(!delta)return;e.preventDefault();e.stopPropagation();
-      const rows=Array.from(list.children),index=rows.indexOf(row),target=rows[index+delta];
+      const rows=Array.from(list.children).filter(child=>!child.hidden),index=rows.indexOf(row),target=rows[index+delta];
       if(target)commit(row.dataset.sortId,delta<0?target.dataset.sortId:(rows[index+2]?.dataset.sortId||null));
     });
     handle.addEventListener('pointerdown',e=>{
@@ -23,7 +23,7 @@
       const clear=()=>{for(const child of list.children)child.classList.remove('tc-drop-before','tc-drop-after');};
       const targetAt=(x,y)=>{
         clear();
-        const others=Array.from(list.children).filter(child=>child!==row);
+        const others=Array.from(list.children).filter(child=>!child.hidden&&child!==row);
         if(kind==='vertical'){
           const target=others.find(child=>{const r=child.getBoundingClientRect();return y<r.top+r.height/2;});
           before=target?.dataset.sortId||null;if(target)target.classList.add('tc-drop-before');else others.at(-1)?.classList.add('tc-drop-after');

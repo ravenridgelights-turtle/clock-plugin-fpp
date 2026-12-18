@@ -113,6 +113,7 @@ def typography(raw,style):
 
 
 def animated(w):
+    if w.get("hidden"):return False
     return (w['type']=='image' and w.get('pictureMotion','still')!='still') or bool(w.get('layerAnimate')) or w['type'] in ('ticker','video') or (w['type'] == 'marquee' and w.get('marqueeStyle', 'chase') != 'solid') or (w.get('textMotion','none')!='none' and w['type'] not in ('image','line','rectangle','marquee','icon') and not (w['type']=='clock' and w.get('style')=='analog'))
 
 
@@ -174,6 +175,7 @@ def _validate_layout(raw, nested=False):
                  font=normalize_font(v.get('font','pixel'),v.get('fontFamily',''),v.get('fontStyle','regular')), align=v.get('align', 'center'),
                  style=v.get('style', 'digital'),
                  fontSize=number(v.get('fontSize', 0), 0, 2048, 'Text height', True))
+        if v.get("hidden") is True:w["hidden"]=True
         remember_face(v,w)
         typography(v,w)
         if w['font'] not in FONTS or w['align'] not in ('left', 'center', 'right'):
@@ -408,7 +410,9 @@ def scene_layout(config, ident=None):
     ident=ident or config['selectedScene']
     selected=next((s for s in scenes if s['id']==ident),None)
     if selected is None: raise ValueError('Scene not found.')
-    return dict({k:v for k,v in config.items() if k!='scenes'},sceneDuration=selected['duration'],**{k:selected[k] for k in SCENE_FIELDS})
+    view=dict({k:v for k,v in config.items() if k!='scenes'},sceneDuration=selected['duration'],**{k:selected[k] for k in SCENE_FIELDS})
+    view['widgets']=[w for w in view['widgets'] if not w.get('hidden')]
+    return view
 
 
 def scene_widgets(config, enabled_only=False):
