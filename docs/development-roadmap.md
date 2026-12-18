@@ -371,20 +371,20 @@ Investigate GFSPolyglot.otf specifically.
 The existing font catalog can accept installed fonts that Pillow opens successfully but cannot render required characters correctly.
 
 - [ ] Validate actual glyph coverage.
-- [ ] Test uppercase characters.
-- [ ] Test lowercase characters.
-- [ ] Test numbers.
-- [ ] Test punctuation.
-- [ ] Validate glyph dimensions.
-- [ ] Validate glyph advance widths.
-- [ ] Reject or flag invalid font measurements.
+- [x] Test uppercase characters.
+- [x] Test lowercase characters.
+- [x] Test numbers.
+- [x] Test punctuation.
+- [x] Validate glyph dimensions.
+- [x] Validate glyph advance widths.
+- [x] Reject or flag invalid font measurements.
 - [ ] Prevent extreme font dimensions.
 - [ ] Prevent excessive raster allocations.
-- [ ] Detect fonts producing invisible text.
+- [x] Detect fonts producing invisible text.
 - [ ] Distinguish specialized fonts from generally usable fonts.
 - [ ] Add reliable missing-character fallback.
 - [ ] Prevent malformed fonts from crashing the renderer.
-- [ ] Add regression tests for problematic fonts.
+- [x] Add regression tests for problematic fonts.
 
 ## 9. Improve font portability and font selection
 
@@ -3165,8 +3165,8 @@ Also test:
 - [ ] Punctuation.
 - [ ] Narrow characters.
 - [ ] Wide characters.
-- [ ] Descenders.
-- [ ] Italic overhangs.
+- [x] Descenders.
+- [x] Italic overhangs.
 - [ ] Mixed-case strings.
 - [ ] Spaces.
 - [ ] Long tickers.
@@ -3183,7 +3183,7 @@ Also test:
 - [ ] Dynamic score changes.
 - [ ] Missing glyphs.
 - [ ] Missing fonts.
-- [ ] Invalid font measurements.
+- [x] Invalid font measurements.
 - [ ] Font substitutions.
 - [ ] GFSPolyglot.otf regression.
 
@@ -3495,7 +3495,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 
 ### Phase 1 — Critical text rendering fixes
 
-- [ ] Reproduce font defects.
+- [x] Reproduce font defects.
 - [ ] Fix content-dependent sizing.
 - [ ] Fix natural font proportions.
 - [ ] Fix baselines.

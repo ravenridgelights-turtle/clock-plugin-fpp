@@ -17,7 +17,7 @@ TYPES = ('clock', 'date', 'weekday', 'weekdays', 'temperature', 'weather', 'icon
 LEAGUES = {'nfl': 'football/nfl', 'nba': 'basketball/nba', 'nhl': 'hockey/nhl', 'ncaaf':'football/college-football','mlb':'baseball/mlb'}
 SPORT_EVENTS={'nfl':('score','touchdown','fieldGoal','extraPoint','safety','win'),'ncaaf':('score','touchdown','fieldGoal','extraPoint','safety','win'),'nba':('score','twoPointer','threePointer','freeThrow','win'),'nhl':('score','goal','win'),'mlb':('score','run','homeRun','win')}
 
-from .fonts import FONTS, FONT_FILES, PIXELS as PIXEL_FONTS, normalize as normalize_font
+from .fonts import FONTS, FONT_FILES, PIXELS as PIXEL_FONTS, normalize as normalize_font, remember_face
 SCENE_FIELDS = ('widgets','brightness','background','backgroundImage','backgroundFit','backgroundOpacity')
 MAX_LAYOUT_BYTES = 448*1024
 
@@ -163,6 +163,7 @@ def _validate_layout(raw, nested=False):
                  font=normalize_font(v.get('font','pixel'),v.get('fontFamily',''),v.get('fontStyle','regular')), align=v.get('align', 'center'),
                  style=v.get('style', 'digital'),
                  fontSize=number(v.get('fontSize', 0), 0, 2048, 'Text height', True))
+        remember_face(v,w)
         if w['font'] not in FONTS or w['align'] not in ('left', 'center', 'right'):
             raise ValueError('Invalid font or text alignment.')
         w['blendMode']=choice(v.get('blendMode','normal'),('normal','add','screen','multiply','difference','lighten','darken','overlay'),'layer blending')
@@ -185,11 +186,16 @@ def _validate_layout(raw, nested=False):
         for part,style in styles.items():
             if part not in ('title','caption','label','value','hour','minute','date','weather','ampm','unit','band') or not isinstance(style,dict):raise ValueError('Invalid text section.')
             w['textStyles'][part]=dict(font=normalize_font(style.get('font',w['font'])),fontSize=number(style.get('fontSize',0),0,2048,'Section font size',True),color=color(style.get('color',w['color'])),align=choice(style.get('align','center'),('left','center','right'),'section alignment'),visible=bool(style.get('visible',True)),text=str(style.get('text',''))[:200],fontRendering=choice(style.get('fontRendering',w.get('fontRendering','crisp')),('crisp','smooth'),'section rendering'))
+            remember_face(style,w['textStyles'][part])
         if w['type']=='clock':
             for key in ('clockShowDate','clockShowWeather','clockShowAmPm','clockLeadingZero'):w[key]=bool(v.get(key,False))
             w['clockDateFormat']=str(v.get('clockDateFormat','%a %b %d'))[:80]
         if w['type']=='birthday':
             w['birthdayPerson']=str(v.get('birthdayPerson',''))[:80];w['birthdayDays']=number(v.get('birthdayDays',0),0,366,'Upcoming birthday days',True);w['birthdayAge']=bool(v.get('birthdayAge',True));w['birthdayGreeting']=str(v.get('birthdayGreeting','HAPPY BIRTHDAY'))[:100];w['birthdayEmpty']=str(v.get('birthdayEmpty',''))[:100]
+        if 'textMetrics' in v:
+            w['textMetrics']=choice(v['textMetrics'],('natural','legacy'),'type metrics')
+        if 'effectFit' in v:
+            w['effectFit']=choice(v['effectFit'],('clip','inside'),'effect fit')
         w['textEffect'] = choice(v.get('textEffect','none'),('none','outline','shadow','both'),'text effect')
         w['fontRendering'] = choice(v.get('fontRendering','crisp'),('crisp','smooth'),'font rendering')
         w['textSizing'] = choice(v.get('textSizing','fit'),('fit','height','native'),'text sizing')
@@ -237,6 +243,7 @@ def _validate_layout(raw, nested=False):
             if any(ord(ch)<32 for ch in w['countdownTitle']+w['countdownIcon']):
                 raise ValueError('Use a single line for the countdown title and icon.')
             w['countdownLabelFont'] = normalize_font(v.get('countdownLabelFont','pixel'))
+            remember_face(v,w,'countdownLabelFont')
             w['repeatYearly'] = bool(v.get('repeatYearly',False)) and w['countdownPreset']!='custom' and not w['trigger']
 
         w['sequence'] = str(v.get('sequence', ''))[:240]
@@ -293,6 +300,7 @@ def _validate_layout(raw, nested=False):
             w['celebrationStyle']=choice(v.get('celebrationStyle','sport'),('sport','custom'),'celebration style');w['celebrationArea']=choice(v.get('celebrationArea','center'),('center','full'),'celebration area');w['celebrationTeam']=choice(v.get('celebrationTeam','both'),('both','follow','home','away'),'celebration team')
             for key,default in (('celebrationSeconds',7),('celebrationWinSeconds',10)):w[key]=number(v.get(key,default),2,30,'Celebration seconds')
             w['celebrationFont']=normalize_font(v.get('celebrationFont','pixel'));w['celebrationFontSize']=number(v.get('celebrationFontSize',0),0,2048,'Celebration font size',True);w['celebrationColor']=color(v.get('celebrationColor','#ffffff'));w['celebrationSpeed']=number(v.get('celebrationSpeed',20),1,80,'Celebration scroll speed',True)
+            remember_face(v,w,'celebrationFont')
             palette=v.get('celebrationPalette',[])
             if not isinstance(palette,list) or len(palette)>8:raise ValueError('Use up to eight celebration colors.')
             w['celebrationPalette']=[color(item) for item in palette]
@@ -326,6 +334,7 @@ def _validate_layout(raw, nested=False):
                 style=text.get(part,{})
                 if not isinstance(style,dict):raise ValueError('Invalid scoreboard text section.')
                 w['scoreboardText'][part]=dict(font=normalize_font(style.get('font','pixel')),fontSize=number(style.get('fontSize',0),0,2048,'Scoreboard label height',True),color=color(style.get('color','#dce3ec')),align=choice(style.get('align','center'),('left','center','right'),'scoreboard label alignment'),visible=bool(style.get('visible',True)),fontRendering=choice(style.get('fontRendering','crisp'),('crisp','smooth'),'scoreboard label rendering'),text=str(style.get('text',''))[:200])
+                remember_face(style,w['scoreboardText'][part])
 
             w['scoreboardStreaming']=bool(v.get('scoreboardStreaming',False))
             w['scoreboardDelay']=number(v.get('scoreboardDelay',0),0,600,'Streaming delay (seconds)',True)

@@ -16,9 +16,15 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
   await context.request.post('http://127.0.0.1:9800/fixture/fpp',{data:{status:{status:0,status_name:'idle',current_sequence:''}}});await call('save',{config:fixture});await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
   await page.locator('#tc-add-widgets').evaluate(el=>el.open=true);
   await page.locator('#tc-layers [data-sort-id="clockface"] .tc-layer-select').click();assert.equal(await page.locator('[data-prop="style"]').inputValue(),'diagonal');await page.locator('[data-prop="font"]').first().selectOption('sans');await page.locator('[data-prop="fontStyle"]').first().selectOption('italic');await save();assert.equal((await call('get')).config.widgets[0].font,'sansItalic');
+  await page.locator('[data-prop="textMetrics"]').selectOption('natural');
+  await page.locator('[data-prop="effectFit"]').selectOption('clip');await save();
+  const typography=(await call('get')).config.widgets[0];
+  assert.equal(typography.textMetrics,'natural');assert.equal(typography.effectFit,'clip');
   const parityCases=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`import json
 from clock.config import default_config,validate,widget
 cases=[]
+for kind in ('text','ticker'):
+ cases.append(('natural '+kind,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget(kind,0,0,128,24,font='pixel8x12',text='Hi 89 gyp!',textMetrics='natural',effectFit='clip',textEffect='both',outlineSize=2)]))))
 for motion in ('trainToward','trainAway','approach','recede'):
  cases.append((motion,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,64,text='MERRY CHRISTMAS',textMotion=motion,textDepth=2,motionAmount=6)]))))
 for face in ('stacked','diagonal','words','dots','ring'):

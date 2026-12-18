@@ -22,3 +22,9 @@ All nine scenes, 58 widgets and six embedded assets passed local validation. Tes
 ## Resume
 
 Phase 1 in progress. Start with the font catalog and text metrics. Follow [Part Q](development-roadmap.md#part-q--implementation-order) in order. Unchecked items are still open unless marked implemented pending testing below.
+
+### Phase 1 • implemented, integration pending
+
+Updated clock/fonts.py, config.py, render.py, text_effects.py and both editor and preview scripts. Natural line metrics use a fixed accent/descender sample and a baseline instead of stretching each ink box. Separate effect padding and legacy options preserve old layouts. Catalog probes check actual masks and advances. Missing OS selections survive a save with their family, face, requested ID and a visible replacement action. New editor widgets use Natural and clip effects. Existing widgets can opt in. A 20 px period in legacy mode is capped at 60 px internally. Natural uses the same face size as other characters.
+
+Five new local typography tests passed, including a simulated 229,152 px advance, nine resolutions, static/ticker comparisons, missing-font round trip and effect padding. The first comparison included a second ticker repeat, so the isolated fixture now uses a gap wider than the test box. No new dependencies, network calls or persistent caches. Added browser save and pixel comparison cases to designer2.cjs. Still open are direct testing with the specific unavailable OTF file, per-glyph fallback, additional pixel designs, cross-host preview differences, favorites, font uploads and hardware verification.

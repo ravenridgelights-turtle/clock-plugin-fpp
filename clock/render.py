@@ -100,6 +100,7 @@ def ttf(name, size):
 
 def font_for_height(font, height):
     """Use a readable smaller grid instead of deleting strokes on downscale."""
+    if font.startswith('@'):return font
     if font.endswith('Crisp') and height<8:return 'pixel' if height>=7 else 'compact'
     metrics = GLYPHS['metrics'].get(font, {})
     cap = metrics.get('cap', metrics.get('h', 7))
@@ -114,12 +115,42 @@ def font_for_height(font, height):
 
 
 def bitmap_metrics(font, text=''):
+    if font.startswith('@'):
+        font=font[1:]
+        text='gjpqy|Á'
     seven = font in ('seven', 'sevenSolid')
     metrics = GLYPHS['metrics'].get(font, {})
     if seven or font=='dots':
         return seven, 18 if seven else 21, 3 if font=='dots' else 1
     gh = max(metrics.get('cap',metrics.get('h',7)),max((metrics.get('bottoms',{}).get(ch,0) for ch in text),default=0))
     return False, gh, 1
+
+
+@lru_cache(maxsize=80)
+def natural_line(font,height):
+    """One baseline per face/line box, independent of the current wording."""
+    sample = 'HÅÉgjpqy|0'
+    size = height
+    for _ in range(3):
+        face = ttf(font,size)
+        _,top,_,bottom = face.getbbox(sample,anchor='ls')
+        span = max(1,bottom-top)
+        if span <= height:
+            break
+        size = max(1,min(size-1,size*height//span))
+    return face, (height-span)//2-top
+
+
+def natural_part(text,font,height):
+    face,baseline = natural_line(font,height)
+    left,top,right,bottom = face.getbbox(text,anchor='ls')
+    advance = face.getlength(text)
+    if (not math.isfinite(advance) or max(abs(top),abs(bottom))>4*height
+            or max(abs(left),abs(right),abs(advance))>4*height*max(1,len(text))):
+        if font!='sans':
+            return natural_part(text,'sans',height)
+        raise ValueError('Invalid glyph bounds')
+    return face,baseline,min(0,left),max(1,math.ceil(max(advance,right)-min(0,left)))
 
 
 @lru_cache(maxsize=64)
@@ -133,7 +164,7 @@ def outline_metrics(text, font, height):
         f = ttf(font,size)
         box = f.getbbox(sample)
         actual = max(1,box[3]-box[1])
-        wanted = max(1,min(4096,round(size*height/actual)))
+        wanted = max(1,min(2048,height*3,round(size*height/actual)))
         if wanted==size: break
         size=wanted
     f=ttf(font,size)
@@ -153,7 +184,9 @@ def pixel_resize(im, size):
 
 def text_font(w):
     font=w.get('font','pixel')
-    return font+'Crisp' if font in FONT_FILES and not font.endswith('Crisp') and w.get('fontRendering','crisp')=='crisp' else font
+    # Internal key separates new and legacy metrics in shared strip caches.
+    mode = '@' if w.get('textMetrics')=='natural' else ''
+    return mode + (font+'Crisp' if font in FONT_FILES and not font.endswith('Crisp') and w.get('fontRendering','crisp')=='crisp' else font)
 
 
 def text_height(w,available,limit=2048):
@@ -245,6 +278,17 @@ def _paint_vertical(im,w,text,elapsed,down):
         im.alpha_composite(base,(0,y));y+=period
 
 
+def size_reference(text,w):
+    if w.get('textMetrics')!='natural':return text
+    if w.get('type')=='clock' and re.fullmatch(r'[0-9]{1,2}(:[0-9]{2}){0,2}',text):
+        return '88'+':88'*text.count(':')
+    if w.get('type')=='temperature' and re.fullmatch(r'-?\d+°[FC]',text):
+        return '888°'+text[-1]
+    if w.get('type')=='scoreboard' and re.fullmatch(r'\d+ - \d+',text):
+        return '888 - 888' if w.get('scoreboardLeague')=='nba' else '88 - 88'
+    return text
+
+
 def _paint_text(im, text, w):
     if emoji.contains(text):
         paint_mixed(im, text, w)
@@ -254,7 +298,7 @@ def _paint_text(im, text, w):
     font = text_font(w)
     size=text_height(w,height)
     while size>1 and w.get('textSizing','fit')=='fit':
-        measured=plain_measure(text,font,size)[0]
+        measured=max(plain_measure(value,font,size)[0] for value in {text,size_reference(text,w)})
         if measured<=width: break
         size=max(1,min(size-1,int(size*width/measured)))
     base=plain_raster(text,font,size,w['color'],w.get('dimColor','#17283d'),width,clip=w.get('textSizing','fit')!='fit')
@@ -298,6 +342,8 @@ def paint_icon(im, w, weather):
 
 def plain_measure(text, font, height, reference=''):
     font=font_for_height(font,height)
+    if font.startswith('@') and font[1:] in FONT_FILES:
+        return natural_part(text,font[1:],height)[3],height
     if font in FONT_FILES:
         f,box,_,_=outline_metrics(reference or text,font,height)
         part=f.getbbox(text)
@@ -305,6 +351,7 @@ def plain_measure(text, font, height, reference=''):
         return max(1,int(width*height/max(1,box[3]-box[1]))),height
     font=font_for_height(font,height)
     seven, gh, mag = bitmap_metrics(font,reference or text)
+    font=font.lstrip('@')
     if not seven and (font not in GLYPHS or font in ('pixel','compact') or GLYPHS['metrics'].get(font,{}).get('uppercase')):
         text = text.upper()
     if seven:
@@ -318,7 +365,7 @@ def plain_measure(text, font, height, reference=''):
 
 def mixed_spacing(font, height):
     font=font_for_height(font,height)
-    if font in FONT_FILES:
+    if font.lstrip('@') in FONT_FILES:
         return 0
     font=font_for_height(font,height)
     seven, gh, mag = bitmap_metrics(font)
@@ -389,11 +436,20 @@ def plain_raster(text, font, height, color, dark, max_width, reference='',clip=F
             if plain_measure(text[:middle],font,height,reference)[0]<=max_width: lo=middle
             else: hi=middle-1
         text=text[:min(len(text),lo+1) if clip else lo]
+    if font.startswith('@') and font[1:] in FONT_FILES:
+        face,baseline,left,width=natural_part(text,font[1:],height)
+        base=Image.new('RGBA',(min(max_width,width),height))
+        ImageDraw.Draw(base).text((-left,baseline),text,anchor='ls',font=face,fill=rgb(color))
+        if font.endswith('Crisp'):
+            base.putalpha(base.getchannel('A').point(lambda a:255 if a>=96 else 0))
+        return base
     if font in FONT_FILES:
         f,box,_,_=outline_metrics(reference,font,height)
         factor=height/max(1,box[3]-box[1])
         part=f.getbbox(text);left=min(0,part[0])
         width=max(1,math.ceil(max(f.getlength(text),part[2])-left))
+        if width*max(1,box[3]-box[1])>4194304 or max(1,box[3]-box[1])>height*4:
+            return plain_raster(text,'@sans',height,color,dark,max_width,clip=True)
         base=Image.new('RGBA',(width,max(1,box[3]-box[1])))
         ImageDraw.Draw(base).text((-left,-box[1]),text,font=f,fill=rgb(color))
         full_width=max(1,int(base.width*factor));width=min(max_width,full_width)
@@ -410,7 +466,7 @@ def plain_raster(text, font, height, color, dark, max_width, reference='',clip=F
         font=font_for_height(font,height)
         _,gh,mag=bitmap_metrics(font,reference or text)
         factor = height/gh
-        base = text_image(text, font, rgb(color), rgb(dark))
+        base = text_image(text, font.lstrip('@'), rgb(color), rgb(dark))
         if base.height!=gh: base=base.crop((0,0,base.width,gh))
         full_width=max(1,int(base.width*factor))
         if clip and full_width>max_width:return base.transform((max_width,height),Image.Transform.AFFINE,(base.width/full_width,0,1e-7,0,base.height/height,1e-7),Image.Resampling.NEAREST)

@@ -88,9 +88,12 @@
     if(plain)result.push([plain,false]);return memo(emojiRunCache,t,result);
   }
   function hasEmoji(t){return !!emojiMeta&&emojiRuns(t).some(run=>run[1]);}
+  function emojiFields(w){
+    return [w.text,w.label,w.station,w.band,w.doneText,w.countdownIcon,w.countdownTitle,w.textTemplate,w.birthdayGreeting,w.birthdayEmpty,w.scoreboardTeamLabel,w.scoreboardWaitingTitle,w.scoreboardWaitingText,...Object.values(w.celebrationLabels||{}),...[...Object.values(w.textStyles||{}),...Object.values(w.scoreboardText||{})].map(a=>a.text),...(w.celebrationCustom?.widgets||[]).flatMap(emojiFields)];
+  }
   async function loadEmoji(config,timestamp=Date.now(),timezone='UTC'){
     await load();const sheets=new Set();
-    for(const w of config.widgets)for(const key of ['text','label','station','band','doneText','countdownIcon','countdownTitle'])for(const token of emojiTokens(w[key]||'')){const def=emojiDefs.get(token);if(def)sheets.add(def[0]);}
+    for(const w of config.widgets)for(const value of emojiFields(w))for(const token of emojiTokens(value||'')){const def=emojiDefs.get(token);if(def)sheets.add(def[0]);}
     for(const w of config.widgets)if(w.type==='countdown'&&w.countdownStyle!=='plain')for(const token of emojiTokens(countdownIcon(w,parts(timestamp,timezone)))){const def=emojiDefs.get(token);if(def)sheets.add(def[0]);}
     await Promise.all([...sheets].map(index=>{if(!emojiLoads.has(index))emojiLoads.set(index,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{emojiSheets.set(index,im);stripCache.clear();layoutCache.clear();resolve();};im.onerror=()=>reject(new Error('Could not load bundled emoji artwork. Refresh the page after updating.'));im.src=API+'file=assets/emoji/'+emojiMeta.sheets[index].file;}));return emojiLoads.get(index);}));
   }
@@ -99,11 +102,12 @@
     if(source)ctx(base).drawImage(source,(position%emojiMeta.columns)*size,Math.floor(position/emojiMeta.columns)*size,size,size,0,0,size,size);
     return nearest(base,height,height);
   }
-  const outlineName=font=>font.replace(/Crisp$/,'');
+  const outlineName=font=>font.replace(/^@/,'').replace(/Crisp$/,'');
   const isOutline=font=>/^os_[a-f0-9]{12}$/.test(outlineName(font))||['sans','mono','serif','sansBold','sansItalic','sansBoldItalic','monoBold','monoItalic','monoBoldItalic','serifBold','serifItalic','serifBoldItalic'].includes(outlineName(font));
-  const textFont=w=>isOutline(w.font||'pixel')&&w.fontRendering!=='smooth'?outlineName(w.font)+'Crisp':w.font||'pixel';
+  const textFont=w=>(w.textMetrics==='natural'?'@':'')+(isOutline(w.font||'pixel')&&w.fontRendering!=='smooth'?outlineName(w.font)+'Crisp':w.font||'pixel');
   function textHeight(w,available,limit=2048){const font=w.font||'pixel',mode=w.textSizing||'fit';let wanted;if(mode==='native')wanted=['seven','sevenSolid'].includes(font)?18:font==='dots'?21:isOutline(font)?w.fontSize||12:glyphs.metrics?.[font]?.cap||glyphs.metrics?.[font]?.h||7;else wanted=w.fontSize||available;if(mode==='fit')wanted=Math.min(available,wanted);return Math.max(1,Math.min(limit,wanted));}
   function fontForHeight(font,height){
+    if(font.startsWith('@'))return font;
     if(font.endsWith('Crisp')&&height<8)return height>=7?'pixel':'compact';
     if(isOutline(font))return font;
     const m=glyphs.metrics?.[font]||{},cap=m.cap||m.h||7;if(height>=cap||['sans','mono','serif','seven','sevenSolid','dots'].includes(font))return font;
@@ -111,14 +115,26 @@
     return choices.reduce((best,key)=>(glyphs.metrics[key].cap||glyphs.metrics[key].h)<=height?key:best,'compact');
   }
   function bitmapMetrics(font,t=''){
+    if(font.startsWith('@')){font=font.slice(1);t='gjpqy|Á';}
     const seven=['seven','sevenSolid'].includes(font),m=glyphs.metrics?.[font]||{};
     return {seven,gh:seven?18:font==='dots'?21:Math.max(m.cap||m.h||7,...Array.from(t,ch=>m.bottoms?.[ch]||0)),mag:font==='dots'?3:1};
   }
   function outlineMetrics(t,font,height){
+    if(font.startsWith('@')){
+      const key=font+'-'+height;if(outlineCache.has(key))return outlineCache.get(key);
+      const b=ctx(surface(1,1));let size=height,m,span;
+      for(let i=0;i<3;i++){
+        b.font=size+'px "TC-'+outlineName(font)+'"';m=b.measureText('HÅÉgjpqy|0');
+        span=Math.max(1,Math.ceil(m.actualBoundingBoxAscent)+Math.ceil(m.actualBoundingBoxDescent));
+        if(span<=height)break;
+        size=Math.max(1,Math.min(size-1,Math.floor(size*height/span)));
+      }
+      return memo(outlineCache,key,{font:b.font,top:Math.floor((height-span)/2)+Math.ceil(m.actualBoundingBoxAscent),height},64);
+    }
     const key=JSON.stringify([t,font,height]);if(outlineCache.has(key))return outlineCache.get(key);
     const b=ctx(surface(1,1)),plain=emojiMeta?emojiRuns(t).filter(r=>!r[1]).map(r=>r[0]).join(''):t,sample=plain.trim()?plain:'H';let size=Math.max(1,height),m;
     const measure=()=>{b.font=size+'px "TC-'+outlineName(font)+'"';m=b.measureText(sample);return Math.max(1,Math.ceil(m.actualBoundingBoxAscent)+Math.ceil(m.actualBoundingBoxDescent));};
-    for(let i=0;i<3;i++){const actual=measure(),wanted=Math.max(1,Math.min(4096,Math.round(size*height/actual)));if(wanted===size)break;size=wanted;}
+    for(let i=0;i<3;i++){const actual=measure(),wanted=Math.max(1,Math.min(2048,height*3,Math.round(size*height/actual)));if(wanted===size)break;size=wanted;}
     const actual=measure();return memo(outlineCache,key,{font:b.font,top:Math.ceil(m.actualBoundingBoxAscent),height:actual},64);
   }
   function outlinePart(t,metrics){const b=ctx(surface(1,1));b.font=metrics.font;const m=b.measureText(t),left=-Math.max(0,Math.ceil(m.actualBoundingBoxLeft));return {left,width:Math.max(1,Math.ceil(Math.max(m.width,m.actualBoundingBoxRight))-left)};}
@@ -127,7 +143,7 @@
     if(isOutline(font)){
       const metrics=outlineMetrics(reference||t,font,height),part=outlinePart(t,metrics);return [Math.max(1,Math.floor(part.width*height/metrics.height)),height];
     }
-    font=fontForHeight(font,height);const {seven,gh,mag}=bitmapMetrics(font,reference||t);if(!seven&&(!glyphs[font]||['pixel','compact'].includes(font)||glyphs.metrics?.[font]?.uppercase))t=t.toUpperCase();
+    font=fontForHeight(font,height);const {seven,gh,mag}=bitmapMetrics(font,reference||t);font=font.replace(/^@/,'');if(!seven&&(!glyphs[font]||['pixel','compact'].includes(font)||glyphs.metrics?.[font]?.uppercase))t=t.toUpperCase();
     const set=glyphs[font]||glyphs.pixel,chars=Array.from(t),widths=chars.map(ch=>seven?(':.'.includes(ch)?4:ch===' '?6:10):(set[ch]||set['?'])[0].length);
     const factor=height/gh;
     return [Math.max(1,Math.floor((widths.reduce((a,b)=>a+b,0)+Math.max(0,chars.length-1))*mag*factor)),Math.max(1,Math.floor(gh*factor))];
@@ -141,8 +157,8 @@
     for(const [part,em] of emojiRuns(t)){const tile=em?emojiSprite(part,height):tickerStrip(part,{...w,fontSize:0},height,Math.min(16384,Math.floor(262144/height)),t);d.drawImage(tile,x,Math.floor((height-tile.height)/2));x+=(em?height:plainMeasure(part,w.font,height,t)[0])+gap;}return c;
   }
   function paintMixed(c,t,w){
-    w={...w,font:textFont(w)};
     let height=textHeight(w,c.height,512);
+    w={...w,font:textFont(w)};
     while(height>1&&(w.textSizing||'fit')==='fit'){const width=mixedMeasure(t,w.font,height);if(width<=c.width)break;height=Math.max(1,Math.min(height-1,Math.floor(height*c.width/width)));}
     let base=mixedImage(t,w,height,Math.min(16384,Math.floor(262144/height)));
     if(base.width>c.width&&(w.textSizing||'fit')==='fit')base=nearest(base,c.width,Math.max(1,Math.floor(base.height*c.width/base.width)));
@@ -273,7 +289,8 @@
     const mode=w.textEffect||'none',depth=w.textDepth||0,moving=w.textMotion&&w.textMotion!=='none';if(mode==='none'&&!depth&&!moving){draw(c);return;}
     const outline=['outline','both'].includes(mode),shadow=['shadow','both'].includes(mode),radius=outline?(w.outlineSize||1):0,dx=shadow?(w.shadowX??1):0,dy=shadow?(w.shadowY??1):0;
     const direction=w.depthDirection||'downright',ex=direction.endsWith('left')?-1:1,ey=direction.startsWith('up')?-1:1;
-    const left=Math.max(radius,-dx,-ex*depth),right=Math.max(radius,dx,ex*depth),top=Math.max(radius,-dy,-ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0),bottom=Math.max(radius,dy,ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0);
+    let left=Math.max(radius,-dx,-ex*depth),right=Math.max(radius,dx,ex*depth),top=Math.max(radius,-dy,-ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0),bottom=Math.max(radius,dy,ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0);
+    if(w.effectFit==='clip')left=right=top=bottom=0;
     if(c.width<=left+right||c.height<=top+bottom){draw(c);return;}
     const body=surface(c.width-left-right,c.height-top-bottom);draw(body);
     const layer=surface(c.width,c.height);ctx(layer).drawImage(body,left,top);
@@ -309,10 +326,17 @@
     const period=c.height+base.height+w.gap,offset=Math.floor(Math.max(0,elapsed)*w.speed)%period;let y=down?-base.height+offset:c.height-offset;
     while(y>c.height)y-=period;while(y+base.height<0)y+=period;while(y<c.height){ctx(c).drawImage(base,0,y);y+=period;}
   }
+  function sizeReference(t,w){
+    if(w.textMetrics!=='natural')return t;
+    if(w.type==='clock'&&/^\d{1,2}(:\d{2}){0,2}$/.test(t))return '88'+':88'.repeat(t.split(':').length-1);
+    if(w.type==='temperature'&&/^-?\d+°[FC]$/.test(t))return '888°'+t.slice(-1);
+    if(w.type==='scoreboard'&&/^\d+ - \d+$/.test(t))return w.scoreboardLeague==='nba'?'888 - 888':'88 - 88';
+    return t;
+  }
   function plainText(c,t,w){
     if(hasEmoji(t)){paintMixed(c,t,w);return;}t=normalizeEmoji(t);
     const font=textFont(w);let size=textHeight(w,c.height);
-    while(size>1&&(w.textSizing||'fit')==='fit'){const measured=plainMeasure(t,font,size)[0];if(measured<=c.width)break;size=Math.max(1,Math.min(size-1,Math.floor(size*c.width/measured)));}
+    while(size>1&&(w.textSizing||'fit')==='fit'){const measured=Math.max(plainMeasure(t,font,size)[0],plainMeasure(sizeReference(t,w),font,size)[0]);if(measured<=c.width)break;size=Math.max(1,Math.min(size-1,Math.floor(size*c.width/measured)));}
     const base=plainRaster(t,{...w,font},size,c.width,'',(w.textSizing||'fit')!=='fit'),x=w.align==='left'?0:w.align==='right'?c.width-base.width:Math.floor((c.width-base.width)/2);ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));
   }
   function icon(c,w,weather){
@@ -438,12 +462,12 @@
     t=normalizeEmoji(t);reference=reference||t;let units=Array.from(t).slice(0,1800);t=units.join('');
     if(units.length>1&&plainMeasure(t,w.font,height,reference)[0]>maxWidth){let lo=1,hi=units.length;while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(plainMeasure(units.slice(0,mid).join(''),w.font,height,reference)[0]<=maxWidth)lo=mid;else hi=mid-1;}t=units.slice(0,clip?lo+1:lo).join('');}
     if(isOutline(w.font)){
-      const metrics=outlineMetrics(reference,w.font,height),part=outlinePart(t,metrics),raw=surface(part.width,metrics.height),d=ctx(raw);d.font=metrics.font;d.fillStyle=w.color;d.fillText(t,-part.left,metrics.top);
+      const metrics=outlineMetrics(reference,w.font,height),part=outlinePart(t,metrics),raw=surface(Math.min(part.width,Math.max(1,Math.floor(4194304/metrics.height))),metrics.height),d=ctx(raw);d.font=metrics.font;d.fillStyle=w.color;d.fillText(t,-part.left,metrics.top);
       const fullWidth=Math.max(1,Math.floor(raw.width*height/metrics.height)),c=surface(Math.min(maxWidth,fullWidth),height),b=ctx(c);b.imageSmoothingEnabled=!w.font.endsWith('Crisp');b.drawImage(raw,0,0,clip?fullWidth:c.width,c.height);
-      const pixels=b.getImageData(0,0,c.width,c.height);if(w.font.endsWith('Crisp')){for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=pixels.data[i]>=112?255:0;b.putImageData(pixels,0,0);}
-      if(reference===t){let top=c.height,bottom=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(pixels.data[(y*c.width+x)*4+3]){top=Math.min(top,y);bottom=Math.max(bottom,y+1);}if(bottom>top&&(top||bottom!==c.height)){const crop=surface(c.width,bottom-top);ctx(crop).drawImage(c,0,top,c.width,bottom-top,0,0,c.width,bottom-top);if(w.font.endsWith('Crisp'))return nearest(crop,c.width,c.height);b.clearRect(0,0,c.width,c.height);b.imageSmoothingEnabled=true;b.drawImage(crop,0,0,c.width,c.height);}}return c;
+      const pixels=b.getImageData(0,0,c.width,c.height);if(w.font.endsWith('Crisp')){for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=pixels.data[i]>=(w.font.startsWith('@')?96:112)?255:0;b.putImageData(pixels,0,0);}
+      if(!w.font.startsWith('@')&&reference===t){let top=c.height,bottom=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(pixels.data[(y*c.width+x)*4+3]){top=Math.min(top,y);bottom=Math.max(bottom,y+1);}if(bottom>top&&(top||bottom!==c.height)){const crop=surface(c.width,bottom-top);ctx(crop).drawImage(c,0,top,c.width,bottom-top,0,0,c.width,bottom-top);if(w.font.endsWith('Crisp'))return nearest(crop,c.width,c.height);b.clearRect(0,0,c.width,c.height);b.imageSmoothingEnabled=true;b.drawImage(crop,0,0,c.width,c.height);}}return c;
     }
-    const font=fontForHeight(w.font,height),{gh}=bitmapMetrics(font,reference),source=bitmap(t,font,w.color,w.dimColor||'#17283d');let raw=source;
+    const font=fontForHeight(w.font,height),{gh}=bitmapMetrics(font,reference),source=bitmap(t,font.replace(/^@/,''),w.color,w.dimColor||'#17283d');let raw=source;
     if(raw.height!==gh){raw=surface(raw.width,gh);ctx(raw).drawImage(source,0,0);}
     const factor=height/gh,fullWidth=Math.max(1,Math.floor(raw.width*factor));
     if(clip&&fullWidth>maxWidth){const c=surface(maxWidth,height),b=ctx(c),source=ctx(raw).getImageData(0,0,raw.width,raw.height),target=b.createImageData(maxWidth,height);for(let y=0;y<height;y++)for(let x=0;x<maxWidth;x++){const from=(Math.floor((y+.5)*raw.height/height)*raw.width+Math.floor((x+.5)*raw.width/fullWidth))*4,to=(y*maxWidth+x)*4;target.data.set(source.data.subarray(from,from+4),to);}b.putImageData(target,0,0);return c;}
@@ -461,7 +485,7 @@
   function ticker(c,w,t,elapsed){if(w.textMotion?.startsWith('scroll')||w.textMotion?.startsWith('train'))paintText(c,t,{...w,_elapsed:elapsed});else textEffects(c,w,target=>plainTicker(target,w,t,elapsed));}
   function plainTicker(c,w,t,elapsed){
     const chosen=textHeight(w,c.height,512);w={...w,font:textFont(w),fontSize:chosen};
-    const layout=tickerLayout(t,w,chosen),period=layout.total+(w.gap||24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
+    const layout=tickerLayout(t,w,chosen),period=layout.total+(w.gap??24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
     let x=w.direction==='right'?offset-period:-offset;
     while(x<c.width){for(const chunk of layout.chunks){const left=x+chunk.start;if(left<c.width&&left+chunk.width>0){const base=tickerStrip(chunk.value,w,layout.height,layout.maxWidth,t),sx=Math.max(0,-left),width=Math.min(base.width-sx,c.width-Math.max(0,left));if(width>0)ctx(c).drawImage(base,sx,0,width,base.height,left+sx,Math.floor((c.height-base.height)/2),width,base.height);}}x+=period;}
   }
@@ -518,5 +542,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,loadFonts,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,scoreboardGame,scoreboardGeometry,scoreLabelPlan,scoreboardStatus,imageURL,draw,parts,targetMillis,text,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
+  window.TurtleRenderer={load,emojiFields,textHeight,loadFonts,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,scoreboardGame,scoreboardGeometry,scoreLabelPlan,scoreboardStatus,imageURL,draw,parts,targetMillis,text,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
 })();

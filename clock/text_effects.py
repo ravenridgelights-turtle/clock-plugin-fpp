@@ -43,6 +43,8 @@ def paint(im,w,draw):
     left=max(radius,-dx,-ex*depth);right=max(radius,dx,ex*depth)
     top=max(radius,-dy,-ey*depth);bottom=max(radius,dy,ey*depth)
     if w.get('textMotion')=='float':top+=w.get('motionAmount',3);bottom+=w.get('motionAmount',3)
+    if w.get('effectFit')=='clip':
+        left=right=top=bottom=0
     if im.width<=left+right or im.height<=top+bottom:
         draw(im);return
     body=Image.new('RGBA',(im.width-left-right,im.height-top-bottom))

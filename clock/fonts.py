@@ -1,6 +1,8 @@
 """Installed outline fonts, stable IDs and a small family/style chooser."""
 import hashlib
 import re
+import math
+import string
 from pathlib import Path
 from PIL import ImageFont
 
@@ -14,6 +16,36 @@ LEGACY={
  'serifItalic':('DejaVu Serif','italic','DejaVuSerif-Italic.ttf'),'serifBoldItalic':('DejaVu Serif','boldItalic','DejaVuSerif-BoldItalic.ttf')}
 BUILTINS=[('pixel','Classic pixel · 5 × 7'),('compact','Compact pixel · 3 × 5'),('bold','Bold pixel'),('dots','Dot matrix'),('sevenSolid','Seven segment · joined'),('seven','Seven segment · beveled')]
 PIXELS=('pixel8x8','pixel8x12','pixel8x16','pixel10x16','pixel12x20','pixel16x24','pixel16x24bold','pixel24x32','pixel24x32bold','pixel7x10bold','pixel12x15bold')
+def usable(font):
+    """Probe a general-purpose face before it enters either renderer.
+
+    A successful FT_Open_Face and a non-empty bbox for H are insufficient.
+    Check dimensions before asking FreeType to allocate a bitmap.
+    """
+    try:
+        size = font.size
+        if not all(0 <= n <= 3*size for n in font.getmetrics()):
+            return False
+
+        def signature(ch):
+            box = font.getbbox(ch, anchor='ls')
+            advance = font.getlength(ch)
+            if (not math.isfinite(advance) or not 0 <= advance <= 3*size
+                    or any(abs(n) > 3*size for n in box)):
+                raise ValueError('Unsafe font metrics')
+            mask = font.getmask(ch)
+            return advance, mask.size, bytes(mask) if mask.getbbox() else b''
+
+        missing = signature(chr(0x10ffff))
+        for ch in "HAWIMQgjypaZb" + string.digits + ".,:;!?-+/%()":
+            glyph = signature(ch)
+            if not glyph[0] or not glyph[2] or glyph == missing:
+                return False
+        return True
+    except (ValueError, OSError, TypeError, OverflowError, RuntimeError):
+        return False
+
+
 FONT_FILES={};FAMILIES={};_seen=set()
 for key,(family,style,file) in LEGACY.items():
  path=ROOTS[0]/'truetype/dejavu'/file
@@ -27,9 +59,9 @@ for root in ROOTS:
   if path.suffix.lower() not in ('.ttf','.otf') or str(path) in _seen:continue
   try:
    if not path.resolve().is_relative_to(root.resolve()) or path.stat().st_size>8*1024*1024:continue
-   font=ImageFont.truetype(str(path),12);family,style=font.getname();font.getbbox('H')
+   font=ImageFont.truetype(str(path),24);family,style=font.getname()
    style=re.sub('[^a-z]','',style.lower());style={'regular':'regular','normal':'regular','book':'regular','roman':'regular','bold':'bold','italic':'italic','oblique':'italic','bolditalic':'boldItalic','boldoblique':'boldItalic'}.get(style)
-   if not style or len(FAMILIES)>=32 and family not in FAMILIES:continue
+   if family in ('D050000L','Standard Symbols PS','Symbol','Wingdings') or not style or len(FAMILIES)>=32 and family not in FAMILIES or not usable(font):continue
    key='os_'+hashlib.sha256(str(path.relative_to(root)).encode()).hexdigest()[:12]
    entry=FAMILIES.setdefault(family,dict(id=key,name=family[:100],source='Installed OS font',styles={}))
    if style in entry['styles']:continue
@@ -59,3 +91,19 @@ def file_for(key):
  path=Path(FONT_FILES.get(key,''))
  if not key or key not in FONT_FILES or key.endswith('Crisp') or not path.is_file():raise ValueError('Font file is unavailable.')
  return str(path.resolve())
+
+FACE_INFO = {key:(family['name'],style) for family in FAMILIES.values()
+             for style,key in family['styles'].items()}
+
+
+def remember_face(raw, output, key='font'):
+    """Keep the requested face across saves on a machine missing that face."""
+    original = raw.get(key+'Missing', raw.get(key))
+    if not isinstance(original, str) or not re.fullmatch(r'os_[a-f0-9]{12}',original):
+        original = raw.get(key)
+    family, style = FACE_INFO.get(original, (str(raw.get(key+'Family',''))[:100], str(raw.get(key+'Style','regular'))[:24]))
+    if original in FACE_INFO or isinstance(original,str) and original.startswith('os_'):
+        output[key] = normalize(original, family, style)
+        output[key+'Family'],output[key+'Style'] = family,style
+        if original != output[key]:
+            output[key+'Missing'] = original
