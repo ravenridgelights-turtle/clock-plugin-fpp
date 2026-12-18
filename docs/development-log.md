@@ -21,7 +21,7 @@ All nine scenes, 58 widgets and six embedded assets passed local validation. Tes
 
 ## Resume
 
-Phases 1–4 have working changes. Check integration for the designer, then continue the sports data and team card work. Follow [Part Q](development-roadmap.md#part-q--implementation-order) in order. Unchecked items are still open unless marked implemented pending testing below.
+Check the latest integration results for phases 5–6. Continue at phase 7, media and storage. Follow [Part Q](development-roadmap.md#part-q--implementation-order) in order. Unchecked items are still open unless marked implemented pending testing below.
 
 ### Phase 1 • implemented, integration pending
 
@@ -42,3 +42,15 @@ Added clock/pictures.py and assets/pictures.js, wired the existing config, edito
 Both import tests on 906397c timed out because the confirmation started with capitalized “Imported” and the two existing assertions expect “imported”. Restored the lowercase status and normalized empty PHP style arrays to objects. The other five browser suites and native checks passed on that commit. Added targeted native coverage for the actual layer order and a hidden foreground. The display list now reverses the order for presentation and converts it back when editing. Data and compositing order are unchanged. Added a categorized picker, template drawer, search, eight resize handles, alignment buttons, sectioned inspector, lock and visibility toggles. Hidden layers stay in the project and pause their output and actions. Existing 2.0 readers ignore the new visibility field, so avoid downgrading with hidden armed commands. No new fetches or animation clocks.
 
 Files include editor.php, assets/editor.js, editor.css, renderer.js, sort.js, clock/config.py, images.py, service.py, render.py and tests. The workspace test now verifies front-first navigation and nested drag scrolling. The native visibility and physical pixel order test passed. Grouping, reusable components, zoom, more inspector sections and touch testing remain open.
+
+### Phases 1–4 • integration results
+
+[0289963 checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50349774837) passed all native, installation, bounded-service and seven browser suites. [682fd2a](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50350233546) passed the new front-first layer tests, drag and drop, visibility, responsive layouts and six browser suites. The custom celebration test assumed the first item was text. With the front item first this is now the logo. It now explicitly checks the logo position and edits the named caption. No compositing changes were needed.
+
+### Phases 5–6 • scoreboard and team changes, integration pending
+
+Checked actual ESPN site API scoreboard fields for NFL, college football, MLB and NBA. NFL included forecast and broadcast, completed college games had period scores and records, and baseball had hits and errors. NBA pregame totals are season statistics, so they are deliberately excluded from live game stats. Only use fields returned in that snapshot. The existing delayed game object carries all play information. No new per-stat requests. The indicator for a missing field falls back to league and status. A pregame temperature is labeled as a forecast. Venue time requires a provider-supplied time zone. No inferred zone or separate weather service yet. Timeout, possession, count and shot fields are conditional and still need live-provider verification. No changes to scoring commands.
+
+New and automatic boards use game-day layout unless inheriting a saved design. Existing boards use Classic until changed. Added a stadium breakdown, compact mode and a selectable information row. Georgia Tech could lose its card when a profile dropped out of a refresh or a schedule lookup failed. Preserve identity separately, retain an ID- and league-checked display fallback with no remote URL, and fit the waiting message. NCAAF test ID 59 now has a private-data-free fixture. Added inline team search, typo tolerance, favorites and recent team ordering stored on the editing device. Team data loads per selected league with shared requests and a seven-day service cache. Supplied profile names and game data are never interpreted as HTML or commands.
+
+Changed clock/game_info.py, sports.py, scoreboard.py, config.py, live_scenes.py, service.py, assets/team-picker.js, editor.js, renderer.js, editor.php and sports fixtures/tests. The four new game info tests and 34 existing sports tests passed locally, including missing fields, delayed metadata, changing teams and empty schedules. Pending work includes additional sport-specific statistics, forecast and timezone coverage, rotating rows, local prioritization, deeper offseason scheduling, and testing on the controller. Follow with storage safety and visual media selection.

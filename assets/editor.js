@@ -200,7 +200,7 @@
   }
   function newWidget(type,x=0,y=0){
     const sizes={clock:[76,36],date:[38,10],weekday:[60,9],weekdays:[19,62],temperature:[30,12],weather:[60,9],icon:[16,16],humidity:[25,10],wind:[32,10],countdown:[100,32],text:[70,10],line:[60,1],rectangle:[40,24],ticker:[config.width,9],tune:[100,40],image:[40,32],marquee:[config.width,config.height],scoreboard:[config.width,config.height],birthday:[config.width,32]};
-    const size=sizes[type]||(type==='shape'?[24,24]:[30,10]);return {id:'w_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),type,name:labels[type],x,y,w:Math.min(size[0],config.width-x),h:Math.min(size[1],config.height-y),font:['clock','countdown'].includes(type)?'seven':'pixel',fontSize:0,color:type==='scoreboard'?'#ffffff':'#42a5ff',accent:'#ffcf4a',dimColor:'#17283d',background:'',align:'center',text:type==='text'?'YOUR TEXT':type==='ticker'?'WELCOME TO FINCH LANDING · TUNE TO 89.3 FM':'',style:'digital',hour24:false,seconds:false,format:type==='countdown'?'days':'MM/DD',target:'',doneText:'00:00:00',trigger:false,sequence:'',actionType:'sequence',busyPolicy:'skip',locked:false,weekdayMode:type==='weekdays'?'all':'current',weekdayFormat:type==='weekdays'?'short':'long',label:'TUNE TO',station:'89.3',band:'FM',tuneLayout:'stacked',source:'custom',leagues:['nfl'],teams:{nfl:[],nba:[],nhl:[],ncaaf:[],mlb:[]},includeLive:false,sportsLogos:true,sportsNames:'name',selectedGames:{nfl:[],ncaaf:[],nba:[],nhl:[],mlb:[]},scoreboardLeague:'nfl',scoreboardTeam:'',scoreboardGame:'',scoreboardLogos:true,scoreboardNames:'abbr',scoreboardDetails:true,scoreboardWaitingTitle:'NEXT GAME',scoreboardWaitingText:'Schedule not announced',scoreboardTeamLabel:'',celebrationEnabled:true,celebrationWin:true,celebrationTeam:'both',celebrationStyle:'sport',celebrationArea:'center',celebrationSeconds:7,celebrationWinSeconds:10,celebrationFont:'pixel',celebrationFontSize:0,celebrationColor:'#ffffff',celebrationSpeed:20,celebrationPalette:[],scoreboardActions:false,scoreboardStreaming:false,scoreboardDelay:0,scoreboardActionTeam:'follow',scoreboardBusyPolicy:'skip',scoreActions:{},speed:type==='marquee'?8:10,direction:'left',gap:24,image:'',fit:'contain',opacity:100,marqueeStyle:'chase',palette:['#ff3b4e','#ffe55c','#42a5ff'],bulbSize:2,bulbGap:1,thickness:1,countdownPreset:'custom',countdownStyle:'card',countdownDays:'calendar',countdownTitle:'COUNTDOWN',countdownIconMode:'event',countdownIcon:'',countdownLabelFont:'pixel',repeatYearly:false,textMetrics:'natural',effectFit:'clip',fontRendering:'crisp',textSizing:type==='text'?'native':'fit',textDepth:0,depthColor:'#6b1820',depthDirection:'downright',textMotion:'none',motionPeriod:3,motionAmount:3,motionSpeed:10,motionGap:24,inTransition:'none',outTransition:'none',inSeconds:1,outSeconds:1,startDelay:0,displaySeconds:0,transitionEase:'smooth',textEffect:'none',outlineColor:'#000000',outlineSize:1,shadowColor:'#000000',shadowX:1,shadowY:1,textStyles:{},textTemplate:'',clockShowDate:false,clockShowWeather:false,clockShowAmPm:false,clockLeadingZero:false,clockDateFormat:'%a %b %d',birthdayGreeting:'HAPPY BIRTHDAY',birthdayPerson:'',birthdayDays:0,birthdayAge:true,birthdayEmpty:'',videoSource:'file',videoFile:'',videoUrl:'',videoLoop:true,videoLive:false,videoStart:0,cropLeft:0,cropRight:0,cropTop:0,cropBottom:0,shape:'star',shapeFilled:true,shapeThickness:1,blendMode:'normal',layerOpacity:100,layerBrightness:100,layerContrast:0,layerHue:0,layerSaturation:100,layerScale:100,layerScaleEnd:100,layerRotate:0,layerRotateEnd:0,layerX:0,layerY:0,layerXEnd:0,layerYEnd:0,layerSeconds:5,layerAnimate:false,layerLoop:true,colorPalette:[],paletteMode:'original',chromaKey:false,chromaColor:'#000000',chromaTolerance:0};
+    const size=sizes[type]||(type==='shape'?[24,24]:[30,10]);return {id:'w_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),type,name:labels[type],x,y,w:Math.min(size[0],config.width-x),h:Math.min(size[1],config.height-y),font:['clock','countdown'].includes(type)?'seven':'pixel',fontSize:0,color:type==='scoreboard'?'#ffffff':'#42a5ff',accent:'#ffcf4a',dimColor:'#17283d',background:'',align:'center',text:type==='text'?'YOUR TEXT':type==='ticker'?'WELCOME TO FINCH LANDING · TUNE TO 89.3 FM':'',style:'digital',hour24:false,seconds:false,format:type==='countdown'?'days':'MM/DD',target:'',doneText:'00:00:00',trigger:false,sequence:'',actionType:'sequence',busyPolicy:'skip',locked:false,weekdayMode:type==='weekdays'?'all':'current',weekdayFormat:type==='weekdays'?'short':'long',label:'TUNE TO',station:'89.3',band:'FM',tuneLayout:'stacked',source:'custom',leagues:['nfl'],teams:{nfl:[],nba:[],nhl:[],ncaaf:[],mlb:[]},includeLive:false,sportsLogos:true,sportsNames:'name',selectedGames:{nfl:[],ncaaf:[],nba:[],nhl:[],mlb:[]},scoreboardLeague:'nfl',scoreboardTeam:'',scoreboardGame:'',scoreboardLogos:true,scoreboardNames:'abbr',scoreboardDetails:true,scoreboardCard:'next',scoreboardLayout:'adaptive',scoreboardInfo:'auto',scoreboardWaitingTitle:'NEXT GAME',scoreboardWaitingText:'Schedule not announced',scoreboardTeamLabel:'',celebrationEnabled:true,celebrationWin:true,celebrationTeam:'both',celebrationStyle:'sport',celebrationArea:'center',celebrationSeconds:7,celebrationWinSeconds:10,celebrationFont:'pixel',celebrationFontSize:0,celebrationColor:'#ffffff',celebrationSpeed:20,celebrationPalette:[],scoreboardActions:false,scoreboardStreaming:false,scoreboardDelay:0,scoreboardActionTeam:'follow',scoreboardBusyPolicy:'skip',scoreActions:{},speed:type==='marquee'?8:10,direction:'left',gap:24,image:'',fit:'contain',opacity:100,marqueeStyle:'chase',palette:['#ff3b4e','#ffe55c','#42a5ff'],bulbSize:2,bulbGap:1,thickness:1,countdownPreset:'custom',countdownStyle:'card',countdownDays:'calendar',countdownTitle:'COUNTDOWN',countdownIconMode:'event',countdownIcon:'',countdownLabelFont:'pixel',repeatYearly:false,textMetrics:'natural',effectFit:'clip',fontRendering:'crisp',textSizing:type==='text'?'native':'fit',textDepth:0,depthColor:'#6b1820',depthDirection:'downright',textMotion:'none',motionPeriod:3,motionAmount:3,motionSpeed:10,motionGap:24,inTransition:'none',outTransition:'none',inSeconds:1,outSeconds:1,startDelay:0,displaySeconds:0,transitionEase:'smooth',textEffect:'none',outlineColor:'#000000',outlineSize:1,shadowColor:'#000000',shadowX:1,shadowY:1,textStyles:{},textTemplate:'',clockShowDate:false,clockShowWeather:false,clockShowAmPm:false,clockLeadingZero:false,clockDateFormat:'%a %b %d',birthdayGreeting:'HAPPY BIRTHDAY',birthdayPerson:'',birthdayDays:0,birthdayAge:true,birthdayEmpty:'',videoSource:'file',videoFile:'',videoUrl:'',videoLoop:true,videoLive:false,videoStart:0,cropLeft:0,cropRight:0,cropTop:0,cropBottom:0,shape:'star',shapeFilled:true,shapeThickness:1,blendMode:'normal',layerOpacity:100,layerBrightness:100,layerContrast:0,layerHue:0,layerSaturation:100,layerScale:100,layerScaleEnd:100,layerRotate:0,layerRotateEnd:0,layerX:0,layerY:0,layerXEnd:0,layerYEnd:0,layerSeconds:5,layerAnimate:false,layerLoop:true,colorPalette:[],paletteMode:'original',chromaKey:false,chromaColor:'#000000',chromaTolerance:0};
   }
   function addWidget(type,x=0,y=0){if(customSession&&(!['text','shape','image','marquee','line','rectangle','clock','tune','ticker'].includes(type)||config.widgets.length>=8)){message('Use up to eight animation widgets: text, shapes, pictures, clock and borders.',true);return;}if(config.scenes.reduce((n,s)=>n+s.widgets.length,0)>=320){message('Use up to 320 widgets across all scenes.',true);return;}if(type==='video'&&config.widgets.some(w=>w.type==='video')){message('Use one video widget per scene.',true);return;}if(config.widgets.length>=40){message('A layout supports up to 40 widgets.',true);return;}if(['ticker','marquee'].includes(type)&&config.widgets.filter(w=>w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')).length>=4){message('Use up to four moving widgets per layout.',true);return;}checkpoint();const w=newWidget(type,x,y);config.widgets.push(w);selected=w.id;changed();layers();properties();bounds();}
   function palette(){
@@ -418,7 +418,8 @@
   function isSports(w){return w&&(w.type==='scoreboard'||(w.type==='ticker'&&w.source==='espn'));}
   function sportsLeagues(w){return w.type==='scoreboard'?[w.scoreboardLeague]:w.leagues;}
   async function warmSports(manual=false){
-    const w=current();if(!isSports(w)||sportsBusy||disposed||document.hidden||!manual&&(!previewInView||previewPaused()))return;
+    if(!document.hidden&&!previewPaused()&&!disposed)for(const el of $('properties').querySelectorAll('[data-catalog]'))if(!catalogRequests.has(el.dataset.catalog)&&Date.now()>=(catalogRetry.get(el.dataset.catalog)||0))void el.retryCatalog();
+    const w=current();if(!isSports(w)||sportsBusy||disposed||document.hidden||!manual&&(!previewInView||!$('show-preview').checked||previewPaused()))return;
     const leagues=sportsLeagues(w),signature=JSON.stringify([w.id,leagues,w.scoreboardTeam,w.scoreboardGame]),at=Date.now()/1000;
     const due=leagues.some(l=>!Object.hasOwn(live.sports||{},l)||at>=(live.sportsPolling?.leagues?.[l]||((live.sportsUpdated?.[l]||0)+30)));
     if(!manual&&signature===sportsSelection&&(!due||at-sportsLast<10))return;
@@ -449,12 +450,78 @@
     box.append(element('p','small text-body-secondary','Live scoreboard scenes check every 15 seconds; text tickers every 30 seconds. Daily rollover and scheduled checks find new games, with faster checks near kickoff. Final results keep their finish time and stop frequent polling.'));
     refreshSportsPanels();queueMicrotask(()=>warmSports());
   }
+  const catalogRequests=new Map(),catalogRetry=new Map();
+  function withCatalog(league,target,ready){
+    if(teamCatalog[league]){ready(teamCatalog[league]);return;}
+    target.dataset.catalog=league;
+    const load=async()=>{
+      if(disposed||!target.isConnected||document.hidden||previewPaused()){
+        target.textContent='Team search paused';return;
+      }
+      if(Date.now()<(catalogRetry.get(league)||0)){target.textContent='Teams unavailable · retrying shortly';return;}
+      target.textContent='Looking up '+leagueNames[league]+' teams…';
+      if(!catalogRequests.has(league)){
+        catalogRequests.set(league,api('teams',{league}).then(teams=>teamCatalog[league]=teams).finally(()=>catalogRequests.delete(league)));
+      }
+      try{
+        const teams=await catalogRequests.get(league);
+        if(!target.isConnected||disposed)return;
+        delete target.dataset.catalog;target.replaceChildren();ready(teams);
+      }catch(err){
+        catalogRetry.set(league,Date.now()+60000);
+        if(target.isConnected)target.textContent=err.message;
+      }
+    };
+    target.retryCatalog=load;queueMicrotask(load);
+  }
+  function followPicker(w,grid){
+    const league=w.scoreboardLeague,holder=element('div','tc-wide'),t=TurtleTeams;
+    const choices={'':'Any team'};
+    if(w.scoreboardTeam)choices[w.scoreboardTeam]=w.scoreboardProfile?.name||w.scoreboardTeamLabel||'Saved team '+w.scoreboardTeam;
+    grid.append(holder);
+    const pick=field(grid,w,'scoreboardTeam','Follow team','text',choices,true);
+    function saveIdentity(team){
+      if(team)w.scoreboardProfile={league,id:team.id,name:team.name,shortName:team.shortName||'',abbreviation:team.abbreviation};
+    }
+    pick.addEventListener('change',()=>{
+      delete w.scoreboardProfile;
+      saveIdentity(teamCatalog[league]?.find(team=>team.id===w.scoreboardTeam));
+      t.remember(league,'recent',w.scoreboardTeam);
+      w.scoreboardGame='';if(!w.scoreboardTeam&&w.scoreboardActionTeam==='follow')w.scoreboardActions=false;
+      protectTeamScene(w);changed();properties();
+    });
+    withCatalog(league,holder,teams=>{
+      const search=element('input','form-control');search.type='search';search.placeholder='Find by team, city or abbreviation';search.maxLength=70;search.setAttribute('aria-label','Find a team');
+      const note=element('small','text-body-secondary');holder.replaceChildren(search,note);
+      const selectedTeam=teams.find(team=>team.id===w.scoreboardTeam);
+      if(selectedTeam&&!w.scoreboardProfile){saveIdentity(selectedTeam);draw();}
+      function fill(){
+        const matches=t.rank(teams,search.value,league),favorites=t.read(league,'favorites'),recent=t.read(league,'recent');
+        pick.replaceChildren(new Option('Any team',''));
+        for(const team of matches)pick.append(new Option((favorites.includes(team.id)?'★ ':recent.includes(team.id)?'Recent · ':'')+team.name,team.id));
+        if(w.scoreboardTeam&&!matches.some(team=>team.id===w.scoreboardTeam))pick.append(new Option(w.scoreboardProfile?.name||choices[w.scoreboardTeam],w.scoreboardTeam));
+        pick.value=w.scoreboardTeam||'';
+        note.textContent=search.value?(matches.length?matches.length+' found · '+matches[0].name:'No matches. Try another spelling.'):'';
+      }
+      search.oninput=fill;
+      search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const best=t.rank(teams,search.value,league)[0];if(best&&search.value.trim()){pick.value=best.id;pick.dispatchEvent(new Event('input'));pick.dispatchEvent(new Event('change'));}}};
+      if(selectedTeam){
+        const favorite=tool(holder,'Toggle favorite for '+selectedTeam.name,'',()=>{t.remember(league,'favorites',selectedTeam.id);refresh();fill();});
+        function refresh(){const active=t.read(league,'favorites').includes(selectedTeam.id);favorite.textContent=active?'★ Favorite':'☆ Add favorite';favorite.setAttribute('aria-pressed',String(active));}
+        refresh();
+      }
+      fill();
+    });
+  }
   function teamPicker(league,box,w){
-    const teams=teamCatalog[league];if(!teams){const load=element('button','btn btn-sm btn-outline-secondary','Load '+leagueNames[league]+' teams');load.type='button';load.dataset.loadTeams=league;load.addEventListener('click',()=>action(async()=>{load.disabled=true;try{teamCatalog[league]=await api('teams',{league});if(current()?.id===w.id)properties();}finally{load.disabled=false;}}));box.append(load);return;}
+    const target=element('div','mt-2');box.append(target);
+    withCatalog(league,target,teams=>fillTeamPicker(league,target,w,teams));
+  }
+  function fillTeamPicker(league,box,w,teams){
     const all=element('button','btn btn-sm btn-outline-secondary','All '+leagueNames[league]+' teams');all.type='button';all.addEventListener('click',()=>{checkpoint();w.teams[league]=[];changed();properties();});box.append(all);
     const search=element('input','form-control mt-1');search.type='search';search.placeholder='Search '+leagueNames[league]+' teams';search.setAttribute('aria-label',search.placeholder);box.append(search);
     const list=element('div','tc-team-list');list.setAttribute('aria-label',leagueNames[league]+' teams');box.append(list);
-    function fill(){list.replaceChildren();const term=search.value.toLowerCase(),matches=teams.filter(t=>(t.name+' '+t.abbreviation).toLowerCase().includes(term));for(const team of matches.slice(0,80)){const label=element('label','tc-check small'),input=element('input','form-check-input');input.type='checkbox';input.dataset.team=team.id;input.dataset.teamLeague=league;input.checked=(w.teams[league]||[]).includes(team.id);label.append(input);if(live.teamLogos?.[league+'_'+team.id]){const logo=element('img');logo.width=20;logo.height=20;logo.loading='lazy';logo.alt='';logo.src='plugin.php?plugin=clock-plugin-fpp&page=team-logo.php&nopage=1&league='+league+'&team='+team.id;label.append(logo);}label.append(document.createTextNode(team.name));list.append(label);input.addEventListener('change',()=>{checkpoint();w.teams[league]=input.checked?[...(w.teams[league]||[]),team.id]:(w.teams[league]||[]).filter(id=>id!==team.id);changed();refreshSportsPanels();});}if(matches.length>80)list.append(element('p','small','Search to narrow '+matches.length+' teams.'));}
+    function fill(){list.replaceChildren();const term=search.value.toLowerCase(),matches=TurtleTeams.rank(teams,term,league);for(const team of matches.slice(0,80)){const label=element('label','tc-check small'),input=element('input','form-check-input');input.type='checkbox';input.dataset.team=team.id;input.dataset.teamLeague=league;input.checked=(w.teams[league]||[]).includes(team.id);label.append(input);if(live.teamLogos?.[league+'_'+team.id]){const logo=element('img');logo.width=20;logo.height=20;logo.loading='lazy';logo.alt='';logo.src='plugin.php?plugin=clock-plugin-fpp&page=team-logo.php&nopage=1&league='+league+'&team='+team.id;label.append(logo);}label.append(document.createTextNode(team.name));list.append(label);input.addEventListener('change',()=>{checkpoint();w.teams[league]=input.checked?[...(w.teams[league]||[]),team.id]:(w.teams[league]||[]).filter(id=>id!==team.id);changed();refreshSportsPanels();});}if(matches.length>80)list.append(element('p','small','Search to narrow '+matches.length+' teams.'));}
     search.addEventListener('input',fill);fill();
   }
   function sportsControls(w,wrap){
@@ -471,7 +538,7 @@
   }
   const scoreTextSections={team:'Team labels',status:'Game status / clock',start:'Start date / time',matchup:'Matchup',meta:'League / game phase'},scoreTextSelection=new Map();
   function scoreboardTextControls(w,grid){
-    w.scoreboardText=w.scoreboardText||{};for(const part of Object.keys(scoreTextSections))w.scoreboardText[part]={font:'pixel',fontSize:0,color:'#dce3ec',align:'center',visible:true,fontRendering:'crisp',...(w.scoreboardText[part]||{})};
+    if(!w.scoreboardText||Array.isArray(w.scoreboardText))w.scoreboardText={};for(const part of Object.keys(scoreTextSections))w.scoreboardText[part]={font:'pixel',fontSize:0,color:'#dce3ec',align:'center',visible:true,fontRendering:'crisp',...(w.scoreboardText[part]||{})};
     const box=element('details','tc-wide border rounded p-2 mt-2');box.id='tc-scoreboard-text';box.open=true;box.append(element('summary','fw-semibold','Scoreboard labels and game clock'));grid.append(box);
     box.append(element('p','small text-body-secondary','The Score / VS controls above style the large score. Choose another section here to set its font, height, color, alignment or visibility.'));
     const pickLabel=element('label','tc-wide','Text section'),pick=element('select','form-select');pick.dataset.prop='scoreboardTextPart';for(const [key,title] of Object.entries(scoreTextSections)){const option=element('option','',title);option.value=key;pick.append(option);}const part=scoreTextSelection.get(w.id)||'team';pick.value=part;pickLabel.append(pick);box.append(pickLabel);pick.addEventListener('change',()=>{scoreTextSelection.set(w.id,pick.value);properties();});
@@ -481,15 +548,21 @@
   }
   function scoreboardControls(w,wrap){
     const box=element('div','tc-sports');box.dataset.widget=w.id;wrap.append(box);const grid=element('div','tc-prop-grid');box.append(grid);
-    field(grid,w,'scoreboardLeague','Scoreboard league','text',leagueNames,true).addEventListener('change',()=>{w.scoreboardTeam='';w.scoreboardGame='';w.scoreboardActions=false;w.scoreActions={};protectTeamScene(w);changed();properties();});
-    const league=w.scoreboardLeague,teams=teamCatalog[league];
-    if(!teams){const load=element('button','btn btn-outline-secondary','Load '+leagueNames[league]+' teams');load.type='button';load.dataset.loadTeams=league;load.addEventListener('click',()=>action(async()=>{load.disabled=true;try{teamCatalog[league]=await api('teams',{league});if(current()?.id===w.id)properties();}finally{load.disabled=false;}}));box.append(load);}
-    const choices={'':'Any team',...(teams?Object.fromEntries(teams.map(t=>[t.id,t.name])):w.scoreboardTeam?{[w.scoreboardTeam]:'Saved team '+w.scoreboardTeam}:{})};
-    field(grid,w,'scoreboardTeam','Follow team','text',choices,true).addEventListener('change',()=>{w.scoreboardGame='';if(!w.scoreboardTeam&&w.scoreboardActionTeam==='follow')w.scoreboardActions=false;protectTeamScene(w);changed();properties();});
+    field(grid,w,'scoreboardLeague','Scoreboard league','text',leagueNames,true).addEventListener('change',()=>{delete w.scoreboardProfile;w.scoreboardTeam='';w.scoreboardGame='';w.scoreboardActions=false;w.scoreActions={};protectTeamScene(w);changed();properties();});
+    const league=w.scoreboardLeague;
+    followPicker(w,grid);
     field(grid,w,'scoreboardGame','Game selection','text',{'':'Automatic · follow team, final for 24h, then next game'},true).addEventListener('change',()=>{protectTeamScene(w);changed();refreshSportsPanels();});
     box.append(element('p','small text-body-secondary','For a permanent team display, choose a team and leave Game selection on Automatic. It shows live play, the final for 24 hours, then the next matchup. A specific game remains pinned. Switching an automatic scene to team-follow mode keeps that scene permanently.'));
+    field(grid,w,'scoreboardCard','When the schedule is unavailable','text',{next:'Logo and schedule message',identity:'Team identity only',banner:'Logo beside team details'},true);
     field(grid,w,'scoreboardTeamLabel','Waiting card team name (blank = ESPN)','text',null,true);field(grid,w,'scoreboardWaitingTitle','Waiting card title','text',null,true);field(grid,w,'scoreboardWaitingText','Waiting card message','text',null,true);
-    field(grid,w,'scoreboardNames','Team labels','text',{abbr:'Abbreviations · readable on small panels',name:'Full names · larger panels'},true);check(box,w,'scoreboardLogos','Show team logos');check(box,w,'scoreboardDetails','Show start date and matchup footer',true);field(grid,w,'accent','Followed team highlight color','color',null,true);
+    field(grid,w,'scoreboardLayout','Scoreboard layout','text',{adaptive:'Game day · changes with play',stadium:'Stadium · period breakdown',compact:'Compact · no footer',classic:'Classic · kickoff and matchup'},true).addEventListener('change',properties);
+    if(w.scoreboardLayout!=='compact'&&w.scoreboardDetails&&w.scoreboardLayout!=='classic'){
+      field(grid,w,'scoreboardInfo','Information row','text',{auto:'Automatic by game state',status:'Game status',periods:'Latest quarters / periods / innings',possession:'Possession',timeouts:'Timeouts left',down:'Down and field position',counts:'Balls, strikes, outs',hits:'Hits and errors',shots:'Shots on goal',records:'Team records',venue:'Venue',city:'Game city',weather:'Game weather',local:'Venue time',broadcast:'Broadcast',matchup:'Matchup',message:'Custom message'},true).addEventListener('change',properties);
+      if(w.scoreboardInfo==='message')field(grid,w,'scoreboardMessage','Information text','text',null,true);
+      check(grid,w,'scoreboardCelsius','Game temperature in Celsius');
+      grid.append(element('small','tc-wide text-body-secondary','ESPN fields vary by game. Missing data uses league and status. Period scores read away–home. FCST means forecast.'));
+    }
+    field(grid,w,'scoreboardNames','Team labels','text',{abbr:'Abbreviations · readable on small panels',name:'Full names · larger panels'},true);check(box,w,'scoreboardLogos','Show team logos');if(w.scoreboardLayout!=='compact')check(box,w,'scoreboardDetails',w.scoreboardLayout==='classic'?'Show start date and matchup footer':'Show game information footer',true);field(grid,w,'accent','Followed team highlight color','color',null,true);
     const overlaps=config.widgets.filter(other=>other!==w&&other.type==='scoreboard'&&other.x<w.x+w.w&&w.x<other.x+other.w&&other.y<w.y+w.h&&w.y<other.y+other.h);
     if(overlaps.length){const note=element('div','small text-warning mt-2');note.dataset.scoreboardOverlap='true';note.append(document.createTextNode('Another scoreboard overlaps this one. Its scores or footer can show through transparent areas. Select it in Layers used to edit or delete it. '));const pick=element('button','btn btn-sm btn-outline-secondary','Select overlapping scoreboard');pick.type='button';pick.addEventListener('click',()=>select(overlaps[0].id));note.append(pick);box.append(note);}
     check(box,w,'scoreboardStreaming','I watch on a streaming service',true);if(w.scoreboardStreaming){field(grid,w,'scoreboardDelay','Streaming delay (seconds)','number',null,true);box.append(element('p','small text-body-secondary','Delay game clock, score/status changes and scoring playback together, from 0 to 600 seconds. Zero adds no delay. Save to apply. Existing scores form the starting baseline; new changes wait in a local buffer.'));}

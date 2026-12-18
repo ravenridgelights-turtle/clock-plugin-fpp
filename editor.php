@@ -188,4 +188,5 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/renderer.js"></script>
 <script defer src="<?= $tcAsset ?>assets/sort.js"></script>
 <script defer src="<?= $tcAsset ?>assets/workspace.js"></script>
+<script defer src="<?= $tcAsset ?>assets/team-picker.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

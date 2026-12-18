@@ -28,6 +28,11 @@ print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
  try{
   const initial=structuredClone(cases[0].config);initial.width=128;initial.height=64;initial.widgets[0].w=128;initial.widgets[0].h=64;initial.widgets[0].scoreboardGame='fixture_nfl';initial.scenes[0].widgets=initial.widgets;
   await call('stop');await call('save',{config:initial});await call('sports',{league:'nfl',config:initial});await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
+  const special=await page.evaluate(cfg=>{
+    const w={...cfg.widgets[0],scoreboardLayout:'adaptive'},game={state:'in',detail:'Q3',away:{id:'1',abbreviation:'ATL',lines:[7,null,0]},home:{id:'2',abbreviation:'CLE',lines:[7,null,0]},info:{possession:'1',awayTimeouts:2,homeTimeouts:0,down:'3rd & 6',yard:'CLE 35'}};
+    return [TurtleRenderer.scoreFooter(w,game,0,'KICKOFF'),TurtleRenderer.scoreFooter({...w,scoreboardInfo:'periods'},game,0,'KICKOFF').meta,TurtleRenderer.scoreLabelPlan('Schedule not announced',w,'status',124,7,'',5).text];
+  },initial);
+  assert.deepEqual(special,[{start:'ATL BALL',matchup:'TO 2 - 0',meta:'3rd & 6 CLE 35'},'Q1 7-7 Q3 0-0','Schedule not announced']);
   for(const row of cases){
    const result=await page.evaluate(async row=>{
     await TurtleRenderer.loadFonts(row.config);TurtleCelebrations.clear();const c=document.createElement('canvas');TurtleRenderer.draw(c,row.config,row.timestamp*1000,{},'UTC',row.scores,row.age,15);

@@ -228,11 +228,11 @@ json.dump(results,sys.stdout)
     assert.equal((await call('get')).config.widgets.find(w=>w.type==='ticker').text,longMessage,'Long ticker text must not be cut at the old 500-character save limit');
     await page.locator('[data-prop="text"]').fill(emojiMessage);
     await page.locator('[data-prop="source"]').selectOption('espn');
-    await page.locator('[data-load-teams="nfl"]').click();
+    await page.locator('[data-team-league="nfl"]').first().waitFor();
     await page.locator('[data-team="23"][data-team-league="nfl"]').check();
-    await page.locator('[data-league="nba"]').check();await page.locator('[data-load-teams="nba"]').click();
+    await page.locator('[data-league="nba"]').check();await page.locator('[data-team-league="nba"]').first().waitFor();
     await page.locator('[data-team="1"][data-team-league="nba"]').check();
-    await page.locator('[data-league="nhl"]').check();await page.locator('[data-load-teams="nhl"]').click();
+    await page.locator('[data-league="nhl"]').check();await page.locator('[data-team-league="nhl"]').first().waitFor();
     await page.locator('[data-team="23"][data-team-league="nhl"]').check();
     await page.getByRole('button',{name:'Refresh ESPN scores',exact:true}).click();
     await until(async()=>Object.keys((await call('get')).sports).length===3);

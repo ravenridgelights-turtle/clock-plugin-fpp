@@ -21,14 +21,27 @@ print(json.dumps(validate(c)))`],{cwd:root,encoding:'utf8'}));
     await page.locator('[data-type="ticker"]').click();await page.locator('[data-prop="source"]').selectOption('espn');
     // Selecting ESPN loads scoreboard data without Start or Refresh.
     await page.locator('[data-game="fixture_nfl"]').waitFor();assert.equal((await call('get')).config.enabled,false);
-    await page.locator('[data-load-teams="nfl"]').click();await page.locator('[data-team="1"][data-team-league="nfl"]').check();
+    await page.locator('[data-team-league="nfl"]').first().waitFor();await page.locator('[data-team="1"][data-team-league="nfl"]').check();
     await page.locator('[data-prop="sportsLogos"]').check();await page.locator('[data-prop="sportsNames"]').selectOption('name');await page.locator('[data-prop="includeLive"]').check();await page.locator('[data-game="other_nfl"]').check();
-    for(const league of ['ncaaf','mlb']){await page.locator('[data-league="'+league+'"]').check();await page.locator('[data-load-teams="'+league+'"]').click();}
+    for(const league of ['ncaaf','mlb']){await page.locator('[data-league="'+league+'"]').check();await page.locator('[data-team-league="'+league+'"]').first().waitFor();}
     await saveUI();await page.waitForFunction(()=>!document.getElementById('tc-message').textContent.includes('Unsaved changes'));
     let saved=(await call('get')).config,ticker=saved.widgets[0];assert.equal(ticker.includeLive,true);assert.equal(ticker.sportsLogos,true);assert.equal(ticker.sportsNames,'name');assert.deepEqual(ticker.selectedGames.nfl,['other_nfl']);assert.deepEqual(ticker.teams.nfl,['1']);
     assert(ticker.leagues.includes('mlb'));assert(ticker.leagues.includes('ncaaf'));
+    const teamSearch=page.getByPlaceholder('Search College football teams');
+    for(const query of ['GT','GA Tech','Georiga Tech','Gorgia Tech','yellow jackets']){
+      await teamSearch.fill(query);assert.equal(await page.locator('[data-team-league="ncaaf"][data-team="59"]').count(),1);
+    }
     // A separate scoreboard has team/game choices and per-sport actions.
-    await page.locator('[data-type="scoreboard"]').click();await page.locator('[data-prop="scoreboardTeam"]').selectOption('1');
+    await page.locator('[data-type="scoreboard"]').click();
+    await page.locator('[data-prop="scoreboardLeague"]').selectOption('ncaaf');
+    const find=page.getByRole('searchbox',{name:'Find a team',exact:true});await find.fill('Gorgia Tech');await find.press('Enter');
+    assert.equal(await page.locator('[data-prop="scoreboardTeam"]').inputValue(),'59');
+    await page.getByRole('button',{name:'Toggle favorite for Georgia Tech Yellow Jackets'}).click();
+    assert.match(await page.locator('[data-prop="scoreboardTeam"] option:checked').textContent(),/★ Georgia Tech/);
+    await saveUI();
+    assert.equal((await call('get')).config.widgets.find(w=>w.type==='scoreboard').scoreboardProfile.name,'Georgia Tech Yellow Jackets');
+    await page.locator('[data-prop="scoreboardLeague"]').selectOption('nfl');
+    await page.locator('[data-prop="scoreboardTeam"]').selectOption('1');
     await page.locator('[data-prop="scoreboardGame"] option[value="fixture_nfl"]').waitFor({state:'attached'});
     await page.locator('[data-prop="scoreboardGame"]').selectOption('fixture_nfl');
     const textPanel=page.locator('#tc-scoreboard-text');
@@ -75,7 +88,7 @@ print(json.dumps(validate(c)))`],{cwd:root,encoding:'utf8'}));
     assert.equal(await page.locator('#tc-layers [data-sort-id="'+automatic[0].widgets[0].id+'"]').count(),0,'Expired layer is removed after Save');
     // Turning an automatically created board into a favorite-team board makes it permanent.
     await page.locator('#tc-scene-tabs [data-scene="'+today.id+'"]').click();await page.locator('#tc-layers .tc-layer-select').click();
-    if(await page.locator('[data-load-teams="nba"]').count())await page.locator('[data-load-teams="nba"]').click();
+    await page.locator('[data-prop="scoreboardTeam"] option[value="23"]').waitFor({state:'attached'});
     await page.locator('[data-prop="scoreboardTeam"]').selectOption('23');assert.equal(await page.locator('[data-prop="scoreboardGame"]').inputValue(),'');
     assert.equal(await page.locator('#tc-scene-keep').isChecked(),true);assert.equal(await page.locator('#tc-scene-keep').isDisabled(),true);await saveUI();
     assert.equal((await call('get')).config.scenes.find(s=>s.id===today.id).autoGame,undefined);

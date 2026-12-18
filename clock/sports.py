@@ -7,6 +7,7 @@ import time
 from datetime import datetime
 from urllib.request import Request, urlopen
 
+from .game_info import side_info, game_info
 from .config import LEAGUES, atomic_json, read_json, zone
 
 
@@ -66,10 +67,11 @@ def games_from(data):
             continue
         def side(item):
             team = item.get('team', {})
-            return dict(id=str(team.get('id', ''))[:8], name=str(team.get('displayName',team.get('shortDisplayName',team.get('abbreviation','?'))))[:100], abbreviation=str(team.get('abbreviation', '?'))[:12],
+            return dict(**side_info(item),id=str(team.get('id', ''))[:8], name=str(team.get('displayName',team.get('shortDisplayName',team.get('abbreviation','?'))))[:100], abbreviation=str(team.get('abbreviation', '?'))[:12],
                         score=str(item.get('score',{}).get('displayValue',item.get('score',{}).get('value','0')) if isinstance(item.get('score'),dict) else item.get('score','0'))[:8], color=('#'+str(team.get('color','')).lower()) if len(str(team.get('color','')))==6 and all(ch in '0123456789abcdefABCDEF' for ch in str(team.get('color',''))) else '#303947', logo=str(team.get('logo') or next((x.get('href') for x in team.get('logos',[]) if x.get('href')),''))[:300],winner=bool(item.get('winner',False)))
         status = competition.get('status', event.get('status', {})).get('type', {})
-        result.append(dict(id=str(event.get('id', ''))[:40], date=str(event.get('date') or competition.get('date',''))[:40],
+        extras=game_info(event,competition)
+        result.append(dict(**({'info':extras} if extras else {}),id=str(event.get('id', ''))[:40], date=str(event.get('date') or competition.get('date',''))[:40],
                            home=side(home), away=side(away), state='post' if status.get('completed') else status.get('state', 'pre'),
                            detail=str(status.get('shortDetail', status.get('description', '')))[:80],completed=bool(status.get('completed',status.get('state')=='post')),clock=str(competition.get('status',event.get('status',{})).get('displayClock',''))[:20],period=competition.get('status',event.get('status',{})).get('period',0)))
     return result
@@ -167,6 +169,7 @@ def summary_from(league,data):
 class Sports:
     def __init__(self,path,now=time.time,fetch=None,base='https://site.api.espn.com/apis/site/v2/sports'):
         self.path,self.now=path,now;self.fetch=fetch or (lambda league,resource:get_json(base,league,resource))
+        self.catalog_locks={k:threading.Lock() for k in LEAGUES};self.catalog_retry={}
         self.cache=read_json(path,{});self.lock=threading.RLock();self.busy=False
         self.next_check={};self.next_detail={};self.next_team={};self.errors={};self.interests={};self.preview_interests={};self.persisted=0;self.pinned={};self.preview_pinned={};self.retry_after={};self.last_attempt={};self.suspended=False
 
@@ -193,6 +196,15 @@ class Sports:
             elif not final:final=dict(at=value.get('finalAt') or at,verified=verified,official=bool(official))
             elif verified:final['verified']=True
             entry['finalTimes'][ident]=final;value['finalAt']=final['at']
+        # Header summaries can omit stadium details. Never carry a stale play
+        # situation into another snapshot or attach it to another matchup.
+        if old and all(old[k]['id']==value[k]['id'] for k in ('away','home')):
+            for k in ('city','venue','zone','broadcast','indoor'):
+                if k in old.get('info',{}):value.setdefault('info',{}).setdefault(k,old['info'][k])
+            if verified and old.get('state')==value['state'] and all(old[k]['score']==value[k]['score'] for k in ('away','home')):
+                for k in ('away','home'):
+                    for name in ('lines','hits','errors','shotsOnGoal','record'):
+                        if name in old[k]:value[k].setdefault(name,old[k][name])
         entry['history'][ident]=value
 
     def _prune(self,league):
@@ -215,13 +227,21 @@ class Sports:
 
     def team_list(self,league):
         if league not in LEAGUES:raise ValueError('Choose NFL, college football, NBA, NHL or MLB.')
+        with self.catalog_locks[league]:
+            return self._team_list(league)
+
+    def _team_list(self,league):
         with self.lock:cache=self.cache.get(league,{}).get('teams',{})
         if cache and self.now()-cache.get('at',0)<7*86400:return copy.deepcopy(cache['value'])
+        if self.now()<self.catalog_retry.get(league,0):
+            if cache:return copy.deepcopy(cache['value'])
+            raise ValueError('ESPN team list is unavailable. Retrying shortly.')
         try:
             value=teams_from(self.fetch(league,'teams'))
             with self.lock:self.cache.setdefault(league,{})['teams']=dict(at=self.now(),value=value);self.save_cache(True)
             return value
         except Exception:
+            self.catalog_retry[league]=self.now()+60
             if cache:return copy.deepcopy(cache['value'])
             raise ValueError('ESPN team list is unavailable. Try again later.') from None
 
@@ -239,6 +259,7 @@ class Sports:
                 for w in list(config.get('widgets',[]))+[w for s in config.get('scenes',[]) for w in s['widgets']]:
                     if w['type']=='scoreboard' and w.get('scoreboardTeam'):wanted[w['scoreboardLeague']].add(w['scoreboardTeam'])
             for league,entry in self.cache.items():
+                if config and not wanted.get(league):continue
                 known=dict(entry.get('profiles',{}))
                 for team in entry.get('teams',{}).get('value',[]):
                     if team['id'] in wanted.get(league,set()):known[team['id']]=team
@@ -377,16 +398,19 @@ class Sports:
                     try:
                         data=self.fetch(league,'teams/'+ident);events=data.get('team',{}).get('nextEvent',[]);value=games_from(dict(events=events))
                         future=[g for g in value if g['state'] in ('pre','in') and game_time(g)>self.now()-21600]
-                        if not future:
-                            # ESPN's nextEvent can continue pointing at yesterday's final.
-                            scheduled=games_from(self.fetch(league,'teams/'+ident+'/schedule'))
-                            future=sorted((g for g in scheduled if g['state'] in ('pre','in') and game_time(g)>self.now()-21600),key=game_time)[:2]
+                        # Keep team identity even if the separate schedule request fails.
                         with self.lock:
                             entry=self._ensure(league)
                             profile=team_profile(data.get('team',{}))
                             if profile['id']==ident:
                                 entry.setdefault('profiles',{})[ident]=profile
                                 while len(entry['profiles'])>128:entry['profiles'].pop(next(iter(entry['profiles'])))
+                        if not future:
+                            # ESPN's nextEvent can continue pointing at yesterday's final.
+                            scheduled=games_from(self.fetch(league,'teams/'+ident+'/schedule'))
+                            future=sorted((g for g in scheduled if g['state'] in ('pre','in') and game_time(g)>self.now()-21600),key=game_time)[:2]
+                        with self.lock:
+                            entry=self._ensure(league)
                             for g in future:self._remember(league,g,self.now())
                             entry.setdefault('nextGames',{})[ident]=dict(at=self.now(),value=future[:2]);self.next_team[league+':'+ident]=self.now()+21600;self.errors.pop(league+':team:'+ident,None);team_changed.add(league)
                     except Exception as exc:

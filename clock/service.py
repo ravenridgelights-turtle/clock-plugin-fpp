@@ -675,7 +675,7 @@ class Clock:
                 if not isinstance(league,str) or league not in LEAGUES:raise ValueError('Choose a supported ESPN league.')
                 source=dict(c,widgets=[],scenes=[],liveScenes=dict(c['liveScenes'],enabled=True,leagues=[league]))
             requested = self.sports.refresh(source,bool(request.get('force',True)),preview=True)
-            self.logos.refresh(c,self.sports.current(),True)
+            self.logos.refresh(c,self.sports.current(c),True)
             return dict(requested=requested,scores=self.delayed_sports(c)[0],updated=self.sports.updated(),busy=self.sports.busy,polling=self.sports.polling(),logos=self.logos.available(),error=self.sports.error())
         if action=='video_files':return self.video.files()
         if action=='begin_video':return self.video.begin(request.get('name',''),request.get('size'))

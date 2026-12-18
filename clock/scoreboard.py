@@ -3,6 +3,7 @@ from datetime import datetime
 from PIL import Image,ImageDraw
 from .sports import scoreboard_game
 from .config import zone
+from .game_info import footer
 
 PARTS=('team','status','start','matchup','meta')
 
@@ -16,7 +17,7 @@ def geometry(w,width,height):
     styles={k:text_style(w,k) for k in PARTS}
     wanted=lambda key:styles[key]['fontSize'] or base
     footer_rows=[]
-    if w.get('scoreboardDetails',True) and height>=40:
+    if w.get('scoreboardDetails',True) and w.get('scoreboardLayout')!='compact' and height>=40:
         top=[k for k in ('start','matchup') if styles[k]['visible']]
         if top:footer_rows.append((top,max(wanted(k) for k in top)))
         if styles['meta']['visible']:footer_rows.append((['meta'],wanted('meta')))
@@ -39,11 +40,11 @@ def geometry(w,width,height):
                 status=(side+pad,body-pad-status_h,max(1,middle-2*pad),status_h))
 
 
-def label_plan(text,w,part,width,height,fallback=''):
+def label_plan(text,w,part,width,height,fallback='',minimum_size=7):
     from .render import plain_measure,text_font
     style=text_style(w,part);size=min(style['fontSize'] or height,height)
     if not style['fontSize']:
-        minimum=min(7,height)
+        minimum=min(minimum_size,height)
         while size>minimum and plain_measure(text,text_font(style),size)[0]>width:
             measured=plain_measure(text,text_font(style),size)[0]
             size=max(minimum,min(size-1,size*width//measured))
@@ -63,19 +64,34 @@ def paint(tile,w,scores,now,timezone,logos=None):
         x,y,ww,hh=rect
         if ww<1 or hh<1 or not text_style(w,part)['visible']:return
         text=text_style(w,part).get('text','').replace('{value}',text) or text
-        planned=label_plan(text,w,part,ww,hh,fallback);target=Image.new('RGBA',(ww,hh))
+        planned=label_plan(text,w,part,ww,hh,fallback,5 if not game else 7);target=Image.new('RGBA',(ww,hh))
         paint_text(target,planned['text'],planned['style']);tile.alpha_composite(target,(x,y))
     if not game:
         team=scores.get('_teams',{}).get(w.get('scoreboardLeague'),{}).get(w.get('scoreboardTeam'))
-        if team:
-            pad=max(1,height//32);size=max(1,min(width//2,height*3//8));logo=logos.fitted(w['scoreboardLeague'],team['id'],size,size) if logos and w.get('scoreboardLogos',True) else None
-            if logo is not None:tile.alpha_composite(logo,((width-size)//2,pad))
-            else:label(team['abbreviation'],(pad,pad,width-2*pad,size),'team')
-            top=pad+size;row=max(1,(height-top-4*pad)//4);name=w.get('scoreboardTeamLabel') or team.get('shortName') or team['name'];words=name.split();cut=(len(words)+1)//2
+        team=team or w.get('scoreboardProfile')
+        custom=w.get('scoreboardTeamLabel','')
+        if team or (custom and w.get('scoreboardTeam')):
+            team=team or dict(id=w['scoreboardTeam'],name=custom,abbreviation='')
+            pad=max(1,height//32);card=w.get('scoreboardCard','next')
+            identity=card=='identity' or height<32
+            banner=card=='banner' and width>=2*height
+            size=max(1,min(width//2,height*3//8 if not identity else height//2))
+            if banner:size=max(1,min(height-2*pad,width//3))
+            x=pad if banner else (width-size)//2
+            y=(height-size)//2 if banner else pad
+            logo=logos.fitted(w['scoreboardLeague'],team['id'],size,size) if logos and w.get('scoreboardLogos',True) else None
+            if logo is not None:tile.alpha_composite(logo,(x,y))
+            else:label(team.get('abbreviation','') or w['scoreboardLeague'].upper(),(x if banner else pad,y,size if banner else width-2*pad,size),'team')
+            top=pad if banner else pad+size
+            left=size+2*pad if banner else pad
+            avail=width-left-pad
+            row=max(1,(height-top-4*pad)//(2 if identity else 4))
+            name=custom or team.get('shortName') or team['name'];words=name.split();cut=(len(words)+1)//2
             names=[' '.join(words[:cut]),' '.join(words[cut:])] if len(name)>18 and len(words)>1 else [name]
-            for i,value in enumerate(names):label(value,(pad,top+i*row,width-2*pad,row if len(names)>1 else 2*row),'team')
-            label(w.get('scoreboardWaitingTitle','NEXT GAME'),(pad,top+2*row+pad,width-2*pad,row),'meta')
-            label(w.get('scoreboardWaitingText','Schedule not announced'),(pad,top+3*row+2*pad,width-2*pad,row),'status')
+            for i,value in enumerate(names):label(value,(left,top+i*row,avail,row if len(names)>1 else 2*row),'team')
+            if not identity:
+                label(w.get('scoreboardWaitingTitle','NEXT GAME'),(left,top+2*row+pad,avail,row),'meta')
+                label(w.get('scoreboardWaitingText','Schedule not announced'),(left,top+3*row+2*pad,avail,row),'status')
             return
         label(w.get('scoreboardLeague','nfl').upper(),(0,0,width,max(1,height//3)),'meta')
         label('NO CURRENT GAME' if w.get('scoreboardLeague','nfl') in scores else 'ESPN UNAVAILABLE',(1,height//3,width-2,max(1,height//3)),'status')
@@ -98,7 +114,7 @@ def paint(tile,w,scores,now,timezone,logos=None):
             date=datetime.fromisoformat(game['date'].replace('Z','+00:00')).astimezone(zone(timezone))
             start=f"{date.month:02d}/{date.day:02d} {date.hour%12 or 12}:{date.minute:02d}"+('A' if date.hour<12 else 'P')
         except (ValueError,TypeError):start='START TBD'
-        values=dict(start=start,matchup=game['away']['abbreviation']+' VS '+game['home']['abbreviation'],meta=w['scoreboardLeague'].upper()+(' LIVE' if game['state']=='in' else ' FINAL' if game['state']=='post' else ' NEXT GAME'))
+        values=footer(w,game,now,start,display_status(game,w['scoreboardLeague']))
         for part,rect in g['footer'].items():label(values[part],rect,part)
 
 

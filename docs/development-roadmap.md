@@ -5,7 +5,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Review the 2.0.2 source, supplied plan, design references and both demonstrations.
 - [x] Run the native baseline, reproduce the ticker and type problems and measure the private layout.
 - [x] Record the complete scope, phase order and resumption instructions.
-- [ ] Phase 4 in integration testing. See the verification log for open tasks in phases 1–3.
+- [ ] Phases 5 and 6 in integration testing. Continue with media and storage. See the verification log.
 
 An empty box means remaining work or unverified behavior. The log separates work in progress, implemented changes, tests and blockers. Only check a box after verification. The findings in Part B are historical reports, not acceptance results.
 
@@ -267,24 +267,24 @@ Specifically review:
 ### Required fixes
 
 - [ ] Correct stretched, distorted and malformed characters.
-- [ ] Correct inconsistent font proportions.
+- [x] Correct inconsistent font proportions.
 - [ ] Correct uneven character widths.
 - [ ] Correct excessive character spacing.
 - [ ] Correct inconsistent glyph height.
-- [ ] Preserve natural uppercase and lowercase proportions.
-- [ ] Preserve lowercase descenders.
+- [x] Preserve natural uppercase and lowercase proportions.
+- [x] Preserve lowercase descenders.
 - [ ] Correct clipping of letters.
 - [ ] Correct clipping of punctuation.
 - [ ] Correct italic character overhangs.
-- [ ] Correct baseline alignment.
+- [x] Correct baseline alignment.
 - [ ] Preserve proper kerning.
 - [ ] Separate glyph advance width from visible glyph bounds.
-- [ ] Prevent font size from changing based solely on displayed characters.
-- [ ] Prevent punctuation from generating extreme font sizes.
+- [x] Prevent font size from changing based solely on displayed characters.
+- [x] Prevent punctuation from generating extreme font sizes.
 - [ ] Prevent changing clocks from unexpectedly resizing.
 - [ ] Prevent changing temperatures from unexpectedly resizing.
 - [ ] Prevent changing scores from unexpectedly resizing.
-- [ ] Improve consistency between static and scrolling text.
+- [x] Improve consistency between static and scrolling text.
 - [ ] Improve consistency between static and animated text.
 - [ ] Preserve mixed-case readability.
 - [ ] Preserve intentional leading and trailing spaces.
@@ -294,9 +294,9 @@ Specifically review:
 - [ ] Improve long ticker chunking.
 - [ ] Prevent gaps between ticker chunks.
 - [ ] Prevent missing characters in long tickers.
-- [ ] Support multiline text.
-- [ ] Support line breaks.
-- [ ] Support word wrapping.
+- [x] Support multiline text.
+- [x] Support line breaks.
+- [x] Support word wrapping.
 
 ### Correct the underlying font-sizing architecture
 
@@ -340,8 +340,8 @@ Every text-based widget should use this subsystem rather than implementing incom
 
 ## 7. Improve bitmap and LED pixel fonts
 
-- [ ] Preserve existing bitmap fonts.
-- [ ] Preserve saved font IDs.
+- [x] Preserve existing bitmap fonts.
+- [x] Preserve saved font IDs.
 - [ ] Improve bitmap font quality at small resolutions.
 - [ ] Add optional integer-only bitmap scaling.
 - [ ] Improve selection of suitable native font grids.
@@ -370,7 +370,7 @@ Investigate GFSPolyglot.otf specifically.
 
 The existing font catalog can accept installed fonts that Pillow opens successfully but cannot render required characters correctly.
 
-- [ ] Validate actual glyph coverage.
+- [x] Validate actual glyph coverage.
 - [x] Test uppercase characters.
 - [x] Test lowercase characters.
 - [x] Test numbers.
@@ -378,7 +378,7 @@ The existing font catalog can accept installed fonts that Pillow opens successfu
 - [x] Validate glyph dimensions.
 - [x] Validate glyph advance widths.
 - [x] Reject or flag invalid font measurements.
-- [ ] Prevent extreme font dimensions.
+- [x] Prevent extreme font dimensions.
 - [ ] Prevent excessive raster allocations.
 - [x] Detect fonts producing invisible text.
 - [ ] Distinguish specialized fonts from generally usable fonts.
@@ -390,30 +390,30 @@ The existing font catalog can accept installed fonts that Pillow opens successfu
 
 Five widgets reportedly changed fonts during the supplied configuration import because their selected OS fonts were unavailable.
 
-- [ ] Preserve font family metadata.
-- [ ] Preserve font style metadata.
+- [x] Preserve font family metadata.
+- [x] Preserve font style metadata.
 - [ ] Improve font identification across installations.
 - [ ] Improve font identification across operating systems.
-- [ ] Warn when saved fonts are unavailable.
+- [x] Warn when saved fonts are unavailable.
 - [ ] Do not silently substitute fonts.
-- [ ] Provide a missing-font replacement interface.
-- [ ] Display the original font selection.
-- [ ] Display the replacement font.
+- [x] Provide a missing-font replacement interface.
+- [x] Display the original font selection.
+- [x] Display the replacement font.
 - [ ] Provide visual font previews.
 - [ ] Add searchable font selection.
-- [ ] Organize fonts into families.
-- [ ] Distinguish pixel fonts from OS fonts.
+- [x] Organize fonts into families.
+- [x] Distinguish pixel fonts from OS fonts.
 - [ ] Add font favorites.
 - [ ] Add recently used fonts.
-- [ ] Support regular fonts.
-- [ ] Support bold fonts.
-- [ ] Support italic fonts.
-- [ ] Support bold italic fonts.
+- [x] Support regular fonts.
+- [x] Support bold fonts.
+- [x] Support italic fonts.
+- [x] Support bold italic fonts.
 - [ ] Investigate user-uploaded TTF fonts.
 - [ ] Investigate user-uploaded OTF fonts.
 - [ ] Support portable fonts in project backups where licensing permits.
 - [ ] Prevent temporary fallback fonts from appearing as final previews.
-- [ ] Improve asynchronous font loading.
+- [x] Improve asynchronous font loading.
 - [ ] Invalidate caches when fonts change.
 
 Validate uploaded fonts securely and preserve bounded rendering memory.
@@ -430,13 +430,13 @@ Previous testing reported:
 
 This causes text size to change when users adjust appearance settings.
 
-- [ ] Separate requested font size from effect padding.
-- [ ] Allow glyph size to remain fixed when adding effects.
-- [ ] Provide optional fit-including-effects behavior.
-- [ ] Provide optional clipping of effects.
+- [x] Separate requested font size from effect padding.
+- [x] Allow glyph size to remain fixed when adding effects.
+- [x] Provide optional fit-including-effects behavior.
+- [x] Provide optional clipping of effects.
 - [ ] Improve outlines around small characters.
 - [ ] Prevent outlines from destroying character interiors.
-- [ ] Prevent shadows from unexpectedly shrinking text.
+- [x] Prevent shadows from unexpectedly shrinking text.
 - [ ] Improve crisp outlines.
 - [ ] Preserve smooth outlines.
 - [ ] Provide independent outline color.
@@ -444,7 +444,7 @@ This causes text size to change when users adjust appearance settings.
 - [ ] Provide independent shadow color.
 - [ ] Provide independent shadow X offset.
 - [ ] Provide independent shadow Y offset.
-- [ ] Preserve existing 3D effects.
+- [x] Preserve existing 3D effects.
 - [ ] Correct 3D depth clipping.
 - [ ] Improve effects applied to emoji.
 - [ ] Improve mixed text effects.
@@ -456,25 +456,25 @@ This causes text size to change when users adjust appearance settings.
 
 Every widget displaying text should have consistent formatting controls.
 
-- [ ] Font family.
-- [ ] Font style.
-- [ ] Native font size.
-- [ ] Exact pixel height.
-- [ ] Automatic fit-to-widget sizing.
-- [ ] Minimum automatic font size.
-- [ ] Maximum automatic font size.
+- [x] Font family.
+- [x] Font style.
+- [x] Native font size.
+- [x] Exact pixel height.
+- [x] Automatic fit-to-widget sizing.
+- [x] Minimum automatic font size.
+- [x] Maximum automatic font size.
 - [ ] Optional independent font width adjustment.
 - [ ] Character spacing.
-- [ ] Line spacing.
+- [x] Line spacing.
 - [ ] Word spacing where supported.
-- [ ] Horizontal alignment.
-- [ ] Vertical alignment.
-- [ ] Text padding.
+- [x] Horizontal alignment.
+- [x] Vertical alignment.
+- [x] Text padding.
 - [ ] Independent text X offset.
 - [ ] Independent text Y offset.
 - [ ] Text rotation.
 - [ ] Multiline text.
-- [ ] Word wrapping.
+- [x] Word wrapping.
 - [ ] Overflow clipping.
 - [ ] Overflow scrolling.
 - [ ] Automatic shrinking.
@@ -1735,84 +1735,84 @@ Users should not need to resize the entire widget to resize the artwork inside i
 
 Implement or adapt:
 
-- [ ] Stationary.
-- [ ] Move left.
-- [ ] Move right.
-- [ ] Move up.
-- [ ] Move down.
-- [ ] Move diagonally up-left.
-- [ ] Move diagonally up-right.
-- [ ] Move diagonally down-left.
-- [ ] Move diagonally down-right.
-- [ ] Custom vector movement.
-- [ ] Move once.
-- [ ] Move once and hold.
-- [ ] Up once.
-- [ ] Down once.
-- [ ] Bounce.
-- [ ] Ping-pong.
-- [ ] Peekaboo.
+- [x] Stationary.
+- [x] Move left.
+- [x] Move right.
+- [x] Move up.
+- [x] Move down.
+- [x] Move diagonally up-left.
+- [x] Move diagonally up-right.
+- [x] Move diagonally down-left.
+- [x] Move diagonally down-right.
+- [x] Custom vector movement.
+- [x] Move once.
+- [x] Move once and hold.
+- [x] Up once.
+- [x] Down once.
+- [x] Bounce.
+- [x] Ping-pong.
+- [x] Peekaboo.
 - [ ] Peekaboo 90 degrees.
 - [ ] Peekaboo 180 degrees.
 - [ ] Peekaboo 270 degrees.
-- [ ] Wiggle.
-- [ ] Flag wave.
-- [ ] Zoom in.
-- [ ] Zoom out.
-- [ ] Tile left.
-- [ ] Tile right.
-- [ ] Tile up.
-- [ ] Tile down.
-- [ ] Rotation.
-- [ ] Combined movement, scaling and rotation.
+- [x] Wiggle.
+- [x] Flag wave.
+- [x] Zoom in.
+- [x] Zoom out.
+- [x] Tile left.
+- [x] Tile right.
+- [x] Tile up.
+- [x] Tile down.
+- [x] Rotation.
+- [x] Combined movement, scaling and rotation.
 
 Some are direct xLights movement modes, while others are proposed extensions.
 
 ## 46. Image appearance and movement controls
 
-- [ ] Native image size.
-- [ ] Preserve aspect ratio.
-- [ ] Fit inside.
-- [ ] Fill and crop.
-- [ ] Stretch.
-- [ ] Independent image width.
-- [ ] Independent image height.
+- [x] Native image size.
+- [x] Preserve aspect ratio.
+- [x] Fit inside.
+- [x] Fill and crop.
+- [x] Stretch.
+- [x] Independent image width.
+- [x] Independent image height.
 - [ ] Image anchor point.
-- [ ] Horizontal image alignment.
-- [ ] Vertical image alignment.
-- [ ] Image X offset.
-- [ ] Image Y offset.
-- [ ] Start X coordinate.
-- [ ] Start Y coordinate.
-- [ ] End X coordinate.
-- [ ] End Y coordinate.
-- [ ] Start scale.
-- [ ] End scale.
-- [ ] Movement speed in pixels per second.
-- [ ] Movement duration.
-- [ ] Movement easing.
-- [ ] Independent GIF playback speed.
-- [ ] Loop GIF playback.
-- [ ] Loop movement.
-- [ ] Reverse movement.
-- [ ] Ping-pong movement.
-- [ ] Start hold time.
-- [ ] End hold time.
-- [ ] Spacing between repeated images.
-- [ ] Move completely off-screen before repeating.
-- [ ] Automatically calculate off-screen starting positions.
-- [ ] Automatically calculate off-screen ending positions.
-- [ ] Automatically calculate travel distance.
+- [x] Horizontal image alignment.
+- [x] Vertical image alignment.
+- [x] Image X offset.
+- [x] Image Y offset.
+- [x] Start X coordinate.
+- [x] Start Y coordinate.
+- [x] End X coordinate.
+- [x] End Y coordinate.
+- [x] Start scale.
+- [x] End scale.
+- [x] Movement speed in pixels per second.
+- [x] Movement duration.
+- [x] Movement easing.
+- [x] Independent GIF playback speed.
+- [x] Loop GIF playback.
+- [x] Loop movement.
+- [x] Reverse movement.
+- [x] Ping-pong movement.
+- [x] Start hold time.
+- [x] End hold time.
+- [x] Spacing between repeated images.
+- [x] Move completely off-screen before repeating.
+- [x] Automatically calculate off-screen starting positions.
+- [x] Automatically calculate off-screen ending positions.
+- [x] Automatically calculate travel distance.
 - [ ] Optional transparent-margin trimming.
 - [ ] Transparent black.
 - [ ] Adjustable transparent-black threshold.
-- [ ] Preserve PNG transparency.
-- [ ] Preserve GIF transparency.
-- [ ] Preserve existing crop controls.
+- [x] Preserve PNG transparency.
+- [x] Preserve GIF transparency.
+- [x] Preserve existing crop controls.
 - [ ] Preserve horizontal flipping.
 - [ ] Preserve vertical flipping.
-- [ ] Clip movement to widget viewport.
-- [ ] Optional movement across the entire matrix.
+- [x] Clip movement to widget viewport.
+- [x] Optional movement across the entire matrix.
 
 Define one authoritative timing mode when supporting both duration and pixels-per-second controls.
 
@@ -1950,20 +1950,20 @@ Choose the implementation that works best within the existing FPP interface.
 
 ### Sidebar requirements
 
-- [ ] Separate widget library from active layers.
-- [ ] Keep layers accessible without scrolling through available widgets.
-- [ ] Separate starter templates from layer management.
+- [x] Separate widget library from active layers.
+- [x] Keep layers accessible without scrolling through available widgets.
+- [x] Separate starter templates from layer management.
 - [ ] Remove unnecessary instructional paragraphs.
 - [ ] Replace lengthy help with tooltips.
 - [ ] Provide a collapsible sidebar.
 - [ ] Provide adjustable sidebar width where practical.
-- [ ] Preserve sidebar state.
-- [ ] Allow individual panel scrolling.
+- [x] Preserve sidebar state.
+- [x] Allow individual panel scrolling.
 - [ ] Avoid scrolling the whole editor to reach essential controls.
-- [ ] Keep the canvas visible while editing.
+- [x] Keep the canvas visible while editing.
 - [ ] Improve use of available screen space.
-- [ ] Support smaller screens.
-- [ ] Maintain FPP theme compatibility.
+- [x] Support smaller screens.
+- [x] Maintain FPP theme compatibility.
 
 ## 50. Make layer ordering visually obvious
 
@@ -2002,31 +2002,31 @@ BACK — drawn behind everything above
 
 ### Required improvements
 
-- [ ] Clearly identify frontmost layer.
-- [ ] Clearly identify backmost layer.
-- [ ] Display meaningful layer order numbers.
-- [ ] Preserve drag-and-drop ordering.
-- [ ] Provide visible drop indicators.
+- [x] Clearly identify frontmost layer.
+- [x] Clearly identify backmost layer.
+- [x] Display meaningful layer order numbers.
+- [x] Preserve drag-and-drop ordering.
+- [x] Provide visible drop indicators.
 - [ ] Update canvas order immediately when dragging.
 - [ ] Provide move-to-front control.
 - [ ] Provide move-to-back control.
 - [ ] Provide move-forward control.
 - [ ] Provide move-backward control.
-- [ ] Clearly highlight the selected layer.
-- [ ] Select the matching canvas widget when clicking a layer.
-- [ ] Highlight the corresponding layer when selecting a canvas widget.
-- [ ] Show full layer names.
+- [x] Clearly highlight the selected layer.
+- [x] Select the matching canvas widget when clicking a layer.
+- [x] Highlight the corresponding layer when selecting a canvas widget.
+- [x] Show full layer names.
 - [ ] Allow layer names to be renamed easily.
 - [ ] Avoid excessively truncated widget names.
 - [ ] Display an appropriate icon for each widget type.
 - [ ] Display thumbnails for image layers.
 - [ ] Display optional text previews for text layers.
-- [ ] Display visibility controls.
+- [x] Display visibility controls.
 - [ ] Display locking controls.
 - [ ] Display group expansion controls.
-- [ ] Provide duplicate and delete actions.
+- [x] Provide duplicate and delete actions.
 - [ ] Provide a contextual layer menu.
-- [ ] Provide layer search and filtering.
+- [x] Provide layer search and filtering.
 - [ ] Provide multi-selection.
 - [ ] Preserve undo and redo.
 
@@ -2040,15 +2040,15 @@ The user can have full-size images, borders, clocks and scoreboards overlapping 
 
 Selecting the correct underlying widget should be easy.
 
-- [ ] Select overlapping widgets through the layer panel.
-- [ ] Provide a way to cycle through overlapping widgets.
+- [x] Select overlapping widgets through the layer panel.
+- [x] Provide a way to cycle through overlapping widgets.
 - [ ] Provide an optional selection menu showing widgets beneath the pointer.
-- [ ] Preserve actual layer order during selection.
-- [ ] Clearly outline the selected widget.
-- [ ] Allow temporarily hiding an upper layer.
+- [x] Preserve actual layer order during selection.
+- [x] Clearly outline the selected widget.
+- [x] Allow temporarily hiding an upper layer.
 - [ ] Allow locking background layers.
 - [ ] Distinguish full-canvas background layers from foreground content.
-- [ ] Preserve transparent-layer compositing.
+- [x] Preserve transparent-layer compositing.
 - [ ] Avoid accidental movement of locked backgrounds.
 
 ## 52. Reorganize the widget properties inspector
@@ -3496,15 +3496,15 @@ Implement it in manageable, independently testable stages instead of one uncontr
 ### Phase 1 — Critical text rendering fixes
 
 - [x] Reproduce font defects.
-- [ ] Fix content-dependent sizing.
-- [ ] Fix natural font proportions.
-- [ ] Fix baselines.
+- [x] Fix content-dependent sizing.
+- [x] Fix natural font proportions.
+- [x] Fix baselines.
 - [ ] Fix clipping.
-- [ ] Fix invalid installed fonts.
+- [x] Fix invalid installed fonts.
 - [ ] Fix outlines and shadows.
 - [ ] Fix ticker inconsistencies.
 - [ ] Centralize measurement and rendering.
-- [ ] Run regression tests.
+- [x] Run regression tests.
 
 ### Phase 2 — Fully editable text and templates
 
@@ -3514,32 +3514,32 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [ ] Implement consistent templates.
 - [ ] Add universal formatting.
 - [ ] Add individual component editing.
-- [ ] Add multiline editing.
+- [x] Add multiline editing.
 - [ ] Verify existing widgets and templates.
 
 ### Phase 3 — xLights-style image and text movement
 
-- [ ] Separate image dimensions from widget dimensions.
-- [ ] Implement independent GIF playback.
-- [ ] Implement independent movement.
-- [ ] Implement picture movement presets.
-- [ ] Implement off-screen movement.
+- [x] Separate image dimensions from widget dimensions.
+- [x] Implement independent GIF playback.
+- [x] Implement independent movement.
+- [x] Implement picture movement presets.
+- [x] Implement off-screen movement.
 - [ ] Improve text movement.
 - [x] Test the Santa GIF.
 - [ ] Verify animation scheduling and caching.
 
 ### Phase 4 — Designer and sidebar cleanup
 
-- [ ] Separate widget library from active layers.
-- [ ] Make Layers the easily accessible editing panel.
-- [ ] Establish clear front/back ordering.
-- [ ] Preserve drag-and-drop ordering.
-- [ ] Improve overlapping-widget selection.
-- [ ] Reorganize the inspector.
-- [ ] Organize widget categories.
+- [x] Separate widget library from active layers.
+- [x] Make Layers the easily accessible editing panel.
+- [x] Establish clear front/back ordering.
+- [x] Preserve drag-and-drop ordering.
+- [x] Improve overlapping-widget selection.
+- [x] Reorganize the inspector.
+- [x] Organize widget categories.
 - [ ] Improve font previews.
-- [ ] Improve canvas editing.
-- [ ] Improve resizing.
+- [x] Improve canvas editing.
+- [x] Improve resizing.
 - [ ] Improve alignment.
 - [ ] Improve zoom.
 - [ ] Improve mobile usability.
@@ -3598,7 +3598,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [ ] Fix nested property scaling.
 - [ ] Prevent cumulative rounding errors.
 - [ ] Improve native preview.
-- [ ] Add missing-font warnings.
+- [x] Add missing-font warnings.
 - [ ] Improve import/export.
 - [ ] Improve backups.
 - [ ] Add simulation controls.
@@ -3623,7 +3623,7 @@ After critical functionality is stable:
 - [ ] Test all embedded media.
 - [ ] Test sports and season transitions.
 - [ ] Test team searching.
-- [ ] Test layer ordering.
+- [x] Test layer ordering.
 - [ ] Test storage-aware uploads.
 - [ ] Verify existing functionality.
 - [ ] Benchmark resources.

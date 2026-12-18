@@ -61,8 +61,8 @@ def create(config,scores,updated,now,finals=None,allow_create=True,restore_leagu
                 if automatic>=64 or len(c['scenes'])>=80 or total>=320:limited+=1;continue
                 token=hashlib.sha256(key.encode()).hexdigest()[:16]
                 if any(s['id']=='live_'+token for s in c['scenes']):limited+=1;continue
-                board=widget('scoreboard',0,0,c['width'],c['height'],color='#ffffff')
-                board.update(copy.deepcopy(template));board.update(id='score_'+token,type='scoreboard',name=league.upper()+' scoreboard',x=0,y=0,w=c['width'],h=c['height'],locked=False,scoreboardLeague=league,scoreboardTeam='',scoreboardGame=game['id'],scoreboardActions=False,scoreActions={},scoreboardStreaming=False,scoreboardDelay=0,trigger=False,sequence='',target='')
+                board=widget('scoreboard',0,0,c['width'],c['height'],color='#ffffff',scoreboardLayout='adaptive')
+                board.update(copy.deepcopy(template));board.update(id='score_'+token,type='scoreboard',name=league.upper()+' scoreboard',x=0,y=0,w=c['width'],h=c['height'],locked=False,hidden=False,scoreboardLeague=league,scoreboardTeam='',scoreboardGame=game['id'],scoreboardActions=False,scoreActions={},scoreboardStreaming=False,scoreboardDelay=0,trigger=False,sequence='',target='')
                 scene=dict(id='live_'+token,name=(game['away']['abbreviation']+' @ '+game['home']['abbreviation']+' · '+league.upper())[:80],enabled=True,day=True,night=True,duration=settings['duration'],widgets=[board],brightness=c['brightness'],background='#000000',backgroundImage='',backgroundFit='cover',backgroundOpacity=100,autoGame=dict(league=league,id=game['id']))
                 c['scenes'].append(scene);existing.add(key);added.append(scene['id']);total+=1;automatic+=1
     if restored:c['liveScenes']['ignored']=[key for key in settings['ignored'] if key in ignored]

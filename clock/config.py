@@ -336,8 +336,20 @@ def _validate_layout(raw, nested=False):
             w['scoreboardGame']=str(v.get('scoreboardGame',''))
             if w['scoreboardTeam'] and not re.fullmatch(r'[0-9]{1,8}',w['scoreboardTeam']):raise ValueError('Choose a team from the ESPN list.')
             if w['scoreboardGame'] and not re.fullmatch(r'[A-Za-z0-9_-]{1,40}',w['scoreboardGame']):raise ValueError('Choose a game from the ESPN list.')
+            profile=v.get('scoreboardProfile')
+            if (isinstance(profile,dict) and w['scoreboardTeam'] and profile.get('id')==w['scoreboardTeam']
+                    and profile.get('league')==w['scoreboardLeague'] and isinstance(profile.get('name'),str) and profile['name'].strip()):
+                # Keep only display text. Remote logo locations always come from ESPN.
+                w['scoreboardProfile']=dict(id=w['scoreboardTeam'],league=w['scoreboardLeague'],name=profile['name'].strip()[:100],
+                    shortName=str(profile.get('shortName') or '')[:100],abbreviation=str(profile.get('abbreviation') or '')[:12])
+            w['scoreboardCard']=choice(v.get('scoreboardCard','next'),('next','identity','banner'),'waiting card')
             w['scoreboardLogos']=bool(v.get('scoreboardLogos',True))
             w['scoreboardNames']=choice(v.get('scoreboardNames','abbr'),('abbr','name'),'team label style')
+            from .game_info import MODES,FIELDS
+            w['scoreboardLayout']=choice(v.get('scoreboardLayout','classic'),MODES,'scoreboard layout')
+            w['scoreboardInfo']=choice(v.get('scoreboardInfo','auto'),FIELDS,'scoreboard footer')
+            w['scoreboardMessage']=str(v.get('scoreboardMessage',''))[:100]
+            w['scoreboardCelsius']=bool(v.get('scoreboardCelsius',False))
             w['scoreboardDetails']=bool(v.get('scoreboardDetails',True))
             for key,default in (('scoreboardWaitingTitle','NEXT GAME'),('scoreboardWaitingText','Schedule not announced'),('scoreboardTeamLabel','')):
                 w[key]=str(v.get(key,default))[:100]
