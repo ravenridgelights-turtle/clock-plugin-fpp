@@ -248,24 +248,36 @@
     if(Object.keys(family.styles).length>1){const face=field(grid,view,'fontStyle',family.source==='Installed OS font'?'Font style':'Pixel design / native grid','text',Object.fromEntries(Object.keys(family.styles).map(k=>[k,labels[k]||fonts[k]||k])),true);face.dataset.fontFor=key;face.addEventListener('change',()=>{choose(family.styles[view.fontStyle]);});}
   }
   function field(grid,w,key,title,type='text',options=null,wide=false){
-    const label=element('label',wide?'tc-wide':''),input=element(options?'select':'input',options?'form-select':'form-control');label.append(document.createTextNode(title));
+    const multiline=!options&&(key==='textTemplate'||key==='text'&&w.type!=='ticker');
+    const label=element('label',wide?'tc-wide':''),input=element(options?'select':multiline?'textarea':'input',options?'form-select':'form-control');label.append(document.createTextNode(title));
     if(options)for(const [value,name] of Object.entries(options)){const o=element('option','',name);o.value=value;input.append(o);}
-    else input.type=type;
-    if(key==='text')input.maxLength=w.type==='ticker'?6000:500;
+    else if(multiline){input.rows=3;input.maxLength=500;}else input.type=type;
+    if(key==='text')input.maxLength=w.type==='ticker'?6000:w.type?500:200;
     input.dataset.prop=key;input.value=w[key]??'';
-    const limits={fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
-    if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=['motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?.1:1;}
+    const limits={artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
+    if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=['travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?.1:1;}
     if(key==='target'&&w.target){try{const p=window.TurtleRenderer.parts(window.TurtleRenderer.targetMillis(w.target,tz()),tz());input.value=p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0')+'T'+String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0')+':'+String(p.second).padStart(2,'0');}catch(_){}}
     if(key==='target')input.step=1;
     input.addEventListener('focus',checkpoint,{once:true});
     input.addEventListener('input',()=>{
-      if(type==='number'){if(input.value===''||!Number.isFinite(input.valueAsNumber))return;w[key]=['motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?input.valueAsNumber:Math.round(input.valueAsNumber);if(limits[key])w[key]=Math.max(limits[key][0],Math.min(limits[key][1],w[key]));
+      if(type==='number'){if(input.value===''||!Number.isFinite(input.valueAsNumber))return;w[key]=['travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?input.valueAsNumber:Math.round(input.valueAsNumber);if(limits[key])w[key]=Math.max(limits[key][0],Math.min(limits[key][1],w[key]));
         if('x' in w){w.x=Math.max(0,Math.min(config.width-1,w.x));w.y=Math.max(0,Math.min(config.height-1,w.y));w.w=Math.max(1,Math.min(config.width-w.x,w.w));w.h=Math.max(1,Math.min(config.height-w.y,w.h));}
       }else w[key]=input.value;
       changed();bounds();if(key==='name')layers();
     });
     if(type==='number')input.addEventListener('change',()=>{input.value=w[key]??'';});
-    label.append(input);grid.append(label);return input;
+    label.append(input);grid.append(label);
+    if(key==='textTemplate'||key==='text'&&['text','ticker'].includes(w.type)){
+      const variables=['time','hour','minute','second','ampm','date','weekday','weekdayShort','monthName','month','day','year','temp','weather','wind','humidity'];
+      if(key==='textTemplate')variables.unshift('value');
+      const menu=element('select','form-select tc-wide'),hint=element('small','tc-wide text-warning');
+      menu.setAttribute('aria-label','Insert variable');menu.append(new Option('Insert variable…',''));
+      for(const name of variables)menu.append(new Option('{'+name+'}',name));
+      const validate=()=>{const unknown=[...input.value.matchAll(/\{(\w+)\}/g)].filter(m=>!variables.some(name=>name.toLowerCase()===m[1].toLowerCase()));hint.hidden=!unknown.length;hint.textContent=unknown.length?'Unknown variable '+unknown[0][0]:'';};
+      menu.onchange=()=>{if(!menu.value)return;const token='{'+menu.value+'}';menu.value='';if(input.value.length+token.length-(input.selectionEnd-input.selectionStart)>input.maxLength)return;input.focus();input.setRangeText(token,input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new Event('input',{bubbles:true}));};
+      grid.append(menu,hint);input.addEventListener('input',validate);validate();
+    }
+    return input;
   }
   function check(container,w,key,title,rebuild=false){const label=element('label','tc-check'),input=element('input','form-check-input');input.type='checkbox';input.dataset.prop=key;input.checked=!!w[key];input.addEventListener('change',()=>{checkpoint();w[key]=input.checked;changed();if(rebuild)properties();bounds();});label.append(input,document.createTextNode(title));container.append(label);return input;}
   function imageOptions(select,value){
@@ -479,9 +491,45 @@
     for(let day=1;day<=new Date(year,month+1,0).getDate();day++){const key=String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0'),people=config.birthdays.filter(p=>p.date===key),cell=element('button','btn btn-outline-secondary tc-calendar-day',day+(people.length?' · '+people.map(p=>p.name).join(', '):''));cell.type='button';cell.dataset.date=key;cell.addEventListener('click',()=>{date.value=year+'-'+key;name.focus();});grid.append(cell);}
     const list=element('div','mt-3');wrap.append(list);for(const person of [...config.birthdays].sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name))){const row=element('div','tc-actions mt-1');row.append(element('span','',person.date+' · '+person.name+(person.year?' ('+person.year+')':'')));const remove=element('button','btn btn-sm btn-outline-danger','Remove '+person.name);remove.type='button';remove.addEventListener('click',()=>{checkpoint();config.birthdays=config.birthdays.filter(p=>p.id!==person.id);changed();birthdayCalendar();properties();});row.append(remove);list.append(row);}
   }
+  function typographyControls(grid,w){
+    const group=element('details','tc-wide border rounded p-2'),inner=element('div','tc-prop-grid mt-2');
+    group.append(element('summary','fw-semibold','Text layout and wrapping'),inner);grid.append(group);
+    field(inner,w,'verticalAlign','Vertical alignment','text',{top:'Top',middle:'Center',bottom:'Bottom'},true).value=w.verticalAlign||'middle';
+    check(inner,w,'wrapText','Wrap words');
+    for(const [key,title] of [['lineGap','Line spacing'],['textPadding','Padding'],['textOffsetX','Text X offset'],['textOffsetY','Text Y offset'],['minFont','Min fit height'],['maxFont','Max fit height']]){
+      const input=field(inner,w,key,title+' (px)','number');input.placeholder=key==='minFont'?'1':'0';
+      if(['minFont','maxFont'].includes(key))input.disabled=!!w.textSizing&&w.textSizing!=='fit';
+    }
+  }
   function textSections(w,wrap){
-    const sections=w.type==='clock'?{value:'Clock value',hour:'Hour',minute:'Minute',date:'Date caption',weather:'Weather caption',ampm:'AM / PM'}:w.type==='countdown'?{title:'Title',caption:'Days / units caption',value:'Number'}:w.type==='tune'?{label:'Tune To label',value:'Station / band'}:w.type==='birthday'?{title:'Birthday greeting',value:'Names / age'}:null;if(!sections)return;
-    const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);let selectedPart=textSectionChoice.get(w.id)||Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);properties();});w.textStyles=w.textStyles||{};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font');field(grid,style,'fontSize','Section text height (0 = fit)','number');field(grid,style,'color','Section color','color');field(grid,style,'align','Section alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');
+    const sections=w.type==='clock'?{value:'Clock value',hour:'Hour',minute:'Minute',second:'Flip seconds',date:'Date caption',weather:'Weather caption',ampm:'AM / PM'}:w.type==='countdown'?{title:'Title',caption:'Days / units caption',value:'Number / badge',completed:'Completed message',icon:'Icon'}:w.type==='tune'?{label:'Tune To label',value:'Station / band'}:w.type==='birthday'?{title:'Birthday greeting',value:'Names / age'}:null;if(!sections)return;
+    const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);let selectedPart=textSectionChoice.get(w.id)||Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);properties();});w.textStyles=w.textStyles||{};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font');field(grid,style,'fontSize','Section text height (0 = fit)','number');field(grid,style,'color','Section color','color');field(grid,style,'align','Section alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');typographyControls(grid,style);
+  }
+  function pictureControls(w,wrap){
+    const box=element('details','mt-2 border rounded p-2'),grid=element('div','tc-prop-grid mt-2');
+    box.id='tc-picture-motion';box.open=propertyPanels.get(w.id)?.has(box.id)||false;
+    box.append(element('summary','fw-semibold','Artwork size and movement'),grid);wrap.append(box);
+    const num=(key,label,fallback=0)=>{field(grid,w,key,label,'number').placeholder=String(fallback);};
+    const pick=(key,label,items,refresh=false)=>{const control=field(grid,w,key,label,'text',items,true);control.value=w[key]??Object.keys(items)[0];if(refresh)control.addEventListener('change',properties);};
+    const mode=w.pictureMotion||'still';
+    pick('pictureMotion','Movement',{still:'Stationary',left:'Move left',right:'Move right',up:'Move up',down:'Move down',upLeft:'Up left',upRight:'Up right',downLeft:'Down left',downRight:'Down right',vector:'Custom start and end',bounce:'Bounce',wiggle:'Wiggle',peekUp:'Peek from bottom',peekDown:'Peek from top',peekLeft:'Peek from right',peekRight:'Peek from left',zoomIn:'Zoom in',zoomOut:'Zoom out',rotate:'Rotate',wave:'Flag wave',tileLeft:'Tile left',tileRight:'Tile right',tileUp:'Tile up',tileDown:'Tile down'},true);
+    const full=element('button','btn btn-sm btn-outline-secondary tc-wide','Use full panel for travel');full.type='button';full.disabled=w.locked;
+    full.onclick=()=>{checkpoint();if(!w.artWidth&&!w.artHeight&&!w.artNative){w.artWidth=w.w;w.artHeight=w.h;}Object.assign(w,{x:0,y:0,w:config.width,h:config.height});changed();bounds();properties();};grid.append(full);
+    grid.append(element('small','tc-wide','The widget clips the moving art. Set one dimension to preserve proportions. Leave both at zero for widget or native size. Artwork is limited to 65,536 pixels.'));
+    num('artWidth','Art width (px)');num('artHeight','Art height (px)');check(grid,w,'artNative','Use native size when both are zero');
+    pick('artAlign','Horizontal anchor',{center:'Center',left:'Left',right:'Right'});pick('artVertical','Vertical anchor',{middle:'Middle',top:'Top',bottom:'Bottom'});
+    num('artX','X offset (px)');num('artY','Y offset (px)');num('artScale','Scale (%)',100);num('artAngle','Angle (°)');
+    if(mode!=='still'){
+      if(mode==='vector'){num('artEndX','End X offset');num('artEndY','End Y offset');}
+      num('artEndScale','End scale (%)',100);num('artEndAngle','End angle (°)');
+      const timed=['wiggle','rotate','wave','bounce','zoomIn','zoomOut'].includes(mode);
+      if(!timed)pick('travelTiming','Travel timing',{speed:'Pixels per second',duration:'Fixed duration'},true);
+      if(timed||w.travelTiming==='duration')num('travelSeconds','Travel (s)',5);else num('travelSpeed','Speed (px/s)',30);
+      pick('travelRepeat','Repeat',{loop:'Loop',once:'Once and hold',pingpong:'Back and forth'});
+      pick('travelEase','Pacing',{linear:'Linear',smooth:'Slow start and end'});
+      check(grid,w,'travelReverse','Reverse travel');num('artGap','Repeat gap (px)');num('startHold','Start hold (s)');num('endHold','End hold (s)');
+    }
+    num('gifSpeed','GIF speed (%)',100);check(grid,w,'gifLoop','Loop GIF').checked=w.gifLoop!==false;
   }
   function layerControls(w,wrap){
     const box=element('details','mt-2 border rounded p-2');box.id='tc-layer-settings';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Layer blending, color and picture motion'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);
@@ -503,10 +551,11 @@
     if(hasText){
       fontControls(grid,w,'font',w.type==='scoreboard'?'Score / VS font':'Font family');field(grid,w,'fontSize',w.type==='ticker'?'Text height (0 = fit; ticker max 512)':w.type==='countdown'?'Number height (0 = fit)':w.type==='scoreboard'?'Score / VS height (0 = fit)':'Text height (0 = fit)','number',null,true);
       if(isOSFont(w.font))field(grid,w,'fontRendering','Font rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
-      field(grid,w,'textSizing',w.type==='scoreboard'?'Score / VS sizing':'Text sizing','text',{fit:'Fit inside box',height:'Exact pixel height · clip overflow',native:'Native font size · clip overflow'},true);
+      field(grid,w,'textSizing',w.type==='scoreboard'?'Score / VS sizing':'Text sizing','text',{fit:'Fit inside box',height:'Exact pixel height · clip overflow',native:'Native font size · clip overflow'},true).addEventListener('change',properties);
       field(grid,w,'textMetrics','Letter proportions','text',{legacy:'Legacy · stretch ink to height',natural:'Natural · fixed baseline'},true).value=w.textMetrics||'legacy';
       field(grid,w,'effectFit','Space for outline, shadow and depth','text',{inside:'Fit letters and effects inside',clip:'Keep letter size · clip effects'},true).value=w.effectFit||'inside';
       const fontNote=element('p','small text-body-secondary tc-wide','Natural keeps the same baseline for capitals, lowercase and punctuation. Fit can shrink wide lines. Native uses the pixel grid or an OS font line height.');fontNote.id='tc-font-sizing-help';grid.append(fontNote);
+      if(w.type!=='ticker')typographyControls(grid,w);
       field(grid,w,'align',w.type==='scoreboard'?'Score / VS alignment':'Text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
     }
     if(!['video','image','marquee'].includes(w.type))field(grid,w,'color',allDays?'Today’s weekday color':w.type==='scoreboard'?'Score / VS color':w.type==='countdown'?'Number / time color':w.type==='tune'?'Station / frequency color':w.type==='icon'?'Cloud / weather color':['line','rectangle'].includes(w.type)?'Border / line color':w.type==='clock'&&w.style==='analog'?'Clock hands color':'Text color','color');
@@ -554,7 +603,7 @@
       field(grid,w,'tuneLayout','Tune To layout','text',{stacked:'Label above station',inline:'One line'},true);
     }
     if(w.type==='video')videoControls(w,wrap);
-    if(w.type==='image'){for(const [key,title] of [['cropLeft','Crop left (%)'],['cropRight','Crop right (%)'],['cropTop','Crop top (%)'],['cropBottom','Crop bottom (%)']])field(grid,w,key,title,'number');if(customSession)check(grid,w,'celebrationTeamLogo','Use scoring team logo');
+    if(w.type==='image'){pictureControls(w,wrap);for(const [key,title] of [['cropLeft','Crop left (%)'],['cropRight','Crop right (%)'],['cropTop','Crop top (%)'],['cropBottom','Crop bottom (%)']])field(grid,w,key,title,'number');if(customSession)check(grid,w,'celebrationTeamLogo','Use scoring team logo');
       const choices=Object.fromEntries([['','Choose an image…'],...(live.images||[]).map(im=>[im.id,im.name+' · '+im.width+' × '+im.height+(im.animation?' · GIF · '+im.animation.frames+' frames':'')])]);
       field(grid,w,'image','Uploaded image','text',choices,true);field(grid,w,'fit','Image fit','text',{contain:'Fit inside',cover:'Fill / crop',stretch:'Stretch'},true);field(grid,w,'opacity','Image opacity (%)','number',null,true);
       const upload=element('button','btn btn-outline-secondary mt-2','Upload an image');upload.type='button';upload.addEventListener('click',()=>$('upload').click());wrap.append(upload);

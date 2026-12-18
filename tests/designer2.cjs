@@ -23,6 +23,8 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
   const parityCases=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`import json
 from clock.config import default_config,validate,widget
 cases=[]
+cases.append(('lines',validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,64,text='Time {hour}:{minute}'+chr(10)+'Hello world',textMetrics='natural',textPadding=3,textOffsetX=2,verticalAlign='top',wrapText=True,lineGap=2,maxFont=11)]))))
+cases.append(('parts',validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('clock',0,0,128,64,style='flip',clockLeadingZero=True,seconds=True,textStyles={'hour':dict(font='pixel',text='MM',color='#ff0000'),'second':dict(visible=False)})]))))
 for kind in ('text','ticker'):
  cases.append(('natural '+kind,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget(kind,0,0,128,24,font='pixel8x12',text='Hi 89 gyp!',textMetrics='natural',effectFit='clip',textEffect='both',outlineSize=2)]))))
 for motion in ('trainToward','trainAway','approach','recede'):

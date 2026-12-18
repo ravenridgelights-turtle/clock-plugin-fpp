@@ -52,7 +52,7 @@ def content(w, now, weather, tz):
     kind = w['type']
     if kind == 'clock':
         hour = now.hour if w.get('hour24') else (now.hour % 12 or 12)
-        hour_text = f'{hour:02}' if w.get('hour24') else str(hour)
+        hour_text = f'{hour:02}' if w.get('hour24') or w.get('clockLeadingZero') else str(hour)
         return f'{hour_text}:{now.minute:02}' + (f':{now.second:02}' if w.get('seconds') else '')
     if kind == 'date':
         return {'MM/DD': now.strftime('%m/%d'), 'DD/MM': now.strftime('%d/%m'),
@@ -70,7 +70,9 @@ def content(w, now, weather, tz):
     if kind == 'countdown':
         return countdown(w, now, tz)
     if kind == 'text':
-        tokens = dict(time=content(dict(type='clock'), now, weather, tz), date=now.strftime('%m/%d/%Y'),
+        tokens = dict(year=str(now.year),month=str(now.month),monthname=now.strftime('%B'),day=str(now.day),
+                      hour=str(now.hour%12 or 12),minute=f'{now.minute:02}',second=f'{now.second:02}',weekdayshort=now.strftime('%a'),
+                      time=content(dict(type='clock'), now, weather, tz), date=now.strftime('%m/%d/%Y'),
                       weekday=now.strftime('%A'), temp=content(dict(type='temperature'), now, weather, tz),
                       humidity=weather_value(weather, 'humidity', '%'), wind=content(dict(type='wind'), now, weather, tz),
                       weather=content(dict(type='weather'), now, weather, tz), ampm=now.strftime('%p'))
@@ -194,7 +196,7 @@ def text_height(w,available,limit=2048):
     if mode=='native':
         wanted=18 if font in ('seven','sevenSolid') else 21 if font=='dots' else (w.get('fontSize') or 12) if font in FONT_FILES else GLYPHS['metrics'].get(font,{}).get('cap',GLYPHS['metrics'].get(font,{}).get('h',7))
     else:wanted=w.get('fontSize') or available
-    if mode=='fit':wanted=min(available,wanted)
+    if mode=='fit':wanted=max(w.get('minFont',1),min(available,wanted,w.get('maxFont') or limit))
     return max(1,min(limit,wanted))
 
 
@@ -254,6 +256,12 @@ def text_image(text, font, color, dark):
 def paint_text(im,text,w):
     if not w.get('visible',True):return
     if w.get('_partText'):text=w['_partText'].replace('{value}',text)
+    pad=min(w.get('textPadding',0),(min(im.size)-1)//2)
+    dx,dy=w.get('textOffsetX',0),w.get('textOffsetY',0)
+    if pad or dx or dy:
+        inner=Image.new('RGBA',(im.width-2*pad,im.height-2*pad))
+        paint_text(inner,text,dict(w,textPadding=0,textOffsetX=0,textOffsetY=0,_partText=''))
+        im.alpha_composite(inner,(pad+dx,pad+dy));return
     motion=w.get('textMotion','none')
     if motion in ('trainToward','trainAway'):
         scroll=dict(w,textMotion='none',speed=w.get('motionSpeed',10),gap=w.get('motionGap',24),direction='left' if motion=='trainToward' else 'right')
@@ -289,7 +297,41 @@ def size_reference(text,w):
     return text
 
 
+def line_plan(text,w,width,height):
+    font=text_font(w)
+    gap=w.get('lineGap',0)
+    fit=w.get('textSizing','fit')=='fit'
+    size=text_height(w,height,512)
+    minimum=min(size,w.get('minFont',1)) if fit else size
+    while True:
+        lines=[]
+        for paragraph in text.replace('\r','').split('\n'):
+            line=''
+            if w.get('wrapText'):
+                for word in re.findall(r'\S+\s*|^\s+',paragraph):
+                    if line and mixed_measure(line+word,font,size)>width:
+                        lines.append(line.rstrip());line=''
+                    line+=word
+            else:line=paragraph
+            lines.append(line)
+        used=len(lines)*(size+gap)-gap
+        wide=max(mixed_measure(line,font,size) for line in lines)
+        if size<=minimum or used<=height and wide<=width:break
+        size=max(minimum,min(size-1,(height+gap)//len(lines)-gap,width*size//wide))
+    return lines,size,used
+
+
 def _paint_text(im, text, w):
+    if '\n' in text or w.get('wrapText') or w.get('verticalAlign','middle')!='middle':
+        lines,size,used=line_plan(text,w,*im.size)
+        y={'top':0,'bottom':im.height-used}.get(w.get('verticalAlign'),(im.height-used)//2)
+        style=dict(w,textSizing='height',fontSize=size,verticalAlign='middle',wrapText=False)
+        for line in lines:
+            if y>=im.height:break
+            if line and y+size>0:
+                row=Image.new('RGBA',(im.width,size));_paint_text(row,line,style);im.alpha_composite(row,(0,y))
+            y+=size+w.get('lineGap',0)
+        return
     if emoji.contains(text):
         paint_mixed(im, text, w)
         return
@@ -297,10 +339,10 @@ def _paint_text(im, text, w):
     width, height = im.size
     font = text_font(w)
     size=text_height(w,height)
-    while size>1 and w.get('textSizing','fit')=='fit':
+    while size>w.get('minFont',1) and w.get('textSizing','fit')=='fit':
         measured=max(plain_measure(value,font,size)[0] for value in {text,size_reference(text,w)})
         if measured<=width: break
-        size=max(1,min(size-1,int(size*width/measured)))
+        size=max(w.get('minFont',1),min(size-1,int(size*width/measured)))
     base=plain_raster(text,font,size,w['color'],w.get('dimColor','#17283d'),width,clip=w.get('textSizing','fit')!='fit')
     bw,bh=base.size
     x = 0 if w.get('align') == 'left' else width-bw if w.get('align') == 'right' else (width-bw)//2
@@ -574,7 +616,7 @@ def paint_countdown(tile, w, now, tz):
     if data['icon'] and width >= 24:
         size = max(1,min(tile.height-2*pad,width//3))
         picture = Image.new('RGBA',(size,max(1,tile.height-2*pad)))
-        paint_text(picture,data['icon'],dict(w,font='pixel',fontSize=0,align='center'))
+        paint_text(picture,data['icon'],part_style(dict(w,font='pixel',fontSize=0,align='center'),'icon'))
         tile.alpha_composite(picture,(pad,pad))
         x += size+gap
         width = max(1,width-size-gap)
@@ -592,6 +634,8 @@ def paint_countdown(tile, w, now, tz):
     top = pad+title_height+(1 if title_height else 0)
     available = max(1,tile.height-pad-top)
     if data['done']:
+        if w.get('textStyles',{}).get('completed'):
+            row(data['value'],top,available,part_style(dict(label,color=w['color']),'completed'));return
         words = data['value'].split()
         lines = [' '.join(words[:max(1,len(words)//2)]),' '.join(words[max(1,len(words)//2):])] if len(words)>1 and available>=12 else [data['value']]
         lines = [line for line in lines if line]
@@ -600,10 +644,10 @@ def paint_countdown(tile, w, now, tz):
             row(line,y,max(1,(i+1)*available//len(lines)-i*available//len(lines)),dict(label,color=w['color']))
     elif w.get('countdownStyle') == 'badge':
         value = data['value']+(' DAY' if data['days']==1 else ' DAYS') if w.get('format')=='days' and data['days'] is not None else data['value']
-        row(value,top,available,w)
+        row(value,top,available,part_style(w,'value'))
     else:
         footer = max(1,available//4) if data['unit'] else 0
-        row(data['value'],top,max(1,available-footer-(1 if footer else 0)),w)
+        row(data['value'],top,max(1,available-footer-(1 if footer else 0)),part_style(w,'value'))
         if footer:
             row(data['unit'],tile.height-pad-footer,footer,part_style(label,'caption'))
 
@@ -652,6 +696,10 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
         if source is not None:tile.alpha_composite(source)
         else:paint_text(tile,'VIDEO',dict(w,font='pixel',fontSize=0))
     elif kind == 'image':
+        if images and (w.get('pictureMotion','still')!='still' or any(w.get(k) for k in ('artWidth','artHeight','artNative','artX','artY','artAngle')) or w.get('artScale',100)!=100 or w.get('gifSpeed',100)!=100 or not w.get('gifLoop',True) or w.get('artAlign','center')!='center' or w.get('artVertical','middle')!='middle'):
+            from .pictures import paint
+            paint(tile,w,images,elapsed,config['animationFPS'])
+            return tile
         source = images.fitted(w['image'], tile.width, tile.height, w['fit'], w['opacity'],elapsed,config['animationFPS'],tuple(w.get(k,0) for k in ('cropLeft','cropTop','cropRight','cropBottom'))) if images else None
         if source is not None:
             tile.alpha_composite(source)
@@ -691,11 +739,11 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
         gap, cw = 2, max(1, (tile.width-(len(parts)-1)*2)//len(parts))
         for i, part in enumerate(parts):
             card = Image.new('RGBA', (cw, tile.height), rgb(w['dimColor'])+(255,))
-            paint_text(card, part, w)
+            paint_text(card, part, part_style(w,('hour','minute','second')[i]))
             ImageDraw.Draw(card).line((0, tile.height//2, cw-1, tile.height//2), fill=rgb(w.get('background') or config['background']))
             tile.paste(card, (i*(cw+gap), 0))
     else:
-        paint_text(tile, shown_content(w, now, weather, config['timezone']), w)
+        paint_text(tile, shown_content(w, now, weather, config['timezone']), part_style(w,'value'))
     return tile
 
 

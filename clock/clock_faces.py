@@ -22,12 +22,12 @@ def paint(tile,w,now,config,weather):
   pad=max(1,min(width,height)//20);text(hh,(pad,pad,max(1,width*3//5),max(1,body*3//5)),'hour');text(minute,(width*2//5,body*2//5,max(1,width*3//5-pad),max(1,body*3//5-pad)),'minute');d.line((width//8,body-1,width*7//8,0),fill=w.get('dimColor','#17283d'),width=max(1,min(width,height)//64))
  elif style=='words':
   text(words(hour),(0,0,width,body//2),'hour');text(('OH ' if now.minute<10 else '')+words(now.minute),(0,body//2,width,body-body//2),'minute')
- elif style=='dots':text(hh+':'+minute,(0,0,width,body),'value',dict(font='dots'))
+ elif style=='dots':text(shown_content(w,now,weather,config['timezone']),(0,0,width,body),'value',None if 'value' in w.get('textStyles',{}) else dict(font='dots'))
  elif style=='ring':
   cx,cy=width/2,body/2;radius=max(1,min(cx,cy)-1)
   for i in range(60):
    angle=i*math.pi/30;x=math.floor(cx+math.sin(angle)*radius);y=math.floor(cy-math.cos(angle)*radius);d.rectangle((x,y,x+max(0,width//128),y+max(0,body//64)),fill=w['color'] if i<=now.second else w.get('dimColor','#17283d'))
-  text(hh+':'+minute,(width//8,body//3,width*3//4,max(1,body//3)),'value')
+  text(shown_content(w,now,weather,config['timezone']),(width//8,body//3,width*3//4,max(1,body//3)),'value')
  else:text(shown_content(w,now,weather,config['timezone']),(0,0,width,body),'value')
  if w.get('clockShowAmPm'):text(now.strftime('%p'),(width*3//4,body*3//4,max(1,width//4),max(1,body//4)),'ampm')
  if date_h:text(now.strftime(w.get('clockDateFormat','%a %b %d')),(0,body,width,date_h),'date')

@@ -101,8 +101,19 @@ def choice(value, options, name):
     return value
 
 
+def typography(raw,style):
+    # Store only chosen options. Old layouts need no extra bytes per field.
+    for key,lo,hi in (('textPadding',0,256),('textOffsetX',-2048,2048),('textOffsetY',-2048,2048),
+                      ('lineGap',0,128),('minFont',1,512),('maxFont',0,2048)):
+        if key in raw:style[key]=number(raw[key],lo,hi,key,True)
+    if 'verticalAlign' in raw:style['verticalAlign']=choice(raw['verticalAlign'],('top','middle','bottom'),'vertical alignment')
+    if 'wrapText' in raw:style['wrapText']=bool(raw['wrapText'])
+    if style.get('maxFont') and style.get('minFont',1)>style['maxFont']:
+        raise ValueError('Minimum text height exceeds maximum height.')
+
+
 def animated(w):
-    return bool(w.get('layerAnimate')) or w['type'] in ('ticker','video') or (w['type'] == 'marquee' and w.get('marqueeStyle', 'chase') != 'solid') or (w.get('textMotion','none')!='none' and w['type'] not in ('image','line','rectangle','marquee','icon') and not (w['type']=='clock' and w.get('style')=='analog'))
+    return (w['type']=='image' and w.get('pictureMotion','still')!='still') or bool(w.get('layerAnimate')) or w['type'] in ('ticker','video') or (w['type'] == 'marquee' and w.get('marqueeStyle', 'chase') != 'solid') or (w.get('textMotion','none')!='none' and w['type'] not in ('image','line','rectangle','marquee','icon') and not (w['type']=='clock' and w.get('style')=='analog'))
 
 
 def _validate_layout(raw, nested=False):
@@ -164,6 +175,7 @@ def _validate_layout(raw, nested=False):
                  style=v.get('style', 'digital'),
                  fontSize=number(v.get('fontSize', 0), 0, 2048, 'Text height', True))
         remember_face(v,w)
+        typography(v,w)
         if w['font'] not in FONTS or w['align'] not in ('left', 'center', 'right'):
             raise ValueError('Invalid font or text alignment.')
         w['blendMode']=choice(v.get('blendMode','normal'),('normal','add','screen','multiply','difference','lighten','darken','overlay'),'layer blending')
@@ -184,9 +196,10 @@ def _validate_layout(raw, nested=False):
         if not isinstance(styles,dict) or len(styles)>12:raise ValueError('Use up to twelve text sections.')
         w['textStyles']={}
         for part,style in styles.items():
-            if part not in ('title','caption','label','value','hour','minute','date','weather','ampm','unit','band') or not isinstance(style,dict):raise ValueError('Invalid text section.')
+            if part not in ('title','caption','label','value','hour','minute','date','weather','ampm','unit','band','second','completed','icon','empty') or not isinstance(style,dict):raise ValueError('Invalid text section.')
             w['textStyles'][part]=dict(font=normalize_font(style.get('font',w['font'])),fontSize=number(style.get('fontSize',0),0,2048,'Section font size',True),color=color(style.get('color',w['color'])),align=choice(style.get('align','center'),('left','center','right'),'section alignment'),visible=bool(style.get('visible',True)),text=str(style.get('text',''))[:200],fontRendering=choice(style.get('fontRendering',w.get('fontRendering','crisp')),('crisp','smooth'),'section rendering'))
             remember_face(style,w['textStyles'][part])
+            typography(style,w['textStyles'][part])
         if w['type']=='clock':
             for key in ('clockShowDate','clockShowWeather','clockShowAmPm','clockLeadingZero'):w[key]=bool(v.get(key,False))
             w['clockDateFormat']=str(v.get('clockDateFormat','%a %b %d'))[:80]
@@ -335,6 +348,7 @@ def _validate_layout(raw, nested=False):
                 if not isinstance(style,dict):raise ValueError('Invalid scoreboard text section.')
                 w['scoreboardText'][part]=dict(font=normalize_font(style.get('font','pixel')),fontSize=number(style.get('fontSize',0),0,2048,'Scoreboard label height',True),color=color(style.get('color','#dce3ec')),align=choice(style.get('align','center'),('left','center','right'),'scoreboard label alignment'),visible=bool(style.get('visible',True)),fontRendering=choice(style.get('fontRendering','crisp'),('crisp','smooth'),'scoreboard label rendering'),text=str(style.get('text',''))[:200])
                 remember_face(style,w['scoreboardText'][part])
+                typography(style,w['scoreboardText'][part])
 
             w['scoreboardStreaming']=bool(v.get('scoreboardStreaming',False))
             w['scoreboardDelay']=number(v.get('scoreboardDelay',0),0,600,'Streaming delay (seconds)',True)
@@ -363,6 +377,8 @@ def _validate_layout(raw, nested=False):
         for key in ('cropLeft','cropRight','cropTop','cropBottom'):w[key]=number(v.get(key,0),0,99,'Picture crop (%)',True)
         if w['cropLeft']+w['cropRight']>=100 or w['cropTop']+w['cropBottom']>=100:raise ValueError('Picture crop must leave some of the image visible.')
         if w['type'] == 'image':
+            from . import pictures
+            pictures.validate(v,w)
             w['celebrationTeamLogo']=bool(v.get('celebrationTeamLogo',False)) if nested else False
             w['image'] = image_id(v.get('image', ''))
             w['fit'] = choice(v.get('fit', 'contain'), ('contain', 'cover', 'stretch'), 'image fit')

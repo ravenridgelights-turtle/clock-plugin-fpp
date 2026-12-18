@@ -3173,8 +3173,8 @@ Also test:
 - [ ] Unicode.
 - [ ] Emoji.
 - [ ] Joined emoji sequences.
-- [ ] Multiline text.
-- [ ] Word wrapping.
+- [x] Multiline text.
+- [x] Word wrapping.
 - [ ] Every sizing mode.
 - [ ] Every rendering mode.
 - [ ] Every alignment mode.
@@ -3202,13 +3202,13 @@ Preserve intended legacy behavior through explicit legacy-mode tests.
 - [ ] Stretch.
 - [ ] Independent movement.
 - [ ] Independent GIF speed.
-- [ ] Off-screen movement.
+- [x] Off-screen movement.
 - [ ] Repeating movement.
 - [ ] One-time movement.
 - [ ] Ping-pong movement.
-- [ ] Diagonal movement.
+- [x] Diagonal movement.
 - [ ] Tile movement.
-- [ ] Scaling during movement.
+- [x] Scaling during movement.
 - [ ] Rotation during movement.
 - [ ] Transparency.
 - [ ] Clipping.
@@ -3525,7 +3525,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [ ] Implement picture movement presets.
 - [ ] Implement off-screen movement.
 - [ ] Improve text movement.
-- [ ] Test the Santa GIF.
+- [x] Test the Santa GIF.
 - [ ] Verify animation scheduling and caching.
 
 ### Phase 4 — Designer and sidebar cleanup

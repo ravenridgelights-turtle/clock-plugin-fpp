@@ -63,3 +63,18 @@ class Typography(unittest.TestCase):
         for width,height in ((32,32),(64,32),(64,64),(128,64),(192,96),(256,128),(512,256),(32,96),(512,24)):
             c=validate(dict(default_config(),width=width,height=height,widgets=[widget('text',0,0,width,height,text='Hyg!',font='sansItalic',textMetrics='natural')]))
             self.assertIsNotNone(render(c).getbbox())
+
+    def test_text_lines_overrides_and_templates(self):
+        from clock.render import line_plan,content
+        from datetime import datetime
+        t=datetime(2026,12,17,3,4,5)
+        self.assertEqual(content(dict(type='clock',clockLeadingZero=True),t,{},'UTC'),'03:04')
+        self.assertEqual(content(dict(type='text',text='{hour}:{minute}:{second} {monthName} {unknown}'),t,{},'UTC'),'3:04:05 December {unknown}')
+        w=widget('text',0,0,128,64,text='ONE TWO\nTHREE',wrapText=True,textPadding=2,lineGap=3,verticalAlign='top',textOffsetX=3,fontSize=7,textSizing='height',align='left')
+        self.assertEqual(line_plan(w['text'],w,36,64),(['ONE','TWO','THREE'],7,27))
+        c=validate(validate(dict(default_config(),widgets=[w])))
+        self.assertEqual(render(c).getbbox()[:2],(5,2))
+        for style in ('dots','flip','digital'):
+            clock=widget('clock',0,0,128,64,style=style,textStyles={('hour' if style=='flip' else 'value'):dict(font='pixel',text='ABC',color='#ff0000')})
+            c=validate(dict(default_config(),brightness=100,widgets=[clock]))
+            self.assertIn((255,0,0),render(c).getdata())
