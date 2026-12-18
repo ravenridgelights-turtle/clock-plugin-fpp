@@ -6,7 +6,12 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Run the native baseline, reproduce the ticker and type problems and measure the private layout.
 - [x] Record the complete scope, phase order and resumption instructions.
 - [x] Verify media, scaling, template and timeline changes across both renderers.
-- [ ] Recheck font browsing, team transitions and the release candidate. See the verification log.
+- [x] Verify font browsing, team transitions and 2.1 designer behavior with the FPP emulator.
+- [x] Record upgrade notes, hardware checks and remaining limitations in the [2.1 guide](update-2.1.md).
+- [ ] Continue the remaining text rendering checks in sections 6–11, especially overhangs, clipping, spacing and missing glyphs.
+- [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
+
+This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
 
 An empty box means remaining work or unverified behavior. The log separates work in progress, implemented changes, tests and blockers. Only check a box after verification. The findings in Part B are historical reports, not acceptance results.
 
@@ -400,11 +405,11 @@ Five widgets reportedly changed fonts during the supplied configuration import b
 - [x] Provide a missing-font replacement interface.
 - [x] Display the original font selection.
 - [x] Display the replacement font.
-- [ ] Provide visual font previews.
-- [ ] Add searchable font selection.
+- [x] Provide visual font previews.
+- [x] Add searchable font selection.
 - [x] Organize fonts into families.
 - [x] Distinguish pixel fonts from OS fonts.
-- [ ] Add font favorites.
+- [x] Add font favorites.
 - [ ] Add recently used fonts.
 - [x] Support regular fonts.
 - [x] Support bold fonts.
@@ -1220,14 +1225,14 @@ When a specific team is selected, retain that team's identity even if no current
 - [ ] Always retain the followed team's abbreviation.
 - [ ] Retain the team's logo.
 - [ ] Retain primary and secondary team colors.
-- [ ] Persist team profile information.
+- [x] Persist team profile information.
 - [ ] Persist usable cached logos.
-- [ ] Restore team identity after restarting FPP.
-- [ ] Restore team identity without an active game.
-- [ ] Restore team identity when ESPN is temporarily unavailable.
-- [ ] Do not fall back unnecessarily to a generic league-name display.
-- [ ] Do not require manual team loading to render the team identity.
-- [ ] Preserve followed-team displays across seasons.
+- [x] Restore team identity after restarting FPP.
+- [x] Restore team identity without an active game.
+- [x] Restore team identity when ESPN is temporarily unavailable.
+- [x] Do not fall back unnecessarily to a generic league-name display.
+- [x] Do not require manual team loading to render the team identity.
+- [x] Preserve followed-team displays across seasons.
 
 Keep existing automatically generated individual-game scenes separate from permanent followed-team scenes.
 
@@ -1369,22 +1374,22 @@ Review:
 
 Expand schedule discovery beyond the current short-term league scoreboard window.
 
-- [ ] Check team schedules automatically.
-- [ ] Discover future scheduled games.
-- [ ] Discover newly published schedules.
-- [ ] Discover newly announced season openers.
+- [x] Check team schedules automatically.
+- [x] Discover future scheduled games.
+- [x] Discover newly published schedules.
+- [x] Discover newly announced season openers.
 - [ ] Detect schedule changes.
 - [ ] Detect game time changes.
 - [ ] Detect opponent changes.
 - [ ] Detect postponed games.
 - [ ] Detect canceled games.
 - [ ] Detect games added to the schedule.
-- [ ] Handle season transitions.
-- [ ] Handle calendar-year transitions.
-- [ ] Automatically replace an offseason card with an upcoming matchup when a game becomes available.
-- [ ] Automatically transition from upcoming to live.
-- [ ] Automatically transition from live to final.
-- [ ] Automatically return to next-game or team information afterward.
+- [x] Handle season transitions.
+- [x] Handle calendar-year transitions.
+- [x] Automatically replace an offseason card with an upcoming matchup when a game becomes available.
+- [x] Automatically transition from upcoming to live.
+- [x] Automatically transition from live to final.
+- [x] Automatically return to next-game or team information afterward.
 
 Use adaptive polling.
 
@@ -2422,7 +2427,7 @@ Replace arbitrary fixed storage restrictions with capacity-aware management wher
 - [x] Reuse media across scenes without duplicating files.
 - [ ] Investigate unnecessary widget-count restrictions.
 - [ ] Replace unnecessary restrictions with scalable resource management.
-- [ ] Clearly explain remaining technical limits.
+- [x] Clearly explain remaining technical limits.
 
 Distinguish persistent storage from active rendering limits.
 
@@ -2515,7 +2520,7 @@ Do not change unrelated FPP storage configuration without permission.
 - [x] Avoid excessive storage polling.
 - [x] Separate persistent storage from runtime memory.
 - [x] Test hundreds of assets.
-- [ ] Test thousands of assets.
+- [x] Test thousands of assets.
 - [x] Test low-storage conditions.
 - [x] Test interrupted uploads.
 - [ ] Test media reuse across many scenes.
@@ -3286,9 +3291,9 @@ Also test professional teams.
 - [ ] Schedule date changed.
 - [ ] Game postponed.
 - [ ] Game canceled.
-- [ ] Upcoming-to-live transition.
-- [ ] Live-to-final transition.
-- [ ] Final-to-next-game transition.
+- [x] Upcoming-to-live transition.
+- [x] Live-to-final transition.
+- [x] Final-to-next-game transition.
 - [ ] Final-to-offseason transition.
 - [ ] Year rollover.
 - [ ] Season rollover.
@@ -3404,7 +3409,7 @@ Verify:
 - [x] Larger media previews.
 - [ ] Transparency previews.
 - [x] Filename search.
-- [ ] Sorting.
+- [x] Sorting.
 - [x] Filtering.
 - [ ] Folders.
 - [ ] Categories.
@@ -3414,7 +3419,7 @@ Verify:
 - [ ] Drag-and-drop uploads.
 - [ ] Upload progress.
 - [x] Hundreds of files.
-- [ ] Thousands of files.
+- [x] Thousands of files.
 - [ ] Large individual files.
 - [x] Storage capacity reporting.
 - [x] Storage usage reporting.
@@ -3538,7 +3543,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Improve overlapping-widget selection.
 - [x] Reorganize the inspector.
 - [x] Organize widget categories.
-- [ ] Improve font previews.
+- [x] Improve font previews.
 - [x] Improve canvas editing.
 - [x] Improve resizing.
 - [x] Improve alignment.
@@ -3629,9 +3634,9 @@ After critical functionality is stable:
 - [ ] Verify existing functionality.
 - [x] Benchmark resources.
 - [ ] Perform hardware testing where available.
-- [ ] Update documentation.
-- [ ] Update changelog.
-- [ ] Update version information after verification.
+- [x] Update documentation.
+- [x] Update changelog.
+- [x] Update version information after verification.
 
 ---
 

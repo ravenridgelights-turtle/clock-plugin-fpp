@@ -166,6 +166,7 @@
     let height=textHeight(w,c.height,512);
     w={...w,font:textFont(w)};
     while(height>1&&(w.textSizing||'fit')==='fit'){const width=mixedMeasure(t,w.font,height);if(width<=c.width)break;height=Math.max(1,Math.min(height-1,Math.floor(height*c.width/width)));}
+    if(w._metrics)w._metrics.height=height;
     let base=mixedImage(t,w,height,Math.min(16384,Math.floor(262144/height)));
     if(base.width>c.width&&(w.textSizing||'fit')==='fit')base=nearest(base,c.width,Math.max(1,Math.floor(base.height*c.width/base.width)));
     const x=w.align==='left'?0:w.align==='right'?c.width-base.width:Math.floor((c.width-base.width)/2);ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));
@@ -297,6 +298,7 @@
     const direction=w.depthDirection||'downright',ex=direction.endsWith('left')?-1:1,ey=direction.startsWith('up')?-1:1;
     let left=Math.max(radius,-dx,-ex*depth),right=Math.max(radius,dx,ex*depth),top=Math.max(radius,-dy,-ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0),bottom=Math.max(radius,dy,ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0);
     if(w.effectFit==='clip')left=right=top=bottom=0;
+    if(w._metrics)w._metrics.insets=top+bottom;
     if(c.width<=left+right||c.height<=top+bottom){draw(c);return;}
     const body=surface(c.width-left-right,c.height-top-bottom);draw(body);
     const layer=surface(c.width,c.height);ctx(layer).drawImage(body,left,top);
@@ -369,6 +371,7 @@
   function plainText(c,t,w){
     if(t.includes('\n')||w.wrapText||w.verticalAlign&&w.verticalAlign!=='middle'){
       const {lines,size,used}=linePlan(t,w,c.width,c.height);
+      if(w._metrics)w._metrics.height=size;
       let y=w.verticalAlign==='top'?0:w.verticalAlign==='bottom'?c.height-used:Math.floor((c.height-used)/2);
       for(const line of lines){
         if(y>=c.height)break;
@@ -384,6 +387,7 @@
     if(hasEmoji(t)){paintMixed(c,t,w);return;}t=normalizeEmoji(t);
     const font=textFont(w);let size=textHeight(w,c.height);
     while(size>(w.minFont||1)&&(w.textSizing||'fit')==='fit'){const measured=Math.max(plainMeasure(t,font,size)[0],plainMeasure(sizeReference(t,w),font,size)[0]);if(measured<=c.width)break;size=Math.max(w.minFont||1,Math.min(size-1,Math.floor(size*c.width/measured)));}
+    if(w._metrics)w._metrics.height=size;
     const base=plainRaster(t,{...w,font},size,c.width,'',(w.textSizing||'fit')!=='fit'),x=w.align==='left'?0:w.align==='right'?c.width-base.width:Math.floor((c.width-base.width)/2);ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));
   }
   function icon(c,w,weather){
@@ -453,6 +457,7 @@
     if(w.textMotion?.startsWith('scroll'))style={...w,textMotion:'none',speed:w.motionSpeed||10,gap:w.motionGap??24,direction:w.textMotion==='scrollRight'?'right':'left'};
     textEffects(c,style,target=>{
       const height=textHeight(style,target.height,512),font=textFont(style),key=JSON.stringify([parts,font,height]);let line=richLayouts.get(key);
+      if(w._metrics)w._metrics.height=height;
       if(!line){const chunks=[];let x=0;for(const part of parts){if(Object.hasOwn(part,'text')){const layout=tickerLayout(part.text,{...style,font,fontSize:height},height);chunks.push(...layout.chunks.map(chunk=>({text:chunk.value,start:x+chunk.start,width:chunk.width,reference:part.text,maxWidth:layout.maxWidth})));x+=layout.total;}else{chunks.push({...part,start:x,width:height+2});x+=height+2;}}line={chunks,total:Math.max(1,x)};memo(richLayouts,key,line,16);}
       const period=line.total+(style.gap??24),offset=Math.floor(Math.max(0,elapsed)*(style.speed||10))%period,b=ctx(target);let x=style.direction==='right'?offset-period:-offset;
       while(x<target.width){for(const part of line.chunks){const left=x+part.start;if(left>=target.width||left+part.width<=0)continue;let strip=null;if(Object.hasOwn(part,'text'))strip=tickerStrip(part.text,{...style,font,fontSize:height},height,part.maxWidth,part.reference);else{const entry=teamLogo(part.league,part.team);if(entry)strip=imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,height,height,'contain');}if(strip)b.drawImage(strip,left,Math.floor((target.height-strip.height)/2));}x+=period;}
@@ -590,6 +595,7 @@
   function ticker(c,w,t,elapsed){if(w.textMotion?.startsWith('scroll')||w.textMotion?.startsWith('train'))paintText(c,t,{...w,_elapsed:elapsed});else textEffects(c,w,target=>plainTicker(target,w,t,elapsed));}
   function plainTicker(c,w,t,elapsed){
     const chosen=textHeight(w,c.height,512);w={...w,font:textFont(w),fontSize:chosen};
+    if(w._metrics)w._metrics.height=chosen;
     const layout=tickerLayout(t,w,chosen),period=layout.total+(w.gap??24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
     let x=w.direction==='right'?offset-period:-offset;
     while(x<c.width){for(const chunk of layout.chunks){const left=x+chunk.start;if(left<c.width&&left+chunk.width>0){const base=tickerStrip(chunk.value,w,layout.height,layout.maxWidth,t),sx=Math.max(0,-left),width=Math.min(base.width-sx,c.width-Math.max(0,left));if(width>0)ctx(c).drawImage(base,sx,0,width,base.height,left+sx,Math.floor((c.height-base.height)/2),width,base.height);}}x+=period;}
@@ -604,13 +610,16 @@
     });
   }
   function shownText(w,p,weather,timestamp,timezone){const value=text(w,p,weather,timestamp,timezone);if(!w.textTemplate)return value;const months=['January','February','March','April','May','June','July','August','September','October','November','December'],extra={value,year:p.year,month:p.month,monthName:months[p.month-1],day:p.day,hour:p.hour%12||12,minute:pad(p.minute),second:pad(p.second),weekdayShort:p.weekday.slice(0,3)},template=w.textTemplate.replace(/\{(\w+)\}/g,(match,key)=>Object.hasOwn(extra,key)?extra[key]:match);return text({type:'text',text:template},p,weather,timestamp,timezone);}
-  function draw(canvas,config,timestamp,weather,timezone,scores={},elapsed=0,sceneDuration=null){
+  function draw(canvas,config,timestamp,weather,timezone,scores={},elapsed=0,sceneDuration=null,metrics=null){
     if(!glyphs)return;
     const p=parts(timestamp,timezone);canvas.width=config.width;canvas.height=config.height;const d=ctx(canvas);if(!config._transparent){d.fillStyle=config.background;d.fillRect(0,0,canvas.width,canvas.height);}
     if(config.backgroundImage)image(canvas,config.backgroundImage,config.backgroundFit,config.backgroundOpacity,elapsed,config.animationFPS||2);
     for(const sourceWidget of config.widgets){
       if(sourceWidget.hidden)continue;
-      const w={...sourceWidget,_elapsed:elapsed};if(window.TurtleEffects.timing(w,elapsed,sceneDuration)[1]<=0)continue;const c=surface(w.w,w.h),b=ctx(c);if(w.background){b.fillStyle=w.background;b.fillRect(0,0,c.width,c.height);}
+      const w={...sourceWidget,_elapsed:elapsed};
+      // Collect the actual line height on the selected text layer's existing render pass.
+      if(metrics&&w.id===metrics.id)w._metrics=metrics;
+      if(window.TurtleEffects.timing(w,elapsed,sceneDuration)[1]<=0)continue;const c=surface(w.w,w.h),b=ctx(c);if(w.background){b.fillStyle=w.background;b.fillRect(0,0,c.width,c.height);}
       if(['weekday','weekdays'].includes(w.type)&&(w.weekdayMode||(w.type==='weekdays'?'all':'current'))==='all'){
         const active=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].indexOf(p.weekday);
         ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].forEach((name,i)=>{const y=Math.floor(i*c.height/7),row=surface(c.width,Math.max(1,Math.floor((i+1)*c.height/7)-y-1));paintText(row,(w.textTemplate||'{value}').replaceAll('{value}',(w.weekdayFormat==='long'?name:name.slice(0,3)).toUpperCase()),{...w,color:i===active?w.color:w.dimColor});b.drawImage(row,0,y);});

@@ -1,5 +1,21 @@
 # Changes
 
+## 2.1.0
+
+- Fix content-dependent OS font sizes with optional fixed baselines and stronger mask and metric checks. Retain legacy sizing, preserve missing font selections and support on-demand family previews and favorites.
+- Add multiline and wrapped text, padding and placement controls, template variables and additional clock and countdown part styles.
+- Separate picture size, movement path and GIF timing. Include full-panel travel, diagonals, custom endpoints, bounce, peek, wave, rotation, zoom, repeat and tiling.
+- Show the front layer first with matching drag order, search, lock, visibility, side handles and alignment. Add a visual timeline, browser-local visual templates and preview zoom. Retain saved compositing order.
+- Preserve team identity with an empty schedule. Load cached team lists automatically and support misspellings, favorites and recents. Add game-state footers and optional period, situation, venue and forecast data to the streaming-delayed snapshot.
+- Add paginated visual media selection with on-demand usage reporting and low-space checks. Replace count and total clip limits with free-space protection while retaining processing budgets.
+- Keep original geometry for scaled fields that lose precision on panel changes. Verify native save and render after model changes.
+- See [upgrade notes and limits](docs/update-2.1.md), [development log](docs/development-log.md) and [roadmap](docs/development-roadmap.md).
+
+## 2.0.0–2.0.2
+
+- Restore manually dismissed games on explicit creation, reconcile leagues, and add birthday scenes, clock faces, video, layer effects, fonts, win and scoring visuals, and local or remote FPP event targets.
+- Improve frame handoff, pacing, show priority, diagnostics, caption readability and footer sizing. See [2.0 notes](docs/update-2.0.md) and [output diagnostics](docs/performance.md).
+
 ## 1.10.0
 
 - Automatically create scenes for scheduled games on their local game day, before kickoff, then follow live play. Keep independent league refresh deadlines so busy NFL polling cannot postpone NHL discovery.

@@ -135,7 +135,14 @@
       const nextEmoji=window.TurtleRenderer.parts(now(),tz()).month+'|'+JSON.stringify(preview.widgets.map(w=>[...TurtleRenderer.emojiFields(w),w.countdownIconMode,w.countdownPreset,w.countdownStyle]));
       if(emojiKey!==nextEmoji){emojiKey=nextEmoji;window.TurtleRenderer.loadEmoji(preview,now(),tz()).then(draw).catch(e=>message(e.message,true));}
       const nextLogos=window.TurtleRenderer.sportsLogoKey(preview,live.sports||{},live.teamLogos||{});if(logoKey!==nextLogos){logoKey=nextLogos;window.TurtleRenderer.loadSportsLogos(preview,live.sports||{},live.teamLogos||{}).then(draw);}
-      const timing=previewTiming();window.TurtleRenderer.draw($('canvas'),preview,now(),weather,tz(),live.sports||{},timing.elapsed,timing.duration);bounds();
+      const timing=previewTiming(),readout=$('text-measurement'),metrics=readout?{id:selected}:null;
+      window.TurtleRenderer.draw($('canvas'),preview,now(),weather,tz(),live.sports||{},timing.elapsed,timing.duration,metrics);bounds();
+      if(readout){
+        const w=current(),warning=metrics.insets&&w&&metrics.insets>=w.h/3;
+        const value=metrics.height?'Preview line height '+metrics.height+' px'+(w?.fontSize?' · requested '+w.fontSize+' px':'')+
+          (warning?' · Effects need '+metrics.insets+' px. Enlarge the box or clip effects.':''):'';
+        if(readout.textContent!==value){readout.textContent=value;readout.classList.toggle('text-warning',!!warning);}
+      }
       timeline?.head();
       $('preview-time').max=sceneCurrent()?.duration||15;$('preview-time').value=Math.min(+$('preview-time').max,timing.elapsed);$('preview-seconds').textContent=timing.elapsed.toFixed(1)+' s';
       sceneStatus();
@@ -162,7 +169,10 @@
     if(timer&&timerRate===rate)return;clearInterval(timer);timerRate=rate;timer=setInterval(draw,1000/rate);
   }
   async function previewToggle(){
-    if(!$('show-preview').checked)stopVideoPreview();
+    if(!$('show-preview').checked){
+      stopVideoPreview();
+      if($('text-measurement'))$('text-measurement').textContent='';
+    }
     const mine=++previewGeneration,on=$('show-preview').checked;localStorage.setItem('tc-show-preview',String(on));
     clearInterval(timer);timer=null;$('preview-wrap').hidden=!on;$('preview-off').hidden=on;$('output-preview').disabled=!on;
     if(!on){$('zoom').value='1';$('zoom').onchange();$('actual-wrap').hidden=true;$('actual').removeAttribute('src');return;}
@@ -797,6 +807,9 @@
       field(grid,w,'textMetrics','Letter proportions','text',{legacy:'Legacy · stretch ink to height',natural:'Natural · fixed baseline'},true).value=w.textMetrics||'legacy';
       field(grid,w,'effectFit','Space for outline, shadow and depth','text',{inside:'Fit letters and effects inside',clip:'Keep letter size · clip effects'},true).value=w.effectFit||'inside';
       const fontNote=element('p','small text-body-secondary tc-wide','Natural keeps the same baseline for capitals, lowercase and punctuation. Fit can shrink wide lines. Native uses the pixel grid or an OS font line height.');fontNote.id='tc-font-sizing-help';grid.append(fontNote);
+      if(w.type==='text'||w.type==='ticker'){
+        const measurement=element('div','small tc-wide fw-semibold');measurement.id='tc-text-measurement';grid.append(measurement);
+      }
       if(w.type!=='ticker')typographyControls(grid,w);
       field(grid,w,'align',w.type==='scoreboard'?'Score / VS alignment':'Text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
     }

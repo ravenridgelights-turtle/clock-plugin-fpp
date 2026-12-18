@@ -31,6 +31,17 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
   await page.locator('[data-prop="effectFit"]').selectOption('clip');await save();
   const typography=(await call('get')).config.widgets[0];
   assert.equal(typography.textMetrics,'natural');assert.equal(typography.effectFit,'clip');
+  const heights=await page.evaluate(()=>{
+    const item={id:'radio',type:'ticker',font:'pixel',color:'#ffffff',dimColor:'#000000',x:0,y:0,w:128,h:16,text:'Radio',speed:12,direction:'left',textEffect:'outline',outlineSize:2};
+    const measured=[];
+    for(const effectFit of ['inside','clip']){
+      const metrics={id:item.id};
+      TurtleRenderer.draw(document.createElement('canvas'),{width:128,height:16,brightness:100,background:'#000000',widgets:[{...item,effectFit}]},Date.now(),{},'UTC',{},1,15,metrics);
+      measured.push([metrics.height,metrics.insets]);
+    }
+    return measured;
+  });
+  assert.deepEqual(heights,[[12,4],[16,0]]);
   const parityCases=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`import json
 from clock.config import default_config,validate,widget
 cases=[]
