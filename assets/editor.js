@@ -296,6 +296,62 @@
     filterLayers();
   }
   function isOSFont(font){return /^os_/.test(font||'')||fontCatalog.some(f=>f.source==='Installed OS font'&&Object.values(f.styles).includes(font));}
+  // Draw only the requested sample. Browsing a family list never loads the whole catalog.
+  const fontShelf='tc-font-shelf-v1';
+  function readShelf(){
+    try{
+      const {favorites,recent}=JSON.parse(localStorage.getItem(fontShelf));
+      if([favorites,recent].every(a=>Array.isArray(a)&&a.every(k=>typeof k==='string')))return {favorites,recent};
+    }catch(_){}
+    return {favorites:[],recent:[]};
+  }
+  function saveShelf(value){try{localStorage.setItem(fontShelf,JSON.stringify(value));}catch(_){}}
+  function fontBrowser(grid,items,current,style,choose){
+    const box=element('details','tc-wide tc-font-browser');
+    const query=element('input','form-control'),list=element('select','form-select');
+    query.type='search';query.placeholder='Find a font';query.setAttribute('aria-label','Find a font family');
+    list.size=5;list.setAttribute('aria-label','Browse matching fonts');
+    const canvas=element('canvas','tc-font-demo'),note=element('div','small text-body-secondary'),buttons=element('div','tc-actions');
+    canvas.width=176;canvas.height=30;canvas.hidden=true;
+    box.append(element('summary','small fw-semibold','Find fonts and preview'),query,list,canvas,note,buttons);grid.append(box);
+    const favorite=tool(buttons,'Toggle favorite font','Favorite',()=>{
+      const shelf=readShelf(),key=list.value;
+      shelf.favorites=shelf.favorites.includes(key)?shelf.favorites.filter(k=>k!==key):[key,...shelf.favorites];
+      saveShelf(shelf);options(key);
+    });
+    const face=f=>f.styles[style]||f.styles.regular||Object.values(f.styles)[0];
+    const apply=tool(buttons,'Apply previewed font','Use font',()=>{checkpoint();choose(face(items.find(f=>f.id===list.value)));});
+    let generation=0;
+    async function sample(){
+      const token=++generation,entry=items.find(f=>f.id===list.value);
+      favorite.disabled=apply.disabled=!entry;canvas.hidden=true;
+      if(!entry){note.textContent='No matching families';return;}
+      const saved=readShelf().favorites.includes(entry.id);
+      favorite.textContent=saved?'★ Favorite':'☆ Favorite';favorite.setAttribute('aria-pressed',String(saved));
+      const active=()=>token===generation&&box.open&&box.isConnected&&!document.hidden&&!disposed&&!previewPaused()&&$('show-preview').checked&&previewInView;
+      note.textContent='Turn on the visible panel preview for a sample.';
+      if(!active())return;
+      const font=face(entry),w={type:'text',x:0,y:0,w:canvas.width,h:canvas.height,color:'#ecf6ff',font,fontSize:24,text:'Aa Gyp 12:34',textMetrics:'natural',textSizing:'fit',align:'center'};
+      note.textContent='Loading sample…';
+      try{
+        await TurtleRenderer.load();
+        if(!active())return;
+        await TurtleRenderer.loadFonts({widgets:[w]});
+        if(!active())return;
+        TurtleRenderer.draw(canvas,{width:w.w,height:w.h,background:'#0c1623',brightness:100,widgets:[w]},Date.now()/1000,{},'UTC');
+        canvas.hidden=false;note.textContent=entry.name+' · '+entry.source;
+      }catch(_){if(active())note.textContent='Sample unavailable on this browser.';}
+    }
+    function options(preferred){
+      const shelf=readShelf(),search=query.value.trim().toLowerCase();
+      const order=[...new Set([...shelf.favorites,...shelf.recent,...items.map(f=>f.id)])];
+      const choices=order.map(k=>items.find(f=>f.id===k)).filter(f=>f&&(f.name+' '+f.source).toLowerCase().includes(search));
+      list.replaceChildren(...choices.map(f=>new Option((shelf.favorites.includes(f.id)?'★ ':shelf.recent.includes(f.id)?'Recent · ':'')+f.name,f.id)));
+      list.selectedIndex=Math.max(0,choices.findIndex(f=>f.id===preferred));sample();
+    }
+    box.ontoggle=()=>{if(box.open)options(current.id);else ++generation;};
+    query.oninput=()=>options(list.value);list.onchange=sample;
+  }
   function fontControls(grid,w,key='font',title='Font family'){
     const family=fontCatalog.find(f=>Object.values(f.styles).includes(w[key]))||{id:w[key],name:fonts[w[key]]||w[key],source:'Saved pixel font',styles:{regular:w[key]}},items=fontCatalog.some(f=>f.id===family.id)?fontCatalog:[...fontCatalog,family],style=Object.keys(family.styles).find(k=>family.styles[k]===w[key])||'regular';
     if(w[key+'Missing']){
@@ -306,6 +362,8 @@
     function choose(id){
       w[key]=id;delete w[key+'Missing'];
       const next=items.find(f=>Object.values(f.styles).includes(id));
+      const shelf=readShelf();
+      shelf.recent=[next.id,...shelf.recent.filter(id=>id!==next.id)].slice(0,5);saveShelf(shelf);
       w[key+'Family']=next.name;w[key+'Style']=Object.keys(next.styles).find(k=>next.styles[k]===id);
       changed();properties();
     }
@@ -313,6 +371,7 @@
     const pick=field(grid,view,'font',title,'text',Object.fromEntries(items.map(f=>[f.id,f.name+' · '+(f.source==='Installed OS font'?'OS font':'pixel')])),true);pick.dataset.prop=key;
     pick.addEventListener('change',()=>{const next=items.find(f=>f.id===view.font);choose(next.styles[style]||next.styles.regular||Object.values(next.styles)[0]);});
     if(Object.keys(family.styles).length>1){const face=field(grid,view,'fontStyle',family.source==='Installed OS font'?'Font style':'Pixel design / native grid','text',Object.fromEntries(Object.keys(family.styles).map(k=>[k,labels[k]||fonts[k]||k])),true);face.dataset.fontFor=key;face.addEventListener('change',()=>{choose(family.styles[view.fontStyle]);});}
+    fontBrowser(grid,items,family,style,choose);
   }
   function field(grid,w,key,title,type='text',options=null,wide=false){
     const multiline=!options&&(key==='textTemplate'||key==='text'&&w.type!=='ticker');

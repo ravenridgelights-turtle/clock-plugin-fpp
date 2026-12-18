@@ -66,6 +66,9 @@ class GameInfo(unittest.TestCase):
         w=config['widgets'][0]
         self.assertNotIn('logo',w['scoreboardProfile'])
         self.assertEqual(label_plan('Schedule not announced',w,'status',124,7,minimum_size=5)['text'],'Schedule not announced')
+        card=render(config,scores={})
+        for y in (26,34,42,51):
+            self.assertIsNone(card.crop((0,y,128,y+1)).getbbox(),'Each row should have a clear separator')
         for option in ('identity','next','banner'):
             w['scoreboardCard']=option
             self.assertEqual(render(config,scores={}).tobytes(),render(config,scores={'ncaaf':[],'_teams':{'ncaaf':{'59':p}}}).tobytes())

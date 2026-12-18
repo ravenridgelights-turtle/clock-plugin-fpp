@@ -82,16 +82,17 @@ def paint(tile,w,scores,now,timezone,logos=None):
             logo=logos.fitted(w['scoreboardLeague'],team['id'],size,size) if logos and w.get('scoreboardLogos',True) else None
             if logo is not None:tile.alpha_composite(logo,(x,y))
             else:label(team.get('abbreviation','') or w['scoreboardLeague'].upper(),(x if banner else pad,y,size if banner else width-2*pad,size),'team')
-            top=pad if banner else pad+size
+            gap=max(1,height//48)
+            top=pad if banner else pad+size+gap
             left=size+2*pad if banner else pad
             avail=width-left-pad
-            row=max(1,(height-top-4*pad)//(2 if identity else 4))
+            row=max(1,(height-top-3*pad-gap)//(2 if identity else 4))
             name=custom or team.get('shortName') or team['name'];words=name.split();cut=(len(words)+1)//2
             names=[' '.join(words[:cut]),' '.join(words[cut:])] if len(name)>18 and len(words)>1 else [name]
-            for i,value in enumerate(names):label(value,(left,top+i*row,avail,row if len(names)>1 else 2*row),'team')
+            for i,value in enumerate(names):label(value,(left,top+i*(row+gap),avail,row if len(names)>1 else 2*row+gap),'team')
             if not identity:
-                label(w.get('scoreboardWaitingTitle','NEXT GAME'),(left,top+2*row+pad,avail,row),'meta')
-                label(w.get('scoreboardWaitingText','Schedule not announced'),(left,top+3*row+2*pad,avail,row),'status')
+                label(w.get('scoreboardWaitingTitle','NEXT GAME'),(left,top+2*row+gap+pad,avail,row),'meta')
+                label(w.get('scoreboardWaitingText','Schedule not announced'),(left,top+3*row+gap+2*pad,avail,row),'status')
             return
         label(w.get('scoreboardLeague','nfl').upper(),(0,0,width,max(1,height//3)),'meta')
         label('NO CURRENT GAME' if w.get('scoreboardLeague','nfl') in scores else 'ESPN UNAVAILABLE',(1,height//3,width-2,max(1,height//3)),'status')

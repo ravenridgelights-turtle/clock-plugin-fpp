@@ -31,7 +31,7 @@
     const b=ctx(c);b.save();b.globalAlpha=opacity/100;
     const left=Math.floor(sw*(crop.cropLeft||0)/100),top=Math.floor(sh*(crop.cropTop||0)/100),right=Math.floor(sw*(crop.cropRight||0)/100),bottom=Math.floor(sh*(crop.cropBottom||0)/100);
     const width=Math.max(1,sw-left-right),height=Math.max(1,sh-top-bottom);
-    const custom=crop.pictureMotion&&crop.pictureMotion!=='still'||crop.artWidth||crop.artHeight||crop.artNative||crop.artX||crop.artY||crop.artAngle||(crop.artScale||100)!==100||(crop.artAlign||'center')!=='center'||(crop.artVertical||'middle')!=='middle';
+    const custom=crop.pictureMotion&&crop.pictureMotion!=='still'||crop.artWidth||crop.artHeight||crop.artNative||crop.artX||crop.artY||crop.artAngle||(crop.artScale||100)!==100||(crop.gifSpeed||100)!==100||crop.gifLoop===false||(crop.artAlign||'center')!=='center'||(crop.artVertical||'middle')!=='middle';
     const geometry=custom?TurtlePictures.position(crop,c.width,c.height,width,height,elapsed):[c.width,c.height];
     const art=imageRaster(id+JSON.stringify([left,top,right,bottom]),index,im,sx+left,sy+top,width,height,geometry[0],geometry[1],fit);
     if(custom)TurtlePictures.paint(b,crop,art,geometry);else b.drawImage(art,0,0);
@@ -527,12 +527,12 @@
         const x=banner?padding:Math.floor((width-size)/2),y=banner?Math.floor((height-size)/2):padding,entry=teamLogo(w.scoreboardLeague,team.id);
         if(w.scoreboardLogos!==false&&entry)b.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,size,size,'contain'),x,y);
         else label(team.abbreviation||w.scoreboardLeague.toUpperCase(),[banner?x:padding,y,banner?size:width-2*padding,size],'team');
-        const top=banner?padding:padding+size,left=banner?size+2*padding:padding,avail=width-left-padding,row=Math.max(1,Math.floor((height-top-4*padding)/(identity?2:4)));
+        const gap=Math.max(1,Math.floor(height/48)),top=banner?padding:padding+size+gap,left=banner?size+2*padding:padding,avail=width-left-padding,row=Math.max(1,Math.floor((height-top-3*padding-gap)/(identity?2:4)));
         const name=custom||team.shortName||team.name,words=name.trim().split(/\s+/),cut=Math.ceil(words.length/2),names=name.length>18&&words.length>1?[words.slice(0,cut).join(' '),words.slice(cut).join(' ')]:[name];
-        names.forEach((value,i)=>label(value,[left,top+i*row,avail,names.length>1?row:2*row],'team'));
+        names.forEach((value,i)=>label(value,[left,top+i*(row+gap),avail,names.length>1?row:2*row+gap],'team'));
         if(!identity){
-          label(w.scoreboardWaitingTitle??'NEXT GAME',[left,top+2*row+padding,avail,row],'meta');
-          label(w.scoreboardWaitingText??'Schedule not announced',[left,top+3*row+2*padding,avail,row],'status');
+          label(w.scoreboardWaitingTitle??'NEXT GAME',[left,top+2*row+gap+padding,avail,row],'meta');
+          label(w.scoreboardWaitingText??'Schedule not announced',[left,top+3*row+gap+2*padding,avail,row],'status');
         }
         return;
       }

@@ -102,3 +102,7 @@
 .tc-app .tc-time-block small{font-size:.73rem;white-space:nowrap;line-height:1.7rem}
 .tc-app .tc-time-edge{position:absolute;top:0;bottom:0;width:min(22%,.75rem);background:#ffffff42;cursor:ew-resize}
 .tc-app .tc-time-edge.left{left:0}.tc-app .tc-time-edge.right{right:0}
+
+.tc-app .tc-font-browser > :is(input, select, canvas, div) { margin-top: .45rem; }
+.tc-app .tc-font-browser select[size] { max-height: 9rem; }
+.tc-app .tc-font-demo { width: 100%; image-rendering: pixelated; border-radius: .25rem; }

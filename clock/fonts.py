@@ -83,7 +83,7 @@ def normalize(key,family='',style='regular'):
  if key in FONTS:return key
  if isinstance(key,str) and re.fullmatch(r'os_[a-f0-9]{12}',key):
   entry=next((f for f in FAMILIES.values() if f['id']==family or f['name']==family),None)
-  return entry['styles'].get(style,entry['styles'].get('regular',next(iter(entry['styles'].values())))) if entry else 'sans'
+  return entry['styles'].get(style if isinstance(style,str) else 'regular',entry['styles'].get('regular',next(iter(entry['styles'].values())))) if entry else 'sans'
  raise ValueError('Choose an installed font or a built-in pixel font.')
 
 
@@ -101,6 +101,7 @@ def remember_face(raw, output, key='font'):
     original = raw.get(key+'Missing', raw.get(key))
     if not isinstance(original, str) or not re.fullmatch(r'os_[a-f0-9]{12}',original):
         original = raw.get(key)
+    if not isinstance(original,str):return
     family, style = FACE_INFO.get(original, (str(raw.get(key+'Family',''))[:100], str(raw.get(key+'Style','regular'))[:24]))
     if original in FACE_INFO or isinstance(original,str) and original.startswith('os_'):
         output[key] = normalize(original, family, style)

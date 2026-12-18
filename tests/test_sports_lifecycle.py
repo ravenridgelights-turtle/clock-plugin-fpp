@@ -82,6 +82,42 @@ class LifecycleTests(unittest.TestCase):
             return dict(header=value,scoringPlays=[]) if resource.startswith('summary') else dict(events=[value])
         s.fetch=live_fetch;s.refresh(c);self.wait(s)
         self.assertEqual(scoreboard_game(w,s.current(c),self.now[0])['state'],'in')
+    def test_permanent_team_survives_empty_schedule_restart_and_new_season(self):
+        from clock.render import render
+        profile=dict(id='59',displayName='Georgia Tech Yellow Jackets',shortDisplayName='Georgia Tech',abbreviation='GT')
+        old=game('last','post',home=17,away=7)
+        old['away'].update(profile)
+        future=game('opener','pre',date='2027-09-04T17:00:00Z')
+        future['away'].update(profile)
+        schedule=[]
+        def fetch(league,resource):
+            self.calls.append(resource)
+            if resource=='scoreboard':return dict(events=[])
+            if resource=='teams/59':return dict(team=dict(profile,nextEvent=[wire(old)]))
+            if resource=='teams/59/schedule':return dict(events=list(schedule))
+            raise AssertionError(resource)
+        w=widget('scoreboard',0,0,128,64,scoreboardLeague='ncaaf',scoreboardTeam='59')
+        c=setup_config([w],leagues=('ncaaf',))
+        c['liveScenes']['enabled']=False
+        s=self.service(fetch)
+        s.refresh(c);self.wait(s)
+        self.assertIsNone(scoreboard_game(w,s.current(c),self.now[0]))
+        self.assertEqual(s.current(c)['_teams']['ncaaf']['59']['abbreviation'],'GT')
+        self.assertNotEqual(render(c,self.now[0],scores=s.current(c)).tobytes(),render(c,self.now[0],scores={}).tobytes())
+        s.save_cache(True)
+        self.now[0]=stamp('2027-06-01T12:00:00Z')
+        s=self.service(fetch)
+        self.assertEqual(s.current(c)['_teams']['ncaaf']['59']['name'],profile['displayName'])
+        s.refresh(c);self.wait(s)
+        schedule.append(wire(future))
+        self.now[0]+=21600
+        s.refresh(c);self.wait(s)
+        self.assertEqual(scoreboard_game(w,s.current(c),self.now[0])['id'],'opener')
+        after,report=expire(c,{'ncaaf:last':stamp('2026-12-13T21:00:00Z')},self.now[0])
+        self.assertFalse(report['changed'])
+        self.assertEqual(after['scenes'][0]['widgets'][0]['scoreboardTeam'],'59')
+        self.assertEqual(self.calls.count('teams/59/schedule'),3)
+
     def test_pregame_waits_then_checks_every_fifteen_seconds_near_kickoff(self):
         kickoff=stamp('2026-12-14T19:00:00Z');g=game('scheduled','pre',date='2026-12-14T19:00:00Z')
         def fetch(league,resource):return dict(header=wire(g),scoringPlays=[]) if resource.startswith('summary') else dict(events=[wire(g)])

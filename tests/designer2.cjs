@@ -15,7 +15,18 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
  try{
   await context.request.post('http://127.0.0.1:9800/fixture/fpp',{data:{status:{status:0,status_name:'idle',current_sequence:''}}});await call('save',{config:fixture});await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
   await page.locator('#tc-add-widgets').evaluate(el=>el.open=true);
-  await page.locator('#tc-layers [data-sort-id="clockface"] .tc-layer-select').click();assert.equal(await page.locator('[data-prop="style"]').inputValue(),'diagonal');await page.locator('[data-prop="font"]').first().selectOption('sans');await page.locator('[data-prop="fontStyle"]').first().selectOption('italic');await save();assert.equal((await call('get')).config.widgets[0].font,'sansItalic');
+  await page.locator('#tc-layers [data-sort-id="clockface"] .tc-layer-select').click();
+  const browserFonts=page.locator('.tc-font-browser').first();
+  await browserFonts.locator('summary').click();
+  await browserFonts.locator('input').fill('compact');
+  await browserFonts.locator('canvas').waitFor();
+  assert.equal(await browserFonts.locator('select').inputValue(),'compact');
+  assert.ok(await browserFonts.locator('canvas').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>!(i%4)&&v>150)));
+  await browserFonts.locator('button').first().click();
+  assert.equal(await browserFonts.locator('button').first().getAttribute('aria-pressed'),'true');
+  await browserFonts.locator('button').last().click();
+  assert.equal(await page.locator('[data-prop="font"]').first().inputValue(),'compact');
+  assert.equal(await page.locator('[data-prop="style"]').inputValue(),'diagonal');await page.locator('[data-prop="font"]').first().selectOption('sans');await page.locator('[data-prop="fontStyle"]').first().selectOption('italic');await save();assert.equal((await call('get')).config.widgets[0].font,'sansItalic');
   await page.locator('[data-prop="textMetrics"]').selectOption('natural');
   await page.locator('[data-prop="effectFit"]').selectOption('clip');await save();
   const typography=(await call('get')).config.widgets[0];

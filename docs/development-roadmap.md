@@ -5,7 +5,8 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Review the 2.0.2 source, supplied plan, design references and both demonstrations.
 - [x] Run the native baseline, reproduce the ticker and type problems and measure the private layout.
 - [x] Record the complete scope, phase order and resumption instructions.
-- [ ] Integration checks for scaling and timeline edits in progress. See the verification log.
+- [x] Verify media, scaling, template and timeline changes across both renderers.
+- [ ] Recheck font browsing, team transitions and the release candidate. See the verification log.
 
 An empty box means remaining work or unverified behavior. The log separates work in progress, implemented changes, tests and blockers. Only check a box after verification. The findings in Part B are historical reports, not acceptance results.
 
@@ -2320,36 +2321,36 @@ The user currently has difficulty identifying uploaded files and sometimes must 
 
 Replace filename-only selectors with a proper visual media browser.
 
-- [ ] Thumbnail for every image.
-- [ ] GIF thumbnails.
-- [ ] Animated GIF previews on hover or selection.
+- [x] Thumbnail for every image.
+- [x] GIF thumbnails.
+- [x] Animated GIF previews on hover or selection.
 - [ ] Video thumbnails.
 - [ ] On-demand video previews.
-- [ ] Larger preview when selecting media.
+- [x] Larger preview when selecting media.
 - [ ] Full-size image preview.
 - [ ] Checkerboard transparency backgrounds.
-- [ ] Original filename.
-- [ ] Image dimensions.
-- [ ] File size.
-- [ ] File type.
-- [ ] GIF frame count.
+- [x] Original filename.
+- [x] Image dimensions.
+- [x] File size.
+- [x] File type.
+- [x] GIF frame count.
 - [ ] GIF animation duration.
 - [ ] Video resolution.
 - [ ] Video duration.
 - [ ] Upload date.
-- [ ] Display scenes referencing the asset.
+- [x] Display scenes referencing the asset.
 - [ ] Display widgets referencing the asset.
-- [ ] Grid view.
-- [ ] List view.
+- [x] Grid view.
+- [x] List view.
 - [ ] Adjustable thumbnail sizes.
-- [ ] Media search.
-- [ ] Sort by filename.
-- [ ] Sort by size.
+- [x] Media search.
+- [x] Sort by filename.
+- [x] Sort by size.
 - [ ] Sort by date.
-- [ ] Sort by type.
-- [ ] Filter images.
-- [ ] Filter GIFs.
-- [ ] Filter videos.
+- [x] Sort by type.
+- [x] Filter images.
+- [x] Filter GIFs.
+- [x] Filter videos.
 - [ ] Folders and categories.
 - [ ] Optional favorites.
 - [ ] Recently used media.
@@ -2371,7 +2372,7 @@ Use the same visual media browser for:
 
 - [ ] Rename media without breaking references.
 - [ ] Replace media while preserving widget settings.
-- [ ] Preserve media IDs where appropriate.
+- [x] Preserve media IDs where appropriate.
 - [ ] Organize media into folders.
 - [ ] Move media between categories.
 - [ ] Select multiple files.
@@ -2380,12 +2381,12 @@ Use the same visual media browser for:
 - [ ] Drag-and-drop uploading.
 - [ ] Individual upload progress.
 - [ ] Overall upload progress.
-- [ ] Clear upload errors.
+- [x] Clear upload errors.
 - [ ] Clear decoding errors.
 - [ ] Identify missing assets.
 - [ ] Detect duplicate media where practical.
-- [ ] Warn before deleting referenced media.
-- [ ] Display references before deletion.
+- [x] Warn before deleting referenced media.
+- [x] Display references before deletion.
 - [ ] Allow replacement of referenced media.
 - [ ] Preserve widget settings when media is renamed.
 - [ ] Avoid storing duplicate copies unnecessarily.
@@ -2409,16 +2410,16 @@ The reviewed plugin information documents fixed video storage restrictions, incl
 
 Replace arbitrary fixed storage restrictions with capacity-aware management where practical.
 
-- [ ] Remove arbitrary maximum image counts.
-- [ ] Remove arbitrary maximum GIF counts.
-- [ ] Remove arbitrary maximum video counts.
-- [ ] Remove arbitrary total media quotas.
+- [x] Remove arbitrary maximum image counts.
+- [x] Remove arbitrary maximum GIF counts.
+- [x] Remove arbitrary maximum video counts.
+- [x] Remove arbitrary total media quotas.
 - [ ] Replace unnecessary individual file limits.
 - [ ] Remove unnecessary media-related scene limits.
-- [ ] Allow large media libraries.
+- [x] Allow large media libraries.
 - [ ] Allow large numbers of saved scenes.
 - [ ] Allow large numbers of templates.
-- [ ] Reuse media across scenes without duplicating files.
+- [x] Reuse media across scenes without duplicating files.
 - [ ] Investigate unnecessary widget-count restrictions.
 - [ ] Replace unnecessary restrictions with scalable resource management.
 - [ ] Clearly explain remaining technical limits.
@@ -2437,24 +2438,24 @@ If no suitable API exists, use safe filesystem capacity reporting for the actual
 
 Display:
 
-- [ ] Total storage capacity.
-- [ ] Used storage.
-- [ ] Available storage.
-- [ ] Percentage used.
-- [ ] Turtle Clock total storage usage.
-- [ ] Image storage usage.
-- [ ] GIF storage usage.
-- [ ] Video storage usage.
+- [x] Total storage capacity.
+- [x] Used storage.
+- [x] Available storage.
+- [x] Percentage used.
+- [x] Turtle Clock total storage usage.
+- [x] Image storage usage.
+- [x] GIF storage usage.
+- [x] Video storage usage.
 - [ ] Font storage usage where applicable.
 - [ ] Thumbnail storage usage.
 - [ ] Cache storage usage.
-- [ ] Number of stored images.
-- [ ] Number of stored GIFs.
-- [ ] Number of stored videos.
+- [x] Number of stored images.
+- [x] Number of stored GIFs.
+- [x] Number of stored videos.
 - [ ] Total media file count.
-- [ ] Storage location.
+- [x] Storage location.
 - [ ] Mounted device or volume.
-- [ ] Low-storage warnings.
+- [x] Low-storage warnings.
 
 Add a visual storage usage bar.
 
@@ -2471,27 +2472,27 @@ Do not assume operating-system storage and media storage are always on the same 
 
 ## 61. Storage-aware upload management
 
-- [ ] Check available space before accepting uploads.
-- [ ] Account for temporary files.
-- [ ] Account for processing requirements.
-- [ ] Maintain a configurable minimum free-space reserve for FPP.
-- [ ] Warn when storage is low.
-- [ ] Reject uploads gracefully when insufficient space remains.
-- [ ] Prevent uploads from completely filling FPP storage.
+- [x] Check available space before accepting uploads.
+- [x] Account for temporary files.
+- [x] Account for processing requirements.
+- [x] Maintain a configurable minimum free-space reserve for FPP.
+- [x] Warn when storage is low.
+- [x] Reject uploads gracefully when insufficient space remains.
+- [x] Prevent uploads from completely filling FPP storage.
 - [ ] Clean up incomplete uploads.
-- [ ] Clean up failed uploads.
-- [ ] Support streaming uploads.
-- [ ] Investigate chunked or resumable uploads.
+- [x] Clean up failed uploads.
+- [x] Support streaming uploads.
+- [x] Investigate chunked or resumable uploads.
 - [ ] Avoid loading large files entirely into RAM.
 - [ ] Review PHP upload limits.
 - [ ] Review web-server upload limits.
-- [ ] Review socket request limits.
+- [x] Review socket request limits.
 - [ ] Review backend request limits.
-- [ ] Clearly explain failed uploads.
-- [ ] Preserve existing media during failed uploads.
-- [ ] Prevent corrupted partial files from entering the library.
+- [x] Clearly explain failed uploads.
+- [x] Preserve existing media during failed uploads.
+- [x] Prevent corrupted partial files from entering the library.
 - [ ] Investigate supported external storage locations.
-- [ ] Preserve secure upload validation.
+- [x] Preserve secure upload validation.
 
 Do not automatically delete user media to make space.
 
@@ -2501,22 +2502,22 @@ Do not change unrelated FPP storage configuration without permission.
 
 - [ ] Generate lightweight thumbnails.
 - [ ] Cache thumbnails.
-- [ ] Load thumbnails only when visible.
-- [ ] Paginate or virtualize large media lists.
-- [ ] Do not decode every GIF simultaneously.
-- [ ] Animate GIF previews only when hovered or selected.
+- [x] Load thumbnails only when visible.
+- [x] Paginate or virtualize large media lists.
+- [x] Do not decode every GIF simultaneously.
+- [x] Animate GIF previews only when hovered or selected.
 - [ ] Decode video previews only when requested.
 - [ ] Load full-resolution media only when required.
-- [ ] Preserve on-demand rendering.
-- [ ] Preserve bounded image caches.
-- [ ] Preserve bounded GIF decoding memory.
-- [ ] Preserve show-priority behavior.
-- [ ] Avoid excessive storage polling.
-- [ ] Separate persistent storage from runtime memory.
-- [ ] Test hundreds of assets.
+- [x] Preserve on-demand rendering.
+- [x] Preserve bounded image caches.
+- [x] Preserve bounded GIF decoding memory.
+- [x] Preserve show-priority behavior.
+- [x] Avoid excessive storage polling.
+- [x] Separate persistent storage from runtime memory.
+- [x] Test hundreds of assets.
 - [ ] Test thousands of assets.
-- [ ] Test low-storage conditions.
-- [ ] Test interrupted uploads.
+- [x] Test low-storage conditions.
+- [x] Test interrupted uploads.
 - [ ] Test media reuse across many scenes.
 - [ ] Verify low-powered controller compatibility.
 
@@ -2554,21 +2555,21 @@ Templates should be starting points rather than locked designs.
 
 ## 64. Add reusable custom widgets and templates
 
-- [ ] Save customized widgets.
+- [x] Save customized widgets.
 - [ ] Save groups as reusable compositions.
-- [ ] Save complete scenes as templates.
+- [x] Save complete scenes as templates.
 - [ ] Rename templates.
 - [ ] Duplicate templates.
 - [ ] Delete templates.
 - [ ] Export templates.
 - [ ] Import templates.
-- [ ] Preserve media references.
-- [ ] Preserve text styles.
-- [ ] Preserve movement.
-- [ ] Preserve timing.
-- [ ] Preserve colors.
-- [ ] Preserve effects.
-- [ ] Support different resolutions.
+- [x] Preserve media references.
+- [x] Preserve text styles.
+- [x] Preserve movement.
+- [x] Preserve timing.
+- [x] Preserve colors.
+- [x] Preserve effects.
+- [x] Support different resolutions.
 - [ ] Generate template thumbnails.
 - [ ] Organize templates into categories.
 
@@ -2603,24 +2604,24 @@ Build on existing scene duration, preview-time slider, widget start delay, displ
 
 Initial functionality:
 
-- [ ] Visual timeline.
-- [ ] Separate row for each widget.
+- [x] Visual timeline.
+- [x] Separate row for each widget.
 - [ ] Separate row for each group.
-- [ ] Play.
-- [ ] Pause.
-- [ ] Replay.
-- [ ] Scrub through time.
-- [ ] Display playhead.
-- [ ] Display scene duration.
-- [ ] Display widget start time.
-- [ ] Display widget end time.
-- [ ] Display entrance duration.
-- [ ] Display exit duration.
+- [x] Play.
+- [x] Pause.
+- [x] Replay.
+- [x] Scrub through time.
+- [x] Display playhead.
+- [x] Display scene duration.
+- [x] Display widget start time.
+- [x] Display widget end time.
+- [x] Display entrance duration.
+- [x] Display exit duration.
 - [ ] Drag timing blocks.
-- [ ] Resize timing blocks.
-- [ ] Select widgets from timeline.
+- [x] Resize timing blocks.
+- [x] Select widgets from timeline.
 - [ ] Preview simultaneous animations.
-- [ ] Maintain native-renderer synchronization.
+- [x] Maintain native-renderer synchronization.
 
 Future enhancements:
 
@@ -2652,7 +2653,7 @@ Several nested properties are not scaled.
 Previous isolated testing reported that scaling a layout down and back up changes its original coordinates.
 
 - [ ] Separate design resolution from output resolution.
-- [ ] Separate visual zoom from output resolution.
+- [x] Separate visual zoom from output resolution.
 - [x] Preserve original design coordinates.
 - [x] Prevent cumulative rounding errors.
 - [x] Restore exact coordinates when returning to original resolution.
@@ -2667,8 +2668,8 @@ Previous isolated testing reported that scaling a layout down and back up change
 - [x] Scale marquee spacing appropriately.
 - [x] Scale scrolling gaps appropriately.
 - [x] Scale movement positions.
-- [ ] Scale movement distances.
-- [ ] Scale sports information components.
+- [x] Scale movement distances.
+- [x] Scale sports information components.
 - [ ] Preserve aspect ratios where requested.
 - [ ] Prevent unintended stretching when changing orientation.
 
@@ -2841,7 +2842,7 @@ Do not unnecessarily break backward compatibility.
 - [ ] Distinguish stale data from unavailable data.
 - [ ] Preserve last valid data when configured.
 - [ ] Avoid repeatedly interrupting scene playback.
-- [ ] Preserve team identity during temporary sports outages.
+- [x] Preserve team identity during temporary sports outages.
 - [ ] Do not confuse unavailable schedules with offseason status.
 
 ---
@@ -3397,14 +3398,14 @@ Verify:
 
 ## 89. Media library and storage testing
 
-- [ ] Image thumbnails.
-- [ ] GIF previews.
+- [x] Image thumbnails.
+- [x] GIF previews.
 - [ ] Video previews.
-- [ ] Larger media previews.
+- [x] Larger media previews.
 - [ ] Transparency previews.
-- [ ] Filename search.
+- [x] Filename search.
 - [ ] Sorting.
-- [ ] Filtering.
+- [x] Filtering.
 - [ ] Folders.
 - [ ] Categories.
 - [ ] Renaming.
@@ -3412,18 +3413,18 @@ Verify:
 - [ ] Multi-file uploads.
 - [ ] Drag-and-drop uploads.
 - [ ] Upload progress.
-- [ ] Hundreds of files.
+- [x] Hundreds of files.
 - [ ] Thousands of files.
 - [ ] Large individual files.
-- [ ] Storage capacity reporting.
-- [ ] Storage usage reporting.
-- [ ] Available-space reporting.
+- [x] Storage capacity reporting.
+- [x] Storage usage reporting.
+- [x] Available-space reporting.
 - [ ] External storage reporting.
 - [ ] Low-storage warnings.
-- [ ] Insufficient-space handling.
-- [ ] Interrupted uploads.
-- [ ] Failed uploads.
-- [ ] Temporary-file cleanup.
+- [x] Insufficient-space handling.
+- [x] Interrupted uploads.
+- [x] Failed uploads.
+- [x] Temporary-file cleanup.
 - [ ] Duplicate media handling.
 - [ ] Referenced-file deletion warnings.
 - [ ] Storage refresh after deletion.
@@ -3431,7 +3432,7 @@ Verify:
 - [ ] Media reuse.
 - [ ] Large project import/export.
 - [ ] Bounded RAM during uploads.
-- [ ] No unnecessary decoding of stored assets.
+- [x] No unnecessary decoding of stored assets.
 - [ ] No increased scene-rendering load from unused stored files.
 
 ## 90. Performance and long-duration testing
@@ -3540,8 +3541,8 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [ ] Improve font previews.
 - [x] Improve canvas editing.
 - [x] Improve resizing.
-- [ ] Improve alignment.
-- [ ] Improve zoom.
+- [x] Improve alignment.
+- [x] Improve zoom.
 - [ ] Improve mobile usability.
 
 ### Phase 5 — Sports scoreboard overhaul
@@ -3549,9 +3550,9 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Expand normalized game data.
 - [x] Add stadium-style layouts.
 - [ ] Add sport-specific statistics.
-- [ ] Add timeout indicators.
-- [ ] Add possession indicators.
-- [ ] Add scoring breakdowns.
+- [x] Add timeout indicators.
+- [x] Add possession indicators.
+- [x] Add scoring breakdowns.
 - [x] Add state-aware default layouts.
 - [x] Improve live footer information.
 - [ ] Add stadium weather.
@@ -3574,23 +3575,23 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [ ] Add offseason templates.
 - [ ] Add season information.
 - [ ] Add schedule discovery.
-- [ ] Automatically detect newly scheduled season openers.
-- [ ] Verify permanent team scenes survive season transitions.
+- [x] Automatically detect newly scheduled season openers.
+- [x] Verify permanent team scenes survive season transitions.
 
 ### Phase 7 — Media library and storage
 
-- [ ] Replace filename-only selectors.
-- [ ] Add thumbnails.
+- [x] Replace filename-only selectors.
+- [x] Add thumbnails.
 - [ ] Add GIF and video previews.
-- [ ] Add larger previews.
-- [ ] Add search and sorting.
+- [x] Add larger previews.
+- [x] Add search and sorting.
 - [ ] Add folders and categories.
-- [ ] Improve media management.
-- [ ] Remove arbitrary storage quotas.
-- [ ] Integrate actual FPP storage information.
-- [ ] Implement storage-aware uploads.
-- [ ] Test large media libraries.
-- [ ] Preserve runtime safeguards.
+- [x] Improve media management.
+- [x] Remove arbitrary storage quotas.
+- [x] Integrate actual FPP storage information.
+- [x] Implement storage-aware uploads.
+- [x] Test large media libraries.
+- [x] Preserve runtime safeguards.
 
 ### Phase 8 — Scaling, preview and portability
 
@@ -3608,25 +3609,25 @@ Implement it in manageable, independently testable stages instead of one uncontr
 After critical functionality is stable:
 
 - [ ] Widget groups.
-- [ ] Reusable custom widgets.
-- [ ] Reusable custom templates.
+- [x] Reusable custom widgets.
+- [x] Reusable custom templates.
 - [ ] Advanced layer management.
-- [ ] Visual animation timeline.
+- [x] Visual animation timeline.
 - [ ] Optional keyframes.
 
 ### Phase 10 — Final verification and optimization
 
-- [ ] Run all Python tests.
-- [ ] Run all browser integration tests.
-- [ ] Run the FPP emulator.
-- [ ] Test the supplied nine-scene project.
-- [ ] Test all embedded media.
+- [x] Run all Python tests.
+- [x] Run all browser integration tests.
+- [x] Run the FPP emulator.
+- [x] Test the supplied nine-scene project.
+- [x] Test all embedded media.
 - [x] Test sports and season transitions.
 - [x] Test team searching.
 - [x] Test layer ordering.
-- [ ] Test storage-aware uploads.
+- [x] Test storage-aware uploads.
 - [ ] Verify existing functionality.
-- [ ] Benchmark resources.
+- [x] Benchmark resources.
 - [ ] Perform hardware testing where available.
 - [ ] Update documentation.
 - [ ] Update changelog.
