@@ -176,6 +176,15 @@ def _validate_layout(raw, nested=False):
                  font=normalize_font(v.get('font','pixel'),v.get('fontFamily',''),v.get('fontStyle','regular')), align=v.get('align', 'center'),
                  style=v.get('style', 'digital'),
                  fontSize=number(v.get('fontSize', 0), 0, 2048, 'Text height', True))
+        origins=v.get('pixelOrigins')
+        if origins:
+            if not isinstance(origins,dict) or len(origins)>192:raise ValueError('Invalid design coordinates.')
+            w['pixelOrigins']={}
+            for key,entry in origins.items():
+                if (not isinstance(key,str) or not re.fullmatch(r'(?:(?:scoreboardText|textStyles)\.[a-zA-Z]{1,24}\.)?[a-zA-Z]{1,24}',key)
+                    or not isinstance(entry,list) or len(entry)!=3 or any(type(n)!=int or abs(n)>2048 for n in entry) or not 1<=entry[2]<=2048):
+                    raise ValueError('Invalid design coordinates.')
+                w['pixelOrigins'][key]=entry
         if v.get("hidden") is True:w["hidden"]=True
         remember_face(v,w)
         typography(v,w)

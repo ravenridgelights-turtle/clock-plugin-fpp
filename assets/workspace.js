@@ -19,7 +19,7 @@
       if(!desktop.matches){root.style.removeProperty('--tc-stage-limit');return;}
       if(wrap.hidden||!wrap.getClientRects().length)return;
       const padding=getComputedStyle(wrap),available=wrap.clientWidth-parseFloat(padding.paddingLeft)-parseFloat(padding.paddingRight);
-      const chrome=center.getBoundingClientRect().height-stage.getBoundingClientRect().height;
+      const chrome=center.getBoundingClientRect().height-stage.parentElement.getBoundingClientRect().height;
       const width=Math.max(16,Math.min(available,Math.max(16,height-chrome-2)*canvas.width/canvas.height));
       set('--tc-stage-limit',Math.floor(width)+'px');
     }

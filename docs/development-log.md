@@ -21,7 +21,7 @@ All nine scenes, 58 widgets and six embedded assets passed local validation. Tes
 
 ## Resume
 
-Check the latest integration results for phases 5–6. Continue at phase 7, media and storage. Follow [Part Q](development-roadmap.md#part-q--implementation-order) in order. Unchecked items are still open unless marked implemented pending testing below.
+Check the latest storage, scaling and timeline integration runs, then complete the verification pass. Follow [Part Q](development-roadmap.md#part-q--implementation-order) in order. Unchecked items are still open unless marked implemented pending testing below.
 
 ### Phase 1 • implemented, integration pending
 
@@ -62,3 +62,13 @@ Removed the 24-image, six-GIF, twelve-uploaded-video and 256 MiB aggregate video
 New paginated media browser, category/search/sort, list/grid, usage indicator and on-demand storage meter. Thumbnail requests are restricted to visible cards with two image loads at a time and use prepared local sheets. Only a requested large GIF animates. The overview counts plugin-owned images and videos and measures plugin data on demand, with actual filesystem usage including FPP. Background live polling omits catalogs. Older selectors show recent images and referenced assets. Use the library for the rest. Large collections still use a metadata index and directory checks when browsing. Video poster frames, multi-upload, folders, file rename and incremental indexing remain open. No unbounded video decoders or new dependencies.
 
 Updated clock/storage.py, images.py, video.py, config.py, service.py, editor.php, assets/editor.js, editor.css, media-library.js, tests/gif.cjs and test_storage.py. Three storage tests passed, including a synthetic 300-record library, aborting an image and a video mid-upload and failing an atomic index write. The 15 GIF tests and 18 second-generation plugin tests passed locally. Physical storage and simultaneous playback on device are unverified. Continue with scaling and timeline editing.
+
+### Phases 5–6 • integration and provider checks
+
+[107f81d checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50351461316) passed the complete suite, including the revised layer and animation selection, live and empty team fixtures, GT search with misspellings, saved identity, automatic game management, wet and dry game data, metadata delay, score commands, winner visuals and three scheduled game states. Feed samples reviewed via the public ESPN site API scoreboard endpoints for football/nfl, football/college-football, basketball/nba and baseball/mlb. Tested with controlled events only. No commands were sent to real players. Search still needs more aliases and optional location-aware results.
+
+### Phases 8–9 • implementation and native verification
+
+The old model switch multiplied the rounded result repeatedly. assets/resolution.js and clock/config.py now preserve per-field origins when dimensions lose precision, including nested fonts, effects, gaps, and artwork. Values edited on the smaller panel become the new reference. Two tests passed through Node and native validation, save and render. The round trip 128×64 → 256×128 → 32×16 → 64×32 → 96×48 → 256×64 → 384×192 → 512×128 → 128×64 restored all widget fields. Added 150%, 200% and 400% preview zoom. Additional JS and native artwork clamps enforce the prepared frame budget after rounding.
+
+Added a collapsible animation timeline with a shared playhead, independent layer bars, start/end editing and play/pause. It reuses the existing startDelay, displaySeconds, transition and native preview timing. New visual templates save widgets or scenes in the browser, and can be renamed, copied, exported, imported and deleted. New IDs and stripped playback commands keep template insertions unarmed. Media references remain device-specific. Templates are stored locally and may include video URLs. Only export trusted designs. Added tests to workspace.cjs for saving timing changes, zoom separation, reloading and inserting both kinds of templates. Files also include assets/templates.js, timeline.js, workspace.js, editor.js, editor.css, editor.php and tests/test_resolution.py. No new frame loops. A timeline update uses the active preview only. Groups, keyframes, design-space artboards, native simulation and portable media templates remain open. Verify mobile and hardware behavior.

@@ -22,7 +22,8 @@
    let scale=((w.artScale||100)*(1-t)+(w.artEndScale||100)*t)/100;
    if(['zoomIn','zoomOut'].includes(mode))scale*=.05+.95*(mode==='zoomIn'?t:1-t);
    scale=Math.min(scale,1024/aw,1024/ah,Math.sqrt(65536/(aw*ah)));
-   const a=Math.max(1,Math.round(aw*scale)),b=Math.max(1,Math.round(ah*scale));
+   let a=Math.max(1,Math.round(aw*scale)),b=Math.max(1,Math.round(ah*scale));
+   if(a*b>65536){if(a>=b)a=Math.floor(65536/b);else b=Math.floor(65536/a);}
    let cx=w.artAlign==='left'?0:w.artAlign==='right'?width-a:Math.floor((width-a)/2);
    let cy=w.artVertical==='top'?0:w.artVertical==='bottom'?height-b:Math.floor((height-b)/2);
    const angle=(w.artAngle||0)*(1-t)+(w.artEndAngle||0)*t+(mode==='rotate'?360*t:0);

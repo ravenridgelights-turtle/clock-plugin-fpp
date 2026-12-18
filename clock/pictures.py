@@ -58,6 +58,9 @@ def position(w,width,height,sw,sh,at):
     scale=min(scale,1024/aw,1024/ah,math.sqrt(65536/(aw*ah)))
     rnd=lambda value:math.floor(value+.5)
     a,b=max(1,rnd(aw*scale)),max(1,rnd(ah*scale))
+    if a*b>65536:
+        if a>=b:a=65536//b
+        else:b=65536//a
     cx={'left':0,'right':width-a}.get(w.get('artAlign'),(width-a)//2)
     cy={'top':0,'bottom':height-b}.get(w.get('artVertical'),(height-b)//2)
     angle=w.get('artAngle',0)*(1-t)+w.get('artEndAngle',0)*t+(360*t if mode=='rotate' else 0)

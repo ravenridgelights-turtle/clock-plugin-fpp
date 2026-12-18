@@ -69,6 +69,45 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
     await page.reload();await ready();assert.equal(await page.locator('#tc-add-widgets').evaluate(el=>el.open),false);
     await align();fs.mkdirSync(path.join(root,'docs'),{recursive:true});await page.screenshot({path:path.join(root,'docs/panel-designer-workspace.png')});
     for(const width of [960,640,390,320]){await page.setViewportSize({width,height:900});await page.waitForTimeout(80);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'No horizontal overflow at '+width);}
+    // Zoom is editor-only. Test timeline edits and visual template persistence against the daemon.
+    await page.setViewportSize({width:1560,height:960});
+    const small=structuredClone(config);
+    small.widgets=small.widgets.slice(0,1);
+    small.scenes[0].widgets=small.widgets;
+    await call('save',{config:small});await page.reload();await ready();await align();
+    await page.locator('#tc-zoom').selectOption('2');
+    assert.equal(await page.locator('#tc-viewport').evaluate(el=>el.scrollWidth>el.clientWidth),true);
+    assert.equal(await page.locator('#tc-canvas').evaluate(el=>el.width),128);
+    await page.locator('#tc-zoom').selectOption('1');
+    await page.locator('#tc-timeline > summary').click();
+    const track=page.locator('#tc-tracks [data-widget="holiday"]');
+    await track.locator('button').click();
+    await page.locator('#tc-time-toggle').click();
+    assert.equal(await page.locator('#tc-time-toggle').textContent(),'Resume');
+    const edge=track.locator('.tc-time-edge.left');await edge.scrollIntoViewIfNeeded();
+    const handle=await edge.boundingBox(),lane=await track.locator('.tc-lane').boundingBox();
+    await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await page.mouse.down();
+    await page.mouse.move(handle.x+handle.width/2+lane.width/5,handle.y+handle.height/2,{steps:5});await page.mouse.up();
+    await page.locator('#tc-save').click();await page.waitForFunction(()=>document.getElementById('tc-unsaved').hidden);
+    const timed=(await call('get')).config.widgets[0];
+    assert.ok(Math.abs(timed.startDelay-3)<0.2,'Dragging a timeline edge saves the native widget start');
+    await page.locator('#tc-templates > summary').click();
+    await page.locator('#tc-template-name').fill('Holiday card');
+    await page.getByRole('button',{name:'Save widget as a reusable template'}).click();
+    await page.waitForFunction(()=>document.getElementById('tc-saved-templates').options.length===1);
+    await page.reload();await ready();await page.locator('#tc-templates > summary').click();
+    await page.getByRole('button',{name:'Use selected template'}).click();
+    await page.waitForFunction(()=>document.getElementById('tc-layer-count').textContent==='2');
+    await page.locator('#tc-save').click();await page.waitForFunction(()=>document.getElementById('tc-unsaved').hidden);
+    const imported=(await call('get')).config.widgets;
+    assert.notEqual(imported[0].id,imported[1].id);
+    assert.equal(imported[1].trigger,false);assert.equal(imported[1].startDelay,timed.startDelay);
+    await page.getByRole('button',{name:'Save scene as a reusable template'}).click();
+    await page.waitForFunction(()=>document.getElementById('tc-saved-templates').options.length===2);
+    await page.getByRole('button',{name:'Use selected template'}).click();
+    await page.waitForFunction(()=>document.querySelectorAll('#tc-scene-tabs [role="tab"]').length===2);
+    await page.locator('#tc-save').click();await page.waitForFunction(()=>document.getElementById('tc-unsaved').hidden);
+    assert.equal((await call('get')).config.scenes[1].widgets.length,2);
     assert.deepEqual(errors,[]);assert.equal((await call('get')).config.enabled,false,'Editor layout changes never start panel output');
     console.log('PASS: collapsible Add widget menu, left layers/long names, nested drag scrolling, fixed FPP header/footer, fitted stationary preview during settings edits, bottom-control buffer, selection reset, menu persistence and responsive widths.');
   }finally{await browser.close();}

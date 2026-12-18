@@ -5,7 +5,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Review the 2.0.2 source, supplied plan, design references and both demonstrations.
 - [x] Run the native baseline, reproduce the ticker and type problems and measure the private layout.
 - [x] Record the complete scope, phase order and resumption instructions.
-- [ ] Media and storage in integration testing. Continue with resolution scaling. See the verification log.
+- [ ] Integration checks for scaling and timeline edits in progress. See the verification log.
 
 An empty box means remaining work or unverified behavior. The log separates work in progress, implemented changes, tests and blockers. Only check a box after verification. The findings in Part B are historical reports, not acceptance results.
 
@@ -1013,32 +1013,32 @@ Allow users to choose which information appears at the bottom of the scoreboard.
 
 Supported footer components should include:
 
-- [ ] League and game status.
+- [x] League and game status.
 - [ ] Game clock.
 - [ ] Current quarter.
 - [ ] Current period.
 - [ ] Current inning.
-- [ ] Quarter-by-quarter scores.
+- [x] Quarter-by-quarter scores.
 - [ ] Period-by-period scores.
 - [ ] Inning-by-inning scores.
-- [ ] Timeouts.
-- [ ] Possession.
-- [ ] Down and distance.
-- [ ] Yard line.
+- [x] Timeouts.
+- [x] Possession.
+- [x] Down and distance.
+- [x] Yard line.
 - [ ] Shots on goal.
-- [ ] Hits and errors.
+- [x] Hits and errors.
 - [ ] Ball, strike and out counts.
 - [ ] Team records.
 - [ ] Team rankings.
 - [ ] Last scoring event.
 - [ ] Game location.
 - [ ] Stadium name.
-- [ ] Game temperature.
-- [ ] Game weather.
+- [x] Game temperature.
+- [x] Game weather.
 - [ ] Local time at the game location.
-- [ ] Scheduled game starting time.
-- [ ] Broadcast network.
-- [ ] Custom messages.
+- [x] Scheduled game starting time.
+- [x] Broadcast network.
+- [x] Custom messages.
 
 Allow the user to:
 
@@ -1437,17 +1437,17 @@ Replace this with automatic loading.
 
 When the user selects a sports league:
 
-- [ ] Automatically request its team catalog.
-- [ ] Immediately display cached teams when available.
-- [ ] Fetch fresh information asynchronously when required.
+- [x] Automatically request its team catalog.
+- [x] Immediately display cached teams when available.
+- [x] Fetch fresh information asynchronously when required.
 - [ ] Automatically display team logos.
-- [ ] Show a loading indicator while retrieving data.
-- [ ] Keep the interface responsive.
-- [ ] Display useful error messages.
-- [ ] Retain cached teams when refreshing fails.
+- [x] Show a loading indicator while retrieving data.
+- [x] Keep the interface responsive.
+- [x] Display useful error messages.
+- [x] Retain cached teams when refreshing fails.
 - [ ] Provide an optional retry button.
 - [ ] Provide an optional refresh button.
-- [ ] Do not require manual loading during normal operation.
+- [x] Do not require manual loading during normal operation.
 
 Apply this behavior to:
 
@@ -1470,16 +1470,16 @@ Preserve existing team catalog caching.
 
 - [ ] Display team logos inside the team picker.
 - [ ] Display the selected team's logo.
-- [ ] Fetch logos on demand.
-- [ ] Cache logos locally.
-- [ ] Reuse existing logo cache infrastructure.
+- [x] Fetch logos on demand.
+- [x] Cache logos locally.
+- [x] Reuse existing logo cache infrastructure.
 - [ ] Preserve logos across FPP restarts where appropriate.
 - [ ] Display meaningful placeholders when unavailable.
 - [ ] Automatically retry failed logo downloads using backoff.
-- [ ] Avoid downloading every college team logo simultaneously.
+- [x] Avoid downloading every college team logo simultaneously.
 - [ ] Prioritize visible team search results.
 - [ ] Prioritize selected teams.
-- [ ] Preserve existing logo security validation.
+- [x] Preserve existing logo security validation.
 - [ ] Preserve bounded runtime cache behavior.
 
 Users should not need to start a game or manually load teams before a permanently selected team's logo becomes visible.
@@ -1505,17 +1505,17 @@ Each team result should display:
 
 Provide:
 
-- [ ] Search input.
-- [ ] Instant filtered results.
+- [x] Search input.
+- [x] Instant filtered results.
 - [ ] Keyboard navigation.
 - [ ] Scrollable search results.
-- [ ] Clear selected team.
-- [ ] Recently selected teams.
-- [ ] Favorite teams.
+- [x] Clear selected team.
+- [x] Recently selected teams.
+- [x] Favorite teams.
 - [ ] Nearby teams.
 - [ ] Conference filtering.
 - [ ] Division filtering.
-- [ ] Alphabetical sorting.
+- [x] Alphabetical sorting.
 - [ ] Appropriate grouping.
 - [ ] Virtualized results where necessary.
 
@@ -2653,20 +2653,20 @@ Previous isolated testing reported that scaling a layout down and back up change
 
 - [ ] Separate design resolution from output resolution.
 - [ ] Separate visual zoom from output resolution.
-- [ ] Preserve original design coordinates.
-- [ ] Prevent cumulative rounding errors.
-- [ ] Restore exact coordinates when returning to original resolution.
-- [ ] Scale nested text sections.
-- [ ] Scale scoreboard text sections.
-- [ ] Scale celebration fonts.
-- [ ] Scale text padding appropriately.
-- [ ] Scale outlines appropriately.
-- [ ] Scale shadows appropriately.
-- [ ] Scale text depth appropriately.
-- [ ] Scale marquee bulbs appropriately.
-- [ ] Scale marquee spacing appropriately.
-- [ ] Scale scrolling gaps appropriately.
-- [ ] Scale movement positions.
+- [x] Preserve original design coordinates.
+- [x] Prevent cumulative rounding errors.
+- [x] Restore exact coordinates when returning to original resolution.
+- [x] Scale nested text sections.
+- [x] Scale scoreboard text sections.
+- [x] Scale celebration fonts.
+- [x] Scale text padding appropriately.
+- [x] Scale outlines appropriately.
+- [x] Scale shadows appropriately.
+- [x] Scale text depth appropriately.
+- [x] Scale marquee bulbs appropriately.
+- [x] Scale marquee spacing appropriately.
+- [x] Scale scrolling gaps appropriately.
+- [x] Scale movement positions.
 - [ ] Scale movement distances.
 - [ ] Scale sports information components.
 - [ ] Preserve aspect ratios where requested.
@@ -3546,31 +3546,31 @@ Implement it in manageable, independently testable stages instead of one uncontr
 
 ### Phase 5 — Sports scoreboard overhaul
 
-- [ ] Expand normalized game data.
-- [ ] Add stadium-style layouts.
+- [x] Expand normalized game data.
+- [x] Add stadium-style layouts.
 - [ ] Add sport-specific statistics.
 - [ ] Add timeout indicators.
 - [ ] Add possession indicators.
 - [ ] Add scoring breakdowns.
-- [ ] Add state-aware default layouts.
-- [ ] Improve live footer information.
+- [x] Add state-aware default layouts.
+- [x] Improve live footer information.
 - [ ] Add stadium weather.
 - [ ] Add stadium temperature.
 - [ ] Add venue-local time.
 - [ ] Add fully editable sports components.
-- [ ] Preserve streaming delay.
-- [ ] Preserve scoring actions.
+- [x] Preserve streaming delay.
+- [x] Preserve scoring actions.
 
 ### Phase 6 — Permanent team displays and team picker
 
-- [ ] Remove manual team-loading requirements.
-- [ ] Add automatic catalog loading.
+- [x] Remove manual team-loading requirements.
+- [x] Add automatic catalog loading.
 - [ ] Add automatic logo loading.
-- [ ] Add intelligent searchable team picker.
-- [ ] Add typo-tolerant fuzzy search.
+- [x] Add intelligent searchable team picker.
+- [x] Add typo-tolerant fuzzy search.
 - [ ] Add nearby-team prioritization.
-- [ ] Add favorites and recent teams.
-- [ ] Add year-round team information cards.
+- [x] Add favorites and recent teams.
+- [x] Add year-round team information cards.
 - [ ] Add offseason templates.
 - [ ] Add season information.
 - [ ] Add schedule discovery.
@@ -3594,9 +3594,9 @@ Implement it in manageable, independently testable stages instead of one uncontr
 
 ### Phase 8 — Scaling, preview and portability
 
-- [ ] Fix resolution scaling.
-- [ ] Fix nested property scaling.
-- [ ] Prevent cumulative rounding errors.
+- [x] Fix resolution scaling.
+- [x] Fix nested property scaling.
+- [x] Prevent cumulative rounding errors.
 - [ ] Improve native preview.
 - [x] Add missing-font warnings.
 - [ ] Improve import/export.
@@ -3621,8 +3621,8 @@ After critical functionality is stable:
 - [ ] Run the FPP emulator.
 - [ ] Test the supplied nine-scene project.
 - [ ] Test all embedded media.
-- [ ] Test sports and season transitions.
-- [ ] Test team searching.
+- [x] Test sports and season transitions.
+- [x] Test team searching.
 - [x] Test layer ordering.
 - [ ] Test storage-aware uploads.
 - [ ] Verify existing functionality.

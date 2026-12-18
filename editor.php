@@ -90,6 +90,13 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <div id="tc-palette" class="tc-palette"></div>
       </details>
       <details id="tc-templates" class="mt-2"><summary class="fw-semibold">Templates</summary>
+        <label class="w-100 mt-2">Template name<input id="tc-template-name" class="form-control" type="text" maxlength="80" placeholder="Optional name"></label>
+        <div id="tc-template-capture" class="tc-actions my-2"></div>
+        <select id="tc-saved-templates" aria-label="Saved visual templates" class="form-select"></select>
+        <div id="tc-template-actions" class="tc-actions my-2"></div>
+        <label class="btn btn-sm btn-outline-secondary">Import template<input type="file" hidden accept=".json" id="tc-template-import"></label>
+        <p class="small text-body-secondary">Saved in this browser. Templates reference local media and omit playback commands. Inserting a scene creates a new tab.</p>
+        <hr>
         <label class="w-100">Starter layout<select id="tc-preset" class="form-select mt-1"><option value="bank">Bank wall clock</option><option value="modern">Modern weather</option><option value="flip">Flip clock</option><option value="analog">Analog clock</option><option value="countdown">Christmas countdown</option><option value="countdown-newyear">New Year countdown</option><option value="countdown-halloween">Halloween countdown</option><option value="blank">Blank canvas</option></select></label>
         <button type="button" id="tc-apply-preset" class="btn btn-outline-secondary w-100 mt-2">Apply layout</button>
         <p class="small text-body-secondary mt-2 mb-0">Replaces the selected scene. Save to apply it to the panels.</p>
@@ -110,15 +117,23 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <button id="tc-replay-preview" type="button" class="btn btn-sm btn-outline-secondary">Replay scene preview</button>
         <label class="small">Preview time <input id="tc-preview-time" type="range" min="0" max="15" step="0.1" value="0" aria-label="Scene preview time"><span id="tc-preview-seconds">0.0 s</span></label>
         <label class="tc-check fw-semibold"><input id="tc-show-preview" type="checkbox" class="form-check-input" checked> Show preview</label>
+        <select id="tc-zoom" class="form-select form-select-sm" aria-label="Preview zoom"><option value="1">Fit panel</option><option value="1.5">150%</option><option value="2">200%</option><option value="4">400%</option></select>
         <label class="tc-check"><input id="tc-grid" type="checkbox" class="form-check-input"> Pixel grid</label>
         <label class="tc-check"><input id="tc-sample" type="checkbox" class="form-check-input"> Sample weather</label>
       </div>
       <div id="tc-preview-wrap" class="tc-preview-wrap border rounded">
-        <div id="tc-stage" class="tc-stage" aria-label="Panel preview. Select a widget to move or resize it.">
+        <div id="tc-viewport"><div id="tc-stage" class="tc-stage" aria-label="Panel preview. Select a widget to move or resize it.">
           <canvas id="tc-canvas" width="128" height="64" aria-label="Live panel preview"></canvas>
           <div id="tc-bounds" class="tc-bounds"></div>
-        </div>
+        </div></div>
         <p id="tc-preview-caption" class="small text-body-secondary mb-0 mt-3">Live preview · drag a widget to move it; drag its corner to resize.</p>
+        <details id="tc-timeline" class="mt-2">
+          <summary class="small fw-semibold">Animation timeline</summary>
+          <button type="button" id="tc-time-toggle" class="btn btn-sm btn-outline-secondary">Pause</button>
+          <span id="tc-time-value" class="small"></span>
+          <small>Drag a bar to move it or drag either end to resize. Click a track to seek.</small>
+          <div id="tc-tracks"></div>
+        </details>
         <details id="tc-performance" class="small mt-2">
           <summary>Output performance</summary>
           <p id="tc-performance-summary" class="mb-1 mt-2">Waiting for a performance sample.</p>
@@ -207,4 +222,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/workspace.js"></script>
 <script defer src="<?= $tcAsset ?>assets/team-picker.js"></script>
 <script defer src="<?= $tcAsset ?>assets/media-library.js"></script>
+<script defer src="<?= $tcAsset ?>assets/resolution.js"></script>
+<script defer src="<?= $tcAsset ?>assets/timeline.js"></script>
+<script defer src="<?= $tcAsset ?>assets/templates.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

@@ -7,7 +7,7 @@
   const fonts={sansBold:'Sans serif · Bold',sansItalic:'Sans serif · Italic',sansBoldItalic:'Sans serif · Bold italic',monoBold:'Monospace · Bold',serifBold:'Serif · Bold',serifItalic:'Serif · Italic',pixel7x10bold:'Pixel bold 7 × 10',pixel12x15bold:'Pixel bold 12 × 15',pixel:'Pixel 5 × 7',compact:'Compact 3 × 5',bold:'Bold pixel 7 × 9',dots:'Dot matrix',seven:'Seven segment · beveled',sevenSolid:'Seven segment · joined',sans:'Sans serif',mono:'Monospace',serif:'Serif',pixel8x8:'Pixel 8 × 8',pixel8x12:'Pixel 8 × 12',pixel8x16:'Pixel narrow 8 × 16',pixel10x16:'Pixel 10 × 16',pixel12x20:'Pixel 12 × 20',pixel16x24:'Pixel 16 × 24',pixel16x24bold:'Pixel bold 16 × 24',pixel24x32:'Pixel 24 × 32',pixel24x32bold:'Pixel bold 24 × 32'};
   let fontCatalog=[],birthdayMonth=null,fontsPending=null;const textSectionChoice=new Map(),propertyPanels=new Map();
   let previewInView=false,previewObserver=null;
-  let workspace=null,liveScenesBusy=false,leagueSearchRunning=false;const leagueSearches=new Set();
+  let timeline=null,workspace=null,liveScenesBusy=false,leagueSearchRunning=false;const leagueSearches=new Set();
   let config,selected='',catalog={models:[],sequences:[],playlists:[]},live={},offset=0,systemZone='UTC',dirty=false,undo=[],redo=[],timer=null,pollTimer=null,disposed=false,pollBusy=false,previewGeneration=0,fontKey='',imageKey='',emojiKey='',timerRate=0,animationOffset=0,teamCatalog={};
   function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
   function message(text,error=false){$('message').textContent=text;$('message').className='alert py-2 '+(error?'alert-danger':'alert-secondary');}
@@ -25,7 +25,7 @@
   function storeScene(){const scene=sceneCurrent();if(scene)for(const key of sceneFields)scene[key]=config[key];}
   function bindScene(){const scene=sceneCurrent();if(scene)for(const key of sceneFields)config[key]=scene[key];}
   function useConfig(next){config=next;bindScene();if(!config.widgets.some(w=>w.id===selected))selected='';}
-  function changed(){stopFollowing();storeScene();dirty=true;$('unsaved').hidden=false;updateDimensions();schedulePreview();draw();}
+  function changed(){stopFollowing();storeScene();timeline?.refresh();dirty=true;$('unsaved').hidden=false;updateDimensions();schedulePreview();draw();}
   function checkpoint(){if(!config)return;stopFollowing();storeScene();undo.push(clone(config));if(undo.length>40)undo.shift();redo=[];historyButtons();}
   function historyButtons(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;}
   let previewStart=performance.now()/1000,previewHold=null;
@@ -136,6 +136,7 @@
       if(emojiKey!==nextEmoji){emojiKey=nextEmoji;window.TurtleRenderer.loadEmoji(preview,now(),tz()).then(draw).catch(e=>message(e.message,true));}
       const nextLogos=window.TurtleRenderer.sportsLogoKey(preview,live.sports||{},live.teamLogos||{});if(logoKey!==nextLogos){logoKey=nextLogos;window.TurtleRenderer.loadSportsLogos(preview,live.sports||{},live.teamLogos||{}).then(draw);}
       const timing=previewTiming();window.TurtleRenderer.draw($('canvas'),preview,now(),weather,tz(),live.sports||{},timing.elapsed,timing.duration);bounds();
+      timeline?.head();
       $('preview-time').max=sceneCurrent()?.duration||15;$('preview-time').value=Math.min(+$('preview-time').max,timing.elapsed);$('preview-seconds').textContent=timing.elapsed.toFixed(1)+' s';
       sceneStatus();
       $('preview-caption').textContent=($('sample').checked?'Sample weather · ':'Live preview · ')+config.width+' × '+config.height+' · Drag to move; drag the corner to resize.'+(previewHold!=null?' · Preview paused. Replay to resume.':'')+(live.performance?' · Output '+(live.performance.outputFPS??live.performance.renderFPS)+' / '+live.performance.targetFPS+' fps target':'');
@@ -164,7 +165,7 @@
     if(!$('show-preview').checked)stopVideoPreview();
     const mine=++previewGeneration,on=$('show-preview').checked;localStorage.setItem('tc-show-preview',String(on));
     clearInterval(timer);timer=null;$('preview-wrap').hidden=!on;$('preview-off').hidden=on;$('output-preview').disabled=!on;
-    if(!on){$('actual-wrap').hidden=true;$('actual').removeAttribute('src');return;}
+    if(!on){$('zoom').value='1';$('zoom').onchange();$('actual-wrap').hidden=true;$('actual').removeAttribute('src');return;}
     if(!previewInView||previewPaused()||document.hidden)return;
     await window.TurtleRenderer.load();if(mine!==previewGeneration||disposed||document.hidden||!previewInView)return;
     draw();schedulePreview();
@@ -173,11 +174,10 @@
     previewObserver?.disconnect();previewObserver=new IntersectionObserver(entries=>{const entry=entries[entries.length-1],visible=entry.isIntersecting&&entry.intersectionRatio>=.01;if(visible===previewInView)return;previewInView=visible;if(visible)void action(previewToggle);else{stopVideoPreview();clearInterval(timer);timer=null;timerRate=0;}},{threshold:[0,.01]});previewObserver.observe($('preview-wrap'));
   }
   function scaleLayout(width,height){
-    const sx=width/config.width,sy=height/config.height;
-    storeScene();for(const scene of config.scenes)scaleWidgets(scene.widgets,sx,sy,width,height);
+    storeScene();
+    for(const scene of config.scenes)TurtleResolution.scale(scene.widgets,config.width,config.height,width,height);
     config.width=width;config.height=height;bindScene();
   }
-  function scaleWidgets(widgets,sx,sy,width,height){widgets.forEach(w=>{w.x=Math.min(width-1,Math.max(0,Math.round(w.x*sx)));w.y=Math.min(height-1,Math.max(0,Math.round(w.y*sy)));w.w=Math.max(1,Math.min(width-w.x,Math.round(w.w*sx)));w.h=Math.max(1,Math.min(height-w.y,Math.round(w.h*sy)));if(w.fontSize)w.fontSize=Math.max(1,Math.round(w.fontSize*sy));});}
   function settings(){
     $('reserve').value=config.storageReserveMiB||128;
     for(const [id,key] of [['timezone','timezone'],['brightness','brightness'],['background','background'],['background-fit','backgroundFit'],['background-opacity','backgroundOpacity'],['animation-fps','animationFPS'],['return-delay','returnDelay'],['preload-seconds','preloadSeconds']])$(id).value=config[key];
@@ -265,6 +265,7 @@
     b.onclick=()=>action(fn);container.append(b);return b;
   }
   function layers(){
+    timeline?.refresh();
     const list=$('layers'),order=$('order'),front=[...config.widgets].reverse(),index=front.findIndex(w=>w.id===selected);
     $('layer-count').textContent=String(front.length);list.replaceChildren();order.replaceChildren();
     // The list is front-first. Keep the saved scene and both compositors back-first.
@@ -868,7 +869,7 @@
     }else if(holiday){
       put('countdown',2,2,124,47,holidayValues);put('clock',4,53,52,9,{font:'pixel'});put('date',72,53,52,9,{format:'MON DD'});
     }
-    scaleWidgets(config.widgets,width/128,height/64,width,height);config.width=width;config.height=height;selected=config.widgets[0]?.id||'';changed();layers();properties();bounds();
+    TurtleResolution.scale(config.widgets,128,64,width,height);config.width=width;config.height=height;selected=config.widgets[0]?.id||'';changed();layers();properties();bounds();
   }
   function updateLive(data){
     const wasPaused=previewPaused();live={images:live.images||[],videos:live.videos||[],...data};if(wasPaused!==previewPaused())imageLibrary();mergeLiveScenes(data);offset=data.serverTime*1000-Date.now();animationOffset=(data.animationTime||0)-performance.now()/1000;systemZone=data.systemTimezone||'UTC';
@@ -883,7 +884,53 @@
     clearTimeout(pollTimer);if(disposed||document.hidden||pollBusy)return;pollBusy=true;
     try{const data=await api('live');if(config)config.enabled=data.config.enabled;updateLive(data);draw();warmSports();}catch(e){message(e.message,true);}finally{pollBusy=false;if(!disposed&&!document.hidden)pollTimer=setTimeout(poll,8000);}
   }
+  function captureTemplate(scene){
+    if(customSession)throw new Error('Finish editing the celebration first.');
+    if(!scene&&!current())throw new Error('Select a widget to save.');
+    const visual={width:config.width,height:config.height,widgets:[current()]};
+    if(scene)for(const key of sceneFields)visual[key]=config[key];
+    return {scene,visual:clone(visual),name:scene?sceneCurrent().name:current().name,duration:sceneCurrent().duration};
+  }
+  async function insertTemplate(design){
+    if(customSession)throw new Error('Finish editing the celebration first.');
+    const visual=design.visual;
+    if(!design.scene&&config.widgets.length>=40)throw new Error('Use up to 40 widgets in this scene.');
+    if(config.scenes.reduce((n,s)=>n+s.widgets.length,0)+visual.widgets.length>320)throw new Error('This design exceeds the total widget budget.');
+    const refs=[visual.backgroundImage,...visual.widgets.flatMap(w=>[w.image,...(w.celebrationCustom?.widgets||[]).map(a=>a.image)])].filter(Boolean);
+    const missing=refs.some(id=>!live.images.some(im=>im.id===id))||visual.widgets.some(w=>w.videoFile&&!live.videos.some(v=>v.id===w.videoFile));
+    if(missing&&!confirm('Some media is missing from the current menu. Insert the template with its original media references?'))return;
+    TurtleResolution.scale(visual.widgets,visual.width,visual.height,config.width,config.height);
+    for(const w of visual.widgets){w.id=newWidget(w.type).id;w.trigger=false;w.scoreboardActions=false;}
+    if(design.scene){
+      addScene(false);
+      for(const field of sceneFields)config[field]=visual[field];
+      Object.assign(sceneCurrent(),{name:design.name,duration:design.duration});
+    }else{
+      await api('validate',{config:{width:config.width,height:config.height,widgets:[...config.widgets,...visual.widgets]}});
+      checkpoint();config.widgets.push(...visual.widgets);
+    }
+    selected=visual.widgets[0]?.id||'';imageKey=fontKey=emojiKey='';changed();settings();sceneTabs();properties();layers();bounds();
+    message('Template inserted. Review it and save the layout. Playback commands are off.');
+  }
   function wire(){
+    TurtleTemplates({$,tool,element,api,action,capture:captureTemplate,apply:insertTemplate});
+    timeline=TurtleTimeline({$,element,select,checkpoint,changed,properties,config:()=>config,current:sceneCurrent,timing:previewTiming,
+      paused:()=>previewHold!==null,seek:time=>{stopFollowing();previewHold=time;draw();},
+      resume:()=>{stopFollowing();previewStart=performance.now()/1000-previewHold;previewHold=null;draw();}});
+
+    $('zoom').onchange=()=>{
+      const viewport=$('viewport'),stage=$('stage'),factor=+$('zoom').value;
+      stage.style.maxWidth='';stage.style.width='';viewport.style.height='';
+      viewport.classList.remove('tc-zoomed');
+      if(factor!==1){
+        const bounds=stage.getBoundingClientRect();if(!bounds.width)return;
+        viewport.style.height=Math.ceil(bounds.height)+'px';viewport.classList.add('tc-zoomed');
+        stage.style.maxWidth='none';stage.style.width=Math.ceil(bounds.width*factor)+'px';
+        viewport.scrollLeft=(viewport.scrollWidth-viewport.clientWidth)/2;
+        viewport.scrollTop=(viewport.scrollHeight-viewport.clientHeight)/2;
+      }
+      workspace?.refresh();
+    };
     mediaBrowser=TurtleMedia({$,api,tool,element,apply:useMedia,remove:removeMedia,uses:mediaUses,canRun:()=>!disposed&&!previewPaused()});
     $('reserve').addEventListener('change',()=>{checkpoint();config.storageReserveMiB=Math.max(32,Math.min(1048576,Math.round(+$('reserve').value||128)));$('reserve').value=config.storageReserveMiB;changed();});
     $('add-widgets').addEventListener('toggle',()=>{localStorage.setItem('tc-add-widgets-open',String($('add-widgets').open));workspace?.refresh();});
