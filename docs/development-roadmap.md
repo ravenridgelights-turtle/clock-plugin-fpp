@@ -56,7 +56,13 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] [Check measurement and copying with the preview off in Chromium and PHP](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50548321589).
 - [x] Reproduce cumulative rounding and italic overhang drift at long ticker joins.
 - [x] Compare whole and divided ticker widths and inspect joins moving past both panel edges.
-- [ ] Check browser and output agreement for split ticker text on real PHP.
+- [x] Measure an isolated 128 × 64 clock and 40 px/s ticker at 10 and 20 fps with a simulated local FPP consumer.
+- [x] Check the order, bounds, text and sampled strip sizes of 441 ticker layouts across 21 font choices.
+- [x] Change metadata 600 times with scoring enabled on synthetic pinned and followed boards. Confirm zero triggers, then one score and one win per board.
+- [x] Reopen cached logos with empty schedules at simulated ages of 1, 30, 90 and 180 days for all five leagues.
+- [x] Repeat six-scene playback with the joined ticker build at 10 and 20 fps. Check pause, resume, all scene names and 540 frames over 12 panel sizes.
+- [x] [Check browser and output agreement for split ticker text using PHP](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50549231065).
+- [x] Publish verified 2.6.6 to main. Leave installation to the controller owner after the show.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -346,7 +352,7 @@ Specifically review:
 - [x] Improve Unicode handling.
 - [ ] Improve emoji rendering.
 - [x] Improve long ticker chunking.
-- [ ] Prevent gaps between ticker chunks.
+- [x] Prevent gaps between ticker chunks.
 - [x] Prevent missing characters in long tickers.
 - [x] Support multiline text.
 - [x] Support line breaks.
@@ -3314,7 +3320,7 @@ Use representative recorded or simulated provider responses.
 - [x] Individual text customization.
 - [x] Streaming delay.
 - [x] No score spoilers through new statistics.
-- [ ] No false scoring events from metadata updates.
+- [x] No false scoring events from metadata updates.
 
 Verify that the default live footer no longer unnecessarily prioritizes scheduled starting time.
 
@@ -3326,7 +3332,7 @@ Also test professional teams.
 
 - [x] Team selected without a current game.
 - [x] Team identity available without loading a league manually.
-- [ ] Team logo retained during offseason.
+- [x] Team logo retained during offseason.
 - [x] Team colors retained.
 - [x] Team profile retained after restarting FPP.
 - [x] Empty schedule.
