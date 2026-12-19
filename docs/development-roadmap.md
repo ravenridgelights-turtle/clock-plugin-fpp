@@ -8,6 +8,8 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Verify media, scaling, template and timeline changes across both renderers.
 - [x] Verify font browsing, team transitions and 2.1 designer behavior with the FPP emulator.
 - [x] Record upgrade notes, hardware checks and remaining limitations in the [2.1 guide](update-2.1.md).
+- [x] Release 2.1.0 to the FPP update branch after the [full test run](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50355439782).
+- [x] [Measure scene changes at 10 and 20 fps](development-log.md#210--final-output-and-handoff-checks) with the original and moving GIF in simulated FPP. Verify show pause and delayed return.
 - [ ] Continue the remaining text rendering checks in sections 6–11, especially overhangs, clipping, spacing and missing glyphs.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
@@ -454,7 +456,7 @@ This causes text size to change when users adjust appearance settings.
 - [ ] Correct 3D depth clipping.
 - [ ] Improve effects applied to emoji.
 - [ ] Improve mixed text effects.
-- [ ] Display actual effective text height.
+- [x] Display actual effective text height.
 - [ ] Warn when effects consume excessive available space.
 - [ ] Prevent animation effects from repeatedly distorting text rasters.
 
@@ -3219,7 +3221,7 @@ Preserve intended legacy behavior through explicit legacy-mode tests.
 - [ ] Transparency.
 - [ ] Clipping.
 - [ ] Layer ordering.
-- [ ] Scene transitions.
+- [x] Scene transitions.
 - [ ] Paused playback.
 - [ ] Return from show playback.
 

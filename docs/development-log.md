@@ -97,4 +97,18 @@ Added a season transition regression in tests/test_sports_lifecycle.py. It follo
 - The readout for selected text and ticker layers uses the line height from the existing browser draw. The 16 px ticker test compares a two-pixel outline against clipped effects. The browser test checks the selected line height and the native test checks the glyph pixels. Browser and FreeType results can still differ for OS outlines.
 - Updated README, CHANGELOG, VERSION, package.json, pluginInfo.json, clock/service.py and [the guide](update-2.1.md). No dependency, service-unit, FPP configuration or install-script changes. The [native examples](panel-examples.svg) contain controlled data only. Open the editor preview artifact on a successful GitHub Actions run for browser screenshots.
 
-[The font and season run](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50354486582) passed all 273 tests, the 16 constrained output checks, the install lifecycle and all seven browser suites, including search, favorite selection, applying a font and verifying the sample canvas. The following release commit adds the line-height readout, its regression case and final documentation. See the workflow on that commit for the final result.
+[The font and season run](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50354486582) passed all 273 tests, the 16 constrained output checks, the install lifecycle and all seven browser suites, including search, favorite selection, applying a font and verifying the sample canvas. The following release commit adds the line-height readout, its regression case and final documentation.
+
+### 2.1.0 · final output and handoff checks
+
+[Release candidate c3a892e](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50355439782) contains all 2.1 runtime and editor changes. All 273 Python tests, the 16 additional output tests under service resource limits, the install and upgrade lifecycle, and all seven browser suites passed. Reviewed the generated 1280 × 720 workspace screenshot with 40 test layers. The selected text and ticker readout test verified a 16 px line with a two-pixel outline on both sides. Fitting effects inside left 12 px for the letters. Clipping the effects kept the full 16 px line.
+
+A short local test cycled the first six visual scenes in a temporary 128 × 64 FPP emulator at three seconds per scene. Weather, sports, external networking and commands were disabled. A test reader acknowledged frames in the shared buffer roughly every 12 ms. A simulated show took over and ended with a one-second return delay configured. No user files were changed. Repeating the original 20 fps run with one artwork-motion setting changed isolates the effect of repeated identical frames.
+
+| Target | Picture treatment | Delivered over the cycle | Handoffs in the 3 s picture scene | Median interval | 95th percentile interval |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 10 fps | Original | 10.02 fps | 30 | 98.5 ms | 109.9 ms |
+| 20 fps | Original | 18.07 fps | 30 | 49.7 ms | 97.6 ms |
+| 20 fps | 48 × 24, full travel area, left in 3 s | 19.67 fps | 60 | 49.1 ms | 60.8 ms |
+
+The original single-picture scene has two frames of 100 ms each. Identical output is suppressed, so a 20 fps target still delivers 10 changes per second until motion is added. This explains the picture-scene result only. It does not diagnose 1.5–2.3 fps on a physical ticker. All three runs stopped sending after pause and resumed after about 2.7 seconds including status polling. These short desktop tests do not establish sustained hardware throughput. The longest measured interval with travel enabled was 110 ms. Investigate real-world gaps using the controller diagnostics before changing load limits.
