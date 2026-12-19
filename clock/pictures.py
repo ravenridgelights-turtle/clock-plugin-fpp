@@ -96,6 +96,11 @@ def paint(tile,w,images,elapsed,fps):
         time=min(time,(images._timeline(ident,fps)[1]-.01)/1000)
     art=images.fitted(ident,a,b,w['fit'],w['opacity'],time,fps,crop)
     if art is None:return
+    place(tile,w,art,(a,b,x,y,angle,t))
+
+
+def place(tile,w,art,geometry):
+    a,b,x,y,angle,t=geometry
     mode=w.get('pictureMotion','still')
     if angle%360:
         art=art.rotate(-angle,expand=True)

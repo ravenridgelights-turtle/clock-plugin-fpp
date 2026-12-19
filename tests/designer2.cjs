@@ -39,6 +39,14 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
   await save();
   const savedType=(await call('get')).config.widgets.find(w=>w.id==='train');
   assert.deepEqual([savedType.letterSpacing,savedType.wordSpacing,savedType.textWidth],[1,3,105]);
+  await page.locator('[data-prop="textMotion"]').selectOption('path');
+  await page.getByRole('button',{name:'Enter from left and hold at center'}).click();
+  assert.equal(await page.locator('[data-prop="pictureMotion"]').inputValue(),'vector');
+  assert.equal(await page.locator('[data-prop="travelRepeat"]').inputValue(),'once');
+  await save();
+  const path=(await call('get')).config.widgets.find(w=>w.id==='train');
+  assert.equal(path.artX,-64);
+  await page.locator('[data-prop="textMotion"]').selectOption('trainToward');await save();
   const heights=await page.evaluate(()=>{
     const item={id:'radio',type:'ticker',font:'pixel',color:'#ffffff',dimColor:'#000000',x:0,y:0,w:128,h:16,text:'Radio',speed:12,direction:'left',textEffect:'outline',outlineSize:2};
     const measured=[];
@@ -72,6 +80,8 @@ for kind,settings in [
  ('countdown',dict(countdownStyle='badge',format='days',manyDays='NIGHTS',target='2026-12-25T00:00:00Z',countdownIconMode='none')),
  ('clock',dict(style='digital',clockShowDate=True,clockDateFormat='%a %B %d',monthNames='|||||||||||Winter',timeSeparator='.'))]:
  cases.append(('labels '+kind,validate(dict(default_config(),brightness=100,timezone='UTC',birthdays=[dict(id='a',name='ALEX',year=2000,date='12-15')],widgets=[widget(kind,0,0,128,64,**settings)]))))
+for mode,flow in [('downRight','block'),('vector','words'),('wiggle','vertical'),('zoomIn','block'),('tileLeft','block')]:
+ cases.append(('text path '+mode,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,64,text='GO TEAM' if flow!='vertical' else 'HI',textMotion='path',textFlow=flow,pictureMotion=mode,artWidth=56,artHeight=32,travelSeconds=2.5,travelTiming='duration',artGap=4)]))))
 for motion in ('trainToward','trainAway','approach','recede'):
  cases.append((motion,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,64,text='MERRY CHRISTMAS',textMotion=motion,textDepth=2,motionAmount=6)]))))
 for face in ('stacked','diagonal','words','dots','ring'):

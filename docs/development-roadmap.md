@@ -13,7 +13,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Verify overhangs, tracking and partial bitmap fallback in [89bff8d](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50416760037).
 - [ ] Check OS font coverage beyond the bitmap fallback and test the original problem font if available.
 - [x] Verify [new outline masks and per-section effects](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50417378376) in both renderers.
-- [ ] Check calendar, weather, event labels and dynamic text in both renderers.
+- [x] Check [calendar, weather, event labels and dynamic text](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418034489) in both renderers.
 - [ ] Verify independent text block motion with the emulator.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
@@ -533,19 +533,19 @@ Existing textStyles and scoreboardText overrides provide a foundation but are no
 - [ ] Custom content.
 - [ ] Automatic dynamic content.
 - [ ] Hide/show.
-- [ ] Independent font.
-- [ ] Independent font style.
-- [ ] Independent font size.
-- [ ] Independent colors.
-- [ ] Independent alignment.
+- [x] Independent font.
+- [x] Independent font style.
+- [x] Independent font size.
+- [x] Independent colors.
+- [x] Independent alignment.
 - [ ] Independent position.
 - [ ] Independent dimensions.
-- [ ] Independent spacing.
-- [ ] Independent effects.
+- [x] Independent spacing.
+- [x] Independent effects.
 - [ ] Independent movement.
-- [ ] Inherit parent widget settings.
-- [ ] Override parent widget settings.
-- [ ] Reset to default.
+- [x] Inherit parent widget settings.
+- [x] Override parent widget settings.
+- [x] Reset to default.
 
 Allow users to select individual components through the inspector and directly from the canvas where practical.
 
@@ -590,18 +590,18 @@ Allow independent positioning, sizing and styling of individual clock components
 
 ## 14. Calendar and weekday customization
 
-- [ ] Editable weekday names.
-- [ ] Editable weekday abbreviations.
-- [ ] Editable month names.
-- [ ] Editable month abbreviations.
-- [ ] Custom date formatting.
-- [ ] Configurable separators.
-- [ ] Independent current-day color.
-- [ ] Independent inactive-day color.
-- [ ] Configurable weekday order.
-- [ ] Horizontal weekday layout.
-- [ ] Vertical weekday layout.
-- [ ] Independent text sizing.
+- [x] Editable weekday names.
+- [x] Editable weekday abbreviations.
+- [x] Editable month names.
+- [x] Editable month abbreviations.
+- [x] Custom date formatting.
+- [x] Configurable separators.
+- [x] Independent current-day color.
+- [x] Independent inactive-day color.
+- [x] Configurable weekday order.
+- [x] Horizontal weekday layout.
+- [x] Vertical weekday layout.
+- [x] Independent text sizing.
 - [ ] Independent component positioning.
 
 ## 15. Countdown and holiday customization
@@ -698,23 +698,23 @@ Support multiline messages and individually styled components.
 
 Create one consistent template engine shared across widgets and both rendering environments.
 
-- [ ] Preserve existing supported variables.
-- [ ] Add a visual variable picker.
-- [ ] Display variables relevant to the selected widget.
-- [ ] Support static text mixed with live data.
-- [ ] Support multiple variables in one message.
-- [ ] Support multiline templates.
-- [ ] Support prefixes and suffixes.
-- [ ] Support custom separators.
-- [ ] Support singular and plural labels.
-- [ ] Support configurable fallback text.
+- [x] Preserve existing supported variables.
+- [x] Add a visual variable picker.
+- [x] Display variables relevant to the selected widget.
+- [x] Support static text mixed with live data.
+- [x] Support multiple variables in one message.
+- [x] Support multiline templates.
+- [x] Support prefixes and suffixes.
+- [x] Support custom separators.
+- [x] Support singular and plural labels.
+- [x] Support configurable fallback text.
 - [ ] Display resolved text in the editor.
 - [ ] Distinguish automatic text.
 - [ ] Distinguish custom text.
 - [ ] Distinguish hidden text.
-- [ ] Validate variables safely.
-- [ ] Warn about unsupported variables.
-- [ ] Prevent arbitrary code execution.
+- [x] Validate variables safely.
+- [x] Warn about unsupported variables.
+- [x] Prevent arbitrary code execution.
 - [ ] Ensure identical behavior in Python and JavaScript.
 - [ ] Load emoji from nested text sections.
 - [ ] Load emoji from custom templates.
@@ -3523,7 +3523,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [ ] Unify individual text styles.
 - [ ] Fix ignored overrides.
 - [ ] Expose hardcoded displayed text.
-- [ ] Implement consistent templates.
+- [x] Implement consistent templates.
 - [ ] Add universal formatting.
 - [ ] Add individual component editing.
 - [x] Add multiline editing.

@@ -273,7 +273,7 @@ def _validate_layout(raw, nested=False):
         if w['type']=='birthday':
             w['birthdayPerson']=str(v.get('birthdayPerson',''))[:80];w['birthdayDays']=number(v.get('birthdayDays',0),0,366,'Upcoming birthday days',True);w['birthdayAge']=bool(v.get('birthdayAge',True));w['birthdayGreeting']=str(v.get('birthdayGreeting','HAPPY BIRTHDAY'))[:100];w['birthdayEmpty']=str(v.get('birthdayEmpty',''))[:100]
         type_effects(v,w)
-        w['textMotion']=choice(v.get('textMotion','none'),('none','pop','float','tilt','scrollLeft','scrollRight','scrollUp','scrollDown','flipHorizontal','flipVertical','spin','trainToward','trainAway','approach','recede'),'Text motion')
+        w['textMotion']=choice(v.get('textMotion','none'),('none','pop','float','tilt','scrollLeft','scrollRight','scrollUp','scrollDown','flipHorizontal','flipVertical','spin','trainToward','trainAway','approach','recede')+(('path',) if w['type']=='text' else ()),'Text motion')
         w['motionPeriod']=number(v.get('motionPeriod',3),.5,60,'Text animation period')
         w['motionAmount']=number(v.get('motionAmount',3),1,8,'Text animation amount',True)
         w['motionSpeed']=number(v.get('motionSpeed',10),1,80,'Text scroll speed',True)
@@ -441,9 +441,14 @@ def _validate_layout(raw, nested=False):
             if w['videoFile'] and not (re.fullmatch(r'[a-f0-9]{32}',w['videoFile']) or w['videoFile'].startswith('fpp:') and '/' not in w['videoFile'][4:] and '\\' not in w['videoFile'][4:]):raise ValueError('Choose a video from the library.')
         for key in ('cropLeft','cropRight','cropTop','cropBottom'):w[key]=number(v.get(key,0),0,99,'Picture crop (%)',True)
         if w['cropLeft']+w['cropRight']>=100 or w['cropTop']+w['cropBottom']>=100:raise ValueError('Picture crop must leave some of the image visible.')
-        if w['type'] == 'image':
+        if w['type']=='image' or w['type']=='text' and w['textMotion']=='path':
             from . import pictures
             pictures.validate(v,w)
+            if w['type']=='text':
+                w['pictureMotion']=w.get('pictureMotion','left')
+                w['textFlow']=choice(v.get('textFlow','block'),('block','words','vertical'),'Moving text layout')
+                w['wordSeconds']=number(v.get('wordSeconds',1),.1,60,'Word time')
+        if w['type'] == 'image':
             w['celebrationTeamLogo']=bool(v.get('celebrationTeamLogo',False)) if nested else False
             w['image'] = image_id(v.get('image', ''))
             w['fit'] = choice(v.get('fit', 'contain'), ('contain', 'cover', 'stretch'), 'image fit')

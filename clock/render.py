@@ -824,6 +824,39 @@ def paint_countdown(tile, w, now, tz):
             row(data['unit'],tile.height-pad-footer,footer,part_style(label,'caption'))
 
 
+def travel_text(w,value,elapsed):
+    flow=w.get('textFlow','block')
+    if flow=='vertical':
+        return '\n'.join(emoji.tokens(unicodedata.normalize('NFC',value))[:128])
+    if flow!='words':return value
+    words=value.split()
+    if not words:return ''
+    index=math.floor(max(0,elapsed)/w.get('wordSeconds',1)+1e-9)
+    if w.get('travelRepeat')=='once':index=min(index,len(words)-1)
+    elif w.get('travelRepeat')=='pingpong' and len(words)>1:
+        edge=len(words)-1
+        index=edge-abs(index%(edge*2)-edge)
+    return words[index%len(words)]
+
+
+def travel_art(w,value):
+    from .pictures import position
+    # Rasterize a single untransformed text block. Never scale the previous frame.
+    width,height=position(dict(w,pictureMotion='still',artScale=100),w['w'],w['h'],w['w'],w['h'],0)[:2]
+    art=Image.new('RGBA',(width,height))
+    paint_text(art,value,dict(part_style(w,'value'),textMotion='none'))
+    return art
+
+
+def draw_travel(tile,w,value,elapsed):
+    from .pictures import position,place
+    geometry=position(w,*tile.size,*tile.size,elapsed)
+    art=w.get('_travelTile')
+    if art is None:art=travel_art(w,travel_text(w,value,elapsed))
+    if art.size!=geometry[:2]:art=pixel_resize(art,geometry[:2])
+    place(tile,w,art,geometry)
+
+
 def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None):
     w=dict(w,_elapsed=elapsed)
     tile = Image.new('RGBA', (w['w'], w['h']), rgb(w['background'])+(255,) if w.get('background') else (0, 0, 0, 0))
@@ -859,6 +892,9 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
             from .sports_ticker import paint
             paint(tile,w,scores,config['timezone'],elapsed,logos)
         else:paint_ticker(tile, w, text, elapsed)
+    elif kind=='text' and w.get('textMotion')=='path':
+        value='' if '_travelTile' in w else shown_content(w,now,weather,config['timezone'])
+        draw_travel(tile,w,value,elapsed)
     elif kind == 'shape':
         from .shapes import paint
         paint(tile,w)
@@ -958,6 +994,9 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
         stage=widget_effects.timing(w,scene_time,scene_duration)[0]
         intrinsic=animated(dict(w,layerAnimate=False)) or (w['type']=='image' and images and images.is_animated(w['image'])) or (w['type']=='scoreboard' and w['id'] in scores.get('_celebrations',{}))
         pixels=w['w']*w['h']
+        if stage not in (0,4) and w['type']=='text' and w.get('textMotion')=='path' and w.get('textFlow')!='words':
+            value=shown_content(w,now,weather,config['timezone'])
+            w=dict(w,_travelTile=travel_art(w,travel_text(w,value,scene_time)))
         if stage not in (0,4) and not intrinsic and base_pixels+pixels<=max_base_pixels:
             base=old_bases.get(w['id'])
             if base is None:base=_paint_widget(config,w,now,weather,scores,images,scene_time,logos)

@@ -23,7 +23,10 @@
   }
   function isMoving(config,entries=null){
     const moving=id=>!!(entries?entries.find(im=>im.id===id):imageInfo.get(id))?.animation;
-    return window.TurtleCelebrations?.active()||config.widgets.some(w=>w.layerAnimate||w.type==='image'&&w.pictureMotion&&w.pictureMotion!=='still'||window.TurtleEffects.configured(w))||moving(config.backgroundImage)||config.widgets.some(w=>(w.textMotion&&w.textMotion!=='none'&&!['image','line','rectangle','marquee','icon'].includes(w.type)&&!(w.type==='clock'&&w.style==='analog'))||['ticker','video'].includes(w.type)||(w.type==='marquee'&&w.marqueeStyle!=='solid')||(w.type==='image'&&moving(w.image)));
+    return window.TurtleCelebrations?.active()||moving(config.backgroundImage)||config.widgets.some(w=>!w.hidden&&(
+      w.layerAnimate||window.TurtleEffects.configured(w)||w.type==='image'&&(w.pictureMotion&&w.pictureMotion!=='still'||moving(w.image))||
+      w.textMotion&&w.textMotion!=='none'&&!['image','line','rectangle','marquee','icon'].includes(w.type)&&!(w.type==='clock'&&w.style==='analog')||
+      ['ticker','video'].includes(w.type)||w.type==='marquee'&&w.marqueeStyle!=='solid'));
   }
   function image(c,id,fit,opacity=100,elapsed=0,fps=2,crop={}){
     const im=images.get(id);if(!im)return;
@@ -749,6 +752,21 @@
       if(y===0)b.fillRect(x,0,1,thickness);else if(x===c.width-1)b.fillRect(c.width-thickness,y,thickness,1);else if(y===c.height-1)b.fillRect(x,c.height-thickness,1,thickness);else b.fillRect(0,y,thickness,1);
     });
   }
+  function travelText(w,value,elapsed){
+    if(w.textFlow==='vertical')return emojiTokens(value.normalize('NFC')).slice(0,128).join('\n');
+    if(w.textFlow!=='words')return value;
+    const words=value.trim().split(/\s+/),edge=words.length-1;
+    let index=Math.floor(Math.max(0,elapsed)/(w.wordSeconds||1)+1e-9);
+    if(w.travelRepeat==='once')index=Math.min(index,edge);
+    else if(w.travelRepeat==='pingpong'&&edge)index=edge-Math.abs(index%(edge*2)-edge);
+    return words[index%words.length];
+  }
+  function drawTravel(c,w,value,elapsed){
+    const [width,height]=TurtlePictures.position({...w,pictureMotion:'still',artScale:100},c.width,c.height,c.width,c.height,0);
+    const geometry=TurtlePictures.position(w,c.width,c.height,c.width,c.height,elapsed),art=surface(width,height);
+    paintText(art,travelText(w,value,elapsed),{...TurtleClockWidgets.part(w,'value'),textMotion:'none'});
+    TurtlePictures.paint(ctx(c),w,width===geometry[0]&&height===geometry[1]?art:nearest(art,geometry[0],geometry[1]),geometry);
+  }
   function shownText(w,p,weather,timestamp,timezone){
     const value=text(w,p,weather,timestamp,timezone);
     const result=(!w.textTemplate||w.hideMissing&&Object.hasOwn(weatherFields,w.type)&&!value)?value:templateText(w,w.textTemplate,p,weather,timestamp,timezone,value);
@@ -810,7 +828,8 @@
       }else if(w.type==='clock'&&w.style==='flip'){
         const ts=text(w,p,weather,timestamp,timezone).split(':'),cw=Math.max(1,Math.floor((c.width-(ts.length-1)*2)/ts.length));
         ts.forEach((t,i)=>{const card=surface(cw,c.height),cc=ctx(card);cc.fillStyle=w.dimColor;cc.fillRect(0,0,cw,c.height);paintText(card,t,TurtleClockWidgets.part(w,['hour','minute','second'][i]));cc.fillStyle=w.background||config.background;cc.fillRect(0,Math.floor(c.height/2),cw,1);b.drawImage(card,i*(cw+2),0);});
-      }else paintText(c,shownText(w,p,weather,timestamp,timezone),TurtleClockWidgets.part(w,'value'));
+      }else if(w.type==='text'&&w.textMotion==='path')drawTravel(c,w,shownText(w,p,weather,timestamp,timezone),elapsed);
+      else paintText(c,shownText(w,p,weather,timestamp,timezone),TurtleClockWidgets.part(w,'value'));
       TurtleLayers.blend(d,window.TurtleEffects.apply(TurtleLayers.apply(c,w,elapsed),w,elapsed,sceneDuration),w.x,w.y,w.blendMode||'normal');
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}

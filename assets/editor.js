@@ -395,13 +395,13 @@
     else if(multiline){input.rows=3;input.maxLength=500;}else input.type=type;
     if(key==='text')input.maxLength=w.type==='ticker'?6000:w.type?500:200;
     input.dataset.prop=key;input.value=w[key]??'';
-    const limits={weekGap:[0,128],letterSpacing:[-8,64],wordSpacing:[0,128],textWidth:[25,300],artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
-    if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=['travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?.1:1;}
+    const limits={wordSeconds:[.1,60],weekGap:[0,128],letterSpacing:[-8,64],wordSpacing:[0,128],textWidth:[25,300],artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
+    if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=['wordSeconds','travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?.1:1;}
     if(key==='target'&&w.target){try{const p=window.TurtleRenderer.parts(window.TurtleRenderer.targetMillis(w.target,tz()),tz());input.value=p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0')+'T'+String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0')+':'+String(p.second).padStart(2,'0');}catch(_){}}
     if(key==='target')input.step=1;
     input.addEventListener('focus',checkpoint,{once:true});
     input.addEventListener('input',()=>{
-      if(type==='number'){if(input.value===''||!Number.isFinite(input.valueAsNumber))return;w[key]=['travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?input.valueAsNumber:Math.round(input.valueAsNumber);if(limits[key])w[key]=Math.max(limits[key][0],Math.min(limits[key][1],w[key]));
+      if(type==='number'){if(input.value===''||!Number.isFinite(input.valueAsNumber))return;w[key]=['wordSeconds','travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?input.valueAsNumber:Math.round(input.valueAsNumber);if(limits[key])w[key]=Math.max(limits[key][0],Math.min(limits[key][1],w[key]));
         if('x' in w){w.x=Math.max(0,Math.min(config.width-1,w.x));w.y=Math.max(0,Math.min(config.height-1,w.y));w.w=Math.max(1,Math.min(config.width-w.x,w.w));w.h=Math.max(1,Math.min(config.height-w.y,w.h));}
       }else w[key]=key==='weekStart'?Number(input.value):input.value;
       changed();bounds();if(key==='name')layers();
@@ -784,16 +784,27 @@
   }
   function pictureControls(w,wrap){
     const box=element('details','mt-2 border rounded p-2'),grid=element('div','tc-prop-grid mt-2');
-    box.id='tc-picture-motion';box.open=propertyPanels.get(w.id)?.has(box.id)||false;
-    box.append(element('summary','fw-semibold','Artwork size and movement'),grid);wrap.append(box);
+    const text=w.type==='text';
+    box.id='tc-picture-motion';box.open=text||propertyPanels.get(w.id)?.has(box.id)||false;
+    box.append(element('summary','fw-semibold',text?'Text block movement':'Artwork size and movement'),grid);wrap.append(box);
     const num=(key,label,fallback=0)=>{field(grid,w,key,label,'number').placeholder=String(fallback);};
     const pick=(key,label,items,refresh=false)=>{const control=field(grid,w,key,label,'text',items,true);control.value=w[key]??Object.keys(items)[0];if(refresh)control.addEventListener('change',properties);};
-    const mode=w.pictureMotion||'still';
+    if(text){
+      pick('textFlow','Moving text',{block:'Whole message',words:'One word at a time',vertical:'Vertical letters · up to 128'},true);
+      if(w.textFlow==='words')num('wordSeconds','Seconds per word',1);
+      const center=element('button','btn btn-sm btn-outline-secondary tc-wide','Enter from left and hold at center');
+      center.type='button';center.onclick=()=>{
+        checkpoint();Object.assign(w,{pictureMotion:'vector',artX:-w.w,artY:0,artEndX:0,artEndY:0,artAlign:'center',artVertical:'middle',travelRepeat:'once',travelReverse:false,travelTiming:'duration',travelSeconds:2,startHold:0,endHold:0,artAngle:0,artEndAngle:0,artScale:100,artEndScale:100});
+        w.artX=-Math.ceil((w.w+TurtlePictures.position(w,w.w,w.h,w.w,w.h,0)[0])/2);
+        changed();properties();replayPreview();
+      };grid.append(center);
+    }
+    const mode=w.pictureMotion||(text?'left':'still');
     pick('pictureMotion','Movement',{still:'Stationary',left:'Move left',right:'Move right',up:'Move up',down:'Move down',upLeft:'Up left',upRight:'Up right',downLeft:'Down left',downRight:'Down right',vector:'Custom start and end',bounce:'Bounce',wiggle:'Wiggle',peekUp:'Peek from bottom',peekDown:'Peek from top',peekLeft:'Peek from right',peekRight:'Peek from left',zoomIn:'Zoom in',zoomOut:'Zoom out',rotate:'Rotate',wave:'Flag wave',tileLeft:'Tile left',tileRight:'Tile right',tileUp:'Tile up',tileDown:'Tile down'},true);
     const full=element('button','btn btn-sm btn-outline-secondary tc-wide','Use full panel for travel');full.type='button';full.disabled=w.locked;
     full.onclick=()=>{checkpoint();if(!w.artWidth&&!w.artHeight&&!w.artNative){w.artWidth=w.w;w.artHeight=w.h;}Object.assign(w,{x:0,y:0,w:config.width,h:config.height});changed();bounds();properties();};grid.append(full);
-    grid.append(element('small','tc-wide','The widget clips the moving art. Set one dimension to preserve proportions. Leave both at zero for widget or native size. Artwork is limited to 65,536 pixels.'));
-    num('artWidth','Art width (px)');num('artHeight','Art height (px)');check(grid,w,'artNative','Use native size when both are zero');
+    grid.append(element('small','tc-wide',text?'Width and height set the block used to fit the text. The widget clips its travel. Set both dimensions smaller for a bounce.':'The widget clips the moving art. Set one dimension to preserve proportions. Leave both at zero for widget or native size. Artwork is limited to 65,536 pixels.'));
+    num('artWidth',text?'Block width (px)':'Art width (px)');num('artHeight',text?'Block height (px)':'Art height (px)');if(!text)check(grid,w,'artNative','Use native size when both are zero');
     pick('artAlign','Horizontal anchor',{center:'Center',left:'Left',right:'Right'});pick('artVertical','Vertical anchor',{middle:'Middle',top:'Top',bottom:'Bottom'});
     num('artX','X offset (px)');num('artY','Y offset (px)');num('artScale','Scale (%)',100);num('artAngle','Angle (°)');
     if(mode!=='still'){
@@ -940,8 +951,10 @@
     if(hasText){
       field(grid,w,'textDepth',w.type==='scoreboard'?'Score 3D depth (0 = flat)':'3D text depth (0 = flat)','number').addEventListener('change',properties);
       if(w.textDepth){field(grid,w,'depthColor','3D side color','color');field(grid,w,'depthDirection','3D direction','text',{downright:'Down / right',downleft:'Down / left',upright:'Up / right',upleft:'Up / left'},true);}
-      field(grid,w,'textMotion',w.type==='scoreboard'?'Score animation':'Text animation','text',{none:'None',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',pop:'3D pop / grow',float:'Float',tilt:'Tilt / rock',flipHorizontal:'3D horizontal flip',flipVertical:'3D vertical flip',spin:'Spin / rotate',trainToward:'Perspective train · toward audience',trainAway:'Perspective train · away from audience',approach:'Fly toward audience',recede:'Fly away from audience'},true).addEventListener('change',properties);
+      const motion=field(grid,w,'textMotion',w.type==='scoreboard'?'Score animation':'Text animation','text',{none:'None',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',pop:'3D pop / grow',float:'Float',tilt:'Tilt / rock',flipHorizontal:'3D horizontal flip',flipVertical:'3D vertical flip',spin:'Spin / rotate',trainToward:'Perspective train · toward audience',trainAway:'Perspective train · away from audience',approach:'Fly toward audience',recede:'Fly away from audience',...(w.type==='text'?{path:'Move a text block · choose path below'}:{})},true);
+      motion.addEventListener('change',()=>{if(w.textMotion==='path')w.pictureMotion??='left';properties();});
       if(w.textMotion?.startsWith('scroll')||w.textMotion?.startsWith('train')){field(grid,w,'motionSpeed','Scroll speed (pixels / second)','number');field(grid,w,'motionGap','Scroll gap (pixels)','number');if(w.textMotion.startsWith('train'))field(grid,w,'motionAmount','Perspective depth','number');}
+      else if(w.type==='text'&&w.textMotion==='path')pictureControls(w,wrap);
       else if(w.textMotion&&w.textMotion!=='none'){field(grid,w,'motionPeriod','Animation cycle (seconds)','number');if(['pop','float','tilt','trainToward','trainAway'].includes(w.textMotion))field(grid,w,'motionAmount','Animation amount','number');}
       grid.append(element('p','small text-body-secondary tc-wide','For a one-time 3D grow-and-hold entrance, choose In transition → 3D fly / grow below. Scrolling and rotation loop while this widget is displayed.'));
       const effect=field(grid,w,'textEffect',w.type==='scoreboard'?'Score outline / shadow':'Text outline / shadow','text',{none:'None',outline:'Outline',shadow:'Shadow',both:'Outline + shadow'},true);effect.addEventListener('change',properties);
