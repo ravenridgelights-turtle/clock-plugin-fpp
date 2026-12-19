@@ -43,7 +43,12 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Test show interruption, rejected team IDs, capped logo retries and recovery using local images.
 - [x] Verify [team logos, paging, keyboard selection and native fullscreen](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50516044912) with the browser and PHP.
 - [x] Compare venue clocks, date changes and weather options across 363 cases in JavaScript and Python.
-- [ ] Save venue options through the editor and compare all 363 cases in Chromium.
+- [x] [Save venue options through the editor and compare all 363 cases in Chromium](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50516612974).
+- [x] Check a three-minute simulation of the 2.6.3 player with the six non-sports scenes and show takeover.
+- [x] Reproduce and fix top- and bottom-aligned natural label sizing jumps in the native renderer.
+- [x] Compare 80 clipped composites and both ticker directions across every strip boundary and wrap.
+- [ ] Verify natural text sizing in Chromium, long ticker pixels and constrained performance after the composite change.
+- [ ] Repeat the private three-minute playback test after the visible-area optimization.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -322,9 +327,9 @@ Specifically review:
 - [x] Separate glyph advance width from visible glyph bounds.
 - [x] Prevent font size from changing based solely on displayed characters.
 - [x] Prevent punctuation from generating extreme font sizes.
-- [ ] Prevent changing clocks from unexpectedly resizing.
-- [ ] Prevent changing temperatures from unexpectedly resizing.
-- [ ] Prevent changing scores from unexpectedly resizing.
+- [x] Prevent changing clocks from unexpectedly resizing.
+- [x] Prevent changing temperatures from unexpectedly resizing.
+- [x] Prevent changing scores from unexpectedly resizing.
 - [x] Improve consistency between static and scrolling text.
 - [ ] Improve consistency between static and animated text.
 - [ ] Preserve mixed-case readability.
@@ -332,7 +337,7 @@ Specifically review:
 - [x] Preserve intentional internal spaces.
 - [x] Improve Unicode handling.
 - [ ] Improve emoji rendering.
-- [ ] Improve long ticker chunking.
+- [x] Improve long ticker chunking.
 - [ ] Prevent gaps between ticker chunks.
 - [x] Prevent missing characters in long tickers.
 - [x] Support multiline text.

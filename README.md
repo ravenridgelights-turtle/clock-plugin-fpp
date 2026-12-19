@@ -2,6 +2,12 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.6.4
+
+Natural text sizing keeps fitted clocks, temperatures and scores steady when the number of digits changes, including top and bottom alignment, custom time separators and temperature units. The usual reserved width allows two digits per clock field, three positions for a temperature including its sign and two scores of up to two digits each (three in the NBA). Longer values can still shrink to fit. Legacy and exact sizes keep their existing rules.
+
+Long tickers now seek directly to the visible text. The player crops moving text and pictures to the visible area before blending them into each frame. Speed, repeat spacing and stored artwork are unchanged.
+
 ## Version 2.6.3
 
 Open **Start time and venue clock** on a scoreboard with its footer enabled. Start times still use the panel time zone by default. **Venue** uses the stadium time zone when ESPN supplies one. **Both** keeps panel time on top and uses the lower pregame row for the venue date and kickoff. If the venue zone is missing, Both keeps the regular footer and Venue shows **ZONE TBD**.

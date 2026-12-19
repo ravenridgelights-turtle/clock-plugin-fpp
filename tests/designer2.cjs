@@ -103,9 +103,29 @@ for face in ('stacked','diagonal','words','dots','ring'):
 for ease in ['linear','smooth','in','out','hold']:
  keys=[dict(at=0,x=-18,scale=55,tint='#ffffff'),dict(at=60,y=12,scale=85,rotate=35,opacity=72,tint='#33e1a4',ease=ease),dict(at=100)]
  cases.append(('keyframes '+ease,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,64,text='GO',fontSize=22,font='pixel',color='#ffffff',layerKeys=keys,layerAnimate=True,layerSeconds=5,startDelay=.25)]))))
+for align in ('top','bottom'):
+ cases.append(('clock fit '+align,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('clock',0,0,64,32,style='digital',hour24=False,seconds=False,font='pixel',textMetrics='natural',verticalAlign=align,timeSeparator='.')]))))
+for direction in ('left','right'):
+ cases.append(('long ticker '+direction,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('ticker',0,0,128,16,direction=direction,text='TUNE TO 89.3 FM '*300,font='pixel',textMetrics='natural',speed=40)]))))
 cases.append(('shape-color',validate(dict(default_config(),brightness=100,timezone='UTC',background='#223344',widgets=[widget('shape',0,0,128,64,shape='star',color='#ffffff',colorPalette=['#ff0044','#42a5ff'],paletteMode='horizontal',layerHue=45)]))))
 print(json.dumps(cases))`],{encoding:'utf8'}));
   for(const [name,c] of parityCases){const timestamp=1797292817,elapsed=1.25,native=await call('preview',{config:c,timestamp,sceneTime:elapsed});const mismatch=await page.evaluate(async({c,timestamp,elapsed,png})=>{await TurtleRenderer.loadFonts(c);const image=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='data:image/png;base64,'+png;}),expected=document.createElement('canvas');expected.width=c.width;expected.height=c.height;expected.getContext('2d').drawImage(image,0,0);const actual=document.createElement('canvas');TurtleRenderer.draw(actual,c,timestamp*1000,{},'UTC',{},elapsed,15);const a=actual.getContext('2d').getImageData(0,0,c.width,c.height).data,b=expected.getContext('2d').getImageData(0,0,c.width,c.height).data;let bad=0,ink=0;for(let i=0;i<a.length;i+=4){if(a[i]+a[i+1]+a[i+2]>0)ink++;if(Math.abs(a[i]-b[i])>3||Math.abs(a[i+1]-b[i+1])>3||Math.abs(a[i+2]-b[i+2])>3)bad++;}return {bad,ink};},{c,timestamp,elapsed,png:native.png});assert(mismatch.ink>20,name+' should draw visible content');assert(mismatch.bad<=c.width*c.height*.04,name+' preview/output mismatch: '+JSON.stringify(mismatch));}
+  const stable=await page.evaluate(base=>{
+    const canvas=document.createElement('canvas'),results=[];
+    for(const type of ['clock','temperature'])for(const verticalAlign of ['top','middle','bottom']){
+      const w={...base.widgets[0],type,verticalAlign,temperatureUnit:' F'};
+      const c={...base,widgets:[w]};
+      const heights=[];
+      for(const [hour,temp] of [['09:59',2],['10:00',102]]){
+        const metrics={id:w.id};
+        TurtleRenderer.draw(canvas,c,Date.parse('2026-12-15T'+hour+':00Z'),{temp},'UTC',{},1,15,metrics);
+        heights.push(metrics.height);
+      }
+      results.push(heights);
+    }
+    return results;
+  },parityCases.find(([name])=>name==='clock fit top')[1]);
+  for(const [a,b] of stable)assert(a>0&&a===b,'natural size changed as digits changed '+JSON.stringify(stable));
   // Exercise real daemon -> HTTP overlay output at the higher target, not only browser drawing.
   const perf=(await call('get')).config;perf.animationFPS=20;perf.widgets.find(w=>w.id==='train').motionSpeed=40;await call('save',{config:perf});await call('play_scene',{id:perf.selectedScene});let running=false;for(let attempt=0;attempt<80;attempt++){if((await call('status')).status.state==='running'){running=true;break;}await page.waitForTimeout(100);}assert(running,'Explicit Start should become running after a fresh idle status');
   const frameState=async()=>await(await context.request.get('http://127.0.0.1:9800/fixture/fpp')).json(),first=await frameState();await page.waitForTimeout(1250);const last=await frameState(),frames=last.frames-first.frames;assert(frames>=12&&frames<=27,'20 fps target should emit smooth paced frames in the fixture: '+frames);const checks=last.paths.filter(p=>p[1]==='/api/fppd/status').length-first.paths.filter(p=>p[1]==='/api/fppd/status').length;assert(checks<=2,'Playback status must stay near 1 Hz at 20 fps');

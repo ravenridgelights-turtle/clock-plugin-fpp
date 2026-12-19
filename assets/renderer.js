@@ -227,7 +227,13 @@
   function paintMixed(c,t,w){
     let height=textHeight(w,c.height,512);
     w={...w,font:textFont(w)};
-    while(height>1&&(w.textSizing||'fit')==='fit'){const width=mixedMeasure(t,w.font,height);if(width<=c.width)break;height=Math.max(1,Math.min(height-1,Math.floor(height*c.width/width)));}
+    const reference=sizeReference(t,w);
+    while(height>1&&(w.textSizing||'fit')==='fit'){
+      let width=mixedMeasure(t,w.font,height);
+      if(reference!==t)width=Math.max(width,mixedMeasure(reference,w.font,height));
+      if(width<=c.width)break;
+      height=Math.max(1,Math.min(height-1,Math.floor(height*c.width/width)));
+    }
     if(w._metrics)w._metrics.height=height;
     let base=mixedImage(t,w,height,Math.min(16384,Math.floor(262144/height)));
     if(base.width>c.width&&(w.textSizing||'fit')==='fit')base=nearest(base,c.width,Math.max(1,Math.floor(base.height*c.width/base.width)));
@@ -466,8 +472,16 @@
   }
   function sizeReference(t,w){
     if(w.textMetrics!=='natural')return t;
-    if(w.type==='clock'&&/^\d{1,2}(:\d{2}){0,2}$/.test(t))return '88'+':88'.repeat(t.split(':').length-1);
-    if(w.type==='temperature'&&/^-?\d+°[FC]$/.test(t))return '888°'+t.slice(-1);
+    if(w.type==='clock'){
+      const sep=w.timeSeparator??':';
+      if(!sep&&/^\d{1,6}$/.test(t))return '88'.repeat(Math.ceil(t.length/2));
+      const fields=sep?t.split(sep):[];
+      if(fields.length&&fields.length<=3&&/^\d{1,2}$/.test(fields[0])&&fields.slice(1).every(v=>/^\d{2}$/.test(v)))return Array(fields.length).fill('88').join(sep);
+    }
+    if(w.type==='temperature'){
+      const m=t.match(/^-?\d+(.*)$/);
+      if(m&&['°F','°C',w.temperatureUnit].includes(m[1]))return '888'+m[1];
+    }
     if(w.type==='scoreboard'&&/^\d+ - \d+$/.test(t))return w.scoreboardLeague==='nba'?'888 - 888':'88 - 88';
     return t;
   }
@@ -548,7 +562,12 @@
         }else line=paragraph;
         lines.push(line);
       }
-      const used=lines.length*(size+gap)-gap,wide=Math.max(...lines.map(line=>runWidth(line,w,font,size)));
+      const used=lines.length*(size+gap)-gap;
+      let wide=Math.max(...lines.map(line=>runWidth(line,w,font,size)));
+      if(lines.length===1&&(w.textSizing||'fit')==='fit'){
+        const reference=sizeReference(lines[0],w);
+        if(reference!==lines[0])wide=Math.max(wide,runWidth(reference,w,font,size));
+      }
       if(size<=minimum||used<=height&&wide<=width){size=snapHeight(w,size);return {lines,size,used:lines.length*(size+gap)-gap};}
       size=Math.max(minimum,Math.min(size-1,Math.floor((height+gap)/lines.length)-gap,Math.floor(width*size/wide)));
     }
@@ -647,7 +666,7 @@
       if(w._metrics)w._metrics.height=height;
       if(!line){const chunks=[];let x=0;for(const part of parts){if(Object.hasOwn(part,'text')){const layout=tickerLayout(part.text,{...style,font,fontSize:height},height);chunks.push(...layout.chunks.map(chunk=>({text:chunk.value,start:x+chunk.start,width:chunk.width,reference:part.text,maxWidth:layout.maxWidth})));x+=layout.total;}else{chunks.push({...part,start:x,width:height+2});x+=height+2;}}line={chunks,total:Math.max(1,x)};memo(richLayouts,key,line,16);}
       const period=line.total+(style.gap??24),offset=Math.floor(Math.max(0,elapsed)*(style.speed||10))%period,b=ctx(target);let x=style.direction==='right'?offset-period:-offset;
-      while(x<target.width){for(const part of line.chunks){const left=x+part.start;if(left>=target.width||left+part.width<=0)continue;let strip=null;if(Object.hasOwn(part,'text'))strip=tickerStrip(part.text,{...style,font,fontSize:height},height,part.maxWidth,part.reference);else{const entry=teamLogo(part.league,part.team);if(entry)strip=imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,height,height,'contain');}if(strip)b.drawImage(strip,left,Math.floor((target.height-strip.height)/2));}x+=period;}
+      while(x<target.width){for(let i=firstChunk(line.chunks,x);i<line.chunks.length;i++){const part=line.chunks[i],left=x+part.start;if(left>=target.width)break;if(left+part.width<=0)continue;let strip=null;if(Object.hasOwn(part,'text'))strip=tickerStrip(part.text,{...style,font,fontSize:height},height,part.maxWidth,part.reference);else{const entry=teamLogo(part.league,part.team);if(entry)strip=imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,height,height,'contain');}if(strip)b.drawImage(strip,left,Math.floor((target.height-strip.height)/2));}x+=period;}
     });
   }
   function gameStatus(g){if(g.state==='post')return 'FINAL';const detail=g.detail||'',clock=g.clock||'',stopped=['HALFTIME','INTERMISSION','END','DELAY','SUSPEND','POSTPON','CANCEL'].some(word=>detail.toUpperCase().includes(word));return g.state==='in'&&clock&&!detail.includes(clock)&&!stopped?(detail+' '+clock).trim():detail||(g.state==='in'?'LIVE':'UPCOMING');}
@@ -837,12 +856,20 @@
     const [x,y,ww,hh]=layout.score,score=surface(ww,hh);paintText(score,g.state==='pre'?'VS':g.away.score+' - '+g.home.score,w);b.drawImage(score,x,y);label(scoreboardStatus(g,w.scoreboardLeague),layout.status,'status');
     if(Object.keys(layout.footer).length){b.fillStyle='#38404b';b.fillRect(0,body,width,1);let start='START TBD';try{const p=parts(Date.parse(g.date),timezone);start=pad(p.month)+'/'+pad(p.day)+' '+(p.hour%12||12)+':'+pad(p.minute)+(p.hour<12?'A':'P');}catch(_){}const values=scoreFooter(w,g,timestamp,start);for(const [part,rect] of Object.entries(layout.footer))label(values[part],rect,part);}
   }
+  function firstChunk(chunks,x){
+    let lo=0,hi=chunks.length;
+    while(lo<hi){
+      const mid=Math.floor((lo+hi)/2);
+      if(chunks[mid].start+x<=0)lo=mid+1;else hi=mid;
+    }
+    return Math.max(0,lo-1);
+  }
   function tickerLayout(t,w,height){
     const chars=Array.from((t||' ').normalize('NFC')).slice(0,6000);t=chars.join('');height=Math.max(1,Math.min(512,height,w.fontSize||height));
     const key=JSON.stringify([t,w.font,w.fontSize,height]);if(layoutCache.has(key))return layoutCache.get(key);
     const maxWidth=Math.min(16384,Math.floor(262144/height));let advance,spacing,width;
     if(hasEmoji(t)){
-      const units=emojiTokens(t),spacing=mixedSpacing(w.font,height),advance=Math.max(...units.map(token=>emojiDefs.has(token)?height:plainMeasure(token,w.font,height)[0]))+spacing+2;
+      const units=emojiTokens(t),spacing=mixedSpacing(w.font,height),advance=Math.max(...Array.from(new Set(units),token=>emojiDefs.has(token)?height:plainMeasure(token,w.font,height)[0]))+spacing+2;
       const chunkCount=Math.max(1,Math.min(1800,Math.floor(maxWidth/Math.max(1,advance)))),chunks=[];let x=0;
       for(let i=0;i<units.length;i+=chunkCount){const value=units.slice(i,i+chunkCount).join(''),size=Math.min(maxWidth,mixedMeasure(value,w.font,height));chunks.push({value,start:x,width:size});x+=size+spacing;}
       const result={chunks,total:Math.max(1,x-spacing),height,maxWidth};if(layoutCache.size>=8)layoutCache.delete(layoutCache.keys().next().value);layoutCache.set(key,result);return result;
@@ -895,7 +922,7 @@
     if(w._metrics)w._metrics.height=chosen;
     const layout=tickerLayout(t,w,chosen),period=layout.total+(w.gap??24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
     let x=w.direction==='right'?offset-period:-offset;
-    while(x<c.width){for(const chunk of layout.chunks){const left=x+chunk.start;if(left<c.width&&left+chunk.width>0){const base=tickerStrip(chunk.value,w,layout.height,layout.maxWidth,t),sx=Math.max(0,-left),width=Math.min(base.width-sx,c.width-Math.max(0,left));if(width>0)ctx(c).drawImage(base,sx,0,width,base.height,left+sx,Math.floor((c.height-base.height)/2),width,base.height);}}x+=period;}
+    while(x<c.width){for(let i=firstChunk(layout.chunks,x);i<layout.chunks.length;i++){const chunk=layout.chunks[i],left=x+chunk.start;if(left>=c.width)break;if(left+chunk.width>0){const base=tickerStrip(chunk.value,w,layout.height,layout.maxWidth,t),sx=Math.max(0,-left),width=Math.min(base.width-sx,c.width-Math.max(0,left));if(width>0)ctx(c).drawImage(base,sx,0,width,base.height,left+sx,Math.floor((c.height-base.height)/2),width,base.height);}}x+=period;}
   }
   function marquee(c,w,elapsed){
     const b=ctx(c),points=[];for(let x=0;x<c.width;x++)points.push([x,0]);for(let y=1;y<c.height;y++)points.push([c.width-1,y]);

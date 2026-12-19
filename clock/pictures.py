@@ -1,6 +1,7 @@
 """Place prepared frames in a viewport. Travel never changes the GIF clock."""
 import math
 from PIL import Image
+from .image_resize import composite_visible
 
 MODES=('still','left','right','up','down','upLeft','upRight','downLeft','downRight',
        'vector','bounce','wiggle','peekUp','peekDown','peekLeft','peekRight',
@@ -106,12 +107,12 @@ def place(tile,w,art,geometry):
         art=art.rotate(-angle,expand=True)
         x+=(a-art.width)//2;y+=(b-art.height)//2
     if mode=='wave':
-        for col in range(a):
+        for col in range(max(0,-x),min(a,tile.width-x)):
             offset=math.floor(.5+math.sin(2*math.pi*(col/a-t))*b/8)
             tile.alpha_composite(art.crop((col,0,col+1,art.height)),(x+col,y+offset))
     elif mode.startswith('tile'):
         horizontal=mode in ('tileLeft','tileRight')
         step=(a if horizontal else b)+w.get('artGap',0)
         for z in range((x if horizontal else y)%step-step,tile.width if horizontal else tile.height,step):
-            tile.alpha_composite(art,(z,y) if horizontal else (x,z))
-    else:tile.alpha_composite(art,(x,y))
+            composite_visible(tile,art,z if horizontal else x,y if horizontal else z)
+    else:composite_visible(tile,art,x,y)

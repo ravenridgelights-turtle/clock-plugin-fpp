@@ -1,6 +1,7 @@
 """A virtual, bounded ticker strip with locally cached team-logo spans."""
 import json
 from functools import lru_cache
+from .image_resize import composite_visible
 from .sports import ticker_parts
 from . import text_effects
 
@@ -18,7 +19,7 @@ def layout(parts_json,font,height):
 
 
 def paint(tile,w,scores,tz,elapsed,logos):
-    from .render import text_font,text_height,ticker_strip
+    from .render import text_font,text_height,ticker_strip,visible_chunks
     parts=json.dumps(ticker_parts(w,scores,tz),ensure_ascii=False)
     style=w
     if w.get('textMotion','').startswith('scroll'):
@@ -28,11 +29,11 @@ def paint(tile,w,scores,tz,elapsed,logos):
         period=total+style['gap'];offset=int(max(0,elapsed)*style['speed'])%period
         x=offset-period if style['direction']=='right' else -offset
         while x<target.width:
-            for part in chunks:
+            for part in visible_chunks(chunks,x,target.width,'start'):
                 left=x+part['start']
                 if left>=target.width or left+part['width']<=0:continue
                 if 'text' in part:strip=ticker_strip(part['text'],font,height,height,style['color'],style['dimColor'],part['reference'])
                 else:strip=logos.fitted(part['league'],part['team'],height,height) if logos else None
-                if strip is not None:target.alpha_composite(strip,(left,(target.height-strip.height)//2))
+                if strip is not None:composite_visible(target,strip,left,(target.height-strip.height)//2)
             x+=period
     text_effects.paint(tile,style,draw)

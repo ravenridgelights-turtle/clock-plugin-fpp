@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from .config import FONT_FILES, animated, target_date, zone
+from .image_resize import composite_visible
 from .sports import ticker_text
 from .font_coverage import safe_text
 from . import emoji
@@ -363,15 +364,23 @@ def _paint_vertical(im,w,text,elapsed,down):
     while y>im.height:y-=period
     while y+base.height<0:y+=period
     while y<im.height:
-        im.alpha_composite(base,(0,y));y+=period
+        composite_visible(im,base,0,y);y+=period
 
 
 def size_reference(text,w):
     if w.get('textMetrics')!='natural':return text
-    if w.get('type')=='clock' and re.fullmatch(r'[0-9]{1,2}(:[0-9]{2}){0,2}',text):
-        return '88'+':88'*text.count(':')
-    if w.get('type')=='temperature' and re.fullmatch(r'-?\d+°[FC]',text):
-        return '888°'+text[-1]
+    if w.get('type')=='clock':
+        sep=w.get('timeSeparator',':')
+        if not sep and re.fullmatch(r'[0-9]{1,6}',text):
+            return '88'*((len(text)+1)//2)
+        if sep:
+            fields=text.split(sep)
+            if (len(fields)<=3 and re.fullmatch(r'[0-9]{1,2}',fields[0])
+                    and all(re.fullmatch(r'[0-9]{2}',v) for v in fields[1:])):
+                return sep.join(['88']*len(fields))
+    if w.get('type')=='temperature':
+        match=re.fullmatch(r'-?[0-9]+(.*)',text)
+        if match and match[1] in ('°F','°C',w.get('temperatureUnit')):return '888'+match[1]
     if w.get('type')=='scoreboard' and re.fullmatch(r'\d+ - \d+',text):
         return '888 - 888' if w.get('scoreboardLeague')=='nba' else '88 - 88'
     return text
@@ -482,6 +491,9 @@ def line_plan(text,w,width,height):
             lines.append(line)
         used=len(lines)*(size+gap)-gap
         wide=max(run_width(line,w,font,size) for line in lines)
+        if fit and len(lines)==1:
+            reference=size_reference(lines[0],w)
+            if reference!=lines[0]:wide=max(wide,run_width(reference,w,font,size))
         if size<=minimum or used<=height and wide<=width:break
         size=max(minimum,min(size-1,(height+gap)//len(lines)-gap,width*size//wide))
     size=snap_height(w,size)
@@ -628,8 +640,10 @@ def mixed_image(text, font, height, color, dark, max_width):
 def paint_mixed(im, text, w):
     font = text_font(w)
     height = text_height(w,im.height,512)
+    reference=size_reference(text,w)
     while height > 1 and w.get('textSizing','fit')=='fit':
         width = mixed_measure(text,font,height)
+        if reference!=text:width=max(width,mixed_measure(reference,font,height))
         if width <= im.width:
             break
         height = max(1,min(height-1,int(height*im.width/width)))
@@ -712,7 +726,7 @@ def ticker_layout(text, font, font_size, height):
     if emoji.contains(text):
         units = emoji.tokens(text)
         spacing = mixed_spacing(font,height)
-        advance = max(height if part in emoji.GLYPHS else plain_measure(part,font,height)[0] for part in units)+spacing+2
+        advance = max(height if part in emoji.GLYPHS else plain_measure(part,font,height)[0] for part in set(units))+spacing+2
         chunk_count = max(1,min(1800,max_width//max(1,advance)))
         chunks, x = [], 0
         for i in range(0,len(units),chunk_count):
@@ -721,7 +735,7 @@ def ticker_layout(text, font, font_size, height):
             chunks.append((value,x,width))
             x += width+spacing
         return tuple(chunks),max(1,x-spacing),height
-    text = emoji.normalize(text)
+    text = emoji.normalize(text) or ' '
     spacing=mixed_spacing(font,height)
     advance=max(plain_measure(ch,font,height,text)[0] for ch in set(text))+spacing+2
     def width(value): return plain_measure(value,font,height,text)[0]
@@ -733,6 +747,18 @@ def ticker_layout(text, font, font_size, height):
         chunks.append((value, x, size))
         x += size+spacing
     return tuple(chunks), max(1, x-spacing), height
+
+
+def visible_chunks(chunks,x,width,key=1):
+    """Seek to the last chunk starting before the viewport, then stop at its edge."""
+    lo,hi=0,len(chunks)
+    while lo<hi:
+        middle=(lo+hi)//2
+        if chunks[middle][key]+x<=0:lo=middle+1
+        else:hi=middle
+    for i in range(max(0,lo-1),len(chunks)):
+        if x+chunks[i][key]>=width:break
+        yield chunks[i]
 
 
 def paint_ticker(tile,w,text,elapsed):
@@ -752,11 +778,11 @@ def _paint_ticker(tile, w, text, elapsed):
     offset = int(max(0, elapsed)*w['speed']) % period
     x = -offset if w['direction'] == 'left' else offset-period
     while x < tile.width:
-        for value, start, width in chunks:
+        for value, start, width in visible_chunks(chunks,x,tile.width):
             left = x+start
             if left < tile.width and left+width > 0:
                 strip = ticker_strip(value, font, chosen, height, w['color'], w['dimColor'],text)
-                tile.alpha_composite(strip, (left, (tile.height-strip.height)//2))
+                composite_visible(tile,strip,left,(tile.height-strip.height)//2)
         x += period
 
 

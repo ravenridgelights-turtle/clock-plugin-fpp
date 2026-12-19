@@ -10,6 +10,14 @@ TO_LINEAR=LINEAR*3+list(range(256))
 TO_RGB=ENCODE*3+list(range(256))
 
 
+def composite_visible(target, source, x, y):
+    """Limit Pillow's temporary composite to pixels inside the widget."""
+    left=max(0,-x);top=max(0,-y)
+    right=min(source.width,target.width-x);bottom=min(source.height,target.height-y)
+    if left<right and top<bottom:
+        target.alpha_composite(source,(x+left,y+top),(left,top,right,bottom))
+
+
 def gif_resize(frame,size,rendering='panel'):
     if frame.size==size:return frame
     if rendering!='led':return fit_image(frame,*size,'stretch')
