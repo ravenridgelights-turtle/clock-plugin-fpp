@@ -7,7 +7,7 @@
   const fonts={sansBold:'Sans serif · Bold',sansItalic:'Sans serif · Italic',sansBoldItalic:'Sans serif · Bold italic',monoBold:'Monospace · Bold',serifBold:'Serif · Bold',serifItalic:'Serif · Italic',pixel7x10bold:'Pixel bold 7 × 10',pixel12x15bold:'Pixel bold 12 × 15',pixel:'Pixel 5 × 7',compact:'Compact 3 × 5',bold:'Bold pixel 7 × 9',dots:'Dot matrix',seven:'Seven segment · beveled',sevenSolid:'Seven segment · joined',sans:'Sans serif',mono:'Monospace',serif:'Serif',pixel8x8:'Pixel 8 × 8',pixel8x12:'Pixel 8 × 12',pixel8x16:'Pixel narrow 8 × 16',pixel10x16:'Pixel 10 × 16',pixel12x20:'Pixel 12 × 20',pixel16x24:'Pixel 16 × 24',pixel16x24bold:'Pixel bold 16 × 24',pixel24x32:'Pixel 24 × 32',pixel24x32bold:'Pixel bold 24 × 32'};
   let fontCatalog=[],birthdayMonth=null,fontsPending=null;const textSectionChoice=new Map(),propertyPanels=new Map();
   let previewInView=false,previewObserver=null,comparison=null;
-  let timeline=null,workspace=null,viewportTools=null,liveScenesBusy=false,leagueSearchRunning=false;const leagueSearches=new Set();
+  let timeline=null,workspace=null,viewportTools=null,outputMonitor=null,liveScenesBusy=false,leagueSearchRunning=false;const leagueSearches=new Set();
   let config,selected='',catalog={models:[],sequences:[],playlists:[]},live={},offset=0,systemZone='UTC',dirty=false,undo=[],redo=[],timer=null,pollTimer=null,disposed=false,pollBusy=false,previewGeneration=0,fontKey='',imageKey='',emojiKey='',timerRate=0,animationOffset=0,teamCatalog={};
   function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
   function message(text,error=false){$('message').textContent=text;$('message').className='alert py-2 '+(error?'alert-danger':'alert-secondary');}
@@ -164,7 +164,7 @@
     }catch(e){message('Preview: '+e.message,true);}
   }
   function performanceReport(){
-    return {version:live.version,canvas:config?[config.width,config.height]:null,clockState:live.status?.state,scene:live.scene?.name,enabledScenes:config?.scenes.filter(s=>s.enabled).length,animationTarget:config?.animationFPS,performance:live.performance||{}};
+    return {version:live.version,canvas:config?[config.width,config.height]:null,clockState:live.status?.state,scene:live.scene?.name,enabledScenes:config?.scenes.filter(s=>s.enabled).length,animationTarget:live.performance?.targetFPS??config?.animationFPS,performance:live.performance||{},measurements:outputMonitor?.history()||[]};
   }
   function performanceStatus(){
     const output=$('performance-summary'),details=$('performance-details'),p=live.performance;if(!output||!p)return;
@@ -195,6 +195,7 @@
     $('focus').disabled=!on;
     if(!on){viewportTools?.close();$('actual-wrap').hidden=true;$('actual').removeAttribute('src');return;}
     if(!previewInView||previewPaused()||document.hidden)return;
+    if(live.skipVisual&&!pollBusy)void poll();
     await window.TurtleRenderer.load();if(mine!==previewGeneration||disposed||document.hidden||!previewInView)return;
     draw();schedulePreview();
   }
@@ -1406,6 +1407,7 @@
     TurtleResolution.scale(config.widgets,128,64,width,height);config.width=width;config.height=height;extraLayers.clear();selected=config.widgets[0]?.id||'';changed();layers();properties();bounds();
   }
   function updateLive(data){
+    if(data.skipVisual)data={...data,sports:live.sports,weather:live.weather,teamLogos:live.teamLogos};
     const wasPaused=previewPaused();live={images:live.images||[],videos:live.videos||[],...data};if(wasPaused!==previewPaused())imageLibrary();mergeLiveScenes(data);offset=data.serverTime*1000-Date.now();animationOffset=(data.animationTime||0)-performance.now()/1000;systemZone=data.systemTimezone||'UTC';
     $('events').replaceChildren();const events=Object.entries({...data.events,...data.sportsActions});
     if(!events.length)$('events').append(element('p','small text-body-secondary','No sequence triggers are armed.'));
@@ -1416,8 +1418,24 @@
   }
   async function save(){if(customSession)throw new Error('Save or cancel the animation canvas first.');storeScene();const result=await api('save',{config});useConfig(result.config);dirty=false;$('unsaved').hidden=true;updateLive(result);settings();sceneTabs();imageLibrary();layers();properties();bounds();draw();return result;}
   async function poll(){if(customSession){pollTimer=setTimeout(poll,8000);return;}
-    clearTimeout(pollTimer);if(disposed||document.hidden||pollBusy)return;pollBusy=true;
-    try{const data=await api('live');if(config)config.enabled=data.config.enabled;updateLive(data);draw();warmSports();}catch(e){message(e.message,true);}finally{pollBusy=false;if(!disposed&&!document.hidden)pollTimer=setTimeout(poll,8000);}
+    clearTimeout(pollTimer);pollTimer=null;if(disposed||document.hidden||pollBusy)return;pollBusy=true;
+    try{
+      // Keep automatic-scene and action status current without building a frame's
+      // data for a sleeping canvas. A visible sports inspector still needs its list.
+      const skipVisual=previewPaused()||((!previewInView||!$('show-preview').checked)&&!isSports(current()));
+      const data=await api('live',{skipVisual});
+      if(disposed||document.hidden)return;
+      if(config)config.enabled=data.config.enabled;
+      updateLive(data);
+      if(data.skipVisual&&previewInView&&$('show-preview').checked&&!previewPaused()){
+        // The canvas became visible while a lighter status response was in flight.
+        // Request current preview inputs immediately on the next task.
+        clearTimeout(pollTimer);pollTimer=setTimeout(poll,0);
+      }else{draw();warmSports();}
+    }catch(e){message(e.message,true);}finally{
+      pollBusy=false;
+      if(!disposed&&!document.hidden&&!pollTimer)pollTimer=setTimeout(poll,8000);
+    }
   }
   function captureTemplate(scene){
     if(customSession)throw new Error('Finish editing the celebration first.');
@@ -1495,6 +1513,14 @@
     $('apply-preset').addEventListener('click',()=>action(()=>preset($('preset').value)));
     $('undo').addEventListener('click',()=>{if(!undo.length)return;storeScene();redo.push(clone(config));useConfig(undo.pop());selected='';changed();settings();sceneTabs();layers();properties();bounds();historyButtons();});
     $('redo').addEventListener('click',()=>{if(!redo.length)return;storeScene();undo.push(clone(config));useConfig(redo.pop());selected='';changed();settings();sceneTabs();layers();properties();bounds();historyButtons();});
+    outputMonitor=TurtleOutputMonitor({$,read:()=>api('measure_output'),
+      show:frame=>{if(frame)live.performance=frame.performance;performanceStatus();},
+      preview:()=>!!(previewInView&&$('show-preview').checked&&!previewPaused()),
+      visible:()=>{
+        if(disposed||document.hidden||!$('performance').open)return false;
+        const r=$('performance').getBoundingClientRect();
+        return r.height>0&&r.bottom>0&&r.top<innerHeight;
+      }});
     $('copy-performance').addEventListener('click',()=>action(copyPerformance));$('replay-preview').addEventListener('click',replayPreview);$('preview-time').addEventListener('input',()=>{comparison.cancel(true);stopFollowing();previewHold=+$('preview-time').value;draw();});
     $('export').addEventListener('click',()=>action(exportLayout));
     $('import').addEventListener('change',()=>action(importLayout));

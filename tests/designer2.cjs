@@ -130,6 +130,24 @@ print(json.dumps(cases))`],{encoding:'utf8'}));
   const perf=(await call('get')).config;perf.animationFPS=20;perf.widgets.find(w=>w.id==='train').motionSpeed=40;await call('save',{config:perf});await call('play_scene',{id:perf.selectedScene});let running=false;for(let attempt=0;attempt<80;attempt++){if((await call('status')).status.state==='running'){running=true;break;}await page.waitForTimeout(100);}assert(running,'Explicit Start should become running after a fresh idle status');
   const frameState=async()=>await(await context.request.get('http://127.0.0.1:9800/fixture/fpp')).json(),first=await frameState();await page.waitForTimeout(1250);const last=await frameState(),frames=last.frames-first.frames;assert(frames>=12&&frames<=27,'20 fps target should emit smooth paced frames in the fixture: '+frames);const checks=last.paths.filter(p=>p[1]==='/api/fppd/status').length-first.paths.filter(p=>p[1]==='/api/fppd/status').length;assert(checks<=2,'Playback status must stay near 1 Hz at 20 fps');
   await page.locator('#tc-performance').evaluate(el=>el.open=true);await page.waitForFunction(()=>{try{return JSON.parse(document.getElementById('tc-performance-details').textContent).performance.outputFPS>5;}catch(_){return false;}});const report=JSON.parse(await page.locator('#tc-performance-details').textContent());assert.equal(report.animationTarget,20);assert.equal(report.performance.transport,'http');assert(report.performance.outputFPS>5);assert(report.performance.maxOutputGapMilliseconds>=report.performance.p95OutputGapMilliseconds);assert.match(await page.locator('#tc-performance-summary').textContent(),/Output gaps/);assert(!JSON.stringify(report).includes('videoUrl'));await page.locator('#tc-copy-performance').click();await page.locator('#tc-performance').evaluate(el=>el.open=false);
+  await page.locator('#tc-show-preview').uncheck();
+  await page.locator('#tc-performance summary').click();
+  await page.locator('#tc-measure-output').click();
+  await page.waitForFunction(()=>JSON.parse(document.getElementById('tc-performance-details').textContent).measurements?.length===1);
+  const [sample]=JSON.parse(await page.locator('#tc-performance-details').textContent()).measurements;
+  assert.equal(sample.previewVisible,false);assert.equal(sample.performance.targetFPS,20);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+    writeText:async text=>{window.copiedReport=JSON.parse(text);}
+  }})&&true);
+  await page.locator('#tc-copy-performance').click();
+  const copied=await page.evaluate(()=>window.copiedReport);
+  assert.deepEqual(copied.measurements[0],sample);
+  assert(!JSON.stringify(copied).includes('videoUrl'));
+  await page.evaluate(()=>delete navigator.clipboard);
+  assert.equal(await page.locator('#tc-preview-wrap').isVisible(),false);
+  await page.locator('#tc-performance summary').click();
+  await page.waitForFunction(()=>document.getElementById('tc-measure-output').textContent==='Measure 30 seconds');
+  await page.locator('#tc-show-preview').check();
   await call('stop');await page.reload();await ready();await page.locator('#tc-add-widgets').evaluate(el=>el.open=true);
   await page.locator('#tc-birthday-calendar').evaluate(el=>el.open=true);await page.locator('#tc-birthday-name').fill('Dad');await page.locator('#tc-birthday-date').fill('2026-12-15');await page.locator('#tc-birthday-year').fill('1960');await page.locator('#tc-add-birthday').click();await save();assert.equal((await call('get')).config.birthdays[0].name,'Dad');
   await page.locator('#tc-layers [data-sort-id="shape"] .tc-layer-select').click();await page.locator('#tc-layer-settings').evaluate(el=>el.open=true);await page.locator('[data-prop="blendMode"]').selectOption('screen');await page.locator('[data-prop="layerHue"]').fill('120');await save();assert.equal((await call('get')).config.widgets.find(w=>w.id==='shape').blendMode,'screen');

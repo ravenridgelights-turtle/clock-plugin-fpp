@@ -21,6 +21,21 @@ The caption now says **Output _measured_ / _target_ fps**. Expand **Output perfo
 
 These readings **do not measure the panel's electrical scan refresh**. A clock without seconds may send just once a minute. A moving ticker should produce regular output near its target when the player has capacity. An old **15% CPU limit** in the report means the updated service unit has not taken effect.
 
+## Checking stutter on a controller
+
+Start after the show. Save your edits and use **Export layout** before experimenting. Keep the show pause and return delay enabled. Leave scoring and countdown actions off in test scenes.
+
+1. Use a moving ticker at 40 pixels per second and a clock. Select **10 fps**, save and play the scene. The maximum step at that speed is normally four pixels per update at 10 fps, or two at 20 fps.
+2. Turn **Show preview** off. Open **Output performance** and choose **Measure 30 seconds**. Keep this section on screen. You can stop early. Switching tabs, closing the section or a clock pause stops sampling. It never starts or stops panel output.
+3. Use **Copy performance details** before starting another measurement. Scene names are included, so review them before sharing. No project files are attached. **Clear samples** clears this tab's history.
+4. Repeat while cycling scenes, then at **20 fps** with the same layout. If the problem depends on the browser, repeat with **Show preview** on. Compare like-for-like movement at the same scene boundaries.
+
+Each sample reads the preceding five seconds of render and output counters. The first reading can include time before you clicked the button. Successive windows overlap. A window may cover two scenes and the scene name identifies the one on screen at sample time. The clock stores no long-term trace.
+
+- A steady ticker at 10 fps has roughly 100 ms between changes. At 20 fps the interval is about 50 ms. Occasional large gaps can be visible even if the average looks good.
+- If **Rendering** is near target and **Output** falls behind on changing content, compare **Send**, transport and buffer waits. Identical frames and static scenes naturally lower output.
+- If both fall at a switch, compare **Scene load**, preparation time, CPU throttling and the reported limiting factor. Compare another run with **Prepare next scene** set to one or two seconds. Only one upcoming scene is prepared.
+
 ## Frame transport
 
 For a local RGB model, the plugin asks FPP's published model `/mmap` API to prepare its overlay buffer, then maps only the existing `/dev/shm/FPP-Model-Overlay-Buffer-*` file. FPP remains the owner. The plugin validates dimensions, format, length and file identity; it never creates, resizes, changes permissions on or unlinks these files. Packed pixels are written before an atomic release-store publishes the dirty flag. The next frame waits for FPP to clear that flag, preventing overwrite during consumption. Waiting checks do not redraw the scene, and late acknowledgements do not shift every subsequent frame deadline. Missed frames are dropped rather than queued.

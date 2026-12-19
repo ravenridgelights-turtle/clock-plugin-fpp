@@ -168,14 +168,20 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
           <small>Drag a bar to move it or either end to resize it. A green group bar adjusts the timing of its members together. Click a track to seek.</small>
           <div id="tc-tracks"></div>
         </details>
-        <details id="tc-performance" class="small mt-2">
+      </div>
+      <details id="tc-performance" class="small mt-2">
           <summary>Output performance</summary>
           <p id="tc-performance-summary" class="mb-1 mt-2">Waiting for a performance sample.</p>
           <p class="text-body-secondary mb-1">Output counts updates accepted by FPP. The panel has its own scan rate. Gaps cover the last five seconds. At 20 fps a frame takes 50 ms, at 10 fps it takes 100 ms. Static or repeated pixels can leave longer gaps between updates.</p>
-          <button id="tc-copy-performance" type="button" class="btn btn-sm btn-outline-secondary">Copy performance details</button>
+          <div class="tc-actions">
+            <button id="tc-measure-output" type="button" class="btn btn-sm btn-outline-primary">Measure 30 seconds</button>
+            <button id="tc-copy-performance" type="button" class="btn btn-sm btn-outline-secondary">Copy performance details</button>
+            <button id="tc-clear-output" type="button" class="btn btn-sm btn-outline-secondary" hidden>Clear samples</button>
+          </div>
+          <p class="small mb-1 mt-2" role="status" id="tc-measurement-status"></p>
+          <small>Keep this section open and visible. Samples use the saved player settings and include scene names. They stay in this tab and work with Show preview off.</small>
           <pre id="tc-performance-details" class="mt-2 mb-0" style="max-height:140px;overflow:auto;white-space:pre-wrap"></pre>
-        </details>
-      </div>
+      </details>
       <div id="tc-preview-off" class="border rounded p-4 text-body-secondary" hidden>Preview is off. Preview rendering and requests are stopped. Your panel clock keeps running.</div>
       <div class="tc-actions mt-3">
         <button type="button" id="tc-undo" class="btn btn-outline-secondary" disabled>Undo</button>
@@ -334,6 +340,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/timeline.js"></script>
 <script defer src="<?= $tcAsset ?>assets/templates.js"></script>
 <script defer src="<?= $tcAsset ?>assets/layout-tools.js"></script>
+<script defer src="<?= $tcAsset ?>assets/output-monitor.js"></script>
 <script defer src="<?= $tcAsset ?>assets/preview.js"></script>
 <script defer src="<?= $tcAsset ?>assets/layout-import.js"></script>
 <script defer src="<?= $tcAsset ?>assets/keyframes.js"></script>

@@ -32,7 +32,7 @@
       let chrome=center.getBoundingClientRect().height-stage.parentElement.getBoundingClientRect().height;
       // Expanded tests and timeline controls may scroll below the canvas. Do
       // not shrink the whole panel to a sliver to fit an open form.
-      for(const details of center.querySelectorAll('#tc-sim[open],#tc-timeline[open]')){
+      for(const details of center.querySelectorAll('#tc-sim[open],#tc-timeline[open],#tc-performance[open]')){
         chrome-=Math.max(0,details.offsetHeight-details.querySelector('summary').offsetHeight);
       }
       const width=Math.max(16,Math.min(available,Math.max(16,height-chrome-2)*canvas.width/canvas.height));

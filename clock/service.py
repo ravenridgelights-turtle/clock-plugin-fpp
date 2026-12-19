@@ -87,20 +87,24 @@ class Clock:
         self.model_cache = None
         self.model_checked = 0
 
-    def snapshot(self, include_config=True):
+    def output_metrics(self):
+        return dict(self.pacer.snapshot(self.config['animationFPS']),
+                    **(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing)
+
+    def snapshot(self, include_config=True, *, skip_visual=False):
         with self.lock:
-            weather = self.current_weather()
+            weather = {} if skip_visual else self.current_weather()
             catalogs={}
             if include_config:
                 used={w.get('videoFile') for w in scene_widgets(self.config)}
                 catalogs=dict(images=self.images.list(self.config),videos=self.video.files(used=used))
             return dict(**catalogs,config=copy.deepcopy(self.config) if include_config else dict(enabled=self.config['enabled']), status=copy.deepcopy(self.state),
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
-                        video=self.video.snapshot(), sports=self.visual_scores(self.active_config or scene_layout(self.config)),sportsUpdated=self.sports.updated(),sportsBusy=self.sports.busy,sportsPolling=self.sports.polling(),sportsActions=self.score_events.snapshot(),teamLogos=self.logos.available(),
+                        video=self.video.snapshot(), skipVisual=skip_visual, sports={} if skip_visual else self.visual_scores(self.active_config or scene_layout(self.config)),sportsUpdated=self.sports.updated(),sportsBusy=self.sports.busy,sportsPolling=self.sports.polling(),sportsActions=self.score_events.snapshot(),teamLogos={} if skip_visual else self.logos.available(),
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.6.4')
+                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='2.6.5')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -642,8 +646,13 @@ class Clock:
         action = request.get('action', 'get')
         if action == 'get':
             return self.snapshot()
+        if action == 'measure_output':
+            with self.lock:
+                scene=next((s for s in self.scene_player.pool if s['id']==self.scene_player.current),{})
+                return dict(clockState=self.state['state'],scene=scene.get('name',''),sampleTime=self.now(),
+                            performance=self.output_metrics() if self.state['state']=='running' else {})
         if action == 'live':
-            return self.snapshot(False)
+            return self.snapshot(False,skip_visual=bool(request.get('skipVisual')))
         if action == 'status':
             with self.lock:
                 upcoming = [w for w in scene_widgets(self.config,True) if not w.get('hidden') and w['trigger'] and self.events.get(w['id'], {}).get('state') == 'armed']

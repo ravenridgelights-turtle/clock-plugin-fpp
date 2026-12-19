@@ -2,6 +2,12 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.6.5
+
+**Output performance** works with **Show preview** off. Choose **Measure 30 seconds** during playback to capture up to nine samples across scene changes. Keep the section visible. **Copy performance details** includes the readings and scene names. Samples stay in this tab until cleared, replaced or reloaded. The measured target comes from the running player even while another rate is being edited. See [checking stutter on a controller](docs/performance.md#checking-stutter-on-a-controller).
+
+The editor skips the score and weather data used to paint a sleeping preview, while retaining scene status and automatic game updates. A selected sports inspector can still read team and game information. Monitoring reads existing counters without rendering, activating output, starting media or saving a layout.
+
 ## Version 2.6.4
 
 Natural text sizing keeps fitted clocks, temperatures and scores steady when the number of digits changes, including top and bottom alignment, custom time separators and temperature units. The usual reserved width allows two digits per clock field, three positions for a temperature including its sign and two scores of up to two digits each (three in the NBA). Longer values can still shrink to fit. Legacy and exact sizes keep their existing rules.

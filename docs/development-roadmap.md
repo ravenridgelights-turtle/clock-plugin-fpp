@@ -47,8 +47,11 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Check a three-minute simulation of the 2.6.3 player with the six non-sports scenes and show takeover.
 - [x] Reproduce and fix top- and bottom-aligned natural label sizing jumps in the native renderer.
 - [x] Compare 80 clipped composites and both ticker directions across every strip boundary and wrap.
-- [ ] Verify natural text sizing in Chromium, long ticker pixels and constrained performance after the composite change.
-- [ ] Repeat the private three-minute playback test after the visible-area optimization.
+- [x] [Verify natural text sizing, long ticker pixels and constrained performance after clipping](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50547786697).
+- [x] Repeat the private three-minute playback test after the visible-area optimization.
+- [x] Exercise a full 30-second sample history, hidden section, cancellation and show pause with a deterministic browser clock.
+- [x] Check that the output sample reads no weather, sports, media or FPP HTTP data.
+- [ ] Check recording and copying with the preview switched off in the real editor.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
