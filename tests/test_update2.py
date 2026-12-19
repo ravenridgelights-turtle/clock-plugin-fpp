@@ -57,6 +57,19 @@ class PerformanceTests(unittest.TestCase):
     c.prepare_next_scene();self.assertFalse(c.prefetch_busy);self.assertEqual(calls,[]);at[0]=8.5;c.prepare_next_scene();end=time.monotonic()+1
     while c.prefetch_busy and time.monotonic()<end:time.sleep(.002)
     self.assertEqual(c.prefetch['key'][0],'second');self.assertEqual(len(calls),1);at[0]=9.6;c.prepare_next_scene();self.assertEqual(len(calls),1);c.background_blocked=True;c.prefetch=None;at[0]=9.8;c.prepare_next_scene();self.assertIsNone(c.prefetch)
+ def test_in_flight_lookahead_stops_between_steps_when_show_starts(self):
+  from clock.service import Clock
+  with tempfile.TemporaryDirectory() as tmp:
+   at=[0];c=Clock(Path(tmp)/'data',Path(tmp)/'run',monotonic=lambda:at[0],now=lambda:1797292800)
+   raw=validate(dict(default_config(),enabled=True,model='panels',widgets=[]))
+   first=raw['scenes'][0];first['duration']=10
+   raw['scenes'].append(dict(first,id='second',name='Second'));raw['playMode']='cycle'
+   c.configure(raw);c.update_scene(True);c.state['state']='running';at[0]=9
+   with patch.object(c.logos,'refresh',side_effect=lambda *_:setattr(c,'background_blocked',True)) as started,patch('clock.service.prepare') as load,patch('clock.service.compose') as render:
+    c.prepare_next_scene();end=time.monotonic()+1
+    while c.prefetch_busy and time.monotonic()<end:time.sleep(.002)
+    started.assert_called_once();load.assert_not_called();render.assert_not_called()
+    self.assertIsNone(c.prefetch);self.assertFalse(c.prefetch_busy)
  def test_show_pause_freezes_scene_and_suspends_asset_work(self):
   from test_return_delay import FakeFPP
   from clock.service import Clock

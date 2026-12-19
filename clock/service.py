@@ -97,7 +97,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.4.2')
+                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.4.3')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -109,7 +109,7 @@ class Clock:
     def save_events(self):
         atomic_json(self.data/'events.json', self.events)
 
-    def configure(self, raw):
+    def configure(self, raw, *, snapshot=True):
         candidate = validate(raw)
         if any(s.get('autoGame') for s in candidate['scenes']):
             now=self.now()
@@ -148,7 +148,7 @@ class Clock:
             self.next_live_scenes=0;self.prefetch_generation+=1;self.prefetch=None
             self.wake.set()
             self.last_tick = self.now()
-        return self.snapshot()
+        if snapshot:return self.snapshot()
 
     def enabled(self, value):
         with self.lock:
@@ -215,7 +215,7 @@ class Clock:
                 if not any(s['enabled'] for s in candidate['scenes']):raise ValueError('Enable at least one scene before playing scenes.')
                 candidate['playMode']='cycle'
             candidate['enabled']=True
-            self.configure(candidate)
+            self.configure(candidate,snapshot=False)
             self.scene_player.reset();self.last_frame_at=float('-inf');self.update_scene(False)
             self.set_state('starting','Starting scene playback; waiting for FPP to be idle.')
             self.solar.refresh(self.config['dayNight'],candidate['playMode']=='cycle' and candidate['dayNight']['enabled'])
@@ -409,9 +409,9 @@ class Clock:
             change=min(change,remaining) if change is not None else remaining
         return at+max(.001,change) if change is not None else None
 
-    def frame_sources(self,view):
+    def frame_sources(self,view,*,playing=True):
         sports=any(w['type']=='scoreboard' or w['type']=='ticker' and w.get('source')=='espn' for w in view['widgets'])
-        return self.current_weather(),self.visual_scores(view,True) if sports else {}
+        return self.current_weather(),self.visual_scores(view,True,playing=playing) if sports else {}
 
     def render_key(self,view,ident,now,weather,scores):
         local_now=datetime.fromtimestamp(now,timezone.utc).astimezone(zone(view['timezone']))
@@ -483,21 +483,29 @@ class Clock:
         if state['remaining'] is None or state['remaining']>self.config['preloadSeconds'] or len(pool)<2:return
         index=next((i for i,s in enumerate(pool) if s['id']==state['id']),0);scene=pool[(index+1)%len(pool)];view=copy.deepcopy(scene_layout(self.config,scene['id']));now=self.now();generation=self.prefetch_generation
         now+=max(0,state['remaining'])
-        weather,scores=self.frame_sources(view);key=self.render_key(view,scene['id'],now,weather,scores)
+        weather,scores=self.frame_sources(view,playing=False);key=self.render_key(view,scene['id'],now,weather,scores)
         if self.prefetch and self.prefetch['key']==key:return
         self.prefetch_busy=True
+        def cancelled():
+            return (generation!=self.prefetch_generation or self.background_blocked or
+                    not self.config['enabled'] or self.state['state']!='running' or
+                    state['id']!=self.scene_player.current)
         def work():
             started=time.monotonic()
             try:
+                if cancelled():return
                 self.logos.refresh(view,scores)
                 for w in view['widgets']:
+                    if cancelled():return
                     if w['type']=='image':self.images.fitted(w['image'],w['w'],w['h'],w.get('fit','contain'),w.get('opacity',100),0,self.config['animationFPS'])
+                if cancelled():return
                 plan=prepare(view,now,weather,scores,self.images,0,scene['duration'],self.logos)
+                if cancelled():return
                 # Warm the first moving frame/font strip too. The result is
                 # never sent to FPP, and video decoding remains current-only.
                 if not any(w['type']=='video' for w in view['widgets']):compose(plan,0,0,scene['duration'])
                 with self.lock:
-                    if generation==self.prefetch_generation and not self.background_blocked:self.prefetch=dict(key=key,plan=plan,generation=generation)
+                    if not cancelled():self.prefetch=dict(key=key,plan=plan,generation=generation)
             except Exception:pass
             finally:
                 self.prefetch_timing=dict(prefetchMilliseconds=round((time.monotonic()-started)*1000,2));self.prefetch_busy=False
@@ -512,7 +520,7 @@ class Clock:
                 if self.update_scene(True,refresh=False):
                     self.output_frame(self.now(),force=previous!=self.scene_player.current,refresh=False)
 
-    def visual_scores(self,view,slim=False):
+    def visual_scores(self,view,slim=False,*,playing=False):
         elapsed,_=self.scene_timing();scores=self.delayed_sports()[0]
         if slim:
             from .sports import scoreboard_game,selected_games
@@ -532,12 +540,24 @@ class Clock:
             delayed={w['id']:scores['_delayed'][w['id']] for w in view['widgets'] if w['id'] in scores.get('_delayed',{})}
             if delayed:source['_delayed']=delayed
             scores=source
-        return self.celebrations.view(view,scores,self.now(),elapsed)
+        if playing:
+            _,duration=self.scene_timing()
+            visible=[w for w in view['widgets'] if w['type']=='scoreboard' and not w.get('hidden')
+                     and widget_effects.timing(w,elapsed,duration)[0] not in (0,4)]
+            return self.celebrations.view(dict(widgets=visible),scores,self.now(),elapsed)
+        # Looking ahead or opening the editor cannot consume a queued score.
+        if slim:return scores
+        result=copy.deepcopy(scores)
+        active={w['id']:copy.deepcopy(item) for w in view['widgets']
+                if (item:=self.celebrations.active.get(w['id'])) and self.now()-item['started']<item['duration']}
+        if active:result['_celebrations']=active
+        return result
 
     def delayed_sports(self,preview=None):
         c=preview or dict(self.config,widgets=[w for s in self.config['scenes'] for w in s['widgets']])
         buffer=self.preview_sports_delay if preview else self.sports_delay
-        return buffer.view(c,self.sports.current(c),self.sports.details(),self.now())
+        scores,reports=self.sports.playback_data(c)
+        return buffer.view(c,scores,reports,self.now())
 
     def sports_config(self,actions=False):
         """Refresh every enabled scene; only eligible playback scenes arm actions."""
@@ -567,8 +587,8 @@ class Clock:
         with self.lock:
             self.next_live_scenes=self.now()+15
             try:
-                c,report=live_scenes.create(self.config,self.sports.current(self.config),self.sports.updated(),self.now(),self.sports.final_times(),allow_create=self.config['enabled'] and self.config['liveScenes']['enabled'])
-                if report['changed']:self.configure(c)
+                c,report=live_scenes.create(self.config,self.sports.current(self.config,shared=True),self.sports.updated(),self.now(),self.sports.final_times(),allow_create=self.config['enabled'] and self.config['liveScenes']['enabled'],shared=True)
+                if report['changed']:self.configure(c,snapshot=False)
                 self.next_live_scenes=self.now()+15
                 self.live_scene_status=dict(report,at=self.now())
             except ValueError as exc:self.live_scene_status=dict(error=str(exc),at=self.now())
@@ -590,7 +610,8 @@ class Clock:
                         if allowed:
                             self.refresh_weather()
                             self.sports.refresh(self.sports_config())
-                            self.logos.refresh(self.active_config or scene_layout(self.config),self.frame_sources(self.active_config or scene_layout(self.config))[1])
+                            view=self.active_config or scene_layout(self.config)
+                            self.logos.refresh(view,self.frame_sources(view,playing=False)[1])
                         if allowed or not self.config['enabled']:self.sync_live_scenes()
                         self.sports.suspended=not allowed;self.logos.suspended=not allowed;self.images.suspended=self.background_blocked
                         if not allowed:self.prefetch=None

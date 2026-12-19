@@ -158,7 +158,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <details id="tc-performance" class="small mt-2">
           <summary>Output performance</summary>
           <p id="tc-performance-summary" class="mb-1 mt-2">Waiting for a performance sample.</p>
-          <p class="text-body-secondary mb-1">Output counts frame updates handed to FPP. Panel scan refresh is separate; still content sends fewer updates.</p>
+          <p class="text-body-secondary mb-1">Output counts updates accepted by FPP. The panel has its own scan rate. Gaps cover the last five seconds. At 20 fps a frame takes 50 ms, at 10 fps it takes 100 ms. Static or repeated pixels can leave longer gaps between updates.</p>
           <button id="tc-copy-performance" type="button" class="btn btn-sm btn-outline-secondary">Copy performance details</button>
           <pre id="tc-performance-details" class="mt-2 mb-0" style="max-height:140px;overflow:auto;white-space:pre-wrap"></pre>
         </details>

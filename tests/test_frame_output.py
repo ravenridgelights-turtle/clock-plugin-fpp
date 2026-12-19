@@ -128,6 +128,17 @@ class PacingAndPreparationTests(unittest.TestCase):
         now=[0];p=FramePacer(lambda:now[0])
         for i in range(80):p.observe(.001,.002,.001,accepted=i%2==0);now[0]+=.05
         state=p.snapshot(20);self.assertEqual(state['renderFPS'],20);self.assertEqual(state['outputFPS'],10);self.assertEqual(state['limiting'],'FPP buffer busy')
+    def test_gap_summary_separates_an_isolated_hitch_from_normal_frame_spacing(self):
+        now=[0];p=FramePacer(lambda:now[0])
+        for i in range(40):
+            now[0]+=.15 if i==10 else .05
+            p.observe(.001,.002,.001,changed=i%2==0)
+        report=p.snapshot(20)
+        self.assertEqual((report['p95RenderGapMilliseconds'],report['maxRenderGapMilliseconds']),(50,150))
+        self.assertEqual((report['maxOutputGapMilliseconds'],report['outputGapSamples']),(200,19))
+        now[0]+=6
+        self.assertEqual(p.snapshot(20)['renderGapSamples'],0)
+        self.assertEqual(p.snapshot(20)['maxOutputGapMilliseconds'],0)
     def test_cgroup_throttling_is_reported_and_old_service_quota_is_visible(self):
         now=[0]
         with tempfile.TemporaryDirectory() as tmp:

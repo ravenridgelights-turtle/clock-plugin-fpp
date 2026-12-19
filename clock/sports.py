@@ -313,14 +313,16 @@ class Sports:
             if cache:return copy.deepcopy(cache['value'])
             raise ValueError('ESPN team list is unavailable. Try again later.') from None
 
-    def current(self,config=None):
+    def current(self,config=None,*,shared=False):
+        # History entries are published by replacement in _remember. Only
+        # read-only in-process consumers may share them across refreshes.
         with self.lock:
             now=self.now();result={};extra=pins_from(config) if config else {}
             for league in list(self.cache):
                 entry=self._ensure(league);pins=self.pinned.get(league,set())|extra.get(league,set());source=entry.get('scores',{})
                 games=[g for ident,g in entry['history'].items() if (g['state']=='in' and now-g.get('observedAt',0)<=600) or (g['state']=='pre' and (game_time(g)>now-1800 or g.get('withdrawn') and (ident in pins or now-g.get('observedAt',0)<600))) or (g['state']=='post' and (now-final_time(g)<86400 or ident in pins))]
                 games.sort(key=lambda g:(0 if g['id'] in pins else 1,0 if g['state']=='in' else 1 if g['state']=='pre' else 2,game_time(g) if g['state']=='pre' else -final_time(g)))
-                if games or ('scores' in entry and now-source.get('at',0)<=600):result[league]=copy.deepcopy(games[:120])
+                if games or ('scores' in entry and now-source.get('at',0)<=600):result[league]=games[:120] if shared else copy.deepcopy(games[:120])
             profiles={}
             wanted={league:set() for league in LEAGUES}
             if config:
@@ -336,7 +338,7 @@ class Sports:
                         known[ident]=dict(known.get(ident,{}),id=ident,scheduleUnavailable=True)
                 for ident,team in known.items():
                     if not config or ident in wanted.get(league,set()):profiles.setdefault(league,{})[ident]=team
-            if profiles:result['_teams']=copy.deepcopy(profiles)
+            if profiles:result['_teams']=profiles if shared else copy.deepcopy(profiles)
             return result
 
     def final_times(self):
@@ -346,8 +348,18 @@ class Sports:
     def updated(self):
         with self.lock:return {league:entry['scores']['at'] for league,entry in self.cache.items() if 'scores' in entry}
 
-    def details(self):
-        with self.lock:return {league+':'+ident:copy.deepcopy(value) for league,entry in self.cache.items() for ident,value in entry.get('details',{}).items() if self.now()-value.get('at',0)<=90}
+    def details(self,*,shared=False):
+        with self.lock:
+            now=self.now()
+            reports={league+':'+ident:value for league,entry in self.cache.items()
+                     for ident,value in entry.get('details',{}).items() if now-value.get('at',0)<=90}
+            return reports if shared else copy.deepcopy(reports)
+
+    def playback_data(self,config):
+        # Sample scores and the matching event reports under one lock. Queued
+        # streaming snapshots get their own copy when they enter the queue.
+        with self.lock:
+            return self.current(config,shared=True),self.details(shared=True)
 
     def polling(self):
         with self.lock:return dict(leagues=dict(self.next_check),games=dict(self.next_detail),busy=self.busy,errors=dict(self.errors))
@@ -366,7 +378,7 @@ class Sports:
         return result
 
     def _next(self,league,config):
-        now=self.now();games=self._wanted(league,config,self.current())
+        now=self.now();games=self._wanted(league,config,self.current(shared=True))
         board=any(w['type']=='scoreboard' and w['scoreboardLeague']==league for w in sports_widgets(config))
         discovery=config.get('liveScenes',{}).get('enabled') and league in config['liveScenes']['leagues']
         if any(g['state']=='in' for g in games):return now+(15 if board or discovery else 30)
@@ -392,7 +404,7 @@ class Sports:
                     if now-max(last,self.last_attempt.get(k,0))>=10:due.append(k)
                 elif now<self.retry_after.get(k,0):continue
                 elif now-last>=10 and (entry.get('scores',{}).get('day')!=day or (preview and changed and now-last>=30) or now>=self.next_check.get(k,last+30)):due.append(k)
-            scores=self.current();targets={};teams=[]
+            scores=self.current(shared=True);targets={};teams=[]
             for w in widgets:
                 if w['type']!='scoreboard':continue
                 league=w['scoreboardLeague'];team=w.get('scoreboardTeam');game=scoreboard_game(w,scores,now)
@@ -439,7 +451,7 @@ class Sports:
                         with self.lock:self.errors[league]=league.upper()+' scores unavailable: '+str(exc)[:180];self.retry_after[league]=self.now()+120
                         logging.warning('ESPN %s: %s',league,type(exc).__name__)
                 # New live/final watched games can establish a detail baseline now.
-                fresh=self.current()
+                fresh=self.current(shared=True)
                 for w in widgets:
                     if w['type']!='scoreboard':continue
                     g=scoreboard_game(w,fresh,self.now())
@@ -466,7 +478,7 @@ class Sports:
                         logging.warning('ESPN game detail %s: %s',ident,type(exc).__name__)
                 for league,ident in teams:
                     if self.suspended and not preview:break
-                    current=self.current().get(league,[])
+                    current=self.current(shared=True).get(league,[])
                     if not needs_schedule(self.cache.get(league,{}),ident,current,self.now()):
                         self.next_team.pop(league+':'+ident,None);continue
                     try:

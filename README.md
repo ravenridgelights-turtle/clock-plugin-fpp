@@ -2,6 +2,12 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.4.3
+
+**Output performance** shows the 95th percentile and longest gaps over the last five seconds. During continuous animation, compare the render gaps with 50 ms at 20 fps or 100 ms at 10 fps. Output counts changed frames accepted by FPP. A stationary clock can have long output gaps by design.
+
+Large scoreboards now reuse unchanged play data. A queued celebration waits for its scoreboard to appear. Looking ahead or opening the editor no longer starts the animation. The look-ahead worker checks for show takeover between preparation steps.
+
 ## Version 2.4.2
 
 Leave **Game selection** on Automatic for year-round team scenes. A matchup found only on the team schedule is rechecked every six hours, even when its start is weeks away. The league feed still handles game-day updates. Confirmed cancellations, postponements and moves to a later local day retire only managed game scenes. An empty or failed feed does not cancel a game.

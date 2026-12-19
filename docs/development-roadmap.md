@@ -24,7 +24,9 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Verify the sports row controls with Chromium and PHP.
 - [x] Repeat 10 cycles of six scenes in simulated FPP and verify show pause and return.
 - [x] Recheck long-range schedules, changes and cancellations locally.
-- [ ] Verify dated team cards and schedule fallback in the browser.
+- [x] Verify [dated team cards and schedule fallback in the browser](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50449227124).
+- [x] Benchmark 64 managed scenes and 8,000 scoring events. Check delayed scores, isolated snapshots, cancellation during show takeover and the timing of queued wins.
+- [ ] Verify performance gap readouts over PHP and repeat the simulated show cycle.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -1704,8 +1706,8 @@ Additional scoreboard information must not overwhelm FPP hardware or external pr
 - [x] Cache venue timezones.
 - [x] Cache season metadata.
 - [x] Use adaptive polling.
-- [ ] Preserve show-priority behavior.
-- [ ] Preserve background sleep behavior.
+- [x] Preserve show-priority behavior.
+- [x] Preserve background sleep behavior.
 - [x] Preserve retry backoff.
 - [x] Preserve streaming delay.
 - [x] Keep score, game clock, period, possession, timeouts and scoring breakdown synchronized.
@@ -1714,7 +1716,7 @@ Additional scoreboard information must not overwhelm FPP hardware or external pr
 - [ ] Clearly distinguish stale information.
 - [x] Avoid fabricating missing statistics.
 - [x] Limit unnecessary history retention.
-- [ ] Preserve resource limits.
+- [x] Preserve resource limits.
 
 ---
 
@@ -2874,43 +2876,43 @@ Do not unnecessarily break backward compatibility.
 
 Preserve existing adaptive frame pacing, shared-buffer output, caching, scene preparation, on-demand decoding and show-priority behavior.
 
-- [ ] Preserve FPP shared-memory pixel overlay protocol.
-- [ ] Preserve atomic whole-frame publication.
-- [ ] Preserve acknowledgement handling.
-- [ ] Preserve HTTP output fallback.
-- [ ] Preserve remote FPP functionality.
-- [ ] Preserve adaptive 2/5/10/20 FPS targets.
-- [ ] Preserve CPU limits.
-- [ ] Preserve memory limits.
-- [ ] Preserve show-priority behavior.
-- [ ] Preserve pause during shows.
-- [ ] Preserve return delay.
-- [ ] Preserve background sleep.
-- [ ] Preserve active-scene-only rendering.
-- [ ] Preserve next-scene preparation.
-- [ ] Preserve static layer caching.
-- [ ] Cache reusable text rasters.
-- [ ] Cache reusable image rasters.
-- [ ] Bound decoded GIF caches.
-- [ ] Avoid repeatedly resizing unchanged artwork.
-- [ ] Avoid recalculating unchanged font metrics.
-- [ ] Avoid processing invisible widgets.
-- [ ] Avoid unnecessary preview rendering.
-- [ ] Avoid unnecessary video decoding.
-- [ ] Recognize moving images in the animation scheduler.
-- [ ] Prevent moving static images from being cached as stationary.
+- [x] Preserve FPP shared-memory pixel overlay protocol.
+- [x] Preserve atomic whole-frame publication.
+- [x] Preserve acknowledgement handling.
+- [x] Preserve HTTP output fallback.
+- [x] Preserve remote FPP functionality.
+- [x] Preserve adaptive 2/5/10/20 FPS targets.
+- [x] Preserve CPU limits.
+- [x] Preserve memory limits.
+- [x] Preserve show-priority behavior.
+- [x] Preserve pause during shows.
+- [x] Preserve return delay.
+- [x] Preserve background sleep.
+- [x] Preserve active-scene-only rendering.
+- [x] Preserve next-scene preparation.
+- [x] Preserve static layer caching.
+- [x] Cache reusable text rasters.
+- [x] Cache reusable image rasters.
+- [x] Bound decoded GIF caches.
+- [x] Avoid repeatedly resizing unchanged artwork.
+- [x] Avoid recalculating unchanged font metrics.
+- [x] Avoid processing invisible widgets.
+- [x] Avoid unnecessary preview rendering.
+- [x] Avoid unnecessary video decoding.
+- [x] Recognize moving images in the animation scheduler.
+- [x] Prevent moving static images from being cached as stationary.
 - [ ] Recognize nested animations.
-- [ ] Maintain layer ordering.
-- [ ] Maintain alpha compositing.
-- [ ] Keep animation timing independent of FPS.
+- [x] Maintain layer ordering.
+- [x] Maintain alpha compositing.
+- [x] Keep animation timing independent of FPS.
 - [ ] Prevent excessive allocations from malformed fonts.
 - [ ] Keep runtime caches bounded.
-- [ ] Preserve performance diagnostics.
-- [ ] Avoid heavy dependencies.
-- [ ] Avoid excessive sports requests.
-- [ ] Avoid downloading every college logo.
-- [ ] Avoid rendering every saved scene.
-- [ ] Avoid decoding every stored media file.
+- [x] Preserve performance diagnostics.
+- [x] Avoid heavy dependencies.
+- [x] Avoid excessive sports requests.
+- [x] Avoid downloading every college logo.
+- [x] Avoid rendering every saved scene.
+- [x] Avoid decoding every stored media file.
 
 Persistent media storage is separate from runtime memory.
 
@@ -3629,7 +3631,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 
 After critical functionality is stable:
 
-- [ ] Widget groups.
+- [x] Widget groups.
 - [x] Reusable custom widgets.
 - [x] Reusable custom templates.
 - [ ] Advanced layer management.

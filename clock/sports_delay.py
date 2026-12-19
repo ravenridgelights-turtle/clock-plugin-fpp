@@ -1,6 +1,5 @@
 """Bounded per-scoreboard streaming delay; network fetches remain shared."""
 import copy
-import json
 from .sports import scoreboard_game
 
 
@@ -11,6 +10,8 @@ class SportsDelay:
         result=dict(scores);result['_delayed']={};reports=dict(details);reports['_widgets']={}
         for w in config['widgets']:
             if w['type']!='scoreboard':continue
+            delayed=w.get('scoreboardStreaming') and w.get('scoreboardDelay',0)
+            if not delayed and not w.get('scoreboardActions'):continue
             league=w['scoreboardLeague'];game=scoreboard_game(w,scores,now)
             report=details.get(league+':'+game['id'],{}) if game else {}
             # A score and its scoring play must come from the same snapshot.
@@ -19,24 +20,22 @@ class SportsDelay:
                 official=report['value']['game']
                 if game['state']!=official['state'] or any(game[side]['score']!=official[side]['score'] for side in ('home','away')):game=official
                 result['_delayed'][w['id']]={league:[game]}
-            if not w.get('scoreboardStreaming') or not w.get('scoreboardDelay',0):continue
-            seconds=w['scoreboardDelay']
+            if not delayed:continue
+            seconds=delayed
             signature=(league,w.get('scoreboardTeam'),w.get('scoreboardGame'),seconds)
             state=self.states.get(w['id'])
             if state is None or state['signature']!=signature or now<state['now']:
-                state=dict(signature=signature,shown=None,queue=[],key=None,now=now);self.states[w['id']]=state
+                state=dict(signature=signature,shown=None,queue=[],now=now);self.states[w['id']]=state
                 while len(self.states)>8:self.states.pop(next(k for k in self.states if k!=w['id']))
             payload=dict(game=game,events=report.get('value',{}).get('events',[])[-64:])
-            key=json.dumps(payload,sort_keys=True)
-            if state['key']!=key:
+            latest=state['queue'][-1] if state['queue'] else state['shown']
+            if not latest or latest['payload']!=payload:
                 entry=dict(when=now+seconds,payload=copy.deepcopy(payload),reportAt=report.get('at',0))
-                if state['key'] is None:entry['when']=now;state['shown']=entry
+                if not latest:entry['when']=now;state['shown']=entry
                 else:state['queue'].append(entry)
-                state['key']=key
             elif report:
                 # Refresh freshness, without moving a queued change's release time.
-                target=state['queue'][-1] if state['queue'] else state['shown']
-                if target:target['reportAt']=report.get('at',0)
+                latest['reportAt']=report.get('at',0)
             state['now']=now
             while state['queue'] and state['queue'][0]['when']<=now:state['shown']=state['queue'].pop(0)
             state['queue']=state['queue'][-84:]

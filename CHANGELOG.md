@@ -1,5 +1,40 @@
 # Changes
 
+## 2.4.3
+
+- Reduce copying for background game discovery and scoreboard playback. Keep streaming delays and scoring commands separate from preview.
+- Hold queued wins and scores until the board is visible. Stop look-ahead between steps during a show and report recent render and output gaps.
+
+## 2.4.2
+
+- Refresh long-range team schedules and protect permanent scenes through postponements and outages. Add team colors, a dated record and a clearer waiting message.
+
+## 2.4.1
+
+- Compare installed font coverage on the player and editor, report substitutions and allow retrying a font. Label the game state selector.
+
+## 2.4.0
+
+- Choose and rotate scoreboard information by game state, including per-period scores, records, venue and custom messages. Protect score actions from incomplete results.
+
+## 2.3.0
+
+- Add file organization, multi-file uploads and replacement in layouts, protected cleanup, upload thumbnails and on-demand video previews.
+
+## 2.2.2
+
+- Group and resize widgets, align to guides, save reusable selections and copy across scenes with playback actions cleared.
+
+## 2.2.1
+
+- Animate whole text blocks along picture paths using elapsed scene time, custom endpoints and repeat controls.
+
+## 2.2.0
+
+- Add spacing, width, integer scaling, overhang and outline controls, plus calendar, weather, countdown and component formatting with live variable examples.
+
+See the [verification log](docs/development-log.md) for test runs, limitations and hardware checks.
+
 ## 2.1.0
 
 - Fix content-dependent OS font sizes with optional fixed baselines and stronger mask and metric checks. Retain legacy sizing, preserve missing font selections and support on-demand family previews and favorites.

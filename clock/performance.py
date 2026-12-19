@@ -48,13 +48,22 @@ class FramePacer:
   self.budget=min(.45,cap/100*.8) if cap and cap>0 else .45
  def interval(self,target):return max(1/target,self.cpu/max(.01,self.budget),(self.wall+self.output)*1.02)
  def snapshot(self,target):
-  def recent(items):return [t for t in items if self.now()-t<=5]
+  now=self.now()
+  def recent(items):return [t for t in items if 0<=now-t<=5]
+  def gaps(items):
+   # Nearest rank, measured across adjacent observations in the same window.
+   values=sorted((b-a)*1000 for a,b in zip(items,items[1:]))
+   if not values:return 0,0
+   return round(values[(95*len(values)-1)//100],1),round(values[-1],1)
   def rate(items):return round((len(items)-1)/(items[-1]-items[0]),1) if len(items)>1 and items[-1]>items[0] else 0
   rendered=recent(self.frames);sent=recent(self.sent);limit=1/self.interval(target)
+  render95,renderMax=gaps(rendered);sent95,sentMax=gaps(sent)
   reason='target'
   if self.backpressure:reason='FPP buffer busy'
   elif limit<target*.9:reason='render CPU budget' if self.cpu/max(.01,self.budget)>=(self.wall+self.output)*1.02 else 'frame handoff' if self.output>self.wall else 'render time'
-  return dict(targetFPS=target,renderFPS=rate(rendered),outputFPS=rate(sent),frameMilliseconds=round((self.wall+self.output)*1000,2),renderMilliseconds=round(self.wall*1000,2),renderCPUMilliseconds=round(self.render_cpu*1000,2),frameCPUMilliseconds=round(self.cpu*1000,2),sendMilliseconds=round(self.output*1000,2),prepareMilliseconds=round(self.prepare*1000,2),prepareCPUMilliseconds=round(self.prepare_cpu*1000,2),effectiveLimit=round(limit,1),limiting=reason,maxOutputGapMilliseconds=round(max((b-a for a,b in zip(sent,sent[1:])),default=0)*1000,1),cpuBudgetPercent=round(self.budget*100,1),**self.last_resource)
+  return dict(targetFPS=target,renderFPS=rate(rendered),outputFPS=rate(sent),frameMilliseconds=round((self.wall+self.output)*1000,2),renderMilliseconds=round(self.wall*1000,2),renderCPUMilliseconds=round(self.render_cpu*1000,2),frameCPUMilliseconds=round(self.cpu*1000,2),sendMilliseconds=round(self.output*1000,2),prepareMilliseconds=round(self.prepare*1000,2),prepareCPUMilliseconds=round(self.prepare_cpu*1000,2),effectiveLimit=round(limit,1),limiting=reason,renderGapSamples=max(0,len(rendered)-1),outputGapSamples=max(0,len(sent)-1),
+              p95RenderGapMilliseconds=render95,maxRenderGapMilliseconds=renderMax,
+              p95OutputGapMilliseconds=sent95,maxOutputGapMilliseconds=sentMax,cpuBudgetPercent=round(self.budget*100,1),**self.last_resource)
 
 
 class PlayerIO:

@@ -169,6 +169,8 @@
   function performanceStatus(){
     const output=$('performance-summary'),details=$('performance-details'),p=live.performance;if(!output||!p)return;
     output.textContent='Output '+(p.outputFPS??p.renderFPS)+' fps · Rendering '+p.renderFPS+' fps · Render '+(p.renderMilliseconds??p.frameMilliseconds)+' ms · Send '+(p.sendMilliseconds??0)+' ms · Scene load '+(p.prepareMilliseconds??0)+' ms · '+(p.transport==='shared-memory'?'FPP shared buffer':p.transport==='fpp-http'?'FPP local HTTP':'HTTP output')+(p.cpuLimitPercent!=null?' · CPU limit '+p.cpuLimitPercent+'%':'')+(p.cpuThrottledPercent?' · CPU throttled '+p.cpuThrottledPercent+'%':'');
+    if(p.renderGapSamples)output.textContent+=' · Render gaps (95th / longest) '+p.p95RenderGapMilliseconds+' / '+p.maxRenderGapMilliseconds+' ms';
+    if(p.outputGapSamples)output.textContent+=' · Output gaps (95th / longest) '+p.p95OutputGapMilliseconds+' / '+p.maxOutputGapMilliseconds+' ms';
     details.textContent=JSON.stringify(performanceReport(),null,2);
   }
   async function copyPerformance(){

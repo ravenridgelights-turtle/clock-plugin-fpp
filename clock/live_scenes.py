@@ -13,8 +13,14 @@ def finish_time(scene,finals):
     auto=scene.get('autoGame',{});return finals.get(game_key(auto.get('league',''),auto.get('id','')),auto.get('finalAt',0))
 
 
-def expire(config,finals,now,withdrawn=()):
-    c=copy.deepcopy(config);removed=[];changed=False;kept=[];leagues=set(c['liveScenes']['leagues'])
+def expire(config,finals,now,withdrawn=(),*,shared=False):
+    # Background reconciliation only edits scene metadata. Copies for the
+    # editor remain independent. Changed layouts are validated before use.
+    if shared:
+        scenes=[dict(s,autoGame=dict(s['autoGame'])) if s.get('autoGame') else s for s in config['scenes']]
+        c=dict(config,scenes=scenes,liveScenes=dict(config['liveScenes']))
+    else:c=copy.deepcopy(config)
+    removed=[];changed=False;kept=[];leagues=set(c['liveScenes']['leagues'])
     for scene in c['scenes']:
         auto=scene.get('autoGame')
         if not auto:kept.append(scene);continue
@@ -54,10 +60,10 @@ def withdrawals(config,scores,updated,now):
     return withdrawn
 
 
-def create(config,scores,updated,now,finals=None,allow_create=True,restore_leagues=()):
+def create(config,scores,updated,now,finals=None,allow_create=True,restore_leagues=(),*,shared=False):
     tz=zone(config['timezone']);today=datetime.fromtimestamp(now,tz).date()
     withdrawn=withdrawals(config,scores,updated,now)
-    c,cleanup=expire(config,finals or {},now,withdrawn);settings=c['liveScenes'];ignored=set(settings['ignored'])
+    c,cleanup=expire(config,finals or {},now,withdrawn,shared=shared);settings=c['liveScenes'];ignored=set(settings['ignored'])
     existing={game_key(s['autoGame']['league'],s['autoGame']['id']) for s in c['scenes'] if s.get('autoGame')}
     existing.update(game_key(w['scoreboardLeague'],w['scoreboardGame']) for s in c['scenes'] for w in s['widgets'] if w['type']=='scoreboard' and w.get('scoreboardGame'))
     template=next((w for w in c['widgets'] if w['type']=='scoreboard'),{})
