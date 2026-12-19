@@ -1,5 +1,31 @@
 # Changes
 
+## 2.6.6
+
+- Preserve kerning between ticker strips and carry fractional bitmap positions across a long message. Retain overhanging ink at the viewport edge in both scroll directions.
+
+## 2.6.5
+
+- Keep Output performance available when Show preview is off. Measure 30 seconds of output counters, copy the results with scene names or clear them. Sampling stops when hidden or paused.
+- Use the running player's target for comparisons and skip building unused preview data when the editor is idle.
+
+## 2.6.4
+
+- Keep natural text height stable when clock, temperature or score digits change at top, middle and bottom alignment.
+- Seek to the visible ticker chunks and clip moving art before blending. Preserve wrap spacing and timing.
+
+## 2.6.3
+
+- Choose panel time, venue time or both for scheduled starts. Add venue clocks to information rows and customize event weather, units and captions when supplied.
+
+## 2.6.2
+
+- Page and navigate team results by keyboard. Prioritize followed and visible logos, retry missed images within limits and suspend lookups during show playback.
+
+## 2.6.1
+
+- Reopen the same import file immediately after canceling review without starting a second import.
+
 ## 2.6.0
 
 - Add reusable motion presets and editable keyframes for position, size, angle, opacity and tint. Share the scene clock with preview and custom scoring animations. Stop rendering completed one-shot transforms when the rest of the scene is still.

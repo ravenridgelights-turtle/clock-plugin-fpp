@@ -578,7 +578,11 @@ def plain_measure(text, font, height, reference=''):
         part=f.getbbox(text)
         width=max(1,math.ceil(max(f.getlength(text),part[2])-min(0,part[0])))
         return max(1,int(width*height/max(1,box[3]-box[1]))),height
-    font=font_for_height(font,height)
+    units,gh,_=bitmap_width(text,font,reference)
+    return max(1,units*height//gh),height
+
+
+def bitmap_width(text,font,reference):
     seven, gh, mag = bitmap_metrics(font,reference or text)
     font=font.lstrip('@')
     text=bitmap_letters(text,font)
@@ -589,8 +593,7 @@ def plain_measure(text, font, height, reference=''):
     else:
         glyphs = GLYPHS.get(font, GLYPHS['pixel'])
         widths = [len(glyphs.get(ch, glyphs['?'])[0]) for ch in text]
-    factor = height/gh
-    return max(1, int((sum(widths)+max(0,len(text)-1))*mag*factor)), max(1, int(gh*factor))
+    return (sum(widths)+max(0,len(text)-1))*mag,gh,mag
 
 
 def mixed_spacing(font, height):
@@ -699,11 +702,10 @@ def plain_raster(text, font, height, color, dark, max_width, reference='',clip=F
         return base
     else:
         font=font_for_height(font,height)
-        _,gh,mag=bitmap_metrics(font,reference or text)
-        factor = height/gh
+        _,gh,_=bitmap_metrics(font,reference or text)
         base = text_image(text, font.lstrip('@'), rgb(color), rgb(dark))
         if base.height!=gh: base=base.crop((0,0,base.width,gh))
-        full_width=max(1,int(base.width*factor))
+        full_width=max(1,base.width*height//gh)
         if clip and full_width>max_width:return base.transform((max_width,height),Image.Transform.AFFINE,(base.width/full_width,0,1e-7,0,base.height/height,1e-7),Image.Resampling.NEAREST)
         return pixel_resize(base,(min(max_width,full_width),height))
 
@@ -717,36 +719,91 @@ def ticker_strip(text, font, font_size, height, color, dark, reference=''):
     return plain_raster(text,font,height,color,dark,max_width,reference)
 
 
+def ticker_sections(text,limit):
+    """Keep short emoji runs packed, but never split a long word at an emoji."""
+    packed=[]
+    length=0
+    for part,sprite in emoji.runs(text):
+        count=1 if sprite else len(part)
+        if packed and length+count>limit:
+            yield ''.join(packed)
+            packed=[]
+            length=0
+        if count>limit:
+            yield part
+        else:
+            packed.append(part)
+            length+=count
+    if packed:yield ''.join(packed)
+
+
+def outline_step(value,following,font,height,reference):
+    """Locate ink relative to the pen. Include pair kerning at the seam."""
+    value,font=safe_text(value,font)
+    if font.startswith('@'):
+        face,_,left,width=natural_part(value,font[1:],height)
+        scale=1
+    else:
+        face,box,_,_=outline_metrics(reference,font,height)
+        bounds=face.getbbox(value)
+        left=min(0,bounds[0])
+        scale=height/max(1,box[3]-box[1])
+        width=max(1,int(math.ceil(max(face.getlength(value),bounds[2])-left)*scale))
+    advance=face.getlength(value+following)
+    if following:advance-=face.getlength(following)
+    return left*scale,advance*scale,width
+
+
 @lru_cache(maxsize=8)
 def ticker_layout(text, font, font_size, height):
-    """A virtual line of small chunks: long messages are never cropped to RAM."""
+    """A virtual line of bounded strips with a continuous pen position."""
     text = unicodedata.normalize('NFC',text or ' ')[:6000]
     height = max(1, min(512, height, font_size or height))
     max_width = min(16384, 262144//height)
-    if emoji.contains(text):
-        units = emoji.tokens(text)
-        spacing = mixed_spacing(font,height)
-        advance = max(height if part in emoji.GLYPHS else plain_measure(part,font,height)[0] for part in set(units))+spacing+2
-        chunk_count = max(1,min(1800,max_width//max(1,advance)))
-        chunks, x = [], 0
-        for i in range(0,len(units),chunk_count):
-            value = ''.join(units[i:i+chunk_count])
-            width = min(max_width,mixed_measure(value,font,height))
-            chunks.append((value,x,width))
-            x += width+spacing
-        return tuple(chunks),max(1,x-spacing),height
-    text = emoji.normalize(text) or ' '
+    mixed=emoji.contains(text)
+    text=emoji.normalize(text) or ' '
     spacing=mixed_spacing(font,height)
-    advance=max(plain_measure(ch,font,height,text)[0] for ch in set(text))+spacing+2
-    def width(value): return plain_measure(value,font,height,text)[0]
-    chunk_chars = max(1, min(1800, max_width//advance))
-    chunks, x = [], 0
-    for i in range(0, len(text), chunk_chars):
-        value = text[i:i+chunk_chars]
-        size = min(max_width, width(value))
-        chunks.append((value, x, size))
-        x += size+spacing
-    return tuple(chunks), max(1, x-spacing), height
+    units=emoji.tokens(text) if mixed else text
+    advance=max((height if mixed and ch in emoji.GLYPHS else
+                 plain_measure(ch,font,height,'' if mixed else text)[0] for ch in set(units)),default=1)
+    limit=max(1,min(1800,max_width//(advance+spacing+2)))
+    face=font_for_height(font,height)
+    sections=ticker_sections(text,limit) if mixed else (text,)
+    chunks,steps,x=[],{},0
+    for section in sections:
+        if mixed and emoji.contains(section):
+            width=min(max_width,mixed_measure(section,font,height))
+            chunks.append((section,x,width))
+            x+=width+spacing
+            continue
+        if len(section)<=limit:
+            width=min(max_width,plain_measure(section,font,height,text)[0])
+            chunks.append((section,x,width))
+            x+=width+spacing
+            continue
+        # Advance by unrounded source units, never by the cropped strip width.
+        pen=end=0
+        for i in range(0,len(section),limit):
+            value=section[i:i+limit]
+            if face.lstrip('@') in FONT_FILES:
+                following=section[i+limit:i+limit+1]
+                key=(value,following)
+                if key not in steps:steps[key]=outline_step(value,following,face,height,text)
+                left,step,width=steps[key]
+                if not i:pen=-left
+                start=max(0 if not i else chunks[-1][1]-x,math.floor(pen+left+.5))
+                pen+=step
+            else:
+                units,gh,mag=bitmap_width(value,face,text)
+                start=pen*height//gh
+                width=max(1,units*height//gh)
+                pen+=units+mag
+            width=min(max_width,width)
+            chunks.append((value,x+start,width))
+            end=max(end,start+width)
+        if face.lstrip('@') not in FONT_FILES:end=max(end,(pen-mag)*height//gh)
+        x+=end+spacing
+    return tuple(chunks),max(1,x-spacing),height
 
 
 def visible_chunks(chunks,x,width,key=1):
@@ -756,7 +813,13 @@ def visible_chunks(chunks,x,width,key=1):
         middle=(lo+hi)//2
         if chunks[middle][key]+x<=0:lo=middle+1
         else:hi=middle
-    for i in range(max(0,lo-1),len(chunks)):
+    first=max(0,lo-1)
+    # A slanted glyph from the preceding strip can still cross the left edge.
+    while first:
+        prev=chunks[first-1]
+        if prev[key]+x+prev[2 if key==1 else 'width']<=0:break
+        first-=1
+    for i in range(first,len(chunks)):
         if x+chunks[i][key]>=width:break
         yield chunks[i]
 

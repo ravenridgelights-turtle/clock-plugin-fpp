@@ -2,6 +2,10 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.6.6
+
+Long tickers keep the letter spacing through each strip boundary. Italic ink can cross the boundary, and scaled bitmap positions keep their fractional progress along the line. Repeat gaps and scroll speeds stay as configured. This also applies to text spans between sports logos.
+
 ## Version 2.6.5
 
 **Output performance** works with **Show preview** off. Choose **Measure 30 seconds** during playback to capture up to nine samples across scene changes. Keep the section visible. **Copy performance details** includes the readings and scene names. Samples stay in this tab until cleared, replaced or reloaded. The measured target comes from the running player even while another rate is being edited. See [checking stutter on a controller](docs/performance.md#checking-stutter-on-a-controller).

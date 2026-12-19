@@ -211,10 +211,13 @@
       [t,font]=safeText(t,font);
       const metrics=outlineMetrics(reference||t,font,height),part=outlinePart(t,metrics);return [Math.max(1,Math.floor(part.width*height/metrics.height)),height];
     }
-    font=fontForHeight(font,height);const {seven,gh,mag}=bitmapMetrics(font,reference||t);font=font.replace(/^@/,'');t=bitmapLetters(t,font);if(!seven&&(!glyphs[font]||['pixel','compact'].includes(font)||glyphs.metrics?.[font]?.uppercase))t=t.toUpperCase();
+    const {units,gh}=bitmapWidth(t,font,reference);
+    return [Math.max(1,Math.floor(units*height/gh)),height];
+  }
+  function bitmapWidth(t,font,reference){
+    const {seven,gh,mag}=bitmapMetrics(font,reference||t);font=font.replace(/^@/,'');t=bitmapLetters(t,font);if(!seven&&(!glyphs[font]||['pixel','compact'].includes(font)||glyphs.metrics?.[font]?.uppercase))t=t.toUpperCase();
     const set=glyphs[font]||glyphs.pixel,chars=Array.from(t),widths=chars.map(ch=>seven?(':.'.includes(ch)?4:ch===' '?6:10):(set[ch]||set['?'])[0].length);
-    const factor=height/gh;
-    return [Math.max(1,Math.floor((widths.reduce((a,b)=>a+b,0)+Math.max(0,chars.length-1))*mag*factor)),Math.max(1,Math.floor(gh*factor))];
+    return {units:(widths.reduce((a,b)=>a+b,0)+Math.max(0,chars.length-1))*mag,gh,mag};
   }
   function mixedSpacing(font,height){font=fontForHeight(font,height);if(isOutline(font))return 0;const {gh,mag}=bitmapMetrics(font);return Math.max(1,Math.floor(mag*height/gh));}
   function mixedMeasure(t,font,height){const runs=emojiRuns(t);return Math.max(1,runs.reduce((sum,[part,em])=>sum+(em?height:plainMeasure(part,font,height,t)[0]),0)+Math.max(0,runs.length-1)*mixedSpacing(font,height));}
@@ -862,22 +865,71 @@
       const mid=Math.floor((lo+hi)/2);
       if(chunks[mid].start+x<=0)lo=mid+1;else hi=mid;
     }
-    return Math.max(0,lo-1);
+    let first=Math.max(0,lo-1);
+    while(first&&chunks[first-1].start+chunks[first-1].width+x>0)first--;
+    return first;
   }
-  function tickerLayout(t,w,height){
-    const chars=Array.from((t||' ').normalize('NFC')).slice(0,6000);t=chars.join('');height=Math.max(1,Math.min(512,height,w.fontSize||height));
-    const key=JSON.stringify([t,w.font,w.fontSize,height]);if(layoutCache.has(key))return layoutCache.get(key);
-    const maxWidth=Math.min(16384,Math.floor(262144/height));let advance,spacing,width;
-    if(hasEmoji(t)){
-      const units=emojiTokens(t),spacing=mixedSpacing(w.font,height),advance=Math.max(...Array.from(new Set(units),token=>emojiDefs.has(token)?height:plainMeasure(token,w.font,height)[0]))+spacing+2;
-      const chunkCount=Math.max(1,Math.min(1800,Math.floor(maxWidth/Math.max(1,advance)))),chunks=[];let x=0;
-      for(let i=0;i<units.length;i+=chunkCount){const value=units.slice(i,i+chunkCount).join(''),size=Math.min(maxWidth,mixedMeasure(value,w.font,height));chunks.push({value,start:x,width:size});x+=size+spacing;}
-      const result={chunks,total:Math.max(1,x-spacing),height,maxWidth};if(layoutCache.size>=8)layoutCache.delete(layoutCache.keys().next().value);layoutCache.set(key,result);return result;
+  function* tickerSections(t,limit){
+    let packed=[],length=0;
+    for(const [part,sprite] of emojiRuns(t)){
+      const count=sprite?1:Array.from(part).length;
+      if(packed.length&&length+count>limit){yield packed.join('');packed=[];length=0;}
+      if(count>limit)yield part;
+      else{packed.push(part);length+=count;}
     }
-    spacing=mixedSpacing(w.font,height);advance=Math.max(...Array.from(new Set(t),ch=>plainMeasure(ch,w.font,height,t)[0]))+spacing+2;width=value=>plainMeasure(value,w.font,height,t)[0];
-    const chunkChars=Math.max(1,Math.min(1800,Math.floor(maxWidth/advance))),chunks=[];let x=0;
-    for(let i=0;i<chars.length;i+=chunkChars){const value=chars.slice(i,i+chunkChars).join(''),size=Math.min(maxWidth,width(value));chunks.push({value,start:x,width:size});x+=size+spacing;}
-    const result={chunks,total:Math.max(1,x-spacing),height,maxWidth};if(layoutCache.size>=8)layoutCache.delete(layoutCache.keys().next().value);layoutCache.set(key,result);return result;
+    if(packed.length)yield packed.join('');
+  }
+  function outlineStep(value,following,font,height,reference){
+    [value,font]=safeText(value,font);
+    const metrics=outlineMetrics(reference,font,height),scale=height/metrics.height;
+    const b=ctx(surface(1,1));b.font=metrics.font;
+    const m=b.measureText(value),left=-Math.max(0,Math.ceil(m.actualBoundingBoxLeft));
+    const width=Math.max(1,Math.floor((Math.ceil(Math.max(m.width,m.actualBoundingBoxRight))-left)*scale));
+    const advance=following?b.measureText(value+following).width-b.measureText(following).width:m.width;
+    return {left:left*scale,step:advance*scale,width};
+  }
+  // Same continuous pen as the player, independent of the strip cache size.
+  function tickerLayout(t,w,height){
+    t=Array.from((t||' ').normalize('NFC')).slice(0,6000).join('');
+    height=Math.max(1,Math.min(512,height,w.fontSize||height));
+    const key=JSON.stringify([t,w.font,w.fontSize,height]);if(layoutCache.has(key))return layoutCache.get(key);
+    const maxWidth=Math.min(16384,Math.floor(262144/height)),mixed=hasEmoji(t);
+    t=normalizeEmoji(t)||' ';
+    const spacing=mixedSpacing(w.font,height),units=mixed?emojiTokens(t):t;
+    const advance=Math.max(1,...Array.from(new Set(units),ch=>mixed&&emojiDefs.has(ch)?height:plainMeasure(ch,w.font,height,mixed?'':t)[0]));
+    const limit=Math.max(1,Math.min(1800,Math.floor(maxWidth/(advance+spacing+2))));
+    const face=fontForHeight(w.font,height),outline=isOutline(face),chunks=[],steps=new Map();
+    let x=0;
+    for(const section of mixed?tickerSections(t,limit):[t]){
+      const chars=Array.from(section),sprites=mixed&&hasEmoji(section);
+      if(sprites||chars.length<=limit){
+        const width=Math.min(maxWidth,sprites?mixedMeasure(section,w.font,height):plainMeasure(section,w.font,height,t)[0]);
+        chunks.push({value:section,start:x,width});x+=width+spacing;
+        continue;
+      }
+      let pen=0,end=0;
+      for(let i=0;i<chars.length;i+=limit){
+        const value=chars.slice(i,i+limit).join('');
+        let start,width;
+        if(outline){
+          const following=chars[i+limit]||'',pair=value+following;
+          if(!steps.has(pair))steps.set(pair,outlineStep(value,following,face,height,t));
+          const m=steps.get(pair);
+          if(!i)pen=-m.left;
+          start=Math.max(i?chunks[chunks.length-1].start-x:0,Math.floor(pen+m.left+.5));
+          pen+=m.step;width=m.width;
+        }else{
+          const {units,gh,mag}=bitmapWidth(value,face,t);
+          start=Math.floor(pen*height/gh);width=Math.max(1,Math.floor(units*height/gh));
+          pen+=units+mag;
+          if(i+limit>=chars.length)end=Math.max(end,Math.floor((pen-mag)*height/gh));
+        }
+        width=Math.min(maxWidth,width);
+        chunks.push({value,start:x+start,width});end=Math.max(end,start+width);
+      }
+      x+=end+spacing;
+    }
+    return memo(layoutCache,key,{chunks,total:Math.max(1,x-spacing),height,maxWidth},8);
   }
   function plainRaster(t,w,height,maxWidth,reference='',clip=false){
     w={...w,font:fontForHeight(w.font,height)};
@@ -902,7 +954,7 @@
     }
     const font=fontForHeight(w.font,height),{gh}=bitmapMetrics(font,reference),source=bitmap(t,font.replace(/^@/,''),w.color,w.dimColor||'#17283d');let raw=source;
     if(raw.height!==gh){raw=surface(raw.width,gh);ctx(raw).drawImage(source,0,0);}
-    const factor=height/gh,fullWidth=Math.max(1,Math.floor(raw.width*factor));
+    const fullWidth=Math.max(1,Math.floor(raw.width*height/gh));
     if(clip&&fullWidth>maxWidth){const c=surface(maxWidth,height),b=ctx(c),source=ctx(raw).getImageData(0,0,raw.width,raw.height),target=b.createImageData(maxWidth,height);for(let y=0;y<height;y++)for(let x=0;x<maxWidth;x++){const from=(Math.floor((y+.5)*raw.height/height)*raw.width+Math.floor((x+.5)*raw.width/fullWidth))*4,to=(y*maxWidth+x)*4;target.data.set(source.data.subarray(from,from+4),to);}b.putImageData(target,0,0);return c;}
     return nearest(raw,Math.min(maxWidth,fullWidth),height);
   }
@@ -921,6 +973,7 @@
     const chosen=textHeight(w,c.height,512);w={...w,font:textFont(w),fontSize:chosen};
     if(w._metrics)w._metrics.height=chosen;
     const layout=tickerLayout(t,w,chosen),period=layout.total+(w.gap??24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
+    if(w._metrics)w._metrics.stripWidth=layout.total;
     let x=w.direction==='right'?offset-period:-offset;
     while(x<c.width){for(let i=firstChunk(layout.chunks,x);i<layout.chunks.length;i++){const chunk=layout.chunks[i],left=x+chunk.start;if(left>=c.width)break;if(left+chunk.width>0){const base=tickerStrip(chunk.value,w,layout.height,layout.maxWidth,t),sx=Math.max(0,-left),width=Math.min(base.width-sx,c.width-Math.max(0,left));if(width>0)ctx(c).drawImage(base,sx,0,width,base.height,left+sx,Math.floor((c.height-base.height)/2),width,base.height);}}x+=period;}
   }

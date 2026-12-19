@@ -5,7 +5,7 @@ from PIL import Image
 from clock.config import widget
 from clock.image_resize import composite_visible
 from clock.render import (line_plan, paint_text, paint_ticker, ticker_layout, ticker_strip,
-                          visible_chunks, text_font)
+                          visible_chunks, text_font, plain_measure, mixed_measure)
 
 
 class NumericText(unittest.TestCase):
@@ -60,6 +60,47 @@ class VisiblePixels(unittest.TestCase):
         chunks=[('x',n*16,16) for n in range(6000)]
         self.assertEqual(list(visible_chunks(chunks,-5995*16,128)),chunks[-5:])
         self.assertEqual(list(visible_chunks([],0,64)),[])
+
+    def test_laying_out_chunks_does_not_accumulate_rounding_or_ink_bearings(self):
+        # Compare against an independent measurement of the complete string.
+        # The full image would exceed the strip limit many times over.
+        for font in ('@pixel','@compact','@sansItalic','@serifItalic'):
+            for height in (7,16,32,64):
+                for text in ('AV'*2900,'AV'*1200+'🎄'+'VA'*1200):
+                    parts,total,_=ticker_layout(text,font,height,height)
+                    self.assertGreater(len(parts),1)
+                    self.assertEqual(''.join(p for p,_,_ in parts),text)
+                    mixed='🎄' in text
+                    expected=mixed_measure(text,font,height) if mixed else plain_measure(text,font,height)[0]
+                    tolerance=(2 if mixed else 1) if 'Italic' in font else 0
+                    self.assertLessEqual(abs(total-expected),tolerance,(font,height,total,expected))
+                    self.assertTrue(all(0<width*height<=262144 for _,_,width in parts))
+                    self.assertTrue(all(start+width<=total for _,start,width in parts))
+
+    def test_overhanging_strip_stays_visible_after_next_strip_reaches_left_edge(self):
+        parts=[('A',0,12),('V',9,12),('A',19,11)]
+        self.assertEqual(list(visible_chunks(parts,-10,8)),parts[:2])
+        sports=[dict(text=v,start=s,width=w) for v,s,w in parts]
+        self.assertEqual(list(visible_chunks(sports,-10,8,'start')),sports[:2])
+        self.assertEqual(list(visible_chunks(parts,-12,8)),parts[1:])
+        text='AV'*420
+        height=64
+        w=widget('ticker',0,0,128,height,font='sansItalic',fontRendering='smooth',
+                 textMetrics='natural',speed=1,gap=12)
+        font=text_font(w)
+        parts,total,_=ticker_layout(text,font,height,height)
+        for _,start,_ in parts[1:]:
+            for offset in (start-63,start,start+1):
+                expected=Image.new('RGBA',(128,height))
+                for value,x,width in parts:
+                    if x-offset>=128 or x-offset+width<=0:continue
+                    strip=ticker_strip(value,font,height,height,w['color'],w['dimColor'],text)
+                    expected.alpha_composite(strip,(x-offset,0))
+                for direction in ('left','right'):
+                    tile=Image.new('RGBA',(128,height))
+                    elapsed=offset if direction=='left' else total+w['gap']-offset
+                    paint_ticker(tile,dict(w,direction=direction),text,elapsed)
+                    self.assertEqual(tile.tobytes(),expected.tobytes(),(offset,direction))
 
     def test_both_directions_at_every_boundary_and_wrap(self):
         text='TUNE TO 89.3 FM 🎄  '*250+'FINISH'

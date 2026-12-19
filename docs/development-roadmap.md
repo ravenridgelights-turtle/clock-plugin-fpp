@@ -51,7 +51,12 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Repeat the private three-minute playback test after the visible-area optimization.
 - [x] Exercise a full 30-second sample history, hidden section, cancellation and show pause with a deterministic browser clock.
 - [x] Check that the output sample reads no weather, sports, media or FPP HTTP data.
-- [ ] Check recording and copying with the preview switched off in the real editor.
+- [x] Run the 30-second sample across six scenes at 10 and 20 fps in simulated FPP, including pause and return.
+- [x] Recheck import and scaling in 2.6.5 across 12 panel sizes and repeat the calendar and venue comparisons.
+- [x] [Check measurement and copying with the preview off in Chromium and PHP](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50548321589).
+- [x] Reproduce cumulative rounding and italic overhang drift at long ticker joins.
+- [x] Compare whole and divided ticker widths and inspect joins moving past both panel edges.
+- [ ] Check browser and output agreement for split ticker text on real PHP.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.

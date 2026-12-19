@@ -105,11 +105,38 @@ for ease in ['linear','smooth','in','out','hold']:
  cases.append(('keyframes '+ease,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,64,text='GO',fontSize=22,font='pixel',color='#ffffff',layerKeys=keys,layerAnimate=True,layerSeconds=5,startDelay=.25)]))))
 for align in ('top','bottom'):
  cases.append(('clock fit '+align,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('clock',0,0,64,32,style='digital',hour24=False,seconds=False,font='pixel',textMetrics='natural',verticalAlign=align,timeSeparator='.')]))))
+from clock.render import ticker_layout
 for direction in ('left','right'):
+ text='AV'*420
+ pieces,total,_=ticker_layout(text,'@compact',64,64)
+ offset=pieces[4][1]-63
+ cases.append(('bitmap join '+direction,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('ticker',0,0,128,64,direction=direction,text=text,font='compact',textMetrics='natural',speed=1,gap=12)])),offset if direction=='left' else total+12-offset))
  cases.append(('long ticker '+direction,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('ticker',0,0,128,16,direction=direction,text='TUNE TO 89.3 FM '*300,font='pixel',textMetrics='natural',speed=40)]))))
 cases.append(('shape-color',validate(dict(default_config(),brightness=100,timezone='UTC',background='#223344',widgets=[widget('shape',0,0,128,64,shape='star',color='#ffffff',colorPalette=['#ff0044','#42a5ff'],paletteMode='horizontal',layerHue=45)]))))
 print(json.dumps(cases))`],{encoding:'utf8'}));
-  for(const [name,c] of parityCases){const timestamp=1797292817,elapsed=1.25,native=await call('preview',{config:c,timestamp,sceneTime:elapsed});const mismatch=await page.evaluate(async({c,timestamp,elapsed,png})=>{await TurtleRenderer.loadFonts(c);const image=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='data:image/png;base64,'+png;}),expected=document.createElement('canvas');expected.width=c.width;expected.height=c.height;expected.getContext('2d').drawImage(image,0,0);const actual=document.createElement('canvas');TurtleRenderer.draw(actual,c,timestamp*1000,{},'UTC',{},elapsed,15);const a=actual.getContext('2d').getImageData(0,0,c.width,c.height).data,b=expected.getContext('2d').getImageData(0,0,c.width,c.height).data;let bad=0,ink=0;for(let i=0;i<a.length;i+=4){if(a[i]+a[i+1]+a[i+2]>0)ink++;if(Math.abs(a[i]-b[i])>3||Math.abs(a[i+1]-b[i+1])>3||Math.abs(a[i+2]-b[i+2])>3)bad++;}return {bad,ink};},{c,timestamp,elapsed,png:native.png});assert(mismatch.ink>20,name+' should draw visible content');assert(mismatch.bad<=c.width*c.height*.04,name+' preview/output mismatch: '+JSON.stringify(mismatch));}
+  for(const [name,c,time] of parityCases){const timestamp=1797292817,elapsed=time??1.25,native=await call('preview',{config:c,timestamp,sceneTime:elapsed,finite:time==null});const mismatch=await page.evaluate(async({c,timestamp,elapsed,png})=>{await TurtleRenderer.loadFonts(c);const image=await new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src='data:image/png;base64,'+png;}),expected=document.createElement('canvas');expected.width=c.width;expected.height=c.height;expected.getContext('2d').drawImage(image,0,0);const actual=document.createElement('canvas');TurtleRenderer.draw(actual,c,timestamp*1000,{},'UTC',{},elapsed,elapsed>15?null:15);const a=actual.getContext('2d').getImageData(0,0,c.width,c.height).data,b=expected.getContext('2d').getImageData(0,0,c.width,c.height).data;let bad=0,ink=0;for(let i=0;i<a.length;i+=4){if(a[i]+a[i+1]+a[i+2]>0)ink++;if(Math.abs(a[i]-b[i])>3||Math.abs(a[i+1]-b[i+1])>3||Math.abs(a[i+2]-b[i+2])>3)bad++;}return {bad,ink};},{c,timestamp,elapsed,png:native.png});assert(mismatch.ink>20,name+' should draw visible content');assert(mismatch.bad<=c.width*c.height*.04,name+' preview/output mismatch: '+JSON.stringify(mismatch));}
+  const joined=await page.evaluate(async base=>{
+    const canvas=document.createElement('canvas'),report=[];
+    for(const font of ['sansItalic','serifItalic']){
+      const text='AV'.repeat(800),w={...base.widgets[0],font,fontRendering:'smooth',text};
+      const config={...base,widgets:[w]},metrics={id:w.id};
+      await TurtleRenderer.loadFonts(config);
+      TurtleRenderer.draw(canvas,config,Date.now(),{},'UTC',{},0,null,metrics);
+      const b=canvas.getContext('2d');
+      let size=metrics.height;
+      for(let n=0;n<3;n++){
+        b.font=size+'px "TC-'+font+'"';
+        const m=b.measureText('HÅÉÁgjpqy_f|0'),span=Math.ceil(m.actualBoundingBoxAscent)+Math.ceil(m.actualBoundingBoxDescent);
+        if(span<=metrics.height)break;
+        size=Math.max(1,Math.min(size-1,Math.floor(size*metrics.height/span)));
+      }
+      const m=b.measureText(text);
+      const width=Math.ceil(Math.max(m.width,m.actualBoundingBoxRight))+Math.max(0,Math.ceil(m.actualBoundingBoxLeft));
+      report.push({font,width,split:metrics.stripWidth,characters:metrics.resolved.length});
+    }
+    return report;
+  },parityCases.find(([name])=>name==='bitmap join left')[1]);
+  for(const item of joined)assert(item.characters===1600&&Math.abs(item.width-item.split)<=2,'joined ticker width '+JSON.stringify(item));
   const stable=await page.evaluate(base=>{
     const canvas=document.createElement('canvas'),results=[];
     for(const type of ['clock','temperature'])for(const verticalAlign of ['top','middle','bottom']){
