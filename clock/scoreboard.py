@@ -76,7 +76,7 @@ def paint(tile,w,scores,now,timezone,logos=None):
         x,y,ww,hh=rect
         if ww<1 or hh<1 or not text_style(w,part)['visible']:return
         text=text_style(w,part).get('text','').replace('{value}',text) or text
-        planned=label_plan(text,w,part,ww,hh,fallback,5 if not game else 7);target=Image.new('RGBA',(ww,hh))
+        planned=label_plan(text,w,part,ww,hh,fallback,5 if not game or part=='start' else 7);target=Image.new('RGBA',(ww,hh))
         paint_text(target,planned['text'],planned['style']);tile.alpha_composite(target,(x,y))
     if not game:
         cached=scores.get('_teams',{}).get(w.get('scoreboardLeague'),{}).get(w.get('scoreboardTeam')) or {}

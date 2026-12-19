@@ -436,6 +436,14 @@ def _validate_layout(raw, nested=False):
                         raise ValueError('Choose up to eight information rows for each game state.')
                     w['scoreboardPages'][state]=list(dict.fromkeys(fields))
             w['scoreboardMessage']=str(v.get('scoreboardMessage',''))[:100]
+            if 'scoreboardStartZone' in v:
+                w['scoreboardStartZone']=choice(v['scoreboardStartZone'],('panel','venue','both'),'start time zone')
+            if 'scoreboardVenueClock' in v:
+                w['scoreboardVenueClock']=choice(v['scoreboardVenueClock'],('short','ampm','24'),'venue clock format')
+            for key in ('scoreboardVenueFormat','scoreboardWeatherFormat'):
+                if key in v:w[key]=str(v[key])[:80]
+            for key in ('scoreboardVenueDate','scoreboardHideZone','scoreboardHideWeather'):
+                if key in v:w[key]=bool(v[key])
             w['scoreboardCelsius']=bool(v.get('scoreboardCelsius',False))
             w['scoreboardDetails']=bool(v.get('scoreboardDetails',True))
             for key,default in (('scoreboardWaitingTitle','NEXT GAME'),('scoreboardWaitingText','Schedule not announced'),('scoreboardTeamLabel','')):

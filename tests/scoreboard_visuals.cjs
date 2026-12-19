@@ -42,6 +42,10 @@ print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
     return [TurtleRenderer.scoreFooter(w,game,0,'KICKOFF'),TurtleRenderer.scoreFooter({...w,scoreboardInfo:'periods'},game,0,'KICKOFF').meta,TurtleRenderer.scoreLabelPlan('Schedule not announced',w,'status',124,7,'',5).text];
   },initial);
   assert.deepEqual(special,[{start:'ATL BALL',matchup:'TO 2 - 0',meta:'3rd & 6 CLE 35'},'Q1 7-7 Q3 0-0','Schedule not announced']);
+  const venues=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',
+    "import sys,json;sys.path.insert(0,'tests');from test_venue_time import cases;print(json.dumps(list(cases())))"],{encoding:'utf8'}));
+  const times=await page.evaluate(rows=>rows.map(([w,g,t])=>TurtleRenderer.scoreFooter(w,g,t*1000,'03/08 7:30A')),venues);
+  assert.deepEqual(times,venues.map(v=>v[3]),'venue time, DST, feed weather and missing data must match native output');
   const rows=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',
     "import sys,json;sys.path.insert(0,'tests');from test_sports_rows import cases,row;print(json.dumps([[w,g,t,row(w,g,t)] for w,g,t in cases()]))"],{encoding:'utf8'}));
   const rendered=await page.evaluate(samples=>samples.map(([w,g,t])=>TurtleRenderer.scoreFooter(w,g,t*1000,'KICKOFF').meta),rows);

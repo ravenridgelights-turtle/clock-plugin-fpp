@@ -702,22 +702,53 @@
     if([...w.scoreboardMessage.matchAll(/\{([A-Za-z0-9_]+)\}/g)].some(m=>!Object.hasOwn(tokens,m[1].toLowerCase())))return '';
     return Array.from(expand(w.scoreboardMessage,tokens).trim()).slice(0,240).join('');
   }
+  const venueClocks=new Map();
+  function venueClock(w,ms,tz){
+    const key=JSON.stringify([tz,Math.floor(ms/60000),w.scoreboardVenueClock]);
+    if(venueClocks.has(key))return venueClocks.get(key);
+    const p=parts(ms,tz),ampm=p.hour<12?'AM':'PM',hour=String(p.hour%12||12),hour24=pad(p.hour),minute=pad(p.minute);
+    let zone=new Intl.DateTimeFormat('en-US',{timeZone:tz,timeZoneName:'short'}).formatToParts(ms).find(v=>v.type==='timeZoneName')?.value;
+    if(!['EST','EDT','CST','CDT','MST','MDT','PST','PDT','AKST','AKDT','HST','UTC'].includes(zone)){
+      const offset=Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute)/60000-Math.floor(ms/60000);
+      zone=offset?'UTC'+(offset>0?'+':'-')+pad(Math.floor(Math.abs(offset)/60))+':'+pad(Math.abs(offset)%60):'UTC';
+    }
+    const time=w.scoreboardVenueClock==='24'?hour24+':'+minute:hour+':'+minute+(w.scoreboardVenueClock==='ampm'?' '+ampm:ampm[0]);
+    return memo(venueClocks,key,{date:pad(p.month)+'/'+pad(p.day),time,zone,hour,hour24,minute,ampm},64);
+  }
+  function venueTimes(w,g,at){
+    const tz=g.info?.zone;if(!tz)return {};
+    const suffix=w.scoreboardHideZone?'':' {zone}';
+    const format=w.scoreboardVenueFormat||((w.scoreboardVenueDate?'{date} ':'')+'{time}'+suffix);
+    const result={};
+    try{
+      result.local=Array.from(expand(format,venueClock(w,+at,tz)).trim()).slice(0,120).join('');
+      if(/Z$|[+-]\d\d:\d\d$/.test(g.date)&&Number.isFinite(Date.parse(g.date))){
+        const kickoff=venueClock(w,Date.parse(g.date),tz);
+        result.shortStart=expand('{date} {time}',kickoff);
+        result.venueStart=expand('{date} {time}'+suffix,kickoff);
+      }
+    }catch(_){/* Leave the unavailable fields unset. */}
+    return result;
+  }
+  function venueWeather(w,info,state){
+    if(w.scoreboardHideWeather||(!info.weather&&info.tempF==null))return '';
+    const temp=info.tempF==null?'':w.scoreboardCelsius?Math.round((info.tempF-32)*5/9)+'C':info.tempF+'F';
+    const text=Array.from(expand(w.scoreboardWeatherFormat||'{temp} {condition}',{temp,condition:info.weather||''}).trim()).slice(0,100).join('');
+    return text?(state==='pre'?'FCST ':'')+(info.indoor?'OUTSIDE ':'')+text:'';
+  }
   function scoreFooter(w,g,at,start){
     const a=g.away,b=g.home,league=w.scoreboardLeague,state=g.state,info=g.info||{};
     let matchup=a.abbreviation+' VS '+b.abbreviation,meta=league.toUpperCase()+(state==='in'?' LIVE':state==='post'?' FINAL':' NEXT GAME');
-    if(!w.scoreboardLayout||w.scoreboardLayout==='classic')return {start,matchup,meta};
-    const data={status:scoreboardStatus(g,league),matchup,venue:info.venue,city:info.city,broadcast:info.broadcast},pages=[];
+    const classic=!w.scoreboardLayout||w.scoreboardLayout==='classic',mode=w.scoreboardStartZone||'panel';
+    if(classic&&mode==='panel')return {start,matchup,meta};
+    const times=venueTimes(w,g,at);
+    if(mode==='venue')start=times.shortStart??(times.local==null?'ZONE TBD':'START TBD');
+    if(mode==='both'&&state==='pre'&&times.venueStart)return {start,matchup,meta:'AT '+times.venueStart};
+    if(classic)return {start,matchup,meta};
+    const data={status:scoreboardStatus(g,league),matchup,venue:info.venue,city:info.city,broadcast:info.broadcast,
+                weather:venueWeather(w,info,state),...times},pages=[];
     data.rankings=[a,b].filter(t=>t.rank).map(t=>'#'+t.rank+' '+t.abbreviation).join(' ');
     if(info.attendance)data.attendance='ATT '+info.attendance.toLocaleString('en-US');
-    if(info.zone)try{
-      const p=parts(at,info.zone),zone=new Intl.DateTimeFormat('en-US',{timeZone:info.zone,timeZoneName:'short'}).formatToParts(at).find(v=>v.type==='timeZoneName')?.value;
-      data.local=(p.hour%12||12)+':'+pad(p.minute)+(p.hour<12?'A ':'P ')+zone;
-    }catch(_){}
-    if(info.weather||info.tempF!=null){
-      const row=info.indoor?['OUTSIDE']:state==='pre'?['FCST']:[];
-      if(info.tempF!=null)row.push(w.scoreboardCelsius?Math.round((info.tempF-32)*5/9)+'C':info.tempF+'F');
-      if(info.weather)row.push(info.weather);data.weather=row.join(' ');
-    }
     if(a.record&&b.record)data.records=a.record+' / '+b.record;
     if(state!=='pre'){
       if(info.homeTimeouts!=null&&info.awayTimeouts!=null)data.timeouts='TO '+info.awayTimeouts+' - '+info.homeTimeouts;
@@ -770,7 +801,7 @@
   }
   function scoreboard(c,w,scores,timestamp,timezone){
     const b=ctx(c),width=c.width,height=c.height,layout=scoreboardGeometry(w,width,height),g=scoreboardGame(w,scores,timestamp/1000);
-    function label(text,rect,part,fallback=''){const [x,y,ww,hh]=rect;if(ww<1||hh<1||!scoreTextStyle(w,part).visible)return;const planned=scoreLabelPlan((scoreTextStyle(w,part).text||'').replaceAll('{value}',text)||text,w,part,ww,hh,fallback,g?7:5),target=surface(ww,hh);paintText(target,planned.text,planned.style);b.drawImage(target,x,y);}
+    function label(text,rect,part,fallback=''){const [x,y,ww,hh]=rect;if(ww<1||hh<1||!scoreTextStyle(w,part).visible)return;const planned=scoreLabelPlan((scoreTextStyle(w,part).text||'').replaceAll('{value}',text)||text,w,part,ww,hh,fallback,g&&part!=='start'?7:5),target=surface(ww,hh);paintText(target,planned.text,planned.style);b.drawImage(target,x,y);}
     if(!g){
       const custom=w.scoreboardTeamLabel;
       const team={id:w.scoreboardTeam,...w.scoreboardProfile,...scores._teams?.[w.scoreboardLeague]?.[w.scoreboardTeam]};

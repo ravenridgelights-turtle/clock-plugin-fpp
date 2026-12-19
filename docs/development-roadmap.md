@@ -36,12 +36,14 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Verify [the mobile shortcuts, pixel zoom, panning, full-window fallback and group timing](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50514319052) in the browser.
 - [x] Compare 2,010 motion samples across the two renderers and test idle scheduling at the end of a one-shot path.
 - [x] Verify the keyframe controls and rendered pixel comparisons over the PHP bridge.
-- [ ] Recheck the editor after canceling import and reopening the same file.
+- [x] [Recheck cancel and same-file import](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50515512968).
 - [x] Scale the nine-scene project through 12 panel sizes and verify that each widget's saved values survive the round trip.
 - [x] Compare 120 simulated birthday, holiday and countdown timestamps with the native calendar in four time zones.
 - [x] Verify that the team picker requests only visible rows, puts selected teams first and cancels hidden work in the visibility test.
 - [x] Test show interruption, rejected team IDs, capped logo retries and recovery using local images.
-- [ ] Verify team logos, paging and keyboard selection with the browser and PHP.
+- [x] Verify [team logos, paging, keyboard selection and native fullscreen](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50516044912) with the browser and PHP.
+- [x] Compare venue clocks, date changes and weather options across 363 cases in JavaScript and Python.
+- [ ] Save venue options through the editor and compare all 363 cases in Chromium.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -1102,25 +1104,25 @@ The game location should have its own weather information, separate from the FPP
 
 For example, if the user lives in Georgia and is displaying a game in California, the scoreboard should optionally show California stadium weather.
 
-- [ ] Retrieve venue location when available.
+- [x] Retrieve venue location when available.
 - [ ] Retrieve venue coordinates when available.
-- [ ] Determine venue timezone.
+- [x] Determine venue timezone.
 - [ ] Obtain weather at the actual game location.
 - [ ] Display current outdoor temperature.
-- [ ] Display weather condition.
+- [x] Display weather condition.
 - [ ] Display weather icon.
 - [ ] Display wind speed.
 - [ ] Display precipitation information where available.
 - [ ] Display humidity where available.
-- [ ] Support Fahrenheit.
-- [ ] Support Celsius.
+- [x] Support Fahrenheit.
+- [x] Support Celsius.
 - [ ] Support upcoming game forecasts when available.
-- [ ] Distinguish forecasts from current conditions.
-- [ ] Support indoor or dome venue indicators when known.
-- [ ] Do not misrepresent outside weather as indoor stadium conditions.
-- [ ] Allow venue weather to be hidden.
-- [ ] Allow independent venue weather formatting.
-- [ ] Allow custom weather captions.
+- [x] Distinguish forecasts from current conditions.
+- [x] Support indoor or dome venue indicators when known.
+- [x] Do not misrepresent outside weather as indoor stadium conditions.
+- [x] Allow venue weather to be hidden.
+- [x] Allow independent venue weather formatting.
+- [x] Allow custom weather captions.
 
 Investigate whether ESPN provides usable weather and venue metadata.
 
@@ -1136,18 +1138,18 @@ Weather should update at an appropriate weather-data interval, not every time sc
 
 Provide an optional stadium-local clock.
 
-- [ ] Determine the actual venue timezone.
-- [ ] Display current local time at the venue.
-- [ ] Display optional timezone abbreviation.
-- [ ] Support 12-hour formatting.
-- [ ] Support 24-hour formatting.
-- [ ] Support AM/PM.
-- [ ] Support custom time templates.
-- [ ] Display optional venue date.
-- [ ] Handle daylight saving time correctly.
-- [ ] Distinguish venue-local time from the user's local time.
-- [ ] Allow scheduled starting time to be displayed in either timezone.
-- [ ] Provide optional dual-time display.
+- [x] Determine the actual venue timezone.
+- [x] Display current local time at the venue.
+- [x] Display optional timezone abbreviation.
+- [x] Support 12-hour formatting.
+- [x] Support 24-hour formatting.
+- [x] Support AM/PM.
+- [x] Support custom time templates.
+- [x] Display optional venue date.
+- [x] Handle daylight saving time correctly.
+- [x] Distinguish venue-local time from the user's local time.
+- [x] Allow scheduled starting time to be displayed in either timezone.
+- [x] Provide optional dual-time display.
 
 Keep the actual game clock separate from real-world stadium-local time.
 
@@ -1507,8 +1509,8 @@ Preserve existing team catalog caching.
 
 ## 38. Automatically load and cache team logos
 
-- [ ] Display team logos inside the team picker.
-- [ ] Display the selected team's logo.
+- [x] Display team logos inside the team picker.
+- [x] Display the selected team's logo.
 - [x] Fetch logos on demand.
 - [x] Cache logos locally.
 - [x] Reuse existing logo cache infrastructure.
@@ -1546,8 +1548,8 @@ Provide:
 
 - [x] Search input.
 - [x] Instant filtered results.
-- [ ] Keyboard navigation.
-- [ ] Scrollable search results.
+- [x] Keyboard navigation.
+- [x] Scrollable search results.
 - [x] Clear selected team.
 - [x] Recently selected teams.
 - [x] Favorite teams.
@@ -2339,7 +2341,7 @@ Hidden widgets should not consume unnecessary rendering resources.
 - [x] True 1:1 pixel preview.
 - [x] Integer pixel zoom.
 - [x] Pan around larger canvases.
-- [ ] Full-screen preview.
+- [x] Full-screen preview.
 - [x] Distraction-free preview.
 - [x] Toggle widget boundaries.
 - [x] Toggle pixel grid.
@@ -3604,7 +3606,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 
 - [x] Remove manual team-loading requirements.
 - [x] Add automatic catalog loading.
-- [ ] Add automatic logo loading.
+- [x] Add automatic logo loading.
 - [x] Add intelligent searchable team picker.
 - [x] Add typo-tolerant fuzzy search.
 - [ ] Add nearby-team prioritization.

@@ -889,7 +889,7 @@
   const gameRows={status:'Game status',period:'Quarter, period or inning',clock:'Game clock',periods:'Quarter, period or inning scores',
     possession:'Possession',timeouts:'Timeouts left',down:'Down and field position',redZone:'Red zone',lastPlay:'Last play',lastScore:'Last scoring play',
     counts:'Balls, strikes, outs',hits:'Hits and errors',shots:'Shots on goal',rebounds:'Rebounds',assists:'Assists',fieldGoals:'Field goals made',
-    records:'Team records',rankings:'Rankings',venue:'Venue',city:'Game city',weather:'Game weather',local:'Venue time',broadcast:'Broadcast',
+    records:'Team records',rankings:'Rankings',venue:'Venue',city:'Game city',weather:'Game weather',local:'Venue time',venueStart:'Start at venue',broadcast:'Broadcast',
     attendance:'Attendance',matchup:'Matchup',message:'Custom message'};
   function rotatingRows(w,grid){
     const options=element('div','tc-wide tc-prop-grid');
@@ -943,6 +943,23 @@
     const offline=field(grid,w,'scoreboardOfflineText','Schedule lookup failed','text',null,true);
     offline.placeholder='Schedule unavailable';offline.maxLength=100;
     field(grid,w,'scoreboardLayout','Scoreboard layout','text',{adaptive:'Game day · changes with play',stadium:'Stadium · period breakdown',compact:'Compact · no footer',classic:'Classic · kickoff and matchup'},true).addEventListener('change',properties);
+    if(w.scoreboardLayout!=='compact'&&w.scoreboardDetails){
+      const times=element('details','tc-wide border rounded p-2 mt-2');
+      times.id='tc-venue-options';times.append(element('summary','fw-semibold','Start time and venue clock'));
+      const fields=element('div','tc-prop-grid');times.append(fields);grid.append(times);
+      const zone=field(fields,w,'scoreboardStartZone','Start time','text',{panel:'Panel time zone',venue:'Venue time zone',both:'Both · venue in pregame information row'},true);
+      zone.value=w.scoreboardStartZone||'panel';
+      const style=field(fields,w,'scoreboardVenueClock','Venue clock','text',{short:'12-hour · A or P',ampm:'12-hour · AM or PM','24':'24-hour'},true);
+      style.value=w.scoreboardVenueClock||'short';
+      check(fields,w,'scoreboardHideZone','Hide zone abbreviation');
+      if(w.scoreboardLayout!=='classic'){
+        check(fields,w,'scoreboardVenueDate','Show venue date');
+        const format=field(fields,w,'scoreboardVenueFormat','Venue time template','text',null,true);
+        format.placeholder='{time} {zone}';format.maxLength=80;
+        fields.append(element('small','tc-wide text-body-secondary','Choose Venue time in Information row for the stadium clock. A template overrides date and zone switches. Use {date}, {time}, {zone}, {hour}, {hour24}, {minute} or {ampm}.'));
+      }
+      fields.append(element('small','tc-wide text-body-secondary','Both uses the lower row for the venue start before play. If the feed omits the zone, only panel time appears. Venue-only starts show ZONE TBD until a zone is known.'));
+    }
     if(w.scoreboardLayout!=='compact'&&w.scoreboardDetails&&w.scoreboardLayout!=='classic'){
       field(grid,w,'scoreboardInfo','Information row','text',{auto:'Automatic by game state',rotate:'Rotate selected rows',...gameRows},true).addEventListener('change',properties);
       if(w.scoreboardInfo==='rotate')rotatingRows(w,grid);
@@ -950,7 +967,13 @@
         field(grid,w,'scoreboardMessage','Information text','text',null,true);
         grid.append(element('small','tc-wide text-body-secondary','Example • {awayTeam} {awayScore} – {homeScore} {homeTeam}. If a variable is missing, the row is skipped.'));
       }
-      check(grid,w,'scoreboardCelsius','Game temperature in Celsius');
+      check(grid,w,'scoreboardHideWeather','Hide venue weather',true);
+      if(!w.scoreboardHideWeather){
+        check(grid,w,'scoreboardCelsius','Game temperature in Celsius');
+        const format=field(grid,w,'scoreboardWeatherFormat','Venue weather template','text',null,true);
+        format.placeholder='{temp} {condition}';format.maxLength=80;
+        grid.append(element('small','tc-wide text-body-secondary','Use {temp} and {condition}. Outdoor readings for indoor venues include OUTSIDE.'));
+      }
       grid.append(element('small','tc-wide text-body-secondary','ESPN fields vary by game. Missing data uses league and status. Period scores read away–home. FCST means forecast.'));
     }
     field(grid,w,'scoreboardNames','Team labels','text',{abbr:'Abbreviations · readable on small panels',name:'Full names · larger panels'},true);check(box,w,'scoreboardLogos','Show team logos');if(w.scoreboardLayout!=='compact')check(box,w,'scoreboardDetails',w.scoreboardLayout==='classic'?'Show start date and matchup footer':'Show game information footer',true);field(grid,w,'accent','Followed team highlight color','color',null,true);

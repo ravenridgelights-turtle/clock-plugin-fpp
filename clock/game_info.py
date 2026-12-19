@@ -1,11 +1,12 @@
 """Optional scoreboard fields. Only store whitelisted scalars in game snapshots."""
 import math
+from datetime import datetime
 import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 MODES=('classic','adaptive','stadium','compact')
 FIELDS=('auto','status','periods','possession','timeouts','down','counts','hits','shots','records',
-        'venue','city','weather','local','broadcast','matchup','message','rankings','attendance','lastPlay','lastScore','redZone',
+        'venue','city','weather','local','venueStart','broadcast','matchup','message','rankings','attendance','lastPlay','lastScore','redZone',
         'rebounds','assists','fieldGoals','period','clock','rotate')
 # These are display defaults only. No option schedules an additional fetch.
 DEFAULT_PAGES={'pre':['broadcast','weather','city','records','rankings'],
@@ -160,34 +161,79 @@ def message(w,game,data):
     return expand(template,tokens).strip()[:240]
 
 
+def _venue_clock(w, local):
+    # Use the offset for this instant, including kickoff on the far side of a
+    # daylight saving change. Named US zones share their ordinary short labels.
+    zone=local.tzname() or ''
+    if zone not in ('EST','EDT','CST','CDT','MST','MDT','PST','PDT','AKST','AKDT','HST','UTC'):
+        offset=int(local.utcoffset().total_seconds())//60
+        zone='UTC'+(f"{'+' if offset>0 else '-'}{abs(offset)//60:02d}:{abs(offset)%60:02d}" if offset else '')
+    date=f'{local.month:02d}/{local.day:02d}'
+    period='AM' if local.hour<12 else 'PM'
+    twelve=f"{local.hour%12 or 12}:{local.minute:02d}"
+    full=f"{local.hour:02d}:{local.minute:02d}"
+    style=w.get('scoreboardVenueClock','short')
+    clock=full if style=='24' else twelve+(' '+period if style=='ampm' else period[0])
+    return dict(date=date,time=clock,zone=zone,hour=str(local.hour%12 or 12),hour24=f'{local.hour:02d}',
+                minute=f'{local.minute:02d}',ampm=period)
+
+
+def venue_times(w,game,now):
+    from .render import expand
+    name=game.get('info',{}).get('zone')
+    if not name:return {}
+    try:
+        tz=ZoneInfo(name)
+        local=_venue_clock(w,now.astimezone(tz))
+    except (ValueError,ZoneInfoNotFoundError,TypeError,OverflowError):return {}
+    suffix=' {zone}' if not w.get('scoreboardHideZone') else ''
+    template=w.get('scoreboardVenueFormat') or (('{date} ' if w.get('scoreboardVenueDate') else '')+'{time}'+suffix)
+    values={'local':expand(template,local).strip()[:120]}
+    try:
+        start=datetime.fromisoformat(game['date'].replace('Z','+00:00'))
+        if start.tzinfo:
+            kickoff=_venue_clock(w,start.astimezone(tz))
+            values['venueStart']=expand('{date} {time}'+suffix,kickoff)
+            values['shortStart']=expand('{date} {time}',kickoff)
+    except (KeyError,ValueError,TypeError,AttributeError,OverflowError):pass
+    return values
+
+
+def venue_weather(w,info,state):
+    from .render import expand
+    if w.get('scoreboardHideWeather') or ('tempF' not in info and not info.get('weather')):return ''
+    temp=''
+    if 'tempF' in info:
+        f=info['tempF']
+        temp=str(math.floor((f-32)*5/9+.5))+'C' if w.get('scoreboardCelsius') else str(f)+'F'
+    condition=info.get('weather','')
+    template=w.get('scoreboardWeatherFormat') or '{temp} {condition}'
+    text=expand(template,dict(temp=temp,condition=condition)).strip()[:100]
+    if not text:return ''
+    return ('FCST ' if state=='pre' else '')+('OUTSIDE ' if info.get('indoor') else '')+text
+
+
 def footer(w,game,now,start,status):
     a,b=game['away'],game['home']
     league=w['scoreboardLeague']
     state=game['state']
     matchup=a['abbreviation']+' VS '+b['abbreviation']
     meta=league.upper()+{'in':' LIVE','post':' FINAL'}.get(state,' NEXT GAME')
-    if w.get('scoreboardLayout','classic')=='classic':
-        return dict(start=start,matchup=matchup,meta=meta)
+    classic=w.get('scoreboardLayout','classic')=='classic'
+    mode=w.get('scoreboardStartZone','panel')
+    if classic and mode=='panel':return dict(start=start,matchup=matchup,meta=meta)
     info=game.get('info',{})
-    data=dict(status=status,matchup=matchup)
+    times=venue_times(w,game,now)
+    if mode=='venue':start=times.get('shortStart','ZONE TBD' if not times else 'START TBD')
+    if mode=='both' and state=='pre' and times.get('venueStart'):
+        return dict(start=start,matchup=matchup,meta='AT '+times['venueStart'])
+    if classic:return dict(start=start,matchup=matchup,meta=meta)
+    data=dict(status=status,matchup=matchup,weather=venue_weather(w,info,state),**times)
     pages=[]
     data['rankings']=' '.join('#'+str(t['rank'])+' '+t['abbreviation'] for t in (a,b) if t.get('rank'))
     if info.get('attendance'):data['attendance']=f"ATT {info['attendance']:,}"
 
     for k in ('venue','city','broadcast'):data[k]=info.get(k,'')
-    tz=info.get('zone')
-    if tz:
-        try:
-            local=now.astimezone(ZoneInfo(tz))
-            data['local']=f"{local.hour%12 or 12}:{local.minute:02d}"+('A' if local.hour<12 else 'P')+' '+local.tzname()
-        except (ZoneInfoNotFoundError,ValueError,TypeError):pass
-    if info.get('weather') or 'tempF' in info:
-        parts=['OUTSIDE'] if info.get('indoor') else ['FCST'] if state=='pre' else []
-        if 'tempF' in info:
-            temp=info['tempF']
-            parts.append(str(math.floor((temp-32)*5/9+.5))+'C' if w.get('scoreboardCelsius') else str(temp)+'F')
-        if info.get('weather'):parts.append(info['weather'])
-        data['weather']=' '.join(parts)
     if a.get('record') and b.get('record'):data['records']=a['record']+' / '+b['record']
     if state!='pre':
         if 'homeTimeouts' in info and 'awayTimeouts' in info:

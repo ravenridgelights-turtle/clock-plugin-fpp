@@ -2,6 +2,14 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.6.3
+
+Open **Start time and venue clock** on a scoreboard with its footer enabled. Start times still use the panel time zone by default. **Venue** uses the stadium time zone when ESPN supplies one. **Both** keeps panel time on top and uses the lower pregame row for the venue date and kickoff. If the venue zone is missing, Both keeps the regular footer and Venue shows **ZONE TBD**.
+
+For a Game day or Stadium layout, select **Venue time** for the stadium clock or **Start at venue** for kickoff. Both work in a rotation. Choose a 12- or 24-hour clock, an optional date and zone, or a custom venue clock such as `LOCAL {hour24}:{minute} {zone}`. The game clock continues to use the game feed.
+
+**Game weather** uses the event's own temperature and condition when supplied. Hide the row, change units, or use `{temp}` and `{condition}` to customize it. **FCST** labels pregame forecasts and **OUTSIDE** identifies outdoor readings for known indoor venues. Missing readings stay blank or use the normal row fallback. Venue options need no additional service or requests.
+
 ## Version 2.6.2
 
 The scoreboard and sports ticker share searchable, scrollable results. Use **Next** or **Previous** for another 24 teams. Arrow keys move through the list. Enter chooses a team and Escape returns to search. On a scoreboard, the current team stays above the search results. Choose **Any team** to stop following it.
