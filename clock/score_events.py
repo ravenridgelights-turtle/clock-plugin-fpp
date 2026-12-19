@@ -64,6 +64,7 @@ class ScoreEvents:
             events=report.get('value',{}).get('events',[]) if fresh else []
             record=self.records.get(ident,{})
             if fresh and report.get('value',{}).get('game'):game=report['value']['game']
+            if game['state']!='pre' and any(game[k].get('score')=='?' for k in ('away','home')):continue
             before=copy.deepcopy(record)
             scores_now={side['id']:points(side) for side in (game['home'],game['away'])}
             baseline=ident not in self.ready or record.get('game')!=game['id'] or record.get('signature')!=fingerprint or now-record.get('seenAt',now)>180

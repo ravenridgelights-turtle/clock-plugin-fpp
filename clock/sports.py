@@ -7,7 +7,7 @@ import time
 from datetime import datetime
 from urllib.request import Request, urlopen
 
-from .game_info import side_info, game_info
+from .game_info import side_info, game_info, integer, obj, short, TEAM_STATS, PLAY_FIELDS
 from .config import LEAGUES, atomic_json, read_json, zone
 
 
@@ -67,13 +67,17 @@ def games_from(data):
             continue
         def side(item):
             team = item.get('team', {})
+            raw=item.get('score')
+            if isinstance(raw,dict):raw=raw.get('displayValue',raw.get('value'))
+            score=integer(raw)
             return dict(**side_info(item),id=str(team.get('id', ''))[:8], name=str(team.get('displayName',team.get('shortDisplayName',team.get('abbreviation','?'))))[:100], abbreviation=str(team.get('abbreviation', '?'))[:12],
-                        score=str(item.get('score',{}).get('displayValue',item.get('score',{}).get('value','0')) if isinstance(item.get('score'),dict) else item.get('score','0'))[:8], color=('#'+str(team.get('color','')).lower()) if len(str(team.get('color','')))==6 and all(ch in '0123456789abcdefABCDEF' for ch in str(team.get('color',''))) else '#303947', logo=str(team.get('logo') or next((x.get('href') for x in team.get('logos',[]) if x.get('href')),''))[:300],winner=bool(item.get('winner',False)))
-        status = competition.get('status', event.get('status', {})).get('type', {})
+                        score=str(score) if score is not None else '?', color=('#'+str(team.get('color','')).lower()) if len(str(team.get('color','')))==6 and all(ch in '0123456789abcdefABCDEF' for ch in str(team.get('color',''))) else '#303947', logo=str(team.get('logo') or next((x.get('href') for x in team.get('logos',[]) if x.get('href')),''))[:300],winner=bool(item.get('winner',False)))
+        details=obj(competition.get('status') or event.get('status'))
+        status=obj(details.get('type'))
         extras=game_info(event,competition)
         result.append(dict(**({'info':extras} if extras else {}),id=str(event.get('id', ''))[:40], date=str(event.get('date') or competition.get('date',''))[:40],
                            home=side(home), away=side(away), state='post' if status.get('completed') else status.get('state', 'pre'),
-                           detail=str(status.get('shortDetail', status.get('description', '')))[:80],completed=bool(status.get('completed',status.get('state')=='post')),clock=str(competition.get('status',event.get('status',{})).get('displayClock',''))[:20],period=competition.get('status',event.get('status',{})).get('period',0)))
+                           detail=str(status.get('shortDetail', status.get('description', '')))[:80],completed=bool(status.get('completed',status.get('state')=='post')),clock=short(details.get('displayClock'),20),period=integer(details.get('period'),100) or 0))
     return result
 
 
@@ -163,6 +167,10 @@ def summary_from(league,data):
             previous=events[-1] if events else dict(homeScore='0',awayScore='0')
             team=game['home']['id'] if home!=previous['homeScore'] else game['away']['id'] if away!=previous['awayScore'] else ''
         events.append(dict(id=ident,team=team,kind=event_kind(league,play),text=str(play.get('text',''))[:240],homeScore=str(play.get('homeScore','0'))[:8],awayScore=str(play.get('awayScore','0'))[:8]))
+    if game and events and game['state']!='pre':
+        last=events[-1]
+        if all(last[k+'Score']==game[k]['score'] for k in ('away','home')) and short(last['text']):
+            game.setdefault('info',{})['lastScore']=short(last['text'],120)
     return dict(game=game,events=events)
 
 
@@ -196,15 +204,30 @@ class Sports:
             elif not final:final=dict(at=value.get('finalAt') or at,verified=verified,official=bool(official))
             elif verified:final['verified']=True
             entry['finalTimes'][ident]=final;value['finalAt']=final['at']
-        # Header summaries can omit stadium details. Never carry a stale play
-        # situation into another snapshot or attach it to another matchup.
-        if old and all(old[k]['id']==value[k]['id'] for k in ('away','home')):
-            for k in ('city','venue','zone','broadcast','indoor'):
-                if k in old.get('info',{}):value.setdefault('info',{}).setdefault(k,old['info'][k])
-            if verified and old.get('state')==value['state'] and all(old[k]['score']==value[k]['score'] for k in ('away','home')):
-                for k in ('away','home'):
-                    for name in ('lines','hits','errors','shotsOnGoal','record'):
-                        if name in old[k]:value[k].setdefault(name,old[k][name])
+        # A summary can arrive just after a richer league response. Keep only
+        # fields compatible with this matchup, score and play clock.
+        if old and all(old[k]['id'] and old[k]['id']==value[k]['id'] for k in ('away','home')):
+            previous=old.get('info',{})
+            def retain(keys):
+                for name in keys:
+                    if name in previous:value.setdefault('info',{}).setdefault(name,previous[name])
+            if not value.get('info',{}).get('venue') or value['info']['venue']==previous.get('venue'):
+                retain(('city','venue','zone','indoor'))
+            retain(('broadcast','regulation','attendance'))
+            for side in ('away','home'):
+                for name in ('alternateColor','rank','record'):
+                    if name in old[side]:value[side].setdefault(name,old[side][name])
+            same=old.get('state')==value['state'] and all(value[k]['score']!='?' and old[k]['score']==value[k]['score'] for k in ('away','home'))
+            if same:retain(('lastScore',))
+            if same and verified:
+                for side in ('away','home'):
+                    for name in ('lines',*TEAM_STATS):
+                        if name in old[side]:value[side].setdefault(name,old[side][name])
+                if value.get('period')==old.get('period') and value.get('clock')==old.get('clock'):
+                    observed=old.get('situationAt',old.get('observedAt',0))
+                    if 0<=at-observed<=35 and not any(k in value.get('info',{}) for k in PLAY_FIELDS):
+                        retain(PLAY_FIELDS)
+                        if any(k in previous for k in PLAY_FIELDS):value['situationAt']=observed
         entry['history'][ident]=value
 
     def _prune(self,league):

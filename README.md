@@ -2,6 +2,12 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.4.0
+
+In a **Sports scoreboard**, choose **Game day** or **Stadium** and enable the information footer. Select **Rotate selected rows** to choose up to eight entries each for Upcoming, Live and Final. Move rows up or down and set the interval from 2 to 60 seconds. On narrow panels, period scores show the latest group first and then cycle through earlier groups. Away is always first. Select a single row to keep it fixed.
+
+Use **Custom message** for a short template like `{awayTeam} {awayScore}-{homeScore} {homeTeam}`. Missing values skip that message. A missing score displays as **?** during play and cannot trigger a celebration or command. Rankings, venue, weather, last plays, timeouts, attendance and stats depend on the provider. The clock makes no extra network requests for these rows. Rotation follows wall time and uses the same delayed game as the main score.
+
 ## Version 2.3.0
 
 Use **Media library → Upload files** or drop a group of pictures, GIFs and clips in the upload area. Each file runs separately. A failed file leaves successful uploads intact. Single uploads still update a selected matching widget. Batch uploads add files to the library.

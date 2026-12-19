@@ -97,7 +97,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.3.0')
+                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.4.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -418,7 +418,12 @@ class Clock:
                   (w['type'] in ('text','ticker') and '{second}' in w.get('text','').lower())
                   for w in view['widgets'] if not w.get('hidden'))
         arrivals=tuple((w['id'],bool(goal and goal.timestamp()<=now)) for w,goal in goals)
-        return (ident,int(now) if fast else int(now)//60,arrivals,json.dumps(weather,sort_keys=True),json.dumps(scores,sort_keys=True),json.dumps(self.logos.versions(),sort_keys=True) if scores else '')
+        # Rotate only visible footer pages, without a new sports fetch or per-frame rebuild.
+        pages=tuple(int(now//w.get('scoreboardPageSeconds',4)) for w in view['widgets']
+                    if w['type']=='scoreboard' and w.get('scoreboardInfo')=='rotate' and not w.get('hidden')
+                    and w.get('scoreboardDetails') and w.get('scoreboardLayout') in ('adaptive','stadium')
+                    and w['h']>=40 and w.get('scoreboardText',{}).get('meta',{}).get('visible',True))
+        return (ident,int(now) if fast else int(now)//60,arrivals,pages,json.dumps(weather,sort_keys=True),json.dumps(scores,sort_keys=True),json.dumps(self.logos.versions(),sort_keys=True) if scores else '')
 
     def output_frame(self, now, force=False, refresh=True):
         view=self.active_config or scene_layout(self.config);elapsed,duration=self.scene_timing()

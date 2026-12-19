@@ -16,7 +16,10 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Check [calendar, weather, event labels and dynamic text](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418034489) in both renderers.
 - [x] Verify [independent text block motion](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418708182) with the emulator.
 - [x] Run 800 group geometry cases covering all resize handles, aspect lock, center resize, snapping and boundaries.
-- [ ] Verify groups, reusable selections and copying across scenes with the real editor.
+- [x] Verify [groups, reusable selections and copying across scenes](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50419479462) with the real editor.
+- [x] Verify [media organization, replacement, batch uploads and on-demand preview](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50419775944).
+- [x] Compare 125 game state, statistic and rotation outputs locally across Python and JavaScript.
+- [ ] Verify the sports row controls with Chromium and PHP.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -782,30 +785,30 @@ Expand the normalized game data model to include additional fields when availabl
 
 ### General game information
 
-- [ ] Home team.
-- [ ] Away team.
-- [ ] Team logos.
-- [ ] Team primary colors.
-- [ ] Team secondary colors.
-- [ ] Total scores.
-- [ ] Current game clock.
-- [ ] Current quarter, period or inning.
-- [ ] Game status.
-- [ ] Scheduled start time.
+- [x] Home team.
+- [x] Away team.
+- [x] Team logos.
+- [x] Team primary colors.
+- [x] Team secondary colors.
+- [x] Total scores.
+- [x] Current game clock.
+- [x] Current quarter, period or inning.
+- [x] Game status.
+- [x] Scheduled start time.
 - [ ] Actual start time, when provided.
-- [ ] Game location.
-- [ ] Stadium or arena name.
-- [ ] Venue city.
-- [ ] Venue timezone.
-- [ ] Broadcast network.
-- [ ] Team records.
-- [ ] Team rankings.
-- [ ] Attendance, when available.
+- [x] Game location.
+- [x] Stadium or arena name.
+- [x] Venue city.
+- [x] Venue timezone.
+- [x] Broadcast network.
+- [x] Team records.
+- [x] Team rankings.
+- [x] Attendance, when available.
 - [ ] Scoring summary.
-- [ ] Most recent scoring event.
-- [ ] Game weather.
-- [ ] Game temperature.
-- [ ] Last updated timestamp.
+- [x] Most recent scoring event.
+- [x] Game weather.
+- [x] Game temperature.
+- [x] Last updated timestamp.
 
 ### Data handling requirements
 
@@ -827,30 +830,30 @@ Maintain compatibility with existing cached data.
 
 For NFL and college football, support:
 
-- [ ] Total home score.
-- [ ] Total away score.
-- [ ] Current quarter.
-- [ ] Game clock.
-- [ ] Overtime.
-- [ ] Individual first-quarter scores.
-- [ ] Individual second-quarter scores.
-- [ ] Individual third-quarter scores.
-- [ ] Individual fourth-quarter scores.
-- [ ] Overtime scoring.
-- [ ] Home team remaining timeouts.
-- [ ] Away team remaining timeouts.
-- [ ] Possession indicator.
-- [ ] Down.
-- [ ] Distance.
-- [ ] Yard line.
-- [ ] Field position.
-- [ ] Red zone indicator.
-- [ ] Last play description.
-- [ ] Last scoring play.
-- [ ] Halftime status.
-- [ ] Final status.
-- [ ] Team records.
-- [ ] Team rankings where applicable.
+- [x] Total home score.
+- [x] Total away score.
+- [x] Current quarter.
+- [x] Game clock.
+- [x] Overtime.
+- [x] Individual first-quarter scores.
+- [x] Individual second-quarter scores.
+- [x] Individual third-quarter scores.
+- [x] Individual fourth-quarter scores.
+- [x] Overtime scoring.
+- [x] Home team remaining timeouts.
+- [x] Away team remaining timeouts.
+- [x] Possession indicator.
+- [x] Down.
+- [x] Distance.
+- [x] Yard line.
+- [x] Field position.
+- [x] Red zone indicator.
+- [x] Last play description.
+- [x] Last scoring play.
+- [x] Halftime status.
+- [x] Final status.
+- [x] Team records.
+- [x] Team rankings where applicable.
 
 Where available, represent remaining timeouts visually using small illuminated indicators similar to a stadium scoreboard.
 
@@ -875,20 +878,20 @@ For small matrices, provide a compact version or rotate secondary information ra
 
 For NBA and future supported basketball leagues:
 
-- [ ] Total scores.
-- [ ] Current quarter or half.
-- [ ] Game clock.
-- [ ] Individual quarter or half scores.
-- [ ] Overtime scoring.
+- [x] Total scores.
+- [x] Current quarter or half.
+- [x] Game clock.
+- [x] Individual quarter or half scores.
+- [x] Overtime scoring.
 - [ ] Remaining timeouts.
 - [ ] Possession indicator, where available.
 - [ ] Shot clock, where available.
 - [ ] Team fouls.
 - [ ] Bonus indicator.
-- [ ] Last scoring play.
-- [ ] Team records.
-- [ ] Halftime status.
-- [ ] Final status.
+- [x] Last scoring play.
+- [x] Team records.
+- [x] Halftime status.
+- [x] Final status.
 
 Provide layouts suitable for basketball rather than adapting football labels incorrectly.
 
@@ -896,43 +899,43 @@ Provide layouts suitable for basketball rather than adapting football labels inc
 
 For NHL:
 
-- [ ] Total goals.
-- [ ] Current period.
-- [ ] Game clock.
-- [ ] Individual period scores.
-- [ ] Overtime status.
-- [ ] Shootout status.
+- [x] Total goals.
+- [x] Current period.
+- [x] Game clock.
+- [x] Individual period scores.
+- [x] Overtime status.
+- [x] Shootout status.
 - [ ] Shootout scores, where available.
-- [ ] Shots on goal.
+- [x] Shots on goal.
 - [ ] Power-play indicator.
 - [ ] Penalty information.
 - [ ] Penalty time remaining.
 - [ ] Empty-net indicator, where available.
-- [ ] Last goal information.
-- [ ] Team records.
-- [ ] Final status.
+- [x] Last goal information.
+- [x] Team records.
+- [x] Final status.
 
 ## 25. Baseball-specific scoreboard improvements
 
 For MLB:
 
-- [ ] Total runs.
-- [ ] Current inning.
-- [ ] Top or bottom of inning.
-- [ ] Individual inning scores.
-- [ ] Extra innings.
-- [ ] Hits.
-- [ ] Errors.
-- [ ] Balls.
-- [ ] Strikes.
-- [ ] Outs.
+- [x] Total runs.
+- [x] Current inning.
+- [x] Top or bottom of inning.
+- [x] Individual inning scores.
+- [x] Extra innings.
+- [x] Hits.
+- [x] Errors.
+- [x] Balls.
+- [x] Strikes.
+- [x] Outs.
 - [ ] Base runner indicators.
 - [ ] Current batter, where available.
 - [ ] Current pitcher, where available.
-- [ ] Last scoring play.
-- [ ] Weather.
-- [ ] Temperature.
-- [ ] Final status.
+- [x] Last scoring play.
+- [x] Weather.
+- [x] Temperature.
+- [x] Final status.
 
 Create optional stadium-style baseball line scores.
 
@@ -1028,28 +1031,28 @@ Allow users to choose which information appears at the bottom of the scoreboard.
 Supported footer components should include:
 
 - [x] League and game status.
-- [ ] Game clock.
-- [ ] Current quarter.
-- [ ] Current period.
-- [ ] Current inning.
+- [x] Game clock.
+- [x] Current quarter.
+- [x] Current period.
+- [x] Current inning.
 - [x] Quarter-by-quarter scores.
-- [ ] Period-by-period scores.
-- [ ] Inning-by-inning scores.
+- [x] Period-by-period scores.
+- [x] Inning-by-inning scores.
 - [x] Timeouts.
 - [x] Possession.
 - [x] Down and distance.
 - [x] Yard line.
-- [ ] Shots on goal.
+- [x] Shots on goal.
 - [x] Hits and errors.
-- [ ] Ball, strike and out counts.
-- [ ] Team records.
-- [ ] Team rankings.
-- [ ] Last scoring event.
-- [ ] Game location.
-- [ ] Stadium name.
+- [x] Ball, strike and out counts.
+- [x] Team records.
+- [x] Team rankings.
+- [x] Last scoring event.
+- [x] Game location.
+- [x] Stadium name.
 - [x] Game temperature.
 - [x] Game weather.
-- [ ] Local time at the game location.
+- [x] Local time at the game location.
 - [x] Scheduled game starting time.
 - [x] Broadcast network.
 - [x] Custom messages.
@@ -2259,49 +2262,49 @@ Do not place the entire widget library permanently above the active layer list.
 - [x] Resize around the center.
 - [x] Optional grid snapping.
 - [x] Optional widget snapping.
-- [ ] Alignment guides.
-- [ ] Centering guides.
-- [ ] Horizontal alignment tools.
-- [ ] Vertical alignment tools.
+- [x] Alignment guides.
+- [x] Centering guides.
+- [x] Horizontal alignment tools.
+- [x] Vertical alignment tools.
 - [x] Equal spacing.
 - [x] Distribution tools.
-- [ ] Keyboard nudging.
-- [ ] Multi-select widgets.
-- [ ] Group widgets.
-- [ ] Ungroup widgets.
-- [ ] Move groups together.
-- [ ] Resize groups together.
+- [x] Keyboard nudging.
+- [x] Multi-select widgets.
+- [x] Group widgets.
+- [x] Ungroup widgets.
+- [x] Move groups together.
+- [x] Resize groups together.
 - [ ] Animate groups together where practical.
-- [ ] Double-click text to edit.
+- [x] Double-click text to edit.
 - [ ] Select individual text components.
-- [ ] Clearly identify selected widgets.
-- [ ] Clearly identify locked widgets.
+- [x] Clearly identify selected widgets.
+- [x] Clearly identify locked widgets.
 - [ ] Distinguish widget boundaries from image content boundaries.
 - [ ] Display movement paths.
-- [ ] Display widget dimensions.
-- [ ] Display position indicators.
-- [ ] Improve overlapping-widget selection.
+- [x] Display widget dimensions.
+- [x] Display position indicators.
+- [x] Improve overlapping-widget selection.
 
 Editor-only controls must not increase actual FPP rendering overhead.
 
 ## 55. Improve layer management and reusable groups
 
-- [ ] Layer visibility.
-- [ ] Layer locking.
-- [ ] Rename layers.
-- [ ] Duplicate layers.
-- [ ] Delete layers.
-- [ ] Drag-and-drop ordering.
-- [ ] Front/back controls.
-- [ ] Multi-select layers.
-- [ ] Grouped layers.
-- [ ] Expand and collapse groups.
+- [x] Layer visibility.
+- [x] Layer locking.
+- [x] Rename layers.
+- [x] Duplicate layers.
+- [x] Delete layers.
+- [x] Drag-and-drop ordering.
+- [x] Front/back controls.
+- [x] Multi-select layers.
+- [x] Grouped layers.
+- [x] Expand and collapse groups.
 - [ ] Select individual text sections from the layer tree.
-- [ ] Copy and paste widgets.
-- [ ] Copy and paste between scenes.
-- [ ] Improve undo.
-- [ ] Improve redo.
-- [ ] Preserve blending.
+- [x] Copy and paste widgets.
+- [x] Copy and paste between scenes.
+- [x] Improve undo.
+- [x] Improve redo.
+- [x] Preserve blending.
 - [ ] Distinguish hidden, disabled and locked layers.
 
 Hidden widgets should not consume unnecessary rendering resources.
@@ -2337,25 +2340,25 @@ Replace filename-only selectors with a proper visual media browser.
 - [x] Thumbnail for every image.
 - [x] GIF thumbnails.
 - [x] Animated GIF previews on hover or selection.
-- [ ] Video thumbnails.
-- [ ] On-demand video previews.
+- [x] Video thumbnails.
+- [x] On-demand video previews.
 - [x] Larger preview when selecting media.
 - [ ] Full-size image preview.
-- [ ] Checkerboard transparency backgrounds.
+- [x] Checkerboard transparency backgrounds.
 - [x] Original filename.
 - [x] Image dimensions.
 - [x] File size.
 - [x] File type.
 - [x] GIF frame count.
-- [ ] GIF animation duration.
+- [x] GIF animation duration.
 - [x] Video resolution.
 - [x] Video duration.
-- [ ] Upload date.
+- [x] Upload date.
 - [x] Display scenes referencing the asset.
 - [ ] Display widgets referencing the asset.
 - [x] Grid view.
 - [x] List view.
-- [ ] Adjustable thumbnail sizes.
+- [x] Adjustable thumbnail sizes.
 - [x] Media search.
 - [x] Sort by filename.
 - [x] Sort by size.
@@ -2364,9 +2367,9 @@ Replace filename-only selectors with a proper visual media browser.
 - [x] Filter images.
 - [x] Filter GIFs.
 - [x] Filter videos.
-- [ ] Folders and categories.
-- [ ] Optional favorites.
-- [ ] Recently used media.
+- [x] Folders and categories.
+- [x] Optional favorites.
+- [x] Recently used media.
 
 When clicking a file, users should immediately see its contents before assigning it.
 
@@ -2384,23 +2387,23 @@ Use the same visual media browser for:
 ## 58. Improve media management
 
 - [x] Rename media without breaking references.
-- [ ] Replace media while preserving widget settings.
+- [x] Replace media while preserving widget settings.
 - [x] Preserve media IDs where appropriate.
-- [ ] Organize media into folders.
-- [ ] Move media between categories.
-- [ ] Select multiple files.
-- [ ] Bulk upload.
-- [ ] Bulk deletion.
-- [ ] Drag-and-drop uploading.
-- [ ] Individual upload progress.
-- [ ] Overall upload progress.
+- [x] Organize media into folders.
+- [x] Move media between categories.
+- [x] Select multiple files.
+- [x] Bulk upload.
+- [x] Bulk deletion.
+- [x] Drag-and-drop uploading.
+- [x] Individual upload progress.
+- [x] Overall upload progress.
 - [x] Clear upload errors.
-- [ ] Clear decoding errors.
+- [x] Clear decoding errors.
 - [ ] Identify missing assets.
-- [ ] Detect duplicate media where practical.
+- [x] Detect duplicate media where practical.
 - [x] Warn before deleting referenced media.
 - [x] Display references before deletion.
-- [ ] Allow replacement of referenced media.
+- [x] Allow replacement of referenced media.
 - [x] Preserve widget settings when media is renamed.
 - [x] Avoid storing duplicate copies unnecessarily.
 
@@ -2519,7 +2522,7 @@ Do not change unrelated FPP storage configuration without permission.
 - [x] Paginate or virtualize large media lists.
 - [x] Do not decode every GIF simultaneously.
 - [x] Animate GIF previews only when hovered or selected.
-- [ ] Decode video previews only when requested.
+- [x] Decode video previews only when requested.
 - [ ] Load full-resolution media only when required.
 - [x] Preserve on-demand rendering.
 - [x] Preserve bounded image caches.
@@ -3237,43 +3240,43 @@ Test all supported leagues.
 
 Use representative recorded or simulated provider responses.
 
-- [ ] Upcoming game.
-- [ ] Live game.
-- [ ] Halftime.
-- [ ] Intermission.
-- [ ] Overtime.
-- [ ] Extra innings.
-- [ ] Final game.
-- [ ] Postponed game.
-- [ ] Delayed game.
-- [ ] Suspended game.
-- [ ] Canceled game.
-- [ ] Quarter scoring.
-- [ ] Period scoring.
-- [ ] Inning scoring.
-- [ ] Remaining timeouts.
-- [ ] Zero remaining timeouts.
-- [ ] Missing timeout data.
+- [x] Upcoming game.
+- [x] Live game.
+- [x] Halftime.
+- [x] Intermission.
+- [x] Overtime.
+- [x] Extra innings.
+- [x] Final game.
+- [x] Postponed game.
+- [x] Delayed game.
+- [x] Suspended game.
+- [x] Canceled game.
+- [x] Quarter scoring.
+- [x] Period scoring.
+- [x] Inning scoring.
+- [x] Remaining timeouts.
+- [x] Zero remaining timeouts.
+- [x] Missing timeout data.
 - [ ] Possession changes.
-- [ ] Down and distance.
-- [ ] Yard line.
-- [ ] Basketball-specific statistics.
-- [ ] Hockey-specific statistics.
-- [ ] Baseball-specific statistics.
-- [ ] Game location.
-- [ ] Venue temperature.
-- [ ] Venue weather.
-- [ ] Indoor venue handling.
-- [ ] Venue-local time.
-- [ ] Daylight saving time.
-- [ ] Different venue and user timezones.
-- [ ] Optional footer information.
-- [ ] Rotating footer information.
+- [x] Down and distance.
+- [x] Yard line.
+- [x] Basketball-specific statistics.
+- [x] Hockey-specific statistics.
+- [x] Baseball-specific statistics.
+- [x] Game location.
+- [x] Venue temperature.
+- [x] Venue weather.
+- [x] Indoor venue handling.
+- [x] Venue-local time.
+- [x] Daylight saving time.
+- [x] Different venue and user timezones.
+- [x] Optional footer information.
+- [x] Rotating footer information.
 - [ ] Readability on 128×64 matrices.
 - [ ] Detailed layouts on larger matrices.
-- [ ] Individual text customization.
-- [ ] Streaming delay.
-- [ ] No score spoilers through new statistics.
+- [x] Individual text customization.
+- [x] Streaming delay.
+- [x] No score spoilers through new statistics.
 - [ ] No false scoring events from metadata updates.
 
 Verify that the default live footer no longer unnecessarily prioritizes scheduled starting time.
@@ -3562,7 +3565,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 
 - [x] Expand normalized game data.
 - [x] Add stadium-style layouts.
-- [ ] Add sport-specific statistics.
+- [x] Add sport-specific statistics.
 - [x] Add timeout indicators.
 - [x] Add possession indicators.
 - [x] Add scoring breakdowns.
@@ -3570,7 +3573,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Improve live footer information.
 - [ ] Add stadium weather.
 - [ ] Add stadium temperature.
-- [ ] Add venue-local time.
+- [x] Add venue-local time.
 - [ ] Add fully editable sports components.
 - [x] Preserve streaming delay.
 - [x] Preserve scoring actions.
@@ -3595,10 +3598,10 @@ Implement it in manageable, independently testable stages instead of one uncontr
 
 - [x] Replace filename-only selectors.
 - [x] Add thumbnails.
-- [ ] Add GIF and video previews.
+- [x] Add GIF and video previews.
 - [x] Add larger previews.
 - [x] Add search and sorting.
-- [ ] Add folders and categories.
+- [x] Add folders and categories.
 - [x] Improve media management.
 - [x] Remove arbitrary storage quotas.
 - [x] Integrate actual FPP storage information.

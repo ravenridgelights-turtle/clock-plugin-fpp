@@ -3,7 +3,7 @@ from datetime import datetime
 from PIL import Image,ImageDraw
 from .sports import scoreboard_game
 from .config import zone
-from .game_info import footer
+from .game_info import footer,period_name
 
 PARTS=('team','status','start','matchup','meta')
 
@@ -122,18 +122,19 @@ def paint(tile,w,scores,now,timezone,logos=None):
 def game_status(game):
     if game['state']=='post':return 'FINAL'
     detail=game.get('detail','');clock=game.get('clock','')
-    stopped=any(word in detail.upper() for word in ('HALFTIME','END','DELAY','SUSPEND','POSTPON'))
+    stopped=any(word in detail.upper() for word in ('HALFTIME','INTERMISSION','END','DELAY','SUSPEND','POSTPON','CANCEL'))
     if game['state']=='in' and clock and clock not in detail and not stopped:return (detail+' '+clock).strip()
     return detail or ('LIVE' if game['state']=='in' else 'UPCOMING')
 
 
 def display_status(game,league):
-    detail=game_status(game);stopped=any(word in detail.upper() for word in ('HALFTIME','END','DELAY','SUSPEND','POSTPON','CANCEL'))
+    detail=game_status(game);stopped=any(word in detail.upper() for word in ('HALFTIME','INTERMISSION','END','DELAY','SUSPEND','POSTPON','CANCEL'))
     if game['state']=='pre':return detail if stopped else 'UPCOMING'
     if league=='mlb':return game.get('detail') or ('FINAL' if game['state']=='post' else 'LIVE')
     period=game.get('period',0)
-    if game['state']=='in' and not stopped and game.get('clock') and isinstance(period,int) and period>0 and league!='mlb':
-        limit=3 if league=='nhl' else 4
-        prefix=('P' if league=='nhl' else 'Q')+str(period) if period<=limit else 'OT'+(str(period-limit) if period>limit+1 else '')
-        return prefix+' '+game['clock']
+    prefix=period_name(game,league,period)
+    if game['state']=='post' and (prefix.startswith('OT') or prefix=='SO'):return 'FINAL/'+prefix
+    if game['state']=='in' and not stopped and prefix:
+        if prefix=='SO':return prefix
+        if game.get('clock'):return prefix+' '+game['clock']
     return detail

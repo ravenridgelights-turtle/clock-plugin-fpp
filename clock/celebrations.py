@@ -21,6 +21,7 @@ class Celebrations:
             report=details.get('_widgets',{}).get(ident,details.get(w['scoreboardLeague']+':'+game['id'],{}));fresh=bool(report and now-report.get('at',0)<=90)
             events=report.get('value',{}).get('events',[]) if fresh else []
             if fresh and report.get('value',{}).get('game') and report.get('at',0)>=game.get('observedAt',0):game=report['value']['game']
+            if game['state']!='pre' and any(game[k].get('score')=='?' for k in ('away','home')):continue
             sig=(game['id'],w.get('scoreboardTeam'),w.get('celebrationTeam','both'),w.get('scoreboardStreaming'),w.get('scoreboardDelay'));old=self.records.get(ident)
             state=dict(sig=sig,scores={t['id']:points(t) for t in (game['home'],game['away'])},phase=game['state'],seen=[e['id'] for e in events][-512:],detail=fresh,at=now)
             self.records[ident]=state

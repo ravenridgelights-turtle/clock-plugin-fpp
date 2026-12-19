@@ -403,6 +403,17 @@ def _validate_layout(raw, nested=False):
             from .game_info import MODES,FIELDS
             w['scoreboardLayout']=choice(v.get('scoreboardLayout','classic'),MODES,'scoreboard layout')
             w['scoreboardInfo']=choice(v.get('scoreboardInfo','auto'),FIELDS,'scoreboard footer')
+            pages=v.get('scoreboardPages',{})
+            if pages==[]:pages={}
+            if not isinstance(pages,dict):raise ValueError('Invalid scoreboard information rows.')
+            if pages or w['scoreboardInfo']=='rotate':
+                w['scoreboardPages']={}
+                w['scoreboardPageSeconds']=number(v.get('scoreboardPageSeconds',4),2,60,'Information row seconds',True)
+                for state,fields in pages.items():
+                    if (state not in ('pre','in','post') or not isinstance(fields,list) or len(fields)>8 or
+                        any(k not in FIELDS or k in ('rotate','auto') for k in fields)):
+                        raise ValueError('Choose up to eight information rows for each game state.')
+                    w['scoreboardPages'][state]=list(dict.fromkeys(fields))
             w['scoreboardMessage']=str(v.get('scoreboardMessage',''))[:100]
             w['scoreboardCelsius']=bool(v.get('scoreboardCelsius',False))
             w['scoreboardDetails']=bool(v.get('scoreboardDetails',True))

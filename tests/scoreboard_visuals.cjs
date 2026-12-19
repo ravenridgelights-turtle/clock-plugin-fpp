@@ -33,6 +33,10 @@ print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
     return [TurtleRenderer.scoreFooter(w,game,0,'KICKOFF'),TurtleRenderer.scoreFooter({...w,scoreboardInfo:'periods'},game,0,'KICKOFF').meta,TurtleRenderer.scoreLabelPlan('Schedule not announced',w,'status',124,7,'',5).text];
   },initial);
   assert.deepEqual(special,[{start:'ATL BALL',matchup:'TO 2 - 0',meta:'3rd & 6 CLE 35'},'Q1 7-7 Q3 0-0','Schedule not announced']);
+  const rows=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',
+    "import sys,json;sys.path.insert(0,'tests');from test_sports_rows import cases,row;print(json.dumps([[w,g,t,row(w,g,t)] for w,g,t in cases()]))"],{encoding:'utf8'}));
+  const rendered=await page.evaluate(samples=>samples.map(([w,g,t])=>TurtleRenderer.scoreFooter(w,g,t*1000,'KICKOFF').meta),rows);
+  assert.deepEqual(rendered,rows.map(r=>r[3]),'live, scheduled and final rows must match the panel in every league');
   for(const row of cases){
    const result=await page.evaluate(async row=>{
     await TurtleRenderer.loadFonts(row.config);TurtleCelebrations.clear();const c=document.createElement('canvas');TurtleRenderer.draw(c,row.config,row.timestamp*1000,{},'UTC',row.scores,row.age,15);
@@ -49,6 +53,19 @@ print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
   await page.evaluate(()=>{const draw=TurtleRenderer.draw;TurtleRenderer.draw=(canvas,config,...args)=>{window.scoreboardTestConfig=structuredClone(config);return draw(canvas,config,...args);};});
   await page.locator('[data-prop="scoreboardDetails"]').uncheck();await page.waitForFunction(()=>window.scoreboardTestConfig?.widgets[0].scoreboardDetails===false);assert.equal(await page.evaluate(()=>TurtleRenderer.scoreboardGeometry(scoreboardTestConfig.widgets[0],128,64).body),64);
   await page.locator('[data-prop="scoreboardDetails"]').check();await page.waitForFunction(()=>window.scoreboardTestConfig?.widgets[0].scoreboardDetails===true);assert(await page.evaluate(()=>TurtleRenderer.scoreboardGeometry(scoreboardTestConfig.widgets[0],128,64).body)<64);
+  await page.locator('[data-prop="scoreboardLayout"]').selectOption('adaptive');
+  await page.locator('[data-prop="scoreboardInfo"]').selectOption('rotate');
+  await page.locator('[data-prop="scoreboardPageSeconds"]').fill('6');
+  await page.getByLabel('Add information row',{exact:true}).selectOption('message');
+  await page.getByRole('button',{name:'Move up Custom message',exact:true}).click();
+  await page.locator('[data-prop="scoreboardMessage"]').fill('{awayTeam} vs {homeTeam}');
+  await page.waitForFunction(()=>window.scoreboardTestConfig?.widgets[0].scoreboardMessage==='{awayTeam} vs {homeTeam}');
+  const rotated=await page.evaluate(()=>window.scoreboardTestConfig.widgets[0]);
+  assert.equal(rotated.scoreboardPageSeconds,6);
+  assert.deepEqual(rotated.scoreboardPages.in.slice(-2),['message','assists']);
+  await page.getByLabel('Edit rows for',{exact:true}).selectOption('post');
+  await page.getByRole('button',{name:'Remove Attendance',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Remove Attendance',exact:true}).count(),0);
   const lower={...initial.widgets[0],id:'lower',name:'Lower scoreboard'},upper={...initial.widgets[0],id:'upper',name:'Upper scoreboard',scoreboardDetails:false};initial.widgets=[lower,upper];initial.scenes[0].widgets=initial.widgets;await call('save',{config:initial});await page.reload();await ready();await page.locator('#tc-layers [data-sort-id="upper"] .tc-layer-select').click();await page.locator('[data-scoreboard-overlap]').waitFor();await page.getByRole('button',{name:'Select overlapping scoreboard'}).click();assert.equal(await page.locator('[data-prop="name"]').inputValue(),'Lower scoreboard');await page.getByRole('button',{name:'Delete',exact:true}).click();await page.locator('#tc-layers [data-sort-id="upper"] .tc-layer-select').click();assert.equal(await page.locator('[data-scoreboard-overlap]').count(),0);assert.equal(await page.locator('[data-prop="scoreboardDetails"]').isChecked(),false);
   assert.deepEqual(errors,[]);console.log('PASS scoreboard visuals: every sport and win caption, both phases and panel sizes, exact browser/panel caption parity, footer toggles and overlapping-scoreboard guidance');
  }finally{await call('stop').catch(()=>{});await browser.close();}
