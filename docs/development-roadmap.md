@@ -11,7 +11,9 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Release 2.1.0 to the FPP update branch after the [full test run](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50355439782).
 - [x] [Measure scene changes at 10 and 20 fps](development-log.md#210--final-output-and-handoff-checks) with the original and moving GIF in simulated FPP. Verify show pause and delayed return.
 - [x] Verify overhangs, tracking and partial bitmap fallback in [89bff8d](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50416760037).
-- [ ] Check OS font coverage beyond the bitmap fallback and test the original problem font if available.
+- [x] Compare printable coverage with Fontconfig across 108 local face entries and check fallback in the native renderer.
+- [ ] Test the original problem OTF if available.
+- [ ] Check browser glyph substitution and font retry over the PHP bridge.
 - [x] Verify [new outline masks and per-section effects](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50417378376) in both renderers.
 - [x] Check [calendar, weather, event labels and dynamic text](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418034489) in both renderers.
 - [x] Verify [independent text block motion](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418708182) with the emulator.
@@ -20,6 +22,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Verify [media organization, replacement, batch uploads and on-demand preview](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50419775944).
 - [x] Compare 125 game state, statistic and rotation outputs locally across Python and JavaScript.
 - [ ] Verify the sports row controls with Chromium and PHP.
+- [x] Repeat 10 cycles of six scenes in simulated FPP and verify show pause and return.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -399,7 +402,7 @@ The existing font catalog can accept installed fonts that Pillow opens successfu
 - [ ] Prevent excessive raster allocations.
 - [x] Detect fonts producing invisible text.
 - [ ] Distinguish specialized fonts from generally usable fonts.
-- [ ] Add reliable missing-character fallback.
+- [x] Add reliable missing-character fallback.
 - [ ] Prevent malformed fonts from crashing the renderer.
 - [x] Add regression tests for problematic fonts.
 
@@ -3178,17 +3181,17 @@ Also test:
 
 - [x] Uppercase characters.
 - [x] Lowercase characters.
-- [ ] Numbers.
+- [x] Numbers.
 - [x] Punctuation.
 - [x] Narrow characters.
-- [ ] Wide characters.
+- [x] Wide characters.
 - [x] Descenders.
 - [x] Italic overhangs.
 - [x] Mixed-case strings.
 - [x] Spaces.
 - [x] Long tickers.
 - [x] Unicode.
-- [ ] Emoji.
+- [x] Emoji.
 - [x] Joined emoji sequences.
 - [x] Multiline text.
 - [x] Word wrapping.
@@ -3198,10 +3201,10 @@ Also test:
 - [ ] Dynamic clock changes.
 - [ ] Dynamic temperature changes.
 - [ ] Dynamic score changes.
-- [ ] Missing glyphs.
-- [ ] Missing fonts.
+- [x] Missing glyphs.
+- [x] Missing fonts.
 - [x] Invalid font measurements.
-- [ ] Font substitutions.
+- [x] Font substitutions.
 - [ ] GFSPolyglot.otf regression.
 
 Verify natural glyph proportions rather than requiring every string to have identical visible ink height.

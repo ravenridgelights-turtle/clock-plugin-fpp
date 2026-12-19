@@ -27,6 +27,20 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
   await browserFonts.locator('button').last().click();
   assert.equal(await page.locator('[data-prop="font"]').first().inputValue(),'compact');
   assert.equal(await page.locator('[data-prop="style"]').inputValue(),'diagonal');await page.locator('[data-prop="font"]').first().selectOption('sans');await page.locator('[data-prop="fontStyle"]').first().selectOption('italic');await save();assert.equal((await call('get')).config.widgets[0].font,'sansItalic');
+  await page.route(/page=font\.php&font=monoItalic&/,route=>route.fulfill({status:503,body:'unavailable'}),{times:1});
+  const familySelect=page.locator('[data-prop="font"]').first();
+  await familySelect.selectOption('mono');
+  await page.locator('#tc-font-retry').waitFor();
+  await page.locator('#tc-font-retry').click();
+  await page.waitForFunction(()=>[...document.fonts].some(f=>f.family==='TC-monoItalic'&&f.status==='loaded'));
+  await page.locator('#tc-font-retry').waitFor({state:'hidden'});
+  await familySelect.selectOption('sans');
+  const glyphs=await page.evaluate(async()=>{
+    await TurtleRenderer.loadFonts({widgets:[{font:'serif'}]});
+    return ['Café','Test ج','A'+String.fromCodePoint(0x10ffff)].map(t=>TurtleRenderer.safeText(t,'@serifCrisp'));
+  });
+  assert.deepEqual(glyphs,[['Café','@serifCrisp'],['Test ج','@sansCrisp'],['A?','@serifCrisp']]);
+  assert.ok(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('font=serif&rev=')&&!r.name.endsWith('rev='))));
   await page.locator('[data-prop="textMetrics"]').selectOption('natural');
   await page.locator('[data-prop="effectFit"]').selectOption('clip');await save();
   const typography=(await call('get')).config.widgets[0];

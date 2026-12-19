@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .config import FONT_FILES, animated, target_date, zone
 from .sports import ticker_text
+from .font_coverage import safe_text
 from . import emoji
 from . import countdown as countdown_api
 from . import text_effects
@@ -143,7 +144,10 @@ def shown_content(w,now,weather,tz):
 
 @lru_cache(maxsize=80)
 def ttf(name, size):
-    return ImageFont.truetype(FONT_FILES[name], size)
+    try:return ImageFont.truetype(FONT_FILES[name], size)
+    except (OSError,ValueError,RuntimeError):
+        if name.removesuffix('Crisp')=='sans':raise
+        return ttf('sans',size)
 
 
 # Prefer a readable base character to a missing-glyph mark in the small LED alphabets.
@@ -552,6 +556,9 @@ def paint_icon(im, w, weather):
 def plain_measure(text, font, height, reference=''):
     text=unicodedata.normalize('NFC',text)
     font=font_for_height(font,height)
+    if font.lstrip('@') in FONT_FILES:
+        if reference==text:reference=''
+        text,font=safe_text(text,font)
     if font.startswith('@') and font[1:] in FONT_FILES:
         return natural_part(text,font[1:],height)[3],height
     if font in FONT_FILES:
@@ -638,6 +645,9 @@ def plain_raster(text, font, height, color, dark, max_width, reference='',clip=F
     """One visible-height rule for static labels, tickers and emoji text runs."""
     text = unicodedata.normalize('NFC',emoji.normalize(text))
     font=font_for_height(font,height)
+    if font.lstrip('@') in FONT_FILES:
+        if reference==text:reference=''
+        text,font=safe_text(text,font)
     reference=reference or text
     text=text[:1800]
     if len(text)>1 and plain_measure(text,font,height,reference)[0]>max_width:

@@ -7,11 +7,15 @@ try {
     if ($socket === false) { throw new RuntimeException('Font service unavailable.'); }
     stream_set_timeout($socket, 3);
     fwrite($socket, json_encode(['action' => 'font_file', 'font' => $key]) . "\n");
-    $response = json_decode(fgets($socket, 4096), true);
+    $response = json_decode(fgets($socket, 8192), true);
     fclose($socket);
     $path = !empty($response['ok']) ? realpath($response['data']['path'] ?? '') : false;
     if (!$path || (!str_starts_with($path, '/usr/share/fonts/') && !str_starts_with($path, '/usr/local/share/fonts/')) || !is_file($path)) { throw new RuntimeException('Font unavailable.'); }
     header('Content-Type: ' . (str_ends_with(strtolower($path), '.otf') ? 'font/otf' : 'font/ttf'));
+    $coverage = $response['data']['coverage'] ?? '';
+    if (preg_match('/^[a-f0-9.]{1,3500}$/D', $coverage)) {
+        header('X-Turtle-Glyphs: ' . $coverage);
+    }
     header('Cache-Control: private, max-age=86400');
     if (ob_get_level()) { ob_clean(); }
     readfile($path);

@@ -122,13 +122,15 @@
       const preview=visibleLayout();
       const nextFonts=preview.widgets.flatMap(w=>[w.font,w.countdownLabelFont,w.celebrationFont,...(w.celebrationCustom?.widgets||[]).map(a=>a.font),...Object.values(w.scoreboardText||{}).map(style=>style.font),...Object.values(w.textStyles||{}).map(style=>style.font)]).join(',');
       if(fontKey!==nextFonts){
+        $('font-retry').hidden=true;
         fontKey=nextFonts;const pending=fontsPending=window.TurtleRenderer.loadFonts(preview);
         pending.then(()=>{if(fontsPending===pending){fontsPending=null;draw();}}).catch(()=>{
           if(fontsPending!==pending)return;
-          fontsPending=null;message('Font preview unavailable. Choose another font or check the installed font on FPP.',true);
+          fontsPending=null;$('font-retry').hidden=false;
+          $('font-retry').onclick=()=>{fontKey=null;draw();};
         });
       }
-      if(fontsPending)return;
+      if(fontsPending||!$('font-retry').hidden)return;
       const weather=$('sample').checked?{temp:72,humidity:61,wind:4,code:2,isDay:true,units:config.weather.units}:live.weather||{};
       const nextImages=[config.backgroundImage,...preview.widgets.flatMap(w=>[w.image||'',...(w.celebrationCustom?.widgets||[]).map(a=>a.image||'')])].join(',');
       if(imageKey!==nextImages){imageKey=nextImages;window.TurtleRenderer.loadImages(preview,live.images||[]).then(()=>{schedulePreview();draw();}).catch(e=>message(e.message,true));}
@@ -136,7 +138,14 @@
       if(emojiKey!==nextEmoji){emojiKey=nextEmoji;window.TurtleRenderer.loadEmoji(preview,now(),tz()).then(draw).catch(e=>message(e.message,true));}
       const nextLogos=window.TurtleRenderer.sportsLogoKey(preview,live.sports||{},live.teamLogos||{});if(logoKey!==nextLogos){logoKey=nextLogos;window.TurtleRenderer.loadSportsLogos(preview,live.sports||{},live.teamLogos||{}).then(draw);}
       const timing=previewTiming(),readout=$('text-measurement'),resolved=$('resolved-text'),metrics=readout||resolved?{id:selected}:null;
+      TurtleRenderer.substitutions.clear();
       window.TurtleRenderer.draw($('canvas'),preview,now(),weather,tz(),live.sports||{},timing.elapsed,timing.duration,metrics);bounds();
+      const warning=$('font-substitution');
+      if(TurtleRenderer.substitutions.size){
+        const msg='Some characters use '+[...TurtleRenderer.substitutions].join(' or ')+'.';
+        if(warning.textContent!==msg)warning.textContent=msg;
+        warning.hidden=false;
+      }else if(!warning.hidden)warning.hidden=true;
       if(resolved){
         const w=current(),automatic=!w?.textTemplate&&!['text','ticker'].includes(w?.type);
         const label=metrics.resolved,shown=label==null?'':label===''?'Hidden · no text':(automatic?'Automatic · ':'Custom · ')+label.slice(0,220)+(label.length>220?'…':'');
@@ -850,6 +859,7 @@
     const seconds=field(options,w,'scoreboardPageSeconds','Seconds per row','number');
     if(!seconds.value)seconds.value='4';
     const state=element('select','form-select'),label=element('label','','Edit rows for'),rows=element('div','tc-wide');
+    state.setAttribute('aria-label','Edit rows for');
     label.append(state);options.append(label,rows);
     for(const [k,name] of Object.entries({pre:'Upcoming',in:'Live',post:'Final'}))state.append(new Option(name,k));
     state.value='in';
@@ -1458,7 +1468,7 @@
   async function init(){
     $('add-widgets').open=localStorage.getItem('tc-add-widgets-open')==='true';workspace=window.TurtleWorkspace(document.getElementById('turtle-clock'));
     $('show-preview').checked=localStorage.getItem('tc-show-preview')!=='false';observePreview();
-    try{const [initial,installedFonts]=await Promise.all([api('get'),api('font_catalog')]);fontCatalog=installedFonts;useConfig(initial.config);updateLive(initial);palette();wire();settings();sceneTabs();imageLibrary();layers();properties();await previewToggle();await detect();pollTimer=setTimeout(poll,8000);}
+    try{const [initial,installedFonts]=await Promise.all([api('get'),api('font_catalog')]);fontCatalog=installedFonts;TurtleRenderer.fontVersions(fontCatalog);useConfig(initial.config);updateLive(initial);palette();wire();settings();sceneTabs();imageLibrary();layers();properties();await previewToggle();await detect();pollTimer=setTimeout(poll,8000);}
     catch(e){message(e.message,true);for(const id of ['save','start','stop'])$(id).disabled=true;}
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();

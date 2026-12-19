@@ -63,9 +63,58 @@
     for(let i=0;i<target.data.length;i+=4)for(let k=0;k<3;k++)target.data[i+k]=target.data[i+3]?Math.min(255,Math.floor(target.data[i+k]*255/target.data[i+3])):0;
     b.putImageData(target,Math.max(0,dx),Math.max(0,dy));return memo(imageRasters,key,result,16);
   }
+  const coverage=new Map(),revisions=new Map(),substitutions=new Set();
+  function fontVersions(catalog){
+    for(const family of catalog)for(const [name,rev] of Object.entries(family.revisions||{}))revisions.set(name,rev);
+  }
+  function decodeCoverage(value){
+    if(!value||value.length>3500||!/^[0-9a-f.]+$/.test(value))return [];
+    let n=0;
+    const points=value.split('.').map(s=>n+=parseInt(s,16));
+    return n<=0x110000&&points.length%2===0?points:[];
+  }
+  function covers(points,ch){
+    if(!points?.length)return true;
+    const code=ch.codePointAt(0);
+    let lo=0,hi=points.length;
+    while(lo<hi){
+      const i=(lo+hi)>>1;
+      if(points[i]<=code)lo=i+1;else hi=i;
+    }
+    return lo%2===1;
+  }
+  function safeText(t,font){
+    if(!/[^\x20-\x7e]/.test(t))return [t,font];
+    const name=outlineName(font),fallback=coverage.get('sans');
+    let chosen=coverage.get(name);
+    if(!chosen?.length)return [t,font];
+    const chars=Array.from(t);
+    if(chars.every(ch=>covers(chosen,ch)))return [t,font];
+    if(name!=='sans'&&fallback?.length&&chars.every(ch=>covers(fallback,ch)||!covers(chosen,ch))&&
+       chars.some(ch=>covers(fallback,ch)&&!covers(chosen,ch))){
+      chosen=fallback;font=font.replace(name,'sans');substitutions.add('DejaVu Sans');
+    }
+    return [chars.map(ch=>{
+      if(covers(chosen,ch))return ch;
+      if(/\s/u.test(ch))return ' ';
+      substitutions.add('a question mark');return '?';
+    }).join(''),font];
+  }
+  async function loadFace(name){
+    const r=await fetch(API+'page=font.php&font='+encodeURIComponent(name)+'&rev='+encodeURIComponent(revisions.get(name)||''));
+    if(!r.ok)throw new Error('Font unavailable');
+    const font=new FontFace('TC-'+name,await r.arrayBuffer());
+    await font.load();
+    document.fonts.add(font);coverage.set(name,decodeCoverage(r.headers.get('X-Turtle-Glyphs')));
+    stripCache.clear();layoutCache.clear();outlineCache.clear();spacedRows.clear();unitTiles.clear();richLayouts.clear();
+  }
   async function loadFonts(config){
-    await Promise.all([...new Set(config.widgets.flatMap(w=>[w.font,w.countdownLabelFont,w.celebrationFont,...(w.celebrationCustom?.widgets||[]).map(a=>a.font),...Object.values(w.scoreboardText||{}).map(style=>style.font),...Object.values(w.textStyles||{}).map(style=>style.font)]))].filter(n=>isOutline(n||'')).map(name=>{
-      if(!fontLoads.has(name))fontLoads.set(name,(async()=>{const font=new FontFace('TC-'+name,'url("'+API+'page=font.php&font='+name+'")');await font.load();document.fonts.add(font);stripCache.clear();layoutCache.clear();outlineCache.clear();spacedRows.clear();unitTiles.clear();})().catch(error=>{fontLoads.delete(name);throw error;}));
+    const names=new Set(config.widgets.flatMap(w=>[w.font,w.countdownLabelFont,w.celebrationFont,
+      ...(w.celebrationCustom?.widgets||[]).map(a=>a.font),...Object.values(w.scoreboardText||{}).map(style=>style.font),
+      ...Object.values(w.textStyles||{}).map(style=>style.font)]).filter(n=>isOutline(n||'')).map(outlineName));
+    if(names.size)names.add('sans');
+    await Promise.all([...names].map(name=>{
+      if(!fontLoads.has(name))fontLoads.set(name,loadFace(name).catch(error=>{fontLoads.delete(name);throw error;}));
       return fontLoads.get(name);
     }));
   }
@@ -98,7 +147,7 @@
   }
   function hasEmoji(t){return !!emojiMeta&&emojiRuns(t).some(run=>run[1]);}
   function emojiFields(w){
-    return [w.weekdayNames,w.weekdayShortNames,w.monthNames,w.monthShortNames,w.weatherFallback,w.locationLabel,w.temperatureUnit,w.windUnit,w.humidityUnit,w.birthdayFormat,w.singleDay,w.manyDays,w.singleCaption,w.manyCaption,w.hmsCaption,w.fullCaption,w.compactCaption,w.missingTarget,w.missingCaption,w.daySuffix,w.hourSuffix,w.dateSeparator,w.timeSeparator,w.clockDateFormat,w.text,w.label,w.station,w.band,w.doneText,w.countdownIcon,w.countdownTitle,w.textTemplate,w.birthdayGreeting,w.birthdayEmpty,w.scoreboardTeamLabel,w.scoreboardWaitingTitle,w.scoreboardWaitingText,...Object.values(w.celebrationLabels||{}),...[...Object.values(w.textStyles||{}),...Object.values(w.scoreboardText||{})].map(a=>a.text),...(w.celebrationCustom?.widgets||[]).flatMap(emojiFields)];
+    return [w.weekdayNames,w.weekdayShortNames,w.monthNames,w.monthShortNames,w.weatherFallback,w.locationLabel,w.temperatureUnit,w.windUnit,w.humidityUnit,w.birthdayFormat,w.singleDay,w.manyDays,w.singleCaption,w.manyCaption,w.hmsCaption,w.fullCaption,w.compactCaption,w.missingTarget,w.missingCaption,w.daySuffix,w.hourSuffix,w.dateSeparator,w.timeSeparator,w.clockDateFormat,w.text,w.label,w.station,w.band,w.doneText,w.countdownIcon,w.countdownTitle,w.textTemplate,w.birthdayGreeting,w.birthdayEmpty,w.scoreboardTeamLabel,w.scoreboardWaitingTitle,w.scoreboardWaitingText,w.scoreboardMessage,...Object.values(w.celebrationLabels||{}),...[...Object.values(w.textStyles||{}),...Object.values(w.scoreboardText||{})].map(a=>a.text),...(w.celebrationCustom?.widgets||[]).flatMap(emojiFields)];
   }
   async function loadEmoji(config,timestamp=Date.now(),timezone='UTC'){
     await load();const sheets=new Set();
@@ -158,6 +207,8 @@
     t=t.normalize('NFC');
     font=fontForHeight(font,height);
     if(isOutline(font)){
+      if(reference===t)reference='';
+      [t,font]=safeText(t,font);
       const metrics=outlineMetrics(reference||t,font,height),part=outlinePart(t,metrics);return [Math.max(1,Math.floor(part.width*height/metrics.height)),height];
     }
     font=fontForHeight(font,height);const {seven,gh,mag}=bitmapMetrics(font,reference||t);font=font.replace(/^@/,'');t=bitmapLetters(t,font);if(!seven&&(!glyphs[font]||['pixel','compact'].includes(font)||glyphs.metrics?.[font]?.uppercase))t=t.toUpperCase();
@@ -758,7 +809,12 @@
   }
   function plainRaster(t,w,height,maxWidth,reference='',clip=false){
     w={...w,font:fontForHeight(w.font,height)};
-    t=normalizeEmoji(t).normalize('NFC');reference=reference||t;let units=Array.from(t).slice(0,1800);t=units.join('');
+    t=normalizeEmoji(t).normalize('NFC');
+    if(isOutline(w.font)){
+      if(reference===t)reference='';
+      [t,w.font]=safeText(t,w.font);
+    }
+    reference=reference||t;let units=Array.from(t).slice(0,1800);t=units.join('');
     if(units.length>1&&plainMeasure(t,w.font,height,reference)[0]>maxWidth){let lo=1,hi=units.length;while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(plainMeasure(units.slice(0,mid).join(''),w.font,height,reference)[0]<=maxWidth)lo=mid;else hi=mid-1;}t=units.slice(0,clip?lo+1:lo).join('');}
     if(isOutline(w.font)){
       const metrics=outlineMetrics(reference,w.font,height),part=outlinePart(t,metrics),raw=surface(Math.min(part.width,Math.max(1,Math.floor(4194304/metrics.height))),metrics.height),d=ctx(raw);d.font=metrics.font;d.fillStyle=w.color;
@@ -887,5 +943,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,emojiFields,textHeight,loadFonts,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,scoreboardGame,scoreboardGeometry,scoreLabelPlan,scoreboardStatus,scoreFooter,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
+  window.TurtleRenderer={load,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,scoreboardGame,scoreboardGeometry,scoreLabelPlan,scoreboardStatus,scoreFooter,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
 })();

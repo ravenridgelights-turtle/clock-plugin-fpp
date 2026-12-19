@@ -97,7 +97,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.4.0')
+                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.4.1')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -664,7 +664,9 @@ class Clock:
             return catalog()
         if action == 'font_file':
             from .fonts import file_for
-            return dict(path=file_for(request.get('font','')))
+            from .font_coverage import header
+            name=request.get('font','')
+            return dict(path=file_for(name),coverage=header(name))
         if action == 'fpp_peers':
             from .remote import peers
             return peers(self.fpp)

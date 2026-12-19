@@ -2,6 +2,10 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.4.1
+
+When a character is missing from an installed font, the panel tries DejaVu Sans for the affected text run. A character missing from both faces becomes a question mark. The editor reports substitutions and lets you retry a failed font download without changing the saved design. Color emoji still use the offline sprites. After installing or replacing fonts on FPP, restart the clock service and reload the editor.
+
 ## Version 2.4.0
 
 In a **Sports scoreboard**, choose **Game day** or **Stadium** and enable the information footer. Select **Rotate selected rows** to choose up to eight entries each for Upcoming, Live and Final. Move rows up or down and set the interval from 2 to 60 seconds. On narrow panels, period scores show the latest group first and then cycle through earlier groups. Away is always first. Select a single row to keep it fixed.

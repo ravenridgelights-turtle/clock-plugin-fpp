@@ -133,6 +133,8 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
           <div id="tc-multi" class="selected" hidden></div>
           <div id="tc-bounds" class="tc-bounds"></div>
         </div></div>
+        <button type="button" id="tc-font-retry" class="btn btn-sm btn-outline-warning mt-1" hidden>Preview paused while a font is unavailable. Retry fonts</button>
+        <div id="tc-font-substitution" class="small text-warning mt-1" hidden></div>
         <p id="tc-preview-caption" class="small text-body-secondary mb-0 mt-3">Live preview · drag a widget to move it; drag its corner to resize.</p>
         <div class="tc-actions small mt-2">
           <span id="tc-selection-position"></span>

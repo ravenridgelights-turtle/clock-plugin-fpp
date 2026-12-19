@@ -76,7 +76,16 @@ def catalog():
  built[0]['styles'].update({key:key for key in PIXELS if 'bold' not in key})
  built[2]['styles'].update({key:key for key in PIXELS if 'bold' in key})
  built[-1]['styles']['beveled']='seven'
- return built+list(FAMILIES.values())
+ installed=[]
+ for family in FAMILIES.values():
+  revisions={}
+  for name in family['styles'].values():
+   try:
+    stamp=Path(FONT_FILES[name]).stat()
+    revisions[name]=f'{stamp.st_size:x}-{stamp.st_mtime_ns:x}'
+   except OSError:pass
+  installed.append(dict(family,revisions=revisions))
+ return built+installed
 
 
 def normalize(key,family='',style='regular'):

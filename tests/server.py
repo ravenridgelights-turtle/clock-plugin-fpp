@@ -45,11 +45,12 @@ def shell(body, status=False):
 class Base(BaseHTTPRequestHandler):
     def log_message(self, *_): pass
 
-    def send(self, value, kind='application/json', code=200):
+    def send(self, value, kind='application/json', code=200, headers=None):
         body = value if isinstance(value, bytes) else json.dumps(value).encode()
         self.send_response(code)
         self.send_header('Content-Type', kind)
         self.send_header('Content-Length', str(len(body)))
+        for key,val in (headers or {}).items():self.send_header(key,val)
         self.end_headers()
         self.wfile.write(body)
 
@@ -169,7 +170,9 @@ class WebHandler(Base):
             from clock.config import FONT_FILES
             font_path=FONT_FILES.get(q.get('font'))
             font=Path(font_path).name if font_path and not q.get('font','').endswith('Crisp') else None
-            if font: return self.send((Path('/usr/share/fonts/truetype/dejavu')/font).read_bytes(), 'font/ttf')
+            if font:
+                from clock.font_coverage import header
+                return self.send(Path(font_path).read_bytes(),'font/ttf',headers={'X-Turtle-Glyphs':header(q['font'])})
         if q.get('file') == 'icon.png': return self.send((ROOT/'icon.png').read_bytes(), 'image/png')
         file = q.get('file')
         if file and file.startswith('assets/') and '..' not in file:
