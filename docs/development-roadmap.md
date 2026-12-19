@@ -39,6 +39,9 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [ ] Recheck the editor after canceling import and reopening the same file.
 - [x] Scale the nine-scene project through 12 panel sizes and verify that each widget's saved values survive the round trip.
 - [x] Compare 120 simulated birthday, holiday and countdown timestamps with the native calendar in four time zones.
+- [x] Verify that the team picker requests only visible rows, puts selected teams first and cancels hidden work in the visibility test.
+- [x] Test show interruption, rejected team IDs, capped logo retries and recovery using local images.
+- [ ] Verify team logos, paging and keyboard selection with the browser and PHP.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -1511,12 +1514,12 @@ Preserve existing team catalog caching.
 - [x] Reuse existing logo cache infrastructure.
 - [x] Preserve logos across FPP restarts where appropriate.
 - [x] Display meaningful placeholders when unavailable.
-- [ ] Automatically retry failed logo downloads using backoff.
+- [x] Automatically retry failed logo downloads using backoff.
 - [x] Avoid downloading every college team logo simultaneously.
-- [ ] Prioritize visible team search results.
-- [ ] Prioritize selected teams.
+- [x] Prioritize visible team search results.
+- [x] Prioritize selected teams.
 - [x] Preserve existing logo security validation.
-- [ ] Preserve bounded runtime cache behavior.
+- [x] Preserve bounded runtime cache behavior.
 
 Users should not need to start a game or manually load teams before a permanently selected team's logo becomes visible.
 

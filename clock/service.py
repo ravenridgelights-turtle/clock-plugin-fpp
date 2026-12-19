@@ -47,7 +47,9 @@ class Clock:
         self.video=Video(self.data/'videos',self.data.parent.parent/'videos',monotonic);self.images.media=self.video;self.video_preview_check=0
         self.video.reserve=self.images.reserve=self.config['storageReserveMiB']
         self.sports = sports or Sports(self.data/'sports.json', now=now)
+        if isinstance(self.sports,Sports):self.sports.blocked=lambda:self.background_blocked
         self.logos=TeamLogos(self.data/'team-logos',now=now)
+        self.logos.blocked=lambda:self.background_blocked
         self.score_events=ScoreEvents(self.data/'sports-events.json')
         self.celebrations=Celebrations()
         self.sports_delay=SportsDelay();self.preview_sports_delay=SportsDelay()
@@ -98,7 +100,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.6.1')
+                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.6.2')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -685,6 +687,12 @@ class Clock:
             return catalog(self.fpp,request.get('host',''))
         if action == 'teams':
             return self.sports.team_list(request.get('league', ''))
+        if action == 'picker_logos':
+            teams=self.sports.cached_picker_teams(request.get('league'),request.get('ids'))
+            if self.background_blocked:return dict(retry=60)
+            if self.logos.busy:return dict(retry=4)
+            self.logos.request(teams,force=True)
+            return dict(retry=60)
         if action == 'generate_live_scenes':
             c=validate(request.get('config',self.config));restore=()
             if request.get('restoreDismissed'):

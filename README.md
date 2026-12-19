@@ -2,6 +2,12 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.6.2
+
+The scoreboard and sports ticker share searchable, scrollable results. Use **Next** or **Previous** for another 24 teams. Arrow keys move through the list. Enter chooses a team and Escape returns to search. On a scoreboard, the current team stays above the search results. Choose **Any team** to stop following it.
+
+Visible rows use local team logos when available. Missing logos load in batches of up to four for the picker, with the followed team first. An abbreviation remains when an image is unavailable. The picker uses the existing ESPN catalog, pauses with the show and backs off when a download fails.
+
 ## Version 2.6.1
 
 Cancel a layout review and choose the same file again without having to browse to a different file. Import stays locked until the review closes.

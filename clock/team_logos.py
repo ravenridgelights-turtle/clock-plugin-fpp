@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.request import Request,build_opener,HTTPRedirectHandler
 from PIL import Image,ImageOps
-from .config import atomic_json,read_json
+from .config import LEAGUES,atomic_json,read_json
 from .sports import scoreboard_game,selected_games
 from .image_resize import fit_image
 
@@ -21,6 +21,8 @@ class NoRedirect(HTTPRedirectHandler):
 class TeamLogos:
     def __init__(self,root,now=time.time,fetch=None):
         self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True);self.now=now;self.fetch=fetch or self.download
+        self.blocked=lambda:False
+        self.failures={}
         self.index=read_json(self.root/'index.json',{});self.busy=False;self.next_check={};self.lock=threading.RLock();self.suspended=False
 
     @staticmethod
@@ -51,8 +53,9 @@ class TeamLogos:
 
     def refresh(self,config,scores,force=False):
         if not force and (not config.get('enabled') or self.suspended):return False
-        jobs=[]
+        jobs=[];selected=[]
         for w in config['widgets']:
+            if w.get('hidden'):continue
             games=[]
             if w['type']=='scoreboard' and w.get('scoreboardLogos',True):
                 game=scoreboard_game(w,scores,self.now())
@@ -64,22 +67,34 @@ class TeamLogos:
                 games.extend((league,g) for league in w['leagues'] for g in selected_games(w,league,scores.get(league,[]))[:40])
             for league,game in games:
                 for side in (game['away'],game['home']):
-                    ident=side['id'];url=side.get('logo','');key=league+'_'+ident
-                    if not ident.isdigit() or not re.fullmatch(r'https://a\.espncdn\.com/i/teamlogos/[A-Za-z0-9_/-]+\.png',url):continue
-                    jobs.append((key,url))
-        jobs=list(dict.fromkeys(jobs))[:256]
+                    priority=(side['id']==w.get('scoreboardTeam') or side['id'] in w.get('teams',{}).get(league,[]))
+                    (selected if priority else jobs).append((league,side))
+        return self.request(selected+jobs,force)
+
+    def request(self,teams,force=False):
+        # Editor selections are resolved against the server's own team list.
+        # A stopped clock permits preview, but show takeover blocks every lane.
+        if self.blocked() or (self.suspended and not force):return False
+        jobs={}
+        for league,team in teams:
+            ident=team.get('id','');url=team.get('logo','')
+            if (league not in LEAGUES or not isinstance(ident,str) or not re.fullmatch(r'[0-9]{1,8}',ident)
+                    or not isinstance(url,str) or not re.fullmatch(r'https://a\.espncdn\.com/i/teamlogos/[A-Za-z0-9_/-]+\.png',url)):continue
+            jobs.setdefault(league+'_'+ident,url)
+            if len(jobs)>=256:break
+        if not jobs:return False
         with self.lock:
             if self.busy:return False
-            now=self.now();jobs=[(key,url) for key,url in jobs if now>=self.next_check.get(key,0) and (key not in self.index or now-self.index[key].get('at',0)>7*86400 or not (self.root/(key+'.png')).is_file())][:8]
+            now=self.now();jobs=[(key,url) for key,url in jobs.items() if now>=self.next_check.get(key,0) and (key not in self.index or now-self.index[key].get('at',0)>7*86400 or not (self.root/(key+'.png')).is_file())][:8]
             if not jobs:return False
             self.busy=True
-            for key,_ in jobs:self.next_check[key]=now+600
         def work():
             try:
                 for key,url in jobs:
-                    if self.suspended and not force:break
+                    if self.blocked() or (self.suspended and not force):break
                     try:
                         raw=self.fetch(url)
+                        if self.blocked() or (self.suspended and not force):break
                         if len(raw)>262144:raise ValueError('Team logo is too large.')
                         with Image.open(io.BytesIO(raw)) as source:
                             if source.width*source.height>1048576 or max(source.size)>1024 or source.format not in ('PNG','JPEG','WEBP'):raise ValueError('Unsupported team logo.')
@@ -88,12 +103,21 @@ class TeamLogos:
                         if len(data)>65536:raise ValueError('Prepared logo is too large.')
                         temp=self.root/(key+'.tmp');temp.write_bytes(data);os.chmod(temp,0o660);os.replace(temp,self.root/(key+'.png'))
                         with self.lock:
+                            self.next_check.pop(key,None);self.failures.pop(key,None)
                             self.index[key]=dict(at=self.now(),hash=hashlib.sha256(data).hexdigest()[:16])
                             while len(self.index)>256:
                                 victim=min((k for k in self.index if k not in {j[0] for j in jobs}),key=lambda k:self.index[k].get('at',0))
                                 self.index.pop(victim);(self.root/(victim+'.png')).unlink(missing_ok=True)
                             atomic_json(self.root/'index.json',self.index)
-                    except Exception:continue  # Abbreviations remain available offline.
+                    except Exception:
+                        # Defer only attempted downloads. Abbreviations remain usable.
+                        with self.lock:
+                            attempts=min(7,self.failures.get(key,0)+1)
+                            self.failures[key]=attempts
+                            self.next_check[key]=self.now()+min(3600,60*2**(attempts-1))
+                            if len(self.next_check)>256:
+                                victim=min(self.next_check,key=self.next_check.get)
+                                self.next_check.pop(victim);self.failures.pop(victim,None)
             finally:
                 with self.lock:self.busy=False
         threading.Thread(target=work,name='clock-team-logos',daemon=True).start();return True

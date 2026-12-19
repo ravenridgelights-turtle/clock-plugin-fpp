@@ -224,6 +224,7 @@ class Sports:
         self.path,self.now=path,now;self.fetch=fetch or (lambda league,resource:get_json(base,league,resource))
         self.catalog_locks={k:threading.Lock() for k in LEAGUES};self.catalog_retry={}
         self.cache=read_json(path,{});self.lock=threading.RLock();self.busy=False
+        self.blocked=lambda:False
         self.next_check={};self.next_detail={};self.next_team={};self.errors={};self.interests={};self.preview_interests={};self.persisted=0;self.pinned={};self.preview_pinned={};self.retry_after={};self.last_attempt={};self.suspended=False
 
     def _ensure(self,league):
@@ -293,6 +294,16 @@ class Sports:
                 if 'scores' in saved[league]:saved[league]['scores']={k:v for k,v in entry['scores'].items() if k!='value'}
             atomic_json(self.path,saved);self.persisted=self.now()
 
+    def cached_picker_teams(self,league,ids):
+        if not isinstance(league,str) or league not in LEAGUES:raise ValueError('Choose a supported league.')
+        if (not isinstance(ids,list) or not 1<=len(ids)<=4 or
+                any(not isinstance(i,str) or not i.isascii() or not i.isdigit() or len(i)>8 for i in ids)):
+            raise ValueError('Select up to four team IDs.')
+        with self.lock:
+            catalog=self.cache.get(league,{}).get('teams',{}).get('value',[])
+            teams={team['id']:team for team in catalog if team['id'] in ids}
+            return [(league,teams[i]) for i in dict.fromkeys(ids) if i in teams]
+
     def team_list(self,league):
         if league not in LEAGUES:raise ValueError('Choose NFL, college football, NBA, NHL or MLB.')
         with self.catalog_locks[league]:
@@ -300,7 +311,8 @@ class Sports:
 
     def _team_list(self,league):
         with self.lock:cache=self.cache.get(league,{}).get('teams',{})
-        if cache and self.now()-cache.get('at',0)<7*86400:return copy.deepcopy(cache['value'])
+        if cache and (self.blocked() or self.now()-cache.get('at',0)<7*86400):return copy.deepcopy(cache['value'])
+        if self.blocked():raise ValueError('Team search is paused during playback.')
         if self.now()<self.catalog_retry.get(league,0):
             if cache:return copy.deepcopy(cache['value'])
             raise ValueError('ESPN team list is unavailable. Retrying shortly.')
@@ -393,7 +405,7 @@ class Sports:
             pins=pins_from(config)
             if preview:self.preview_pinned=pins
             else:self.pinned=pins
-            if self.busy or self.suspended and not preview and not force or not leagues or (not force and not preview and not config['enabled']):return False
+            if self.blocked() or self.busy or self.suspended and not preview and not force or not leagues or (not force and not preview and not config['enabled']):return False
             now=self.now();day=datetime.fromtimestamp(now,zone(config.get('timezone','system'))).date().isoformat();due=[]
             for k in leagues:
                 entry=self._ensure(k);last=entry.get('scores',{}).get('at',0)
@@ -439,7 +451,7 @@ class Sports:
             try:
                 failed=set();team_changed=set();completed=False
                 for league in due:
-                    if self.suspended and not preview:break
+                    if self.blocked() or (self.suspended and not preview):break
                     try:
                         value=games_from(self.fetch(league,'scoreboard'))
                         with self.lock:
@@ -461,7 +473,7 @@ class Sports:
                     needed=(g['state']=='post' and not known.get('verified')) or ((w.get('scoreboardActions') or visual_changed) and (g['state']=='in' or (g['state']=='pre' and game_time(g)<=self.now()+120)))
                     if needed and pair not in summaries and self.now()>=self.next_detail.get(key,0):summaries.append(pair);self.next_detail[key]=self.now()+15
                 for league,ident in summaries[:8]:
-                    if self.suspended and not preview:break
+                    if self.blocked() or (self.suspended and not preview):break
                     try:
                         value=summary_from(league,self.fetch(league,'summary?event='+ident))
                         if not value.get('game') or value['game']['id']!=ident:raise ValueError('ESPN did not return the selected game.')
@@ -477,7 +489,7 @@ class Sports:
                         with self.lock:self.errors[league+':'+ident]='Game details: '+str(exc)[:180];self.next_detail[league+':'+ident]=self.now()+120
                         logging.warning('ESPN game detail %s: %s',ident,type(exc).__name__)
                 for league,ident in teams:
-                    if self.suspended and not preview:break
+                    if self.blocked() or (self.suspended and not preview):break
                     current=self.current(shared=True).get(league,[])
                     if not needs_schedule(self.cache.get(league,{}),ident,current,self.now()):
                         self.next_team.pop(league+':'+ident,None);continue
@@ -496,6 +508,7 @@ class Sports:
                                 profiles[ident]=merge_team(profiles.get(ident,{}),profile)
                                 while len(entry['profiles'])>128:entry['profiles'].pop(next(iter(entry['profiles'])))
                         if not future:
+                            if self.blocked() or (self.suspended and not preview):break
                             # ESPN's nextEvent can continue pointing at yesterday's final.
                             scheduled=games_from(self.fetch(league,'teams/'+ident+'/schedule'))
                             value.extend(scheduled)

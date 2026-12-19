@@ -79,7 +79,9 @@ class FppHandler(Base):
             league = next((key for key,value in LEAGUES.items() if path.startswith('/espn/'+value+'/')),'nfl')
             teams = [{'id':'1','displayName':'Atlanta Fixture Team','abbreviation':'ATL'}, {'id':'23','displayName':'Pittsburgh Fixture Team','abbreviation':'PIT'}]
             if path.endswith('/teams'):
-                if league=='ncaaf':teams.append(dict(id='59',displayName='Georgia Tech Yellow Jackets',abbreviation='GT'))
+                if league=='ncaaf':
+                    teams.append(dict(id='59',displayName='Georgia Tech Yellow Jackets',abbreviation='GT'))
+                    teams.extend(dict(id=str(i),displayName='Test College '+str(i),abbreviation='C'+str(i)) for i in range(100,175))
                 return self.send(dict(sports=[dict(leagues=[dict(teams=[dict(team=t) for t in teams])])]))
             def game(ident,first,second):
                 return dict(id=ident,date='2026-12-13T18:00:00Z',status=dict(displayClock='04:20',period=2,type=dict(state='in',shortDetail='Q2 04:20')),competitions=[dict(competitors=[dict(homeAway='away',team=first,score='14'),dict(homeAway='home',team=second,score='21')])])

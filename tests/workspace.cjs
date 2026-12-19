@@ -105,6 +105,16 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
     assert(await page.locator('#tc-bounds').evaluate(el=>el.classList.contains('tc-grid')));
     await page.locator('#tc-outlines').check();await page.locator('#tc-grid').uncheck();
     await page.locator('.tc-snap-options').evaluate(el=>el.open=false);
+    // A normal top-level FPP tab can use the browser's native fullscreen.
+    if(await page.evaluate(()=>document.fullscreenEnabled)){
+      await page.locator('#tc-focus').click();
+      await page.waitForFunction(()=>document.fullscreenElement===document.getElementById('tc-preview-wrap'));
+      assert.equal(await page.locator('#tc-canvas').evaluate(el=>el.width),128);
+      await page.locator('#tc-focus-close').click();
+      await page.waitForFunction(()=>!document.fullscreenElement&&document.getElementById('tc-focus-close').hidden);
+      assert.equal(await zoom.inputValue(),'px16');
+      console.log('PASS native fullscreen preview and zoom restoration');
+    }
     // Verify the full-window fallback used when FPP is embedded.
     await page.evaluate(()=>document.getElementById('tc-preview-wrap').requestFullscreen=undefined);
     await page.locator('#tc-focus').click();

@@ -182,3 +182,15 @@
 .tc-app .tc-key-tick{position:absolute;top:0;transform:translateX(-50%);width:0;height:0;border:4px solid transparent;border-top:7px solid #fff;pointer-events:none}
 .tc-app .tc-keyframes .form-select{max-width:100%}
 .tc-app .tc-keyframes .tc-prop-grid label{min-width:0}
+
+/* Keep the results list scrollable and the selected identity visible above a filter. */
+.tc-app .tc-team-nav,.tc-app .tc-followed-team,.tc-app .tc-team-result{display:flex;align-items:center;gap:.45rem;min-width:0}
+.tc-app .tc-team-nav{justify-content:space-between;flex-wrap:wrap;margin-top:.45rem}
+.tc-app .tc-team-list.tc-team-results{padding:.2rem}
+.tc-app .tc-team-list .tc-team-result{width:100%;min-height:2.75rem;margin:0;padding:.35rem;color:inherit;background:none;border:1px solid transparent;border-radius:.25rem;text-align:left;cursor:pointer}
+.tc-app .tc-team-result:is(:hover,:focus-within,[aria-pressed=true]),.tc-app .tc-team-result:has(input:checked){background:rgba(64,148,255,.13);border-color:#549be5}
+.tc-app .tc-team-info,.tc-app .tc-followed-team strong{min-width:0;overflow-wrap:anywhere}
+.tc-app .tc-team-info small{display:block}
+.tc-app .tc-followed-team{margin-bottom:.45rem}
+.tc-app .tc-team-badge{display:grid;place-items:center;flex:0 0 2.2rem;height:2.2rem;border-radius:.32rem;background:#242b36;color:#fff;font-size:.7rem;font-weight:700;border:1px solid #828b95;overflow:hidden}
+.tc-app .tc-team-badge img{max-width:100%;object-fit:contain}

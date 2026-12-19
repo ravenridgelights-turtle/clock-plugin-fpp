@@ -765,7 +765,7 @@
   function refreshSportsPanels(){
     const w=current();if(!isSports(w))return;const box=$('properties').querySelector('.tc-sports');if(!box||box.dataset.widget!==w.id)return;
     const leagues=sportsLeagues(w),status=box.querySelector('[data-sports-status]'),at=Date.now()/1000;
-    for(const input of box.querySelectorAll('[data-team-league]')){const league=input.dataset.teamLeague,team=input.dataset.team;if(live.teamLogos?.[league+'_'+team]&&!input.parentElement.querySelector('img')){const logo=element('img');logo.width=20;logo.height=20;logo.loading='lazy';logo.alt='';logo.src='plugin.php?plugin=clock-plugin-fpp&page=team-logo.php&nopage=1&league='+league+'&team='+team;input.after(logo);}}
+    teamBadges.refresh();
     if(status)status.textContent=leagues.map(l=>{const stamp=live.sportsUpdated?.[l],next=live.sportsPolling?.leagues?.[l],error=live.sportsPolling?.errors?.[l];return leagueNames[l]+': '+(error||(!stamp?(sportsBusy||live.sportsBusy?'Loading scores…':'Waiting for score data.'):('updated '+new Date(stamp*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})+(next>at?' · next check '+new Date(next*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''))));}).join(' | ')+(live.sportsFetchError?' · '+live.sportsFetchError:'');
     if(w.type==='ticker')for(const list of box.querySelectorAll('[data-live-games]')){
       const league=list.dataset.liveGames,games=(live.sports?.[league]||[]).filter(g=>g.state==='in'||(w.selectedGames?.[league]||[]).includes(g.id)),picks=w.selectedGames?.[league]||[],key=JSON.stringify([games,picks,w.teams?.[league],w.includeLive]);if(list.dataset.key===key)continue;list.dataset.key=key;list.replaceChildren();
@@ -781,6 +781,8 @@
     box.append(element('p','small text-body-secondary','Live scoreboard scenes check every 15 seconds; text tickers every 30 seconds. Daily rollover and scheduled checks find new games, with faster checks near kickoff. Final results keep their finish time and stop frequent polling.'));
     refreshSportsPanels();queueMicrotask(()=>warmSports());
   }
+  const teamBadges=TurtleTeams.badges({api,element,available:()=>live.teamLogos||{},
+    active:()=>!disposed&&!document.hidden&&!previewPaused()});
   const catalogRequests=new Map(),catalogRetry=new Map();
   function withCatalog(league,target,ready){
     if(teamCatalog[league]){ready(teamCatalog[league]);return;}
@@ -823,25 +825,26 @@
     });
     withCatalog(league,holder,teams=>{
       const search=element('input','form-control');search.type='search';search.placeholder='Find by team, city or abbreviation';search.maxLength=70;search.setAttribute('aria-label','Find a team');
-      const note=element('small','text-body-secondary');holder.replaceChildren(search,note);
+      holder.replaceChildren(search);
       const selectedTeam=teams.find(team=>team.id===w.scoreboardTeam);
       if(selectedTeam&&(!w.scoreboardProfile||!w.scoreboardProfile.color)){saveIdentity(selectedTeam);draw();}
-      function fill(){
-        const matches=t.rank(teams,search.value,league),favorites=t.read(league,'favorites'),recent=t.read(league,'recent');
-        pick.replaceChildren(new Option('Any team',''));
-        for(const team of matches)pick.append(new Option((favorites.includes(team.id)?'★ ':recent.includes(team.id)?'Recent · ':'')+team.name,team.id));
-        if(w.scoreboardTeam&&!matches.some(team=>team.id===w.scoreboardTeam))pick.append(new Option(w.scoreboardProfile?.name||choices[w.scoreboardTeam],w.scoreboardTeam));
-        pick.value=w.scoreboardTeam||'';
-        note.textContent=search.value?(matches.length?matches.length+' found · '+matches[0].name:'No matches. Try another spelling.'):'';
+      if(selectedTeam){
+        const card=element('div','tc-followed-team');
+        teamBadges.add(card,league,selectedTeam,true);
+        card.append(element('strong','',selectedTeam.name));holder.prepend(card);
       }
-      search.oninput=fill;
-      search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const best=t.rank(teams,search.value,league)[0];if(best&&search.value.trim()){pick.value=best.id;pick.dispatchEvent(new Event('input'));pick.dispatchEvent(new Event('change'));}}};
+      const results=element('div');holder.append(results);
+      const fill=t.results({element,box:results,teams,league,search,logos:teamBadges,
+        select:pick,selected:id=>id===undefined?w.scoreboardTeam:w.scoreboardTeam===id,
+        selectedName:selectedTeam?.name||choices[w.scoreboardTeam],
+        choose:id=>{
+          pick.value=id;pick.dispatchEvent(new Event('input'));pick.dispatchEvent(new Event('change'));
+        }});
       if(selectedTeam){
         const favorite=tool(holder,'Toggle favorite for '+selectedTeam.name,'',()=>{t.remember(league,'favorites',selectedTeam.id);refresh();fill();});
         function refresh(){const active=t.read(league,'favorites').includes(selectedTeam.id);favorite.textContent=active?'★ Favorite':'☆ Add favorite';favorite.setAttribute('aria-pressed',String(active));}
         refresh();
       }
-      fill();
     });
   }
   function teamPicker(league,box,w){
@@ -851,9 +854,15 @@
   function fillTeamPicker(league,box,w,teams){
     const all=element('button','btn btn-sm btn-outline-secondary','All '+leagueNames[league]+' teams');all.type='button';all.addEventListener('click',()=>{checkpoint();w.teams[league]=[];changed();properties();});box.append(all);
     const search=element('input','form-control mt-1');search.type='search';search.placeholder='Search '+leagueNames[league]+' teams';search.setAttribute('aria-label',search.placeholder);box.append(search);
-    const list=element('div','tc-team-list');list.setAttribute('aria-label',leagueNames[league]+' teams');box.append(list);
-    function fill(){list.replaceChildren();const term=search.value.toLowerCase(),matches=TurtleTeams.rank(teams,term,league);for(const team of matches.slice(0,80)){const label=element('label','tc-check small'),input=element('input','form-check-input');input.type='checkbox';input.dataset.team=team.id;input.dataset.teamLeague=league;input.checked=(w.teams[league]||[]).includes(team.id);label.append(input);if(live.teamLogos?.[league+'_'+team.id]){const logo=element('img');logo.width=20;logo.height=20;logo.loading='lazy';logo.alt='';logo.src='plugin.php?plugin=clock-plugin-fpp&page=team-logo.php&nopage=1&league='+league+'&team='+team.id;label.append(logo);}label.append(document.createTextNode(team.name));list.append(label);input.addEventListener('change',()=>{checkpoint();w.teams[league]=input.checked?[...(w.teams[league]||[]),team.id]:(w.teams[league]||[]).filter(id=>id!==team.id);changed();refreshSportsPanels();});}if(matches.length>80)list.append(element('p','small','Search to narrow '+matches.length+' teams.'));}
-    search.addEventListener('input',fill);fill();
+    search.maxLength=70;
+    TurtleTeams.results({element,box,teams,league,search,logos:teamBadges,
+      selected:id=>(w.teams[league]||[]).includes(id),
+      choose:(id,checked)=>{
+        checkpoint();
+        if(checked)TurtleTeams.remember(league,'recent',id);
+        w.teams[league]=checked?[...(w.teams[league]||[]),id]:(w.teams[league]||[]).filter(t=>t!==id);
+        changed();refreshSportsPanels();
+      }});
   }
   function sportsControls(w,wrap){
     const box=element('div','tc-sports');box.dataset.widget=w.id;wrap.append(box);w.selectedGames=w.selectedGames||{};
@@ -1216,6 +1225,7 @@
     }
   }
   function properties(){
+    teamBadges.reset();
     const wrap=$('properties'),previousId=wrap.dataset.widget,openActions=wrap.querySelector('[data-score-actions]');if(previousId){propertyPanels.set(previousId,new Set([...wrap.querySelectorAll('details[id][open]')].map(el=>el.id)));if(openActions?.open)sportsActionsOpen.add(previousId);else sportsActionsOpen.delete(previousId);}wrap.replaceChildren();const w=current();wrap.dataset.widget=w?.id||'';if(!w){wrap.append(element('p','text-body-secondary','Select a widget from the preview or layer list.'));return;}
     const grid=element('div','tc-prop-grid');wrap.append(grid);field(grid,w,'name','Widget name','text',null,true);
     for(const [key,title] of [['x','X pixel'],['y','Y pixel'],['w','Width'],['h','Height']])field(grid,w,key,title,'number');
@@ -1487,7 +1497,7 @@
     });
     window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
     document.addEventListener('visibilitychange',()=>{if(document.hidden){comparison.cancel();stopVideoPreview();}clearTimeout(pollTimer);clearInterval(timer);timer=null;if(!document.hidden){action(previewToggle);poll();}});
-    window.addEventListener('pagehide',()=>{comparison.cancel();stopVideoPreview();previewObserver?.disconnect();workspace?.destroy();workspace=null;disposed=true;previewGeneration++;clearInterval(timer);clearTimeout(pollTimer);});
+    window.addEventListener('pagehide',()=>{teamBadges.reset();comparison.cancel();stopVideoPreview();previewObserver?.disconnect();workspace?.destroy();workspace=null;disposed=true;previewGeneration++;clearInterval(timer);clearTimeout(pollTimer);});
     window.addEventListener('pageshow',e=>{if(e.persisted){disposed=false;observePreview();workspace=window.TurtleWorkspace(document.getElementById('turtle-clock'));action(previewToggle);poll();}});
   }
   async function init(){
