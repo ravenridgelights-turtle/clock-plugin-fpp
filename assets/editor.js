@@ -135,8 +135,13 @@
       const nextEmoji=window.TurtleRenderer.parts(now(),tz()).month+'|'+JSON.stringify(preview.widgets.map(w=>[...TurtleRenderer.emojiFields(w),w.countdownIconMode,w.countdownPreset,w.countdownStyle]));
       if(emojiKey!==nextEmoji){emojiKey=nextEmoji;window.TurtleRenderer.loadEmoji(preview,now(),tz()).then(draw).catch(e=>message(e.message,true));}
       const nextLogos=window.TurtleRenderer.sportsLogoKey(preview,live.sports||{},live.teamLogos||{});if(logoKey!==nextLogos){logoKey=nextLogos;window.TurtleRenderer.loadSportsLogos(preview,live.sports||{},live.teamLogos||{}).then(draw);}
-      const timing=previewTiming(),readout=$('text-measurement'),metrics=readout?{id:selected}:null;
+      const timing=previewTiming(),readout=$('text-measurement'),resolved=$('resolved-text'),metrics=readout||resolved?{id:selected}:null;
       window.TurtleRenderer.draw($('canvas'),preview,now(),weather,tz(),live.sports||{},timing.elapsed,timing.duration,metrics);bounds();
+      if(resolved){
+        const w=current(),automatic=!w?.textTemplate&&!['text','ticker'].includes(w?.type);
+        const label=metrics.resolved,shown=label==null?'':label===''?'Hidden · no text':(automatic?'Automatic · ':'Custom · ')+label.slice(0,220)+(label.length>220?'…':'');
+        if(resolved.textContent!==shown)resolved.textContent=shown;
+      }
       if(readout){
         const w=current(),warning=metrics.insets&&w&&metrics.insets>=w.h/3;
         const value=metrics.height?'Preview line height '+metrics.height+' px'+(w?.fontSize?' · requested '+w.fontSize+' px':'')+
@@ -390,7 +395,7 @@
     else if(multiline){input.rows=3;input.maxLength=500;}else input.type=type;
     if(key==='text')input.maxLength=w.type==='ticker'?6000:w.type?500:200;
     input.dataset.prop=key;input.value=w[key]??'';
-    const limits={letterSpacing:[-8,64],wordSpacing:[0,128],textWidth:[25,300],artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
+    const limits={weekGap:[0,128],letterSpacing:[-8,64],wordSpacing:[0,128],textWidth:[25,300],artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
     if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=['travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?.1:1;}
     if(key==='target'&&w.target){try{const p=window.TurtleRenderer.parts(window.TurtleRenderer.targetMillis(w.target,tz()),tz());input.value=p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0')+'T'+String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0')+':'+String(p.second).padStart(2,'0');}catch(_){}}
     if(key==='target')input.step=1;
@@ -398,13 +403,16 @@
     input.addEventListener('input',()=>{
       if(type==='number'){if(input.value===''||!Number.isFinite(input.valueAsNumber))return;w[key]=['travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?input.valueAsNumber:Math.round(input.valueAsNumber);if(limits[key])w[key]=Math.max(limits[key][0],Math.min(limits[key][1],w[key]));
         if('x' in w){w.x=Math.max(0,Math.min(config.width-1,w.x));w.y=Math.max(0,Math.min(config.height-1,w.y));w.w=Math.max(1,Math.min(config.width-w.x,w.w));w.h=Math.max(1,Math.min(config.height-w.y,w.h));}
-      }else w[key]=input.value;
+      }else w[key]=key==='weekStart'?Number(input.value):input.value;
       changed();bounds();if(key==='name')layers();
     });
     if(type==='number')input.addEventListener('change',()=>{input.value=w[key]??'';});
     label.append(input);grid.append(label);
-    if(key==='textTemplate'||key==='text'&&['text','ticker'].includes(w.type)){
-      const variables=['time','hour','minute','second','ampm','date','weekday','weekdayShort','monthName','month','day','year','temp','weather','wind','humidity'];
+    if(key==='birthdayFormat'||key==='textTemplate'||key==='text'&&['text','ticker'].includes(w.type)){
+      const variables=key==='birthdayFormat'?['name','age','days','date','value']:
+        ['time','hour','hour24','minute','second','ampm','date','weekday','weekdayShort','monthName','monthShort','month','month2','day','day2','year','year2',
+         'temp','weather','wind','humidity','tempValue','tempUnit','windValue','windUnit','humidityValue','humidityUnit','location'];
+      if(w.type==='tune')variables.unshift('label','station','band');
       if(key==='textTemplate')variables.unshift('value');
       const menu=element('select','form-select tc-wide'),hint=element('small','tc-wide text-warning');
       menu.setAttribute('aria-label','Insert variable');menu.append(new Option('Insert variable…',''));
@@ -412,6 +420,11 @@
       const validate=()=>{const unknown=[...input.value.matchAll(/\{(\w+)\}/g)].filter(m=>!variables.some(name=>name.toLowerCase()===m[1].toLowerCase()));hint.hidden=!unknown.length;hint.textContent=unknown.length?'Unknown variable '+unknown[0][0]:'';};
       menu.onchange=()=>{if(!menu.value)return;const token='{'+menu.value+'}';menu.value='';if(input.value.length+token.length-(input.selectionEnd-input.selectionStart)>input.maxLength)return;input.focus();input.setRangeText(token,input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new Event('input',{bubbles:true}));};
       grid.append(menu,hint);input.addEventListener('input',validate);validate();
+      if(key!=='birthdayFormat'){
+        const preview=element('output','small tc-wide text-body-secondary');
+        preview.id='tc-resolved-text';preview.style.whiteSpace='pre-wrap';preview.style.overflowWrap='anywhere';
+        grid.append(preview);
+      }
     }
     return input;
   }
@@ -766,7 +779,7 @@
     mode.addEventListener('change',()=>{refresh();changed();});refresh();
   }
   function textSections(w,wrap){
-    const sections=w.type==='clock'?{value:'Clock value',hour:'Hour',minute:'Minute',second:'Flip seconds',date:'Date caption',weather:'Weather caption',ampm:'AM / PM'}:w.type==='countdown'?{title:'Title',caption:'Days / units caption',value:'Number / badge',completed:'Completed message',icon:'Icon'}:w.type==='tune'?{label:'Tune To label',value:'Station / band'}:w.type==='birthday'?{title:'Birthday greeting',value:'Names / age'}:null;if(!sections)return;
+    const sections=w.type==='clock'?{value:'Clock value',hour:'Hour',minute:'Minute',second:'Flip seconds',date:'Date caption',weather:'Weather caption',ampm:'AM / PM'}:w.type==='countdown'?{title:'Title',caption:'Days / units caption',value:'Number / badge',completed:'Completed message',icon:'Icon'}:w.type==='tune'?{label:'Tune To label',value:'Station / band'}:w.type==='birthday'?{title:'Birthday greeting',value:'Names / age',empty:'No upcoming birthdays'}:null;if(!sections)return;
     const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);let selectedPart=textSectionChoice.get(w.id)||Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font');field(grid,style,'fontSize','Section text height (0 = fit)','number');field(grid,style,'color','Section color','color');field(grid,style,'align','Section alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');typographyControls(grid,style);sectionEffects(grid,w,style);
   }
   function pictureControls(w,wrap){
@@ -805,6 +818,66 @@
     check(grid,w,'layerFlipX','Flip horizontally');check(grid,w,'layerFlipY','Flip vertically');field(grid,w,'layerScale','Start / static scale (%)','number');field(grid,w,'layerRotate','Start / static rotation','number');field(grid,w,'layerX','Start / static X (%)','number');field(grid,w,'layerY','Start / static Y (%)','number');
     check(grid,w,'layerAnimate','Animate position, scale and rotation');field(grid,w,'layerScaleEnd','End scale (%)','number');field(grid,w,'layerRotateEnd','End rotation','number');field(grid,w,'layerXEnd','End X (%)','number');field(grid,w,'layerYEnd','End Y (%)','number');field(grid,w,'layerSeconds','Motion time (seconds)','number');check(grid,w,'layerLoop','Loop layer motion');
     box.append(element('p','small text-body-secondary','Motion stays inside this widget. Use image fit/crop first, then animate its scale and position. Static color and blending controls work on every widget. Save to apply to panels.'));
+  }
+  function labelControls(grid,w){
+    function section(title){
+      const box=element('details','tc-wide border rounded p-2'),inner=element('div','tc-prop-grid mt-2');
+      box.append(element('summary','fw-semibold',title),inner);grid.append(box);return inner;
+    }
+    function label(body,key,title,example,limit=80){
+      const input=field(body,w,key,title,'text',null,true);
+      input.maxLength=limit;input.placeholder=example;
+    }
+    if(w.type==='countdown'){
+      const body=section('Countdown labels and separators');
+      label(body,'missingTarget','No target date','SET DATE');
+      label(body,'missingCaption','No target caption','CHOOSE A TARGET');
+      if(w.format==='days'){
+        if(w.countdownStyle==='badge'){
+          label(body,'singleDay','One day','DAY',40);label(body,'manyDays','Multiple days','DAYS',40);
+        }else if(w.countdownStyle==='card'){
+          label(body,'singleCaption','One day left','DAY TO GO');label(body,'manyCaption','Multiple days left','DAYS TO GO');
+        }else label(body,'daySuffix','Day abbreviation','D',12);
+      }else{
+        label(body,'timeSeparator','Time separator',':',8);
+        if(w.format!=='hms')label(body,'daySuffix','Day abbreviation','D',12);
+        if(w.format==='compact')label(body,'hourSuffix','Hour abbreviation','H',12);
+        if(w.countdownStyle==='card'){
+          const [key,fallback]=w.format==='compact'?['compactCaption','TIME TO GO']:w.format==='hms'?['hmsCaption','HRS : MIN : SEC']:['fullCaption','DAYS · HRS : MIN : SEC'];
+          label(body,key,'Timer caption',fallback);
+        }
+      }
+      return;
+    }
+    if(w.type==='birthday'){
+      label(grid,'birthdayFormat','Birthday line · blank uses the standard name and age','{name} turns {age} in {days} days',200);
+      return;
+    }
+    const strip=['weekday','weekdays'].includes(w.type);
+    if(strip&&w.weekdayMode==='all'){
+      field(grid,w,'weekDirection','Week layout','text',{column:'Vertical',row:'Horizontal'},true).value=w.weekDirection||'column';
+      field(grid,w,'weekStart','First day of week','text',['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'],true).value=w.weekStart??0;
+      field(grid,w,'weekGap','Day gap (px)','number').placeholder='1';
+    }
+    if(!['clock','text','ticker','date','weekday','weekdays','tune','temperature','wind','humidity','weather'].includes(w.type)||w.type==='ticker'&&w.source==='espn'||w.type==='clock'&&w.style==='analog'||w.type==='tune'&&w.tuneLayout!=='inline')return;
+    if(!['temperature','wind','humidity','weather'].includes(w.type)){
+      const body=section('Calendar names and separators');
+      body.append(element('small','tc-wide','Separate names with | starting with Monday or January. Leave a position empty to use the default.'));
+      label(body,'weekdayNames','Weekdays','Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday',280);
+      label(body,'weekdayShortNames','Short weekdays','Mo|Tu|We|Th|Fr|Sa|Su',140);
+      label(body,'monthNames','Months','January|February|March|…',480);
+      label(body,'monthShortNames','Short months','Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec',240);
+      if(w.type!=='clock'||w.style!=='flip')label(body,'timeSeparator','Time separator',':',8);
+      label(body,'dateSeparator','Date separator','Use format default',8);
+    }
+    const body=section('Weather text and units');
+    label(body,'locationLabel','Location label for {location}','Home');
+    label(body,'weatherFallback','Missing reading','Use default placeholder');
+    label(body,'temperatureUnit','Temperature suffix','°F / °C',16);
+    label(body,'windUnit','Wind suffix','MPH / KPH',16);
+    label(body,'humidityUnit','Humidity suffix','%',16);
+    if(['temperature','wind','humidity','weather'].includes(w.type))check(body,w,'hideMissing','Hide this line if the reading is missing');
+    body.append(element('small','tc-wide','Suffixes change the label. Choose units in the weather settings to convert readings.'));
   }
   function organizeInspector(grid,w){
     const sections=new Map();
@@ -894,7 +967,7 @@
     }
     if(w.type==='tune'){
       field(grid,w,'label','Label','text',null,true);field(grid,w,'station','Station / frequency','text',null,true);field(grid,w,'band','Band / suffix','text',null,true);
-      field(grid,w,'tuneLayout','Tune To layout','text',{stacked:'Label above station',inline:'One line'},true);
+      field(grid,w,'tuneLayout','Tune To layout','text',{stacked:'Label above station',inline:'One line'},true).addEventListener('change',properties);
     }
     if(w.type==='video'||w.type==='image')tool(wrap,'Browse the media library','Browse media',()=>$('open-media').click());
     if(w.type==='video')videoControls(w,wrap);
@@ -959,7 +1032,10 @@
       }
     }
     check(wrap,w,'locked','Lock position and size').addEventListener('change',layers);
-    if(['clock','date','weekday','weekdays','temperature','weather','humidity','wind'].includes(w.type))field(grid,w,'textTemplate','Text template (blank = automatic; {value}, {hour}, {minute}, {weekday}, {monthName}, {day})','text',null,true);
+    if(['date','weekday','weekdays','temperature','weather','humidity','wind'].includes(w.type)||
+       w.type==='clock'&&['digital','dots','ring'].includes(w.style)||w.type==='tune'&&w.tuneLayout==='inline')
+      field(grid,w,'textTemplate','Text template · blank uses {value}','text',null,true);
+    labelControls(grid,w);
     organizeInspector(grid,w);textSections(w,wrap);layerControls(w,wrap);
     const buttons=element('div','tc-actions mt-3');
     for(const [title,fn] of [['Duplicate',()=>{if(config.widgets.length>=40)throw new Error('A layout supports up to 40 widgets.');if((w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid'))&&config.widgets.filter(a=>a.type==='ticker'||(a.type==='marquee'&&a.marqueeStyle!=='solid')).length>=4)throw new Error('Use up to four moving widgets per layout.');checkpoint();const copy=clone(w);copy.id=newWidget(w.type).id;copy.name+=' copy';copy.x=Math.min(config.width-copy.w,copy.x+2);copy.y=Math.min(config.height-copy.h,copy.y+2);copy.trigger=false;copy.scoreboardActions=false;config.widgets.push(copy);selected=copy.id;}],['Delete',()=>{checkpoint();config.widgets=config.widgets.filter(a=>a.id!==w.id);selected='';}]]){const b=element('button','btn btn-outline-secondary',title);b.type='button';b.addEventListener('click',()=>action(()=>{fn();changed();layers();properties();bounds();}));buttons.append(b);}wrap.append(buttons);

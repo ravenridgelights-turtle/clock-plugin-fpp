@@ -20,10 +20,10 @@ def upcoming(config,timestamp,days=0,person=''):
 
 
 def paint(tile,w,config,now):
- from .render import paint_text,part_style
+ from .render import paint_text,part_style,expand
  people=upcoming(config,now.timestamp(),w.get('birthdayDays',0),w.get('birthdayPerson',''))
  if not people:
-  if w.get('birthdayEmpty'):paint_text(tile,w['birthdayEmpty'],w)
+  if w.get('birthdayEmpty'):paint_text(tile,w['birthdayEmpty'],part_style(w,'empty'))
   return
  people=people[:3];n=len(people);hh=max(1,tile.height//(n+1));header=w.get('birthdayGreeting','HAPPY BIRTHDAY')
  def row(text,y,height,style):
@@ -33,4 +33,8 @@ def paint(tile,w,config,now):
  for i,p in enumerate(people):
   suffix=(' · '+str(p['age'])) if w.get('birthdayAge',True) and p['age'] is not None else ''
   if p['days']:suffix+=' · '+str(p['days'])+'D'
-  row(p['name']+suffix,(i+1)*hh,hh,part_style(w,'value'))
+  line=p['name']+suffix
+  if w.get('birthdayFormat'):
+   age=p['age'] if w.get('birthdayAge',True) and p['age'] is not None else ''
+   line=expand(w['birthdayFormat'],dict(name=p['name'],age=age,date=p['when'],days=p['days'],value=line))
+  row(line,(i+1)*hh,hh,part_style(w,'value'))

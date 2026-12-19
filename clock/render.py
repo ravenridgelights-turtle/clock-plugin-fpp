@@ -44,10 +44,56 @@ def weather_value(weather, key, suffix=''):
 
 
 def countdown(w, now, tz):
-    data = countdown_api.describe(w,now,tz)
-    if data['target'] is None or data['done']:
-        return data['value']
-    return str(data['days'])+'D' if w.get('format') == 'days' else data['value']
+    return countdown_api.plain(w,countdown_api.describe(w,now,tz))
+
+
+WEEK=('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday')
+MONTHS=('January','February','March','April','May','June','July','August','September','October','November','December')
+
+
+def calendar_name(w,kind,index,short=False,upper=False):
+    label=w.get(kind+('ShortNames' if short else 'Names'),'').split('|')
+    if index<len(label) and label[index].strip():return label[index].strip()
+    original=(WEEK if kind=='weekday' else MONTHS)[index]
+    value=original[:3] if short else original
+    return value.upper() if upper else value
+
+
+def calendar_date(w,now):
+    def replace(m):
+        key=m[1]
+        if key in 'aAbB':
+            weekday=key in 'aA'
+            return calendar_name(w,'weekday' if weekday else 'month',now.weekday() if weekday else now.month-1,key.islower())
+        return now.strftime(m[0])
+    return re.sub('%([aAbB%a-zA-Z])',replace,w.get('clockDateFormat') or '%a %b %d')
+
+
+def expand(template,tokens):
+    # Replace once. Saved values and feed strings are never evaluated as templates.
+    return re.sub(r'\{([A-Za-z0-9_]+)\}',lambda match:str(tokens.get(match[1].lower(),match[0])),template)
+
+
+def template_text(w,template,now,weather,tz,value=None,weekday=None):
+    if '{' not in template:return template
+    i=now.weekday() if weekday is None else weekday
+    celsius=weather.get('units')=='celsius'
+    tokens=dict(year=str(now.year),year2=now.strftime('%y'),month=str(now.month),month2=now.strftime('%m'),
+                monthname=calendar_name(w,'month',now.month-1),monthshort=calendar_name(w,'month',now.month-1,True),
+                weekday=calendar_name(w,'weekday',i),weekdayshort=calendar_name(w,'weekday',i,True),
+                day=str(now.day),day2=now.strftime('%d'),hour=str(now.hour%12 or 12),hour24=f'{now.hour:02}',
+                minute=f'{now.minute:02}',second=f'{now.second:02}',ampm='AM' if now.hour<12 else 'PM',
+                time=content(dict(type='clock',timeSeparator=w.get('timeSeparator',':')),now,weather,tz),
+                date=now.strftime('%m/%d/%Y').replace('/',w.get('dateSeparator','/')),location=w.get('locationLabel',''),
+                tempunit=w.get('temperatureUnit','°C' if celsius else '°F'),
+                windunit=w.get('windUnit','KPH' if celsius else 'MPH'),humidityunit=w.get('humidityUnit','%'))
+    if value is not None:tokens['value']=value
+    if w['type']=='tune':tokens.update(station=w['station'],band=w['band'],label=w['label'])
+    for k in ('temp','humidity','wind','weather'):
+        kind='temperature' if k=='temp' else k
+        tokens[k]=content(dict(w,type=kind),now,weather,tz)
+        if k!='weather':tokens[k+'value']=weather_value(weather,k,'') if weather.get(k) is not None else w.get('weatherFallback','--')
+    return expand(template,tokens)
 
 
 def content(w, now, weather, tz):
@@ -55,31 +101,31 @@ def content(w, now, weather, tz):
     if kind == 'clock':
         hour = now.hour if w.get('hour24') else (now.hour % 12 or 12)
         hour_text = f'{hour:02}' if w.get('hour24') or w.get('clockLeadingZero') else str(hour)
-        return f'{hour_text}:{now.minute:02}' + (f':{now.second:02}' if w.get('seconds') else '')
+        sep=':' if w.get('style')=='flip' else w.get('timeSeparator',':')
+        return hour_text+sep+f'{now.minute:02}' + (sep+f'{now.second:02}' if w.get('seconds') else '')
     if kind == 'date':
-        return {'MM/DD': now.strftime('%m/%d'), 'DD/MM': now.strftime('%d/%m'),
-                'YYYY-MM-DD': now.strftime('%Y-%m-%d'), 'MON DD': now.strftime('%b %d').upper()}.get(w.get('format'), now.strftime('%m/%d'))
+        fmt=w.get('format')
+        if fmt=='MON DD':return calendar_name(w,'month',now.month-1,True,True)+w.get('dateSeparator',' ')+now.strftime('%d')
+        if fmt=='YYYY-MM-DD':return now.strftime('%Y-%m-%d').replace('-',w.get('dateSeparator','-'))
+        return now.strftime('%d/%m' if fmt=='DD/MM' else '%m/%d').replace('/',w.get('dateSeparator','/'))
     if kind in ('weekday', 'weekdays'):
-        return now.strftime('%a' if w.get('weekdayFormat') == 'short' else '%A').upper()
-    if kind == 'temperature':
-        return weather_value(weather, 'temp', '°' + ('C' if weather.get('units') == 'celsius' else 'F'))
-    if kind == 'humidity':
-        return weather_value(weather, 'humidity', '%')
-    if kind == 'wind':
-        return weather_value(weather, 'wind', 'KPH' if weather.get('units') == 'celsius' else 'MPH')
-    if kind == 'weather':
-        return condition(weather.get('code'), weather.get('isDay', True))[0] if weather.get('code') is not None else 'NO WEATHER'
-    if kind == 'countdown':
-        return countdown(w, now, tz)
-    if kind == 'text':
-        tokens = dict(year=str(now.year),month=str(now.month),monthname=now.strftime('%B'),day=str(now.day),
-                      hour=str(now.hour%12 or 12),minute=f'{now.minute:02}',second=f'{now.second:02}',weekdayshort=now.strftime('%a'),
-                      time=content(dict(type='clock'), now, weather, tz), date=now.strftime('%m/%d/%Y'),
-                      weekday=now.strftime('%A'), temp=content(dict(type='temperature'), now, weather, tz),
-                      humidity=weather_value(weather, 'humidity', '%'), wind=content(dict(type='wind'), now, weather, tz),
-                      weather=content(dict(type='weather'), now, weather, tz), ampm=now.strftime('%p'))
-        return re.sub(r'\{(\w+)\}', lambda m: tokens.get(m[1].lower(), m[0]), w.get('text', ''))
+        return calendar_name(w,'weekday',now.weekday(),w.get('weekdayFormat')=='short',True)
+    if kind in WEATHER_FIELDS:
+        key=WEATHER_FIELDS[kind]
+        if weather.get(key) is None and (w.get('hideMissing') or w.get('weatherFallback')):
+            return '' if w.get('hideMissing') else w['weatherFallback']
+        if kind=='weather':
+            return condition(weather.get('code'), weather.get('isDay', True))[0] if weather.get('code') is not None else 'NO WEATHER'
+        celsius=weather.get('units')=='celsius'
+        default={'humidity':'%','temperature':'°C' if celsius else '°F','wind':'KPH' if celsius else 'MPH'}
+        return weather_value(weather,key,w.get(kind+'Unit',default[kind]))
+    if kind == 'countdown':return countdown(w,now,tz)
+    if kind == 'text':return template_text(w,w.get('text',''),now,weather,tz)
+    if kind == 'tune':return ' '.join(x for x in (w['label'],w['station'],w['band']) if x).strip()
     return ''
+
+
+WEATHER_FIELDS={'temperature':'temp','humidity':'humidity','wind':'wind','weather':'code'}
 
 
 def part_style(w,part):
@@ -91,10 +137,8 @@ def part_style(w,part):
 def shown_content(w,now,weather,tz):
     raw=content(w,now,weather,tz)
     if not w.get('textTemplate'):return raw
-    template=w['textTemplate'].replace('{value}',raw)
-    extra={'year':str(now.year),'month':str(now.month),'monthName':now.strftime('%B'),'day':str(now.day),'hour':str(now.hour%12 or 12),'minute':f'{now.minute:02}','second':f'{now.second:02}','weekdayShort':now.strftime('%a')}
-    template=re.sub(r'\{(\w+)\}',lambda m:extra.get(m[1],m[0]),template)
-    return content(dict(type='text',text=template),now,weather,tz)
+    if w['type'] in WEATHER_FIELDS and w.get('hideMissing') and not raw:return ''
+    return template_text(w,w['textTemplate'],now,weather,tz,raw)
 
 
 @lru_cache(maxsize=80)
@@ -737,11 +781,11 @@ def paint_marquee(tile, w, elapsed):
 def paint_countdown(tile, w, now, tz):
     data = countdown_api.describe(w,now,tz)
     if tile.width < 10 or tile.height < 10:
-        paint_text(tile,data['value'],w)
+        paint_text(tile,data['value'],part_style(w,'completed' if data['done'] else 'value'))
         return
     pad, gap = 1, 2 if tile.height >= 24 else 1
     x, width = pad, max(1,tile.width-2*pad)
-    if data['icon'] and width >= 24:
+    if data['icon'] and width >= 24 and w.get('textStyles',{}).get('icon',{}).get('visible',True):
         size = max(1,min(tile.height-2*pad,width//3))
         picture = Image.new('RGBA',(size,max(1,tile.height-2*pad)))
         paint_text(picture,data['icon'],part_style(dict(w,font='pixel',fontSize=0,align='center'),'icon'))
@@ -755,7 +799,7 @@ def paint_countdown(tile, w, now, tz):
         paint_text(canvas,text,settings)
         tile.alpha_composite(canvas,(x,y))
     title_height = max(1,height//5) if w.get('countdownStyle') == 'card' else max(1,(height-1)//2)
-    if not data['title']:
+    if not data['title'] or not w.get('textStyles',{}).get('title',{}).get('visible',True):
         title_height = 0
     if title_height:
         row(data['title'],pad,title_height,part_style(label,'title'))
@@ -771,10 +815,10 @@ def paint_countdown(tile, w, now, tz):
             y = top+i*available//len(lines)
             row(line,y,max(1,(i+1)*available//len(lines)-i*available//len(lines)),dict(label,color=w['color']))
     elif w.get('countdownStyle') == 'badge':
-        value = data['value']+(' DAY' if data['days']==1 else ' DAYS') if w.get('format')=='days' and data['days'] is not None else data['value']
+        value = data['value']+(' '+(w.get('singleDay','DAY') if data['days']==1 else w.get('manyDays','DAYS'))) if w.get('format')=='days' and data['days'] is not None else data['value']
         row(value,top,available,part_style(w,'value'))
     else:
-        footer = max(1,available//4) if data['unit'] else 0
+        footer = max(1,available//4) if data['unit'] and w.get('textStyles',{}).get('caption',{}).get('visible',True) else 0
         row(data['value'],top,max(1,available-footer-(1 if footer else 0)),part_style(w,'value'))
         if footer:
             row(data['unit'],tile.height-pad-footer,footer,part_style(label,'caption'))
@@ -786,21 +830,29 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
     d = ImageDraw.Draw(tile)
     kind = w['type']
     if kind in ('weekday', 'weekdays') and w.get('weekdayMode', 'all' if kind == 'weekdays' else 'current') == 'all':
-        names = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
-        for index, name in enumerate(names):
-            y0, y1 = index*tile.height//7, (index+1)*tile.height//7
-            row = Image.new('RGBA', (tile.width, max(1, y1-y0-1)))
-            paint_text(row, (w.get('textTemplate') or '{value}').replace('{value}',(name[:3] if w.get('weekdayFormat', 'short') == 'short' else name).upper()),
-                       dict(w, color=w['color'] if index == now.weekday() else w['dimColor']))
-            tile.alpha_composite(row, (0, y0))
+        horizontal=w.get('weekDirection')=='row'
+        length=tile.width if horizontal else tile.height
+        for pos in range(7):
+            index=(int(w.get('weekStart',0))+pos)%7
+            start=pos*length//7
+            extent=max(1,(pos+1)*length//7-start-w.get('weekGap',1))
+            row=Image.new('RGBA',(extent,tile.height) if horizontal else (tile.width,extent))
+            name=calendar_name(w,'weekday',index,w.get('weekdayFormat','short')=='short',True)
+            if w.get('textTemplate'):name=template_text(w,w['textTemplate'],now,weather,config['timezone'],name,index)
+            paint_text(row,name,dict(w,color=w['color'] if index==now.weekday() else w['dimColor']))
+            tile.alpha_composite(row,(start,0) if horizontal else (0,start))
     elif kind == 'birthday':
         from .birthdays import paint
         paint(tile,w,config,now)
     elif kind == 'clock' and (w.get('style') in ('stacked','diagonal','words','dots','ring') or w.get('style')=='digital' and any(w.get(key) for key in ('clockShowDate','clockShowWeather','clockShowAmPm'))):
         from .clock_faces import paint
         paint(tile,w,now,config,weather)
-    elif kind == 'countdown' and w.get('countdownStyle','plain') != 'plain':
-        paint_countdown(tile,w,now,config['timezone'])
+    elif kind=='countdown':
+        if w.get('countdownStyle','plain')!='plain':paint_countdown(tile,w,now,config['timezone'])
+        else:
+            data=countdown_api.describe(w,now,config['timezone'])
+            value=countdown_api.plain(w,data)
+            paint_text(tile,value,part_style(w,'completed' if data['done'] and 'completed' in w.get('textStyles',{}) else 'value'))
     elif kind == 'ticker':
         text = ticker_text(w, scores, config['timezone']) if w['source'] == 'espn' else content(dict(w, type='text'), now, weather, config['timezone'])
         if w['source']=='espn' and w.get('sportsLogos') and w.get('textMotion') not in ('scrollUp','scrollDown'):
@@ -834,7 +886,7 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
     elif kind == 'tune':
         station = (w['station']+' '+w['band']).strip()
         if w['tuneLayout'] == 'inline':
-            paint_text(tile, (w['label']+' '+station).strip(), w)
+            paint_text(tile,shown_content(w,now,weather,config['timezone']),part_style(w,'value'))
         else:
             h = max(1, tile.height//3)
             label = Image.new('RGBA', (tile.width, h))

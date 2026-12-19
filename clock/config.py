@@ -131,6 +131,27 @@ def type_effects(v,w,nested=False):
     if 'outlineShape' in v:w['outlineShape']=choice(v['outlineShape'],('square','cross','open'),'outline shape')
 
 
+def label_options(v,w):
+    # Optional labels stay sparse even on layouts with dozens of generated games.
+    keys={}
+    if w['type'] in ('clock','date','text','ticker','weekday','weekdays','tune','weather','temperature','wind','humidity'):
+        keys.update(weekdayNames=280,weekdayShortNames=140,monthNames=480,monthShortNames=240,
+                    dateSeparator=8,timeSeparator=8,locationLabel=80,weatherFallback=80,
+                    temperatureUnit=16,humidityUnit=16,windUnit=16)
+        if 'hideMissing' in v:w['hideMissing']=bool(v['hideMissing'])
+    if w['type'] in ('weekday','weekdays'):
+        if 'weekStart' in v:w['weekStart']=number(v['weekStart'],0,6,'First weekday',True)
+        if 'weekDirection' in v:w['weekDirection']=choice(v['weekDirection'],('row','column'),'Week direction')
+        if 'weekGap' in v:w['weekGap']=number(v['weekGap'],0,128,'Weekday gap',True)
+    if w['type']=='countdown':
+        keys.update(daySuffix=12,hourSuffix=12,timeSeparator=8,singleDay=40,manyDays=40,
+                    singleCaption=80,manyCaption=80,compactCaption=80,hmsCaption=80,
+                    fullCaption=80,missingTarget=80,missingCaption=80)
+    if w['type']=='birthday':keys.update(birthdayFormat=200)
+    for key,limit in keys.items():
+        if key in v and str(v[key])!='':w[key]=str(v[key])[:limit]
+
+
 def typography(raw,style):
     # Store only chosen options. Old layouts need no extra bytes per field.
     for key,lo,hi in (('textPadding',0,256),('textOffsetX',-2048,2048),('textOffsetY',-2048,2048),
@@ -235,6 +256,7 @@ def _validate_layout(raw, nested=False):
             from .shapes import KINDS
             w['shape']=choice(v.get('shape','star'),KINDS,'shape');w['shapeFilled']=bool(v.get('shapeFilled',True));w['shapeThickness']=number(v.get('shapeThickness',1),1,8,'Shape thickness',True)
         w['textTemplate']=str(v.get('textTemplate',''))[:500]
+        label_options(v,w)
         styles=v.get('textStyles',{})
         if styles==[]:styles={}
         if not isinstance(styles,dict) or len(styles)>12:raise ValueError('Use up to twelve text sections.')

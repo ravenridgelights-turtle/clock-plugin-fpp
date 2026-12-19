@@ -97,7 +97,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.1.0')
+                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.2.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -413,7 +413,10 @@ class Clock:
     def render_key(self,view,ident,now,weather,scores):
         local_now=datetime.fromtimestamp(now,timezone.utc).astimezone(zone(view['timezone']))
         goals=[(w,countdown_api.target(w,local_now,view['timezone'])) for w in view['widgets'] if w['type']=='countdown']
-        fast=any(w.get('format')!='days' and goal and goal.timestamp()>now for w,goal in goals) or any(w['type']=='clock' and (w.get('seconds') or w.get('style')=='ring') or '{second}' in w.get('textTemplate','') for w in view['widgets'])
+        fast=any(w.get('format')!='days' and goal and goal.timestamp()>now for w,goal in goals) or any(w['type']=='clock' and (w.get('seconds') or w.get('style')=='ring' or w.get('clockShowDate') and '%S' in w.get('clockDateFormat','')) or
+                  '{second}' in w.get('textTemplate','').lower() or
+                  (w['type'] in ('text','ticker') and '{second}' in w.get('text','').lower())
+                  for w in view['widgets'] if not w.get('hidden'))
         arrivals=tuple((w['id'],bool(goal and goal.timestamp()<=now)) for w,goal in goals)
         return (ident,int(now) if fast else int(now)//60,arrivals,json.dumps(weather,sort_keys=True),json.dumps(scores,sort_keys=True),json.dumps(self.logos.versions(),sort_keys=True) if scores else '')
 

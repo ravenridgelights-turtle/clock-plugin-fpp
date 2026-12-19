@@ -62,6 +62,16 @@ for kind in ('text','ticker'):
 cases.append(('small bitmap',validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,64,8,font='pixel24x32',text='THANK YOU',textMetrics='natural',integerScale=True)]))))
 for shape in ['cross','open']:
  cases.append(('edge '+shape,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('tune',0,0,128,64,tuneLayout='stacked',label='B8OO',textStyles={'label':dict(font='pixel',fontSize=14,textEffect='both',shadowX=-3,shadowY=1,outlineShape=shape,outlineColor='#328fdd',outlineSize=3,shadowColor='#00aa55')})]))))
+for kind,settings in [
+ ('weekdays',dict(weekStart=6,weekDirection='row',weekGap=2,weekdayShortNames='Mo|Tu|We|Th|Fr|Sa|Su')),
+ ('date',dict(monthNames='|||||||||||Winter',textTemplate='{weekdayShort} {monthName} {day2}')),
+ ('text',dict(text='{hour24}.{minute}.{second} {location} {temp}',locationLabel='HOME',weatherFallback='N/A')),
+ ('birthday',dict(birthdayFormat='{name} {age} in {days}')),
+ ('tune',dict(tuneLayout='inline',textTemplate='{band} {station} {hour24}')),
+ ('countdown',dict(countdownStyle='card',format='hms',hmsCaption='TIME LEFT',target='2026-12-16T00:00:00Z',timeSeparator='.',countdownIconMode='none')),
+ ('countdown',dict(countdownStyle='badge',format='days',manyDays='NIGHTS',target='2026-12-25T00:00:00Z',countdownIconMode='none')),
+ ('clock',dict(style='digital',clockShowDate=True,clockDateFormat='%a %B %d',monthNames='|||||||||||Winter',timeSeparator='.'))]:
+ cases.append(('labels '+kind,validate(dict(default_config(),brightness=100,timezone='UTC',birthdays=[dict(id='a',name='ALEX',year=2000,date='12-15')],widgets=[widget(kind,0,0,128,64,**settings)]))))
 for motion in ('trainToward','trainAway','approach','recede'):
  cases.append((motion,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,64,text='MERRY CHRISTMAS',textMotion=motion,textDepth=2,motionAmount=6)]))))
 for face in ('stacked','diagonal','words','dots','ring'):

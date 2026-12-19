@@ -2,6 +2,13 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.2.0
+
+- Select a text layer and open **Text layout and wrapping** to change character width, letter gaps and word spacing. Choose whole-pixel multiples to keep bitmap strokes even. Natural letter proportions keep a stable baseline. Custom letter spacing positions letters separately, so leave tracking at zero for normal OS font kerning.
+- Under **Colors and appearance**, try a beveled outline with clear letter holes on small signs. **Individual text sections** can customize rendering, size, outlines and shadows. Clear **Customize this section** to inherit the widget's defaults again.
+- Enter weekday and month names in calendar order separated by a vertical bar. A weekday strip can start on any day, horizontally or vertically. Use **Insert variable** to combine live values with a message. For example, use `{weekdayShort} {month2}/{day2} · {hour24}:{minute}` or `{location} {temp} · {wind}`. Unit labels only change wording. Set the units under weather settings to change the measurements.
+- Edit countdown captions and day labels, the birthday line, or an inline radio sign. Try `{name} turns {age}` on a birthday line and `{label} {station} {band}` on a radio sign. A missing birth year leaves the age blank. Dynamic values are inserted once and never executed.
+
 ## Version 2.1.0
 
 [How to use the new designer](docs/update-2.1.md) · [Native sample frames](docs/panel-examples.svg) · [Development checklist](docs/development-roadmap.md) · [Test log and open issues](docs/development-log.md)

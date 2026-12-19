@@ -9,7 +9,7 @@ def words(n):return ONES[n] if n<20 else ('TWENTY','THIRTY','FORTY','FIFTY')[n//
 
 
 def paint(tile,w,now,config,weather):
- from .render import paint_text,part_style,content,shown_content
+ from .render import paint_text,part_style,content,shown_content,calendar_date
  width,height=tile.size;d=ImageDraw.Draw(tile);style=w['style'];date_h=max(1,height//6) if w.get('clockShowDate') else 0;weather_h=max(1,height//6) if w.get('clockShowWeather') else 0;body=max(1,height-date_h-weather_h);hour=now.hour if w.get('hour24') else now.hour%12 or 12;hh=f'{hour:02}' if w.get('hour24') or w.get('clockLeadingZero') else str(hour);minute=f'{now.minute:02}'
  def text(value,rect,part='value',settings=None):
   x,y,ww,h=rect;setting=part_style(w,part)
@@ -30,5 +30,5 @@ def paint(tile,w,now,config,weather):
   text(shown_content(w,now,weather,config['timezone']),(width//8,body//3,width*3//4,max(1,body//3)),'value')
  else:text(shown_content(w,now,weather,config['timezone']),(0,0,width,body),'value')
  if w.get('clockShowAmPm'):text(now.strftime('%p'),(width*3//4,body*3//4,max(1,width//4),max(1,body//4)),'ampm')
- if date_h:text(now.strftime(w.get('clockDateFormat','%a %b %d')),(0,body,width,date_h),'date')
- if weather_h:text(content(dict(type='temperature'),now,weather,config['timezone']),(0,body+date_h,width,weather_h),'weather')
+ if date_h:text(calendar_date(w,now),(0,body,width,date_h),'date')
+ if weather_h:text(content(dict(w,type='temperature'),now,weather,config['timezone']),(0,body+date_h,width,weather_h),'weather')

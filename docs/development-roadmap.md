@@ -12,7 +12,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] [Measure scene changes at 10 and 20 fps](development-log.md#210--final-output-and-handoff-checks) with the original and moving GIF in simulated FPP. Verify show pause and delayed return.
 - [x] Verify overhangs, tracking and partial bitmap fallback in [89bff8d](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50416760037).
 - [ ] Check OS font coverage beyond the bitmap fallback and test the original problem font if available.
-- [ ] Verify new outline masks and per-section effects in both renderers.
+- [x] Verify [new outline masks and per-section effects](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50417378376) in both renderers.
 - [ ] Check calendar, weather, event labels and dynamic text in both renderers.
 - [ ] Verify independent text block motion with the emulator.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
@@ -446,22 +446,22 @@ This causes text size to change when users adjust appearance settings.
 - [x] Allow glyph size to remain fixed when adding effects.
 - [x] Provide optional fit-including-effects behavior.
 - [x] Provide optional clipping of effects.
-- [ ] Improve outlines around small characters.
-- [ ] Prevent outlines from destroying character interiors.
+- [x] Improve outlines around small characters.
+- [x] Prevent outlines from destroying character interiors.
 - [x] Prevent shadows from unexpectedly shrinking text.
-- [ ] Improve crisp outlines.
-- [ ] Preserve smooth outlines.
-- [ ] Provide independent outline color.
-- [ ] Provide independent outline thickness.
-- [ ] Provide independent shadow color.
-- [ ] Provide independent shadow X offset.
-- [ ] Provide independent shadow Y offset.
+- [x] Improve crisp outlines.
+- [x] Preserve smooth outlines.
+- [x] Provide independent outline color.
+- [x] Provide independent outline thickness.
+- [x] Provide independent shadow color.
+- [x] Provide independent shadow X offset.
+- [x] Provide independent shadow Y offset.
 - [x] Preserve existing 3D effects.
 - [ ] Correct 3D depth clipping.
 - [ ] Improve effects applied to emoji.
 - [ ] Improve mixed text effects.
 - [x] Display actual effective text height.
-- [ ] Warn when effects consume excessive available space.
+- [x] Warn when effects consume excessive available space.
 - [ ] Prevent animation effects from repeatedly distorting text rasters.
 
 ## 11. Universal text formatting controls
@@ -482,21 +482,21 @@ Every widget displaying text should have consistent formatting controls.
 - [x] Horizontal alignment.
 - [x] Vertical alignment.
 - [x] Text padding.
-- [ ] Independent text X offset.
-- [ ] Independent text Y offset.
+- [x] Independent text X offset.
+- [x] Independent text Y offset.
 - [ ] Text rotation.
-- [ ] Multiline text.
+- [x] Multiline text.
 - [x] Word wrapping.
-- [ ] Overflow clipping.
+- [x] Overflow clipping.
 - [ ] Overflow scrolling.
-- [ ] Automatic shrinking.
+- [x] Automatic shrinking.
 - [ ] Text color.
 - [ ] Background color.
-- [ ] Outline color and thickness.
-- [ ] Shadow color and offsets.
+- [x] Outline color and thickness.
+- [x] Shadow color and offsets.
 - [ ] Opacity.
-- [ ] Crisp rendering.
-- [ ] Smooth rendering.
+- [x] Crisp rendering.
+- [x] Smooth rendering.
 - [ ] Independent text animation.
 - [ ] Existing 3D effects.
 - [ ] Existing perspective effects.
@@ -3513,7 +3513,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Fix baselines.
 - [ ] Fix clipping.
 - [x] Fix invalid installed fonts.
-- [ ] Fix outlines and shadows.
+- [x] Fix outlines and shadows.
 - [ ] Fix ticker inconsistencies.
 - [ ] Centralize measurement and rendering.
 - [x] Run regression tests.

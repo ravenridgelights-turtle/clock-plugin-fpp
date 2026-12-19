@@ -55,7 +55,7 @@ def icon(w, now):
 def describe(w, now, tz):
     goal = target(w,now,tz)
     result = dict(title=w.get('countdownTitle',PRESETS.get(w.get('countdownPreset'),{}).get('title','COUNTDOWN')),
-                  icon=icon(w,now), target=goal, done=False, value='SET DATE', unit='CHOOSE A TARGET', days=None)
+                  icon=icon(w,now), target=goal, done=False, value=w.get('missingTarget','SET DATE'), unit=w.get('missingCaption','CHOOSE A TARGET'), days=None)
     if goal is None:
         return result
     seconds = max(0, math.ceil(goal.timestamp()-now.timestamp()))
@@ -64,14 +64,23 @@ def describe(w, now, tz):
     minutes,seconds_part = divmod(leftover,60)
     days = max(0,(goal.astimezone(now.tzinfo).date()-now.date()).days) if w.get('countdownDays') == 'calendar' else duration_days
     result.update(days=days,done=seconds==0)
+    sep=w.get('timeSeparator',':')
+    timer=sep.join(f'{i:02}' for i in (hours,minutes,seconds_part))
+    days_label=str(duration_days)+w.get('daySuffix','D')
     if not seconds:
         result.update(value=w.get('doneText','00:00:00'),unit='')
-    elif w.get('format') == 'days':
-        result.update(value=str(days),unit='DAY TO GO' if days==1 else 'DAYS TO GO')
-    elif w.get('format') == 'hms':
-        result.update(value=f'{duration_days*24+hours:02}:{minutes:02}:{seconds_part:02}',unit='HRS : MIN : SEC')
-    elif w.get('format') == 'compact':
-        result.update(value=f'{duration_days}D {hours:02}H' if duration_days else f'{hours:02}:{minutes:02}:{seconds_part:02}',unit='TIME TO GO')
+    elif w.get('format')=='days':
+        result.update(value=str(days),unit=w.get('singleCaption','DAY TO GO') if days==1 else w.get('manyCaption','DAYS TO GO'))
+    elif w.get('format')=='hms':
+        result.update(value=f'{duration_days*24+hours:02}'+sep+f'{minutes:02}'+sep+f'{seconds_part:02}',unit=w.get('hmsCaption','HRS : MIN : SEC'))
+    elif w.get('format')=='compact':
+        result.update(value=days_label+f' {hours:02}'+w.get('hourSuffix','H') if duration_days else timer,unit=w.get('compactCaption','TIME TO GO'))
     else:
-        result.update(value=f'{duration_days}D {hours:02}:{minutes:02}:{seconds_part:02}',unit='DAYS · HRS : MIN : SEC')
+        result.update(value=days_label+' '+timer,unit=w.get('fullCaption','DAYS · HRS : MIN : SEC'))
     return result
+
+
+def plain(w,data):
+    if data['target'] and not data['done'] and w.get('format')=='days':
+        return str(data['days'])+w.get('daySuffix','D')
+    return data['value']
