@@ -28,6 +28,15 @@ print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
  try{
   const initial=structuredClone(cases[0].config);initial.width=128;initial.height=64;initial.widgets[0].w=128;initial.widgets[0].h=64;initial.widgets[0].scoreboardGame='fixture_nfl';initial.scenes[0].widgets=initial.widgets;
   await call('stop');await call('save',{config:initial});await call('sports',{league:'nfl',config:initial});await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
+  const waiting=await page.evaluate(()=>{
+    const w={scoreboardLeague:'ncaaf',scoreboardTeam:'59',scoreboardCard:'club',scoreboardOfflineText:'TRY LATER'};
+    const team={name:'Georgia Tech',record:'7-5',recordAt:1797699600};
+    const g={id:'later',state:'pre',date:'2026-12-22T01:00:00Z',home:{id:'59'},away:{id:'5'}};
+    const scores={ncaaf:[{...g,id:'old',withdrawn:true,date:'2026-12-19T12:00:00Z'},g]};
+    return [TurtleRenderer.teamRows(w,team,'UTC'),TurtleRenderer.teamRows(w,{...team,scheduleUnavailable:true},'UTC'),
+            TurtleRenderer.scoreboardGame(w,scores).id,TurtleRenderer.scoreboardGame({...w,scoreboardGame:'old'},scores).id];
+  });
+  assert.deepEqual(waiting,[['7-5  12/19/26','Schedule not announced'],['7-5  12/19/26','TRY LATER'],'later','old']);
   const special=await page.evaluate(cfg=>{
     const w={...cfg.widgets[0],scoreboardLayout:'adaptive'},game={state:'in',detail:'Q3',away:{id:'1',abbreviation:'ATL',lines:[7,null,0]},home:{id:'2',abbreviation:'CLE',lines:[7,null,0]},info:{possession:'1',awayTimeouts:2,homeTimeouts:0,down:'3rd & 6',yard:'CLE 35'}};
     return [TurtleRenderer.scoreFooter(w,game,0,'KICKOFF'),TurtleRenderer.scoreFooter({...w,scoreboardInfo:'periods'},game,0,'KICKOFF').meta,TurtleRenderer.scoreLabelPlan('Schedule not announced',w,'status',124,7,'',5).text];

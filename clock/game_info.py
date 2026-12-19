@@ -38,9 +38,9 @@ def integer(value, high=999):
 
 def side_info(item):
     out={}
-    for record in strings(item.get('records'))[:8]:
+    for record in strings(item.get('records') or item.get('record'))[:8]:
         if obj(record).get('type') in ('total','ytd'):
-            value=short(record.get('summary'),16)
+            value=short(record.get('summary') or record.get('displayValue'),16)
             if value:
                 out['record']=value
                 if record['type']=='total':break
@@ -81,8 +81,16 @@ def game_info(event,competition):
             info['zone']=zone
         except (ZoneInfoNotFoundError,ValueError):pass
     broadcasts=[obj(b) for b in strings(competition.get('broadcasts'))[:8]]
-    networks=[short(n,32) for b in sorted(broadcasts,key=lambda b:b.get('market')!='national')
-              for n in strings(b.get('names'))[:4] if short(n,32)]
+    def regional(b):
+        market=b.get('market')
+        return short(obj(market).get('type',market)).lower()!='national'
+    networks=[short(n,32) for b in sorted(broadcasts,key=regional)
+              for n in (strings(b.get('names'))[:4] or [obj(b.get('media')).get('shortName')]) if short(n,32)]
+    season=obj(event.get('season'))
+    year=integer(season.get('year'),2200)
+    if year and year>=1900:info['season']=year
+    phase=short(obj(event.get('seasonType')).get('name'))
+    if phase:info['seasonType']=phase
     attendance=integer(competition.get('attendance'),500000)
     if attendance:info['attendance']=attendance
     periods=integer(obj(obj(competition.get('format')).get('regulation')).get('periods'),20)

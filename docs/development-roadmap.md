@@ -13,7 +13,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Verify overhangs, tracking and partial bitmap fallback in [89bff8d](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50416760037).
 - [x] Compare printable coverage with Fontconfig across 108 local face entries and check fallback in the native renderer.
 - [ ] Test the original problem OTF if available.
-- [ ] Check browser glyph substitution and font retry over the PHP bridge.
+- [x] Check [browser glyph substitution and font retry](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50448662518) over the PHP bridge.
 - [x] Verify [new outline masks and per-section effects](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50417378376) in both renderers.
 - [x] Check [calendar, weather, event labels and dynamic text](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418034489) in both renderers.
 - [x] Verify [independent text block motion](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418708182) with the emulator.
@@ -21,8 +21,10 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Verify [groups, reusable selections and copying across scenes](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50419479462) with the real editor.
 - [x] Verify [media organization, replacement, batch uploads and on-demand preview](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50419775944).
 - [x] Compare 125 game state, statistic and rotation outputs locally across Python and JavaScript.
-- [ ] Verify the sports row controls with Chromium and PHP.
+- [x] Verify the sports row controls with Chromium and PHP.
 - [x] Repeat 10 cycles of six scenes in simulated FPP and verify show pause and return.
+- [x] Recheck long-range schedules, changes and cancellations locally.
+- [ ] Verify dated team cards and schedule fallback in the browser.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -424,7 +426,7 @@ Five widgets reportedly changed fonts during the supplied configuration import b
 - [x] Organize fonts into families.
 - [x] Distinguish pixel fonts from OS fonts.
 - [x] Add font favorites.
-- [ ] Add recently used fonts.
+- [x] Add recently used fonts.
 - [x] Support regular fonts.
 - [x] Support bold fonts.
 - [x] Support italic fonts.
@@ -432,9 +434,9 @@ Five widgets reportedly changed fonts during the supplied configuration import b
 - [ ] Investigate user-uploaded TTF fonts.
 - [ ] Investigate user-uploaded OTF fonts.
 - [ ] Support portable fonts in project backups where licensing permits.
-- [ ] Prevent temporary fallback fonts from appearing as final previews.
+- [x] Prevent temporary fallback fonts from appearing as final previews.
 - [x] Improve asynchronous font loading.
-- [ ] Invalidate caches when fonts change.
+- [x] Invalidate caches when fonts change.
 
 Validate uploaded fonts securely and preserve bounded rendering memory.
 
@@ -1235,12 +1237,12 @@ This is unacceptable as the default permanent team display.
 
 When a specific team is selected, retain that team's identity even if no current game is available.
 
-- [ ] Always retain the followed team's name.
-- [ ] Always retain the followed team's abbreviation.
-- [ ] Retain the team's logo.
-- [ ] Retain primary and secondary team colors.
+- [x] Always retain the followed team's name.
+- [x] Always retain the followed team's abbreviation.
+- [x] Retain the team's logo.
+- [x] Retain primary and secondary team colors.
 - [x] Persist team profile information.
-- [ ] Persist usable cached logos.
+- [x] Persist usable cached logos.
 - [x] Restore team identity after restarting FPP.
 - [x] Restore team identity without an active game.
 - [x] Restore team identity when ESPN is temporarily unavailable.
@@ -1338,16 +1340,16 @@ Investigate available ESPN team, schedule, standings and season data.
 
 Retain and normalize useful information when available.
 
-- [ ] Current season year.
-- [ ] Season type.
+- [x] Current season year.
+- [x] Season type.
 - [ ] Preseason status.
-- [ ] Regular-season status.
+- [x] Regular-season status.
 - [ ] Postseason status.
 - [ ] Offseason status.
-- [ ] Team record.
-- [ ] Wins.
-- [ ] Losses.
-- [ ] Ties.
+- [x] Team record.
+- [x] Wins.
+- [x] Losses.
+- [x] Ties.
 - [ ] Conference.
 - [ ] Division.
 - [ ] Conference record.
@@ -1357,12 +1359,12 @@ Retain and normalize useful information when available.
 - [ ] Current ranking.
 - [ ] Previous season record.
 - [ ] First scheduled game of the season.
-- [ ] Next scheduled game.
+- [x] Next scheduled game.
 - [ ] Most recent completed game.
 - [ ] Last game score.
 - [ ] Season opener date.
 - [ ] Season opener opponent.
-- [ ] Season schedule availability.
+- [x] Season schedule availability.
 - [ ] Verified season completion status.
 
 Keep older season statistics clearly identified by season year.
@@ -1392,12 +1394,12 @@ Expand schedule discovery beyond the current short-term league scoreboard window
 - [x] Discover future scheduled games.
 - [x] Discover newly published schedules.
 - [x] Discover newly announced season openers.
-- [ ] Detect schedule changes.
-- [ ] Detect game time changes.
-- [ ] Detect opponent changes.
-- [ ] Detect postponed games.
-- [ ] Detect canceled games.
-- [ ] Detect games added to the schedule.
+- [x] Detect schedule changes.
+- [x] Detect game time changes.
+- [x] Detect opponent changes.
+- [x] Detect postponed games.
+- [x] Detect canceled games.
+- [x] Detect games added to the schedule.
 - [x] Handle season transitions.
 - [x] Handle calendar-year transitions.
 - [x] Automatically replace an offseason card with an upcoming matchup when a game becomes available.
@@ -1493,8 +1495,8 @@ Preserve existing team catalog caching.
 - [x] Fetch logos on demand.
 - [x] Cache logos locally.
 - [x] Reuse existing logo cache infrastructure.
-- [ ] Preserve logos across FPP restarts where appropriate.
-- [ ] Display meaningful placeholders when unavailable.
+- [x] Preserve logos across FPP restarts where appropriate.
+- [x] Display meaningful placeholders when unavailable.
 - [ ] Automatically retry failed logo downloads using backoff.
 - [x] Avoid downloading every college team logo simultaneously.
 - [ ] Prioritize visible team search results.
@@ -1691,27 +1693,27 @@ Schedule changes, timeout changes, weather updates, team catalog updates and off
 
 Additional scoreboard information must not overwhelm FPP hardware or external providers.
 
-- [ ] Reuse existing ESPN requests wherever possible.
-- [ ] Parse additional fields from responses already being retrieved.
-- [ ] Avoid separate requests for each individual statistic.
-- [ ] Share game data between widgets.
-- [ ] Share team profile data between scenes.
-- [ ] Share venue information between scenes.
+- [x] Reuse existing ESPN requests wherever possible.
+- [x] Parse additional fields from responses already being retrieved.
+- [x] Avoid separate requests for each individual statistic.
+- [x] Share game data between widgets.
+- [x] Share team profile data between scenes.
+- [x] Share venue information between scenes.
 - [ ] Cache weather by venue.
 - [ ] Cache venue coordinates.
-- [ ] Cache venue timezones.
-- [ ] Cache season metadata.
-- [ ] Use adaptive polling.
+- [x] Cache venue timezones.
+- [x] Cache season metadata.
+- [x] Use adaptive polling.
 - [ ] Preserve show-priority behavior.
 - [ ] Preserve background sleep behavior.
-- [ ] Preserve retry backoff.
-- [ ] Preserve streaming delay.
-- [ ] Keep score, game clock, period, possession, timeouts and scoring breakdown synchronized.
-- [ ] Avoid revealing newer scores through statistics when streaming delay is enabled.
-- [ ] Retain useful cached information during provider outages.
+- [x] Preserve retry backoff.
+- [x] Preserve streaming delay.
+- [x] Keep score, game clock, period, possession, timeouts and scoring breakdown synchronized.
+- [x] Avoid revealing newer scores through statistics when streaming delay is enabled.
+- [x] Retain useful cached information during provider outages.
 - [ ] Clearly distinguish stale information.
-- [ ] Avoid fabricating missing statistics.
-- [ ] Limit unnecessary history retention.
+- [x] Avoid fabricating missing statistics.
+- [x] Limit unnecessary history retention.
 - [ ] Preserve resource limits.
 
 ---
@@ -3290,32 +3292,32 @@ Use Georgia Tech Yellow Jackets as one regression example.
 
 Also test professional teams.
 
-- [ ] Team selected without a current game.
-- [ ] Team identity available without loading a league manually.
+- [x] Team selected without a current game.
+- [x] Team identity available without loading a league manually.
 - [ ] Team logo retained during offseason.
-- [ ] Team colors retained.
-- [ ] Team profile retained after restarting FPP.
-- [ ] Empty schedule.
-- [ ] Schedule not announced.
+- [x] Team colors retained.
+- [x] Team profile retained after restarting FPP.
+- [x] Empty schedule.
+- [x] Schedule not announced.
 - [ ] Verified offseason.
 - [ ] Verified season completion.
 - [ ] Previous season record.
 - [ ] Season opener announced.
-- [ ] Newly scheduled game discovered automatically.
-- [ ] Schedule date changed.
-- [ ] Game postponed.
-- [ ] Game canceled.
+- [x] Newly scheduled game discovered automatically.
+- [x] Schedule date changed.
+- [x] Game postponed.
+- [x] Game canceled.
 - [x] Upcoming-to-live transition.
 - [x] Live-to-final transition.
 - [x] Final-to-next-game transition.
 - [ ] Final-to-offseason transition.
-- [ ] Year rollover.
-- [ ] Season rollover.
-- [ ] Provider outage.
-- [ ] Cached team display.
-- [ ] Missing team logo.
-- [ ] Permanent team scene retained.
-- [ ] No manual intervention required when schedules become available.
+- [x] Year rollover.
+- [x] Season rollover.
+- [x] Provider outage.
+- [x] Cached team display.
+- [x] Missing team logo.
+- [x] Permanent team scene retained.
+- [x] No manual intervention required when schedules become available.
 
 The default permanent Georgia Tech scene must not simply display NCAAF and NO CURRENT GAME when a useful team profile is available.
 
@@ -3591,9 +3593,9 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [ ] Add nearby-team prioritization.
 - [x] Add favorites and recent teams.
 - [x] Add year-round team information cards.
-- [ ] Add offseason templates.
+- [x] Add offseason templates.
 - [ ] Add season information.
-- [ ] Add schedule discovery.
+- [x] Add schedule discovery.
 - [x] Automatically detect newly scheduled season openers.
 - [x] Verify permanent team scenes survive season transitions.
 

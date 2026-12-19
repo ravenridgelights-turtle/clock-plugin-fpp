@@ -394,10 +394,14 @@ def _validate_layout(raw, nested=False):
             profile=v.get('scoreboardProfile')
             if (isinstance(profile,dict) and w['scoreboardTeam'] and profile.get('id')==w['scoreboardTeam']
                     and profile.get('league')==w['scoreboardLeague'] and isinstance(profile.get('name'),str) and profile['name'].strip()):
-                # Keep only display text. Remote logo locations always come from ESPN.
+                # Retain display text and colors. Remote logo locations always come from ESPN.
                 w['scoreboardProfile']=dict(id=w['scoreboardTeam'],league=w['scoreboardLeague'],name=profile['name'].strip()[:100],
                     shortName=str(profile.get('shortName') or '')[:100],abbreviation=str(profile.get('abbreviation') or '')[:12])
-            w['scoreboardCard']=choice(v.get('scoreboardCard','next'),('next','identity','banner'),'waiting card')
+                for key in ('color','alternateColor'):
+                    if isinstance(profile.get(key),str) and re.fullmatch(r'#[0-9a-fA-F]{6}',profile[key]):
+                        w['scoreboardProfile'][key]=profile[key].lower()
+            w['scoreboardCard']=choice(v.get('scoreboardCard','next'),('next','identity','banner','club'),'waiting card')
+            if 'scoreboardOfflineText' in v:w['scoreboardOfflineText']=str(v['scoreboardOfflineText'])[:100]
             w['scoreboardLogos']=bool(v.get('scoreboardLogos',True))
             w['scoreboardNames']=choice(v.get('scoreboardNames','abbr'),('abbr','name'),'team label style')
             from .game_info import MODES,FIELDS

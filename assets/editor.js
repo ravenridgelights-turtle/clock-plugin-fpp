@@ -80,7 +80,7 @@
   function waitingScene(){return {id:'scene_live_waiting',name:'Clock · waiting for games',enabled:true,duration:15,day:true,night:true,widgets:[{...newWidget('clock'),id:'waiting_clock',w:config.width,h:config.height,font:'sevenSolid',color:'#ffffff'}],brightness:config.brightness,background:'#000000',backgroundImage:'',backgroundFit:'cover',backgroundOpacity:100};}
   function mergeLiveScenes(data){
     if(!config)return 0;storeScene();let added=0,removed=0,held=false;const ignored=new Set(config.liveScenes.ignored),leagues=new Set(config.liveScenes.leagues),at=data.serverTime||Date.now()/1000,finals=data.gameFinalTimes||{};
-    config.scenes=config.scenes.filter(scene=>{if(!scene.autoGame)return true;const board=scene.widgets[0],managed=scene.widgets.length===1&&board.type==='scoreboard'&&board.scoreboardLeague===scene.autoGame.league&&board.scoreboardGame===scene.autoGame.id;if(!managed)return true;if(!leagues.has(scene.autoGame.league)){removed++;return false;}const key=scene.autoGame.league+':'+scene.autoGame.id,final=finals[key]||scene.autoGame.finalAt,delay=Math.max(0,...scene.widgets.map(w=>w.scoreboardStreaming?w.scoreboardDelay||0:0));if(final)scene.autoGame.finalAt=final;if(!final||at<final+delay+86400)return true;if(dirty&&scene.id===config.selectedScene){held=true;return true;}removed++;return false;});
+    config.scenes=config.scenes.filter(scene=>{if(!scene.autoGame)return true;const board=scene.widgets[0],managed=scene.widgets.length===1&&board.type==='scoreboard'&&board.scoreboardLeague===scene.autoGame.league&&board.scoreboardGame===scene.autoGame.id;if(!managed)return true;if(!leagues.has(scene.autoGame.league)){removed++;return false;}const key=scene.autoGame.league+':'+scene.autoGame.id,final=finals[key]||scene.autoGame.finalAt,delay=Math.max(0,...scene.widgets.map(w=>w.scoreboardStreaming?w.scoreboardDelay||0:0));if(final)scene.autoGame.finalAt=final;if(!data.liveScenes?.withdrawn?.includes(key)&&(!final||at<final+delay+86400))return true;if(dirty&&scene.id===config.selectedScene){held=true;return true;}removed++;return false;});
     if(!config.scenes.length){config.scenes.push(data.fallbackScene||waitingScene());added++;}
     for(const scene of data.autoScenes||[]){const key=scene.autoGame.league+':'+scene.autoGame.id;if(!leagues.has(scene.autoGame.league)||config.scenes.some(s=>s.id===scene.id)||ignored.has(key)||config.scenes.length>=80)continue;config.scenes.push(scene);added++;}
     if(!config.scenes.some(s=>s.id===config.selectedScene)){config.selectedScene=(config.scenes.find(s=>s.enabled)||config.scenes[0]).id;bindScene();selected='';settings();layers();properties();bounds();}
@@ -783,7 +783,7 @@
     grid.append(holder);
     const pick=field(grid,w,'scoreboardTeam','Follow team','text',choices,true);
     function saveIdentity(team){
-      if(team)w.scoreboardProfile={league,id:team.id,name:team.name,shortName:team.shortName||'',abbreviation:team.abbreviation};
+      if(team)w.scoreboardProfile={league,id:team.id,name:team.name,shortName:team.shortName||'',abbreviation:team.abbreviation,color:team.color,alternateColor:team.alternateColor};
     }
     pick.addEventListener('change',()=>{
       delete w.scoreboardProfile;
@@ -796,7 +796,7 @@
       const search=element('input','form-control');search.type='search';search.placeholder='Find by team, city or abbreviation';search.maxLength=70;search.setAttribute('aria-label','Find a team');
       const note=element('small','text-body-secondary');holder.replaceChildren(search,note);
       const selectedTeam=teams.find(team=>team.id===w.scoreboardTeam);
-      if(selectedTeam&&!w.scoreboardProfile){saveIdentity(selectedTeam);draw();}
+      if(selectedTeam&&(!w.scoreboardProfile||!w.scoreboardProfile.color)){saveIdentity(selectedTeam);draw();}
       function fill(){
         const matches=t.rank(teams,search.value,league),favorites=t.read(league,'favorites'),recent=t.read(league,'recent');
         pick.replaceChildren(new Option('Any team',''));
@@ -900,8 +900,10 @@
     followPicker(w,grid);
     field(grid,w,'scoreboardGame','Game selection','text',{'':'Automatic · follow team, final for 24h, then next game'},true).addEventListener('change',()=>{protectTeamScene(w);changed();refreshSportsPanels();});
     box.append(element('p','small text-body-secondary','For a permanent team display, choose a team and leave Game selection on Automatic. It shows live play, the final for 24 hours, then the next matchup. A specific game remains pinned. Switching an automatic scene to team-follow mode keeps that scene permanently.'));
-    field(grid,w,'scoreboardCard','When the schedule is unavailable','text',{next:'Logo and schedule message',identity:'Team identity only',banner:'Logo beside team details'},true);
+    field(grid,w,'scoreboardCard','When the schedule is unavailable','text',{next:'Logo and schedule message',identity:'Team identity only',banner:'Logo beside team details',club:'Team colors and dated record'},true);
     field(grid,w,'scoreboardTeamLabel','Waiting card team name (blank = ESPN)','text',null,true);field(grid,w,'scoreboardWaitingTitle','Waiting card title','text',null,true);field(grid,w,'scoreboardWaitingText','Waiting card message','text',null,true);
+    const offline=field(grid,w,'scoreboardOfflineText','Schedule lookup failed','text',null,true);
+    offline.placeholder='Schedule unavailable';offline.maxLength=100;
     field(grid,w,'scoreboardLayout','Scoreboard layout','text',{adaptive:'Game day · changes with play',stadium:'Stadium · period breakdown',compact:'Compact · no footer',classic:'Classic · kickoff and matchup'},true).addEventListener('change',properties);
     if(w.scoreboardLayout!=='compact'&&w.scoreboardDetails&&w.scoreboardLayout!=='classic'){
       field(grid,w,'scoreboardInfo','Information row','text',{auto:'Automatic by game state',rotate:'Rotate selected rows',...gameRows},true).addEventListener('change',properties);

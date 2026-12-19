@@ -56,6 +56,18 @@ def label_plan(text,w,part,width,height,fallback='',minimum_size=7):
     return dict(text=text,style={**w,**style,'fontSize':max(1,size),'textSizing':'height','textDepth':0,'textMotion':'none','textEffect':'none'})
 
 
+def team_rows(w,team,timezone):
+    title=w.get('scoreboardWaitingTitle','NEXT GAME')
+    message=w.get('scoreboardWaitingText','Schedule not announced')
+    if w.get('scoreboardCard')=='club' and team.get('record') and team.get('recordAt') and not (w.get('scoreboardStreaming') and w.get('scoreboardDelay')):
+        try:
+            stamp=datetime.fromtimestamp(team['recordAt'],zone(timezone))
+            title=team['record']+'  '+stamp.strftime('%m/%d/%y')
+        except (ValueError,TypeError,OverflowError,OSError):pass
+    if team.get('scheduleUnavailable'):message=w.get('scoreboardOfflineText') or 'Schedule unavailable'
+    return title,message
+
+
 def paint(tile,w,scores,now,timezone,logos=None):
     from .render import paint_text
     width,height=tile.size;g=geometry(w,width,height);d=ImageDraw.Draw(tile)
@@ -67,14 +79,18 @@ def paint(tile,w,scores,now,timezone,logos=None):
         planned=label_plan(text,w,part,ww,hh,fallback,5 if not game else 7);target=Image.new('RGBA',(ww,hh))
         paint_text(target,planned['text'],planned['style']);tile.alpha_composite(target,(x,y))
     if not game:
-        team=scores.get('_teams',{}).get(w.get('scoreboardLeague'),{}).get(w.get('scoreboardTeam'))
-        team=team or w.get('scoreboardProfile')
+        cached=scores.get('_teams',{}).get(w.get('scoreboardLeague'),{}).get(w.get('scoreboardTeam')) or {}
+        team={**w.get('scoreboardProfile',{}),**cached}
         custom=w.get('scoreboardTeamLabel','')
-        if team or (custom and w.get('scoreboardTeam')):
-            team=team or dict(id=w['scoreboardTeam'],name=custom,abbreviation='')
+        if w.get('scoreboardTeam') and (team.get('name') or team.get('shortName') or custom or team.get('abbreviation')):
+            team.setdefault('id',w['scoreboardTeam'])
             pad=max(1,height//32);card=w.get('scoreboardCard','next')
             identity=card=='identity' or height<32
             banner=card=='banner' and width>=2*height
+            if card=='club':
+                mid=width//2
+                d.rectangle((0,0,mid-1,pad-1),fill=team.get('color') or '#303947')
+                d.rectangle((mid,0,width-1,pad-1),fill=team.get('alternateColor') or w.get('accent','#ffcf4a'))
             size=max(1,min(width//2,height*3//8 if not identity else height//2))
             if banner:size=max(1,min(height-2*pad,width//3))
             x=pad if banner else (width-size)//2
@@ -87,12 +103,13 @@ def paint(tile,w,scores,now,timezone,logos=None):
             left=size+2*pad if banner else pad
             avail=width-left-pad
             row=max(1,(height-top-3*pad-gap)//(2 if identity else 4))
-            name=custom or team.get('shortName') or team['name'];words=name.split();cut=(len(words)+1)//2
+            name=custom or team.get('shortName') or team.get('name') or team['abbreviation'];words=name.split();cut=(len(words)+1)//2
             names=[' '.join(words[:cut]),' '.join(words[cut:])] if len(name)>18 and len(words)>1 else [name]
             for i,value in enumerate(names):label(value,(left,top+i*(row+gap),avail,row if len(names)>1 else 2*row+gap),'team')
             if not identity:
-                label(w.get('scoreboardWaitingTitle','NEXT GAME'),(left,top+2*row+gap+pad,avail,row),'meta')
-                label(w.get('scoreboardWaitingText','Schedule not announced'),(left,top+3*row+gap+2*pad,avail,row),'status')
+                title,message=team_rows(w,team,timezone)
+                label(title,(left,top+2*row+gap+pad,avail,row),'meta')
+                label(message,(left,top+3*row+gap+2*pad,avail,row),'status')
             return
         label(w.get('scoreboardLeague','nfl').upper(),(0,0,width,max(1,height//3)),'meta')
         label('NO CURRENT GAME' if w.get('scoreboardLeague','nfl') in scores else 'ESPN UNAVAILABLE',(1,height//3,width-2,max(1,height//3)),'status')

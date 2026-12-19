@@ -2,6 +2,12 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.4.2
+
+Leave **Game selection** on Automatic for year-round team scenes. A matchup found only on the team schedule is rechecked every six hours, even when its start is weeks away. The league feed still handles game-day updates. Confirmed cancellations, postponements and moves to a later local day retire only managed game scenes. An empty or failed feed does not cancel a game.
+
+Choose **Team colors and dated record** for the waiting card. A record, when supplied, includes the date it was retrieved in the clock time zone. Streaming delay hides the undelayed record. Set **Schedule lookup failed** for a different message during a provider outage. The card switches to the next game automatically.
+
 ## Version 2.4.1
 
 When a character is missing from an installed font, the panel tries DejaVu Sans for the affected text run. A character missing from both faces becomes a question mark. The editor reports substitutions and lets you retry a failed font download without changing the saved design. Color emoji still use the offline sprites. After installing or replacing fonts on FPP, restart the clock service and reload the editor.

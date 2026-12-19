@@ -147,7 +147,7 @@
   }
   function hasEmoji(t){return !!emojiMeta&&emojiRuns(t).some(run=>run[1]);}
   function emojiFields(w){
-    return [w.weekdayNames,w.weekdayShortNames,w.monthNames,w.monthShortNames,w.weatherFallback,w.locationLabel,w.temperatureUnit,w.windUnit,w.humidityUnit,w.birthdayFormat,w.singleDay,w.manyDays,w.singleCaption,w.manyCaption,w.hmsCaption,w.fullCaption,w.compactCaption,w.missingTarget,w.missingCaption,w.daySuffix,w.hourSuffix,w.dateSeparator,w.timeSeparator,w.clockDateFormat,w.text,w.label,w.station,w.band,w.doneText,w.countdownIcon,w.countdownTitle,w.textTemplate,w.birthdayGreeting,w.birthdayEmpty,w.scoreboardTeamLabel,w.scoreboardWaitingTitle,w.scoreboardWaitingText,w.scoreboardMessage,...Object.values(w.celebrationLabels||{}),...[...Object.values(w.textStyles||{}),...Object.values(w.scoreboardText||{})].map(a=>a.text),...(w.celebrationCustom?.widgets||[]).flatMap(emojiFields)];
+    return [w.weekdayNames,w.weekdayShortNames,w.monthNames,w.monthShortNames,w.weatherFallback,w.locationLabel,w.temperatureUnit,w.windUnit,w.humidityUnit,w.birthdayFormat,w.singleDay,w.manyDays,w.singleCaption,w.manyCaption,w.hmsCaption,w.fullCaption,w.compactCaption,w.missingTarget,w.missingCaption,w.daySuffix,w.hourSuffix,w.dateSeparator,w.timeSeparator,w.clockDateFormat,w.text,w.label,w.station,w.band,w.doneText,w.countdownIcon,w.countdownTitle,w.textTemplate,w.birthdayGreeting,w.birthdayEmpty,w.scoreboardTeamLabel,w.scoreboardWaitingTitle,w.scoreboardWaitingText,w.scoreboardOfflineText,w.scoreboardMessage,...Object.values(w.celebrationLabels||{}),...[...Object.values(w.textStyles||{}),...Object.values(w.scoreboardText||{})].map(a=>a.text),...(w.celebrationCustom?.widgets||[]).flatMap(emojiFields)];
   }
   async function loadEmoji(config,timestamp=Date.now(),timezone='UTC'){
     await load();const sheets=new Set();
@@ -613,7 +613,7 @@
     scores=scores._delayed?.[w.id]||scores;
     const games=scores[w.scoreboardLeague||'nfl']||[];
     if(w.scoreboardGame)return games.find(g=>g.id===w.scoreboardGame);
-    const choices=games.filter(g=>!w.scoreboardTeam||[g.home.id,g.away.id].includes(w.scoreboardTeam)),time=g=>Date.parse(g.date)/1000||0;
+    const choices=games.filter(g=>!g.withdrawn&&(!w.scoreboardTeam||[g.home.id,g.away.id].includes(w.scoreboardTeam))),time=g=>Date.parse(g.date)/1000||0;
     const live=choices.find(g=>g.state==='in');if(live)return live;
     const recent=choices.filter(g=>g.state==='post'&&((at-(g.finalAt||time(g))>=0&&at-(g.finalAt||time(g))<86400)||(!g.finalAt&&time(g)>at))).sort((a,b)=>(b.finalAt||time(b))-(a.finalAt||time(a)));if(w.scoreboardTeam&&recent.length)return recent[0];
     return choices.filter(g=>g.state==='pre').sort((a,b)=>time(a)-time(b))[0]||recent[0];
@@ -760,24 +760,38 @@
     meta=fields.map(k=>data[k]).find(Boolean)||meta;
     return {start,matchup,meta};
   }
+  function teamRows(w,team,timezone){
+    let title=w.scoreboardWaitingTitle??'NEXT GAME';
+    if(w.scoreboardCard==='club'&&team.record&&team.recordAt&&!(w.scoreboardStreaming&&w.scoreboardDelay))try{
+      const p=parts(team.recordAt*1000,timezone);
+      title=team.record+'  '+pad(p.month)+'/'+pad(p.day)+'/'+String(p.year).slice(-2);
+    }catch(_){}
+    return [title,team.scheduleUnavailable?w.scoreboardOfflineText||'Schedule unavailable':w.scoreboardWaitingText??'Schedule not announced'];
+  }
   function scoreboard(c,w,scores,timestamp,timezone){
     const b=ctx(c),width=c.width,height=c.height,layout=scoreboardGeometry(w,width,height),g=scoreboardGame(w,scores,timestamp/1000);
     function label(text,rect,part,fallback=''){const [x,y,ww,hh]=rect;if(ww<1||hh<1||!scoreTextStyle(w,part).visible)return;const planned=scoreLabelPlan((scoreTextStyle(w,part).text||'').replaceAll('{value}',text)||text,w,part,ww,hh,fallback,g?7:5),target=surface(ww,hh);paintText(target,planned.text,planned.style);b.drawImage(target,x,y);}
     if(!g){
       const custom=w.scoreboardTeamLabel;
-      const team=scores._teams?.[w.scoreboardLeague]?.[w.scoreboardTeam]||w.scoreboardProfile||(custom&&w.scoreboardTeam?{id:w.scoreboardTeam,name:custom}:null);
-      if(team){
+      const team={id:w.scoreboardTeam,...w.scoreboardProfile,...scores._teams?.[w.scoreboardLeague]?.[w.scoreboardTeam]};
+      if(w.scoreboardTeam&&(custom||team.name||team.shortName||team.abbreviation)){
         const padding=Math.max(1,Math.floor(height/32)),identity=w.scoreboardCard==='identity'||height<32,banner=w.scoreboardCard==='banner'&&width>=2*height;
+        if(w.scoreboardCard==='club'){
+          const mid=Math.floor(width/2);
+          b.fillStyle=team.color||'#303947';b.fillRect(0,0,mid,padding);
+          b.fillStyle=team.alternateColor||w.accent||'#ffcf4a';b.fillRect(mid,0,width-mid,padding);
+        }
         const size=Math.max(1,banner?Math.min(height-2*padding,Math.floor(width/3)):Math.min(Math.floor(width/2),Math.floor(identity?height/2:height*3/8)));
         const x=banner?padding:Math.floor((width-size)/2),y=banner?Math.floor((height-size)/2):padding,entry=teamLogo(w.scoreboardLeague,team.id);
         if(w.scoreboardLogos!==false&&entry)b.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,size,size,'contain'),x,y);
         else label(team.abbreviation||w.scoreboardLeague.toUpperCase(),[banner?x:padding,y,banner?size:width-2*padding,size],'team');
         const gap=Math.max(1,Math.floor(height/48)),top=banner?padding:padding+size+gap,left=banner?size+2*padding:padding,avail=width-left-padding,row=Math.max(1,Math.floor((height-top-3*padding-gap)/(identity?2:4)));
-        const name=custom||team.shortName||team.name,words=name.trim().split(/\s+/),cut=Math.ceil(words.length/2),names=name.length>18&&words.length>1?[words.slice(0,cut).join(' '),words.slice(cut).join(' ')]:[name];
+        const name=custom||team.shortName||team.name||team.abbreviation,words=name.trim().split(/\s+/),cut=Math.ceil(words.length/2),names=name.length>18&&words.length>1?[words.slice(0,cut).join(' '),words.slice(cut).join(' ')]:[name];
         names.forEach((value,i)=>label(value,[left,top+i*(row+gap),avail,names.length>1?row:2*row+gap],'team'));
         if(!identity){
-          label(w.scoreboardWaitingTitle??'NEXT GAME',[left,top+2*row+gap+padding,avail,row],'meta');
-          label(w.scoreboardWaitingText??'Schedule not announced',[left,top+3*row+gap+2*padding,avail,row],'status');
+          const [title,message]=teamRows(w,team,timezone);
+          label(title,[left,top+2*row+gap+padding,avail,row],'meta');
+          label(message,[left,top+3*row+gap+2*padding,avail,row],'status');
         }
         return;
       }
@@ -943,5 +957,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,scoreboardGame,scoreboardGeometry,scoreLabelPlan,scoreboardStatus,scoreFooter,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
+  window.TurtleRenderer={load,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,scoreboardGame,scoreboardGeometry,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
 })();
