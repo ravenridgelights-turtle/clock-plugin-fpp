@@ -1,5 +1,10 @@
 # Changes
 
+## 2.5.2
+
+- Inspect exact panel pixels, pan and switch to a full-screen view. Add phone shortcuts and keep the preview usable with expanded controls.
+- Shift or resize grouped layers’ display times together in the timeline. Respect locks and keep individual tracks editable.
+
 ## 2.5.1
 
 - Review imports, replace missing fonts and merge scaled scenes and birthdays. Preserve editor state on cancellation, check limits before uploading media and keep triggers off by default.

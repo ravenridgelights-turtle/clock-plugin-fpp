@@ -3,6 +3,16 @@
   'use strict';
   window.TurtleWorkspace=root=>{
     const editor=root.querySelector('#tc-workspace'),center=root.querySelector('.tc-center'),stage=root.querySelector('#tc-stage'),wrap=root.querySelector('#tc-preview-wrap'),canvas=root.querySelector('#tc-canvas');
+    const jump=root.querySelector('#tc-jump');
+    jump.onclick=e=>{
+      const button=e.target.closest('[data-jump]');
+      if(!button)return;
+      const target=root.querySelector('#tc-'+button.dataset.jump);
+      if(target.tagName==='DETAILS')target.open=true;
+      target.tabIndex=-1;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'start',behavior:'instant'});
+    };
     const desktop=matchMedia('(min-width:1000px) and (min-height:520px)');
     let headers=[],frame=0,dead=false;
     const set=(name,value)=>{if(root.style.getPropertyValue(name)!==value)root.style.setProperty(name,value);};
@@ -17,9 +27,14 @@
       const start=editor.getBoundingClientRect().top;
       const height=start>top&&start<viewport-240?Math.max(240,Math.floor(viewport-start-bottom-16)):fullHeight;set('--tc-pane-height',height+'px');
       if(!desktop.matches){root.style.removeProperty('--tc-stage-limit');return;}
-      if(wrap.hidden||!wrap.getClientRects().length)return;
+      if(wrap.hidden||wrap.classList.contains('tc-focused')||!wrap.getClientRects().length)return;
       const padding=getComputedStyle(wrap),available=wrap.clientWidth-parseFloat(padding.paddingLeft)-parseFloat(padding.paddingRight);
-      const chrome=center.getBoundingClientRect().height-stage.parentElement.getBoundingClientRect().height;
+      let chrome=center.getBoundingClientRect().height-stage.parentElement.getBoundingClientRect().height;
+      // Expanded tests and timeline controls may scroll below the canvas. Do
+      // not shrink the whole panel to a sliver to fit an open form.
+      for(const details of center.querySelectorAll('#tc-sim[open],#tc-timeline[open]')){
+        chrome-=Math.max(0,details.offsetHeight-details.querySelector('summary').offsetHeight);
+      }
       const width=Math.max(16,Math.min(available,Math.max(16,height-chrome-2)*canvas.width/canvas.height));
       set('--tc-stage-limit',Math.floor(width)+'px');
     }
@@ -31,6 +46,6 @@
     }
     window.addEventListener('resize',resize);window.addEventListener('scroll',refresh,{passive:true});window.visualViewport?.addEventListener('resize',resize);
     root.addEventListener('toggle',refresh,true);resize();
-    return {refresh,destroy(){dead=true;cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',resize);window.removeEventListener('scroll',refresh);window.visualViewport?.removeEventListener('resize',resize);root.removeEventListener('toggle',refresh,true);}};
+    return {refresh,destroy(){jump.onclick=null;dead=true;cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',resize);window.removeEventListener('scroll',refresh);window.visualViewport?.removeEventListener('resize',resize);root.removeEventListener('toggle',refresh,true);}};
   };
 })();

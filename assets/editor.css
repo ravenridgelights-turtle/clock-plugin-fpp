@@ -150,3 +150,31 @@
 .tc-app #tc-import-review::backdrop{background:rgb(0 0 0 / .6)}
 .tc-app #tc-import-review select{max-width:100%}
 .tc-app #tc-import-issues{max-height:38vh;overflow:auto}
+
+.tc-app .tc-no-outlines .tc-widget,.tc-app .tc-no-outlines #tc-multi,.tc-app .tc-no-guides .tc-guide{visibility:hidden}
+.tc-app #tc-viewport.tc-hand,.tc-app #tc-viewport.tc-hand *{cursor:grab;touch-action:none}
+.tc-app #tc-viewport.tc-panning,.tc-app #tc-viewport.tc-panning *{cursor:grabbing}
+.tc-app #tc-focus-dialog,.tc-app #tc-preview-wrap.tc-focused{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0!important;background:black}
+.tc-app #tc-focus-dialog::backdrop{background:black}
+.tc-app .tc-focused>:not(#tc-viewport):not(#tc-focus-close),.tc-app .tc-focused #tc-stage>:not(canvas){display:none!important}
+.tc-app .tc-focused #tc-viewport{display:grid;place-items:center;width:100%;height:100%;overflow:hidden}
+.tc-app .tc-focused #tc-stage{outline:none;pointer-events:none}
+.tc-app #tc-focus-close{position:absolute;inset:1rem 1rem auto auto;opacity:.35;z-index:10}
+.tc-app #tc-focus-close:hover,.tc-app #tc-focus-close:focus-visible{opacity:1}
+@media(max-width:640px){
+ .tc-app .tc-preview-tools label,.tc-app .tc-preview-tools #tc-zoom{max-width:100%;min-height:2.5rem}
+ .tc-app .tc-preview-tools #tc-preview-time{max-width:48%}
+ .tc-app .tc-check,.tc-app .tc-snap-options label{min-height:2.5rem}
+ .tc-app .tc-sim-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tc-app .tc-sim-grid #tc-sim-local-wrap{grid-column:1/-1}
+}
+
+.tc-app #tc-jump{display:none}
+@media(max-width:999px){
+ .tc-app #tc-jump{position:sticky;top:var(--tc-sticky-top,5.5rem);z-index:150;display:grid;grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:.25rem;background:var(--bs-body-bg,#fff);padding:.3rem 0}
+ .tc-app #tc-jump button{min-width:0;min-height:2.6rem;padding-inline:.1rem;overflow-wrap:anywhere;font-size:.8rem}
+ .tc-app :is(#tc-layer-panel,#tc-add-widgets,#tc-preview-tools,#tc-inspector){scroll-margin-top:calc(var(--tc-sticky-top,5.5rem) + 3.75rem)}
+}
+
+.tc-app .tc-group-track .tc-time-block{background:#156854}
+.tc-app .tc-group-track button{font-weight:600}

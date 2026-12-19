@@ -69,12 +69,52 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
     await page.reload();await ready();assert.equal(await page.locator('#tc-add-widgets').evaluate(el=>el.open),false);
     await align();fs.mkdirSync(path.join(root,'docs'),{recursive:true});await page.screenshot({path:path.join(root,'docs/panel-designer-workspace.png')});
     for(const width of [960,640,390,320]){await page.setViewportSize({width,height:900});await page.waitForTimeout(80);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'No horizontal overflow at '+width);}
+    for(const id of ['layer-panel','preview-tools','inspector','add-widgets']){
+      await page.locator('#tc-jump [data-jump="'+id+'"]').click();
+      const rect=await page.locator('#tc-'+id).boundingBox();
+      assert.ok(rect.y<900&&rect.y>=0,'Jump to '+id+' on a 320 px phone');
+    }
+    assert(await page.locator('#tc-add-widgets').evaluate(el=>el.open));
+    await page.locator('#tc-jump [data-jump="preview-tools"]').click();
+    await page.locator('#tc-sim').evaluate(el=>el.open=true);
+    await page.locator('#tc-sim-game').selectOption('live');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Game inputs fit a narrow screen');
     // Zoom is editor-only. Test timeline edits and visual template persistence against the daemon.
     await page.setViewportSize({width:1560,height:960});
     const small=structuredClone(config);
     small.widgets=small.widgets.slice(0,1);
     small.scenes[0].widgets=small.widgets;
     await call('save',{config:small});await page.reload();await ready();await align();
+    const view=page.locator('#tc-viewport'),zoom=page.locator('#tc-zoom');
+    for(const factor of [1,2,4,16]){
+      await zoom.selectOption('px'+factor);
+      const pixels=await page.locator('#tc-canvas').evaluate(el=>el.getBoundingClientRect().width*devicePixelRatio);
+      assert.ok(Math.abs(pixels-128*factor)<1,'Pixel zoom matches physical screen pixels');
+    }
+    await page.locator('#tc-pan').check();
+    const box=await view.boundingBox(),startX=await view.evaluate(el=>el.scrollLeft);
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+    await page.mouse.down();await page.mouse.move(box.x+box.width/2-60,box.y+box.height/2,{steps:5});await page.mouse.up();
+    assert((await view.evaluate(el=>el.scrollLeft))>startX+50);
+    assert.equal(await page.locator('#tc-unsaved').isVisible(),false,'Panning edits no widgets');
+    await page.locator('#tc-pan').uncheck();
+    await page.locator('#tc-grid').check();
+    await page.locator('.tc-snap-options').evaluate(el=>el.open=true);
+    await page.locator('#tc-outlines').uncheck();
+    assert.equal(await page.locator('.tc-widget[data-id="holiday"]').isVisible(),false);
+    assert(await page.locator('#tc-bounds').evaluate(el=>el.classList.contains('tc-grid')));
+    await page.locator('#tc-outlines').check();await page.locator('#tc-grid').uncheck();
+    await page.locator('.tc-snap-options').evaluate(el=>el.open=false);
+    // Verify the full-window fallback used when FPP is embedded.
+    await page.evaluate(()=>document.getElementById('tc-preview-wrap').requestFullscreen=undefined);
+    await page.locator('#tc-focus').click();
+    await page.locator('#tc-focus-dialog[open]').waitFor();
+    await page.waitForFunction(()=>document.getElementById('tc-canvas').getBoundingClientRect().width>innerWidth*.9);
+    assert.equal(await page.locator('#tc-bounds').isVisible(),false);
+    await page.keyboard.press('Escape');
+    await page.locator('#tc-focus-dialog').waitFor({state:'hidden'});
+    assert.equal(await zoom.inputValue(),'px16');
+    await page.evaluate(()=>delete document.getElementById('tc-preview-wrap').requestFullscreen);
     await page.locator('#tc-zoom').selectOption('2');
     assert.equal(await page.locator('#tc-viewport').evaluate(el=>el.scrollWidth>el.clientWidth),true);
     assert.equal(await page.locator('#tc-canvas').evaluate(el=>el.width),128);
@@ -120,6 +160,15 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
     };
     const grouped=(await persist()).widgets;
     assert(grouped[0].groupId&&grouped[0].groupId===grouped[1].groupId);
+    await page.locator('#tc-timeline').evaluate(el=>el.open=true);
+    const groupLane=page.locator('#tc-tracks [data-group] .tc-lane');
+    await groupLane.scrollIntoViewIfNeeded();
+    const groupHandle=await groupLane.locator('.tc-time-edge.right').boundingBox(),groupBox=await groupLane.boundingBox();
+    await page.mouse.move(groupHandle.x+groupHandle.width/2,groupHandle.y+groupHandle.height/2);
+    await page.mouse.down();await page.mouse.move(groupHandle.x-groupBox.width/5,groupHandle.y+groupHandle.height/2,{steps:5});await page.mouse.up();
+    const together=(await persist()).widgets;
+    assert(together[0].displaySeconds>0&&together[0].displaySeconds===together[1].displaySeconds);
+    await page.locator('#tc-timeline').evaluate(el=>el.open=false);
     await selectTools.getByRole('button',{name:'Fold or expand selected group'}).click();
     assert.equal(await page.locator('#tc-layers .tc-layer:visible').count(),1);
     await selectTools.getByRole('button',{name:'Fold or expand selected group'}).click();

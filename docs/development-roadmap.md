@@ -31,7 +31,9 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Check the side-by-side comparison, frozen clock and discarded responses in Chromium.
 - [x] Reproduce the legacy Sample weather error across the PHP bridge. Pass explicit weather fields.
 - [x] Test the original nine-scene layout through the new import parser and verify restoration, scaling and merge behavior using synthetic files.
-- [ ] Recheck the older preview toggle, GIF restoration, review dialog and merge with the real PHP bridge.
+- [x] Recheck [the older preview toggle, GIF restoration, review dialog and merge](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50513820174) with the real PHP bridge.
+- [x] Check timeline group offsets, minimum display duration, proportional resize and locked members in Node.
+- [ ] Verify the mobile shortcuts, pixel zoom, panning, full-window fallback and group timing in the browser.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -2645,10 +2647,10 @@ Initial functionality:
 - [x] Display widget end time.
 - [x] Display entrance duration.
 - [x] Display exit duration.
-- [ ] Drag timing blocks.
+- [x] Drag timing blocks.
 - [x] Resize timing blocks.
 - [x] Select widgets from timeline.
-- [ ] Preview simultaneous animations.
+- [x] Preview simultaneous animations.
 - [x] Maintain native-renderer synchronization.
 
 Future enhancements:
@@ -2754,7 +2756,7 @@ Build upon the existing clock/service.py preview action.
 - [x] Match sample weather.
 - [x] Match sample sports data.
 - [x] Indicate approximate versus native preview.
-- [ ] Preserve responsive editing.
+- [x] Preserve responsive editing.
 - [x] Display native matrix pixels.
 - [x] Keep preview zoom independent.
 
@@ -2795,16 +2797,16 @@ Simulation controls must never accidentally trigger real FPP sequences, playlist
 
 ## 71. Improve import, export and project portability
 
-- [ ] Provide import summary.
-- [ ] Display scene count.
-- [ ] Display widget count.
-- [ ] Display media count.
-- [ ] List missing assets.
-- [ ] List missing fonts.
-- [ ] List substituted fonts.
-- [ ] List unsupported settings.
+- [x] Provide import summary.
+- [x] Display scene count.
+- [x] Display widget count.
+- [x] Display media count.
+- [x] List missing assets.
+- [x] List missing fonts.
+- [x] List substituted fonts.
+- [x] List unsupported settings.
 - [ ] List incompatible settings.
-- [ ] Allow font replacement before completing import.
+- [x] Allow font replacement before completing import.
 - [x] Validate media references.
 - [x] Preserve formatting.
 - [x] Preserve text overrides.
@@ -2818,12 +2820,12 @@ Simulation controls must never accidentally trigger real FPP sequences, playlist
 - [ ] Preserve favorite teams.
 - [x] Investigate top-level versus selected-scene widget conflicts.
 - [x] Prevent stale widgets from overwriting edits.
-- [ ] Support merge imports.
-- [ ] Support replacement imports with confirmation.
+- [x] Support merge imports.
+- [x] Support replacement imports with confirmation.
 - [ ] Provide complete project backups.
 - [ ] Include supported local media.
 - [ ] Include portable fonts where permitted.
-- [ ] Provide clear migration behavior.
+- [x] Provide clear migration behavior.
 
 Large exports should avoid loading the entire media library into memory.
 
@@ -3389,39 +3391,39 @@ Verify:
 
 ## 88. Browser and interface testing
 
-- [ ] Separate widget and layer panels.
-- [ ] Layer panel accessible without scrolling through widgets.
-- [ ] Front/back ordering labels.
-- [ ] Drag-and-drop ordering.
+- [x] Separate widget and layer panels.
+- [x] Layer panel accessible without scrolling through widgets.
+- [x] Front/back ordering labels.
+- [x] Drag-and-drop ordering.
 - [ ] Visible drop indicators.
-- [ ] Correct native compositing after reordering.
-- [ ] Existing scene layer order preserved.
-- [ ] Overlapping-widget selection.
-- [ ] Locked-widget selection.
-- [ ] Widget selection.
+- [x] Correct native compositing after reordering.
+- [x] Existing scene layer order preserved.
+- [x] Overlapping-widget selection.
+- [x] Locked-widget selection.
+- [x] Widget selection.
 - [ ] Individual text selection.
-- [ ] Text editing.
+- [x] Text editing.
 - [ ] Numeric validation.
 - [ ] Inspector focus preservation.
-- [ ] Inspector scroll preservation.
-- [ ] Category persistence.
-- [ ] Font loading.
-- [ ] Image loading.
-- [ ] Media selection.
-- [ ] Media replacement.
-- [ ] Resizing.
-- [ ] Dragging.
+- [x] Inspector scroll preservation.
+- [x] Category persistence.
+- [x] Font loading.
+- [x] Image loading.
+- [x] Media selection.
+- [x] Media replacement.
+- [x] Resizing.
+- [x] Dragging.
 - [ ] Rotation.
-- [ ] Group editing.
-- [ ] Undo.
-- [ ] Redo.
-- [ ] Keyboard shortcuts.
+- [x] Group editing.
+- [x] Undo.
+- [x] Redo.
+- [x] Keyboard shortcuts.
 - [ ] Mobile layouts.
 - [ ] Canvas zoom.
-- [ ] Preview pause.
-- [ ] Native preview.
-- [ ] Browser/native comparison.
-- [ ] Template application.
+- [x] Preview pause.
+- [x] Native preview.
+- [x] Browser/native comparison.
+- [x] Template application.
 - [ ] Configuration save and reload.
 
 ## 89. Media library and storage testing
@@ -3628,7 +3630,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Prevent cumulative rounding errors.
 - [x] Improve native preview.
 - [x] Add missing-font warnings.
-- [ ] Improve import/export.
+- [x] Improve import/export.
 - [ ] Improve backups.
 - [x] Add simulation controls.
 

@@ -83,6 +83,12 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
     <p class="small text-body-secondary mb-0">Drag tab grips to set playback order. Play scene holds one scene; Play scenes honors durations and day/night settings. Click a tab to edit without switching the panels. Disabled scenes pause their countdown actions.</p>
   </section>
   <div class="tc-workspace" id="tc-workspace">
+    <nav id="tc-jump" aria-label="Designer sections">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="add-widgets">Add</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="layer-panel">Layers</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="preview-tools">Preview</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="inspector">Edit</button>
+    </nav>
     <aside class="tc-library tc-scroll-panel border rounded p-3" id="tc-library" aria-label="Add widgets and scene layers">
       <details id="tc-add-widgets">
         <summary class="fw-semibold">Add a widget</summary>
@@ -102,7 +108,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <p class="small text-body-secondary mt-2 mb-0">Replaces the selected scene. Save to apply it to the panels.</p>
       </details>
       <button type="button" class="btn btn-outline-secondary w-100 mt-2" id="tc-open-media">Media library</button>
-      <section class="tc-layer-library mt-3" aria-label="Layers used in this scene">
+      <section id="tc-layer-panel" class="tc-layer-library mt-3" aria-label="Layers used in this scene">
         <h2 class="h6">Layers used <span id="tc-layer-count" class="small text-body-secondary">0</span></h2>
         <input type="search" id="tc-layer-search" class="form-control mb-2" placeholder="Find a layer" aria-label="Find a layer">
         <div id="tc-order" class="tc-order"></div>
@@ -118,15 +124,19 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       </section>
     </aside>
     <main class="tc-center">
-      <div class="tc-preview-tools">
+      <div id="tc-preview-tools" class="tc-preview-tools">
         <button id="tc-replay-preview" type="button" class="btn btn-sm btn-outline-secondary">Replay scene preview</button>
         <label class="small">Preview time <input id="tc-preview-time" type="range" min="0" max="15" step="0.1" value="0" aria-label="Scene preview time"><span id="tc-preview-seconds">0.0 s</span></label>
         <label class="tc-check fw-semibold"><input id="tc-show-preview" type="checkbox" class="form-check-input" checked> Show preview</label>
-        <select id="tc-zoom" class="form-select form-select-sm" aria-label="Preview zoom"><option value="1">Fit panel</option><option value="1.5">150%</option><option value="2">200%</option><option value="4">400%</option></select>
+        <select id="tc-zoom" class="form-select form-select-sm" aria-label="Preview zoom"><option value="1">Fit panel</option><option value="1.5">150%</option><option value="2">200%</option><option value="4">400%</option><option value="px1">1:1 pixels</option><option value="px2">2× pixels</option><option value="px4">4× pixels</option><option value="px8">8× pixels</option><option value="px16">16× pixels</option></select>
+        <label class="tc-check"><input id="tc-pan" type="checkbox" disabled class="form-check-input"> Pan</label>
+        <button type="button" id="tc-focus" class="btn btn-sm btn-outline-secondary">Full screen</button>
         <label class="tc-check"><input id="tc-grid" type="checkbox" class="form-check-input"> Pixel grid</label>
         <label class="tc-check"><input id="tc-sample" type="checkbox" class="form-check-input"> Sample weather</label>
       </div>
+      <dialog id="tc-focus-dialog" aria-label="Full screen panel preview"></dialog>
       <div id="tc-preview-wrap" class="tc-preview-wrap border rounded">
+        <button type="button" id="tc-focus-close" class="btn btn-sm btn-dark" hidden>Exit full screen</button>
         <div id="tc-viewport"><div id="tc-stage" class="tc-stage" aria-label="Panel preview. Select a widget to move or resize it.">
           <canvas id="tc-canvas" width="128" height="64" aria-label="Live panel preview"></canvas>
           <div id="tc-guide-x" class="tc-guide" hidden></div><div id="tc-guide-y" class="tc-guide" hidden></div>
@@ -145,6 +155,9 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
               <label><input type="checkbox" id="tc-snap-objects"> Snap to panel and layers</label>
               <label><input type="checkbox" id="tc-ratio"> Keep proportions</label>
               <label><input type="checkbox" id="tc-around-center"> Resize from center</label>
+              <label><input type="checkbox" id="tc-outlines" checked> Widget boundaries</label>
+              <label><input type="checkbox" id="tc-guides" checked> Alignment guides</label>
+              <span>Pan with the middle mouse button or turn on Pan and drag. Pixel zoom uses screen pixels.</span>
             </div>
           </details>
         </div>
@@ -152,7 +165,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
           <summary class="small fw-semibold">Animation timeline</summary>
           <button type="button" id="tc-time-toggle" class="btn btn-sm btn-outline-secondary">Pause</button>
           <span id="tc-time-value" class="small"></span>
-          <small>Drag a bar to move it or drag either end to resize. Click a track to seek.</small>
+          <small>Drag a bar to move it or either end to resize it. A green group bar adjusts the timing of its members together. Click a track to seek.</small>
           <div id="tc-tracks"></div>
         </details>
         <details id="tc-performance" class="small mt-2">
@@ -314,6 +327,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/renderer.js"></script>
 <script defer src="<?= $tcAsset ?>assets/sort.js"></script>
 <script defer src="<?= $tcAsset ?>assets/workspace.js"></script>
+<script defer src="<?= $tcAsset ?>assets/viewport.js"></script>
 <script defer src="<?= $tcAsset ?>assets/team-picker.js"></script>
 <script defer src="<?= $tcAsset ?>assets/media-library.js"></script>
 <script defer src="<?= $tcAsset ?>assets/resolution.js"></script>
