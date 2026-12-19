@@ -35,7 +35,10 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Check timeline group offsets, minimum display duration, proportional resize and locked members in Node.
 - [x] Verify [the mobile shortcuts, pixel zoom, panning, full-window fallback and group timing](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50514319052) in the browser.
 - [x] Compare 2,010 motion samples across the two renderers and test idle scheduling at the end of a one-shot path.
-- [ ] Verify the keyframe controls and rendered pixel comparisons over the PHP bridge.
+- [x] Verify the keyframe controls and rendered pixel comparisons over the PHP bridge.
+- [ ] Recheck the editor after canceling import and reopening the same file.
+- [x] Scale the nine-scene project through 12 panel sizes and verify that each widget's saved values survive the round trip.
+- [x] Compare 120 simulated birthday, holiday and countdown timestamps with the native calendar in four time zones.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -2657,14 +2660,14 @@ Initial functionality:
 
 Future enhancements:
 
-- [ ] Position keyframes.
-- [ ] Scale keyframes.
-- [ ] Rotation keyframes.
-- [ ] Opacity keyframes.
-- [ ] Color keyframes.
-- [ ] Easing.
-- [ ] Reusable animation presets.
-- [ ] Custom movement paths.
+- [x] Position keyframes.
+- [x] Scale keyframes.
+- [x] Rotation keyframes.
+- [x] Opacity keyframes.
+- [x] Color keyframes.
+- [x] Easing.
+- [x] Reusable animation presets.
+- [x] Custom movement paths.
 
 Compile timeline settings into efficient runtime data.
 
@@ -2770,8 +2773,8 @@ The native renderer remains authoritative for actual output.
 - [x] Simulated temperatures.
 - [x] Simulated weather conditions.
 - [x] Simulated date and time.
-- [ ] Simulated holidays.
-- [ ] Simulated birthdays.
+- [x] Simulated holidays.
+- [x] Simulated birthdays.
 - [x] Simulated sports games.
 - [x] Simulated upcoming games.
 - [x] Simulated live games.
@@ -2787,7 +2790,7 @@ The native renderer remains authoritative for actual output.
 - [ ] Simulated offseason.
 - [x] Simulated season opener.
 - [x] Simulated missing-data conditions.
-- [ ] Simulated countdown completion.
+- [x] Simulated countdown completion.
 - [x] Freeze time for comparisons.
 - [x] Use identical simulation data in Python and JavaScript.
 
@@ -3415,7 +3418,7 @@ Verify:
 - [x] Media replacement.
 - [x] Resizing.
 - [x] Dragging.
-- [ ] Rotation.
+- [x] Rotation.
 - [x] Group editing.
 - [x] Undo.
 - [x] Redo.
@@ -3645,7 +3648,7 @@ After critical functionality is stable:
 - [x] Reusable custom templates.
 - [x] Advanced layer management.
 - [x] Visual animation timeline.
-- [ ] Optional keyframes.
+- [x] Optional keyframes.
 
 ### Phase 10 — Final verification and optimization
 

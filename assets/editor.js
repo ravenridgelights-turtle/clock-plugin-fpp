@@ -707,9 +707,11 @@
     const url=URL.createObjectURL(new Blob([JSON.stringify(exported,null,2)+'\n'],{type:'application/json'})),a=element('a');a.href=url;a.download='Turtle_Clock_Layout.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   async function importLayout(){
-    const input=$('import'),file=input.files[0];if(!file)return;
+    const input=$('import'),file=input.files[0];if(!file||input.disabled)return;
+    // Detach the selection immediately. The same file must be selectable again
+    // even when the previous dialog's close event runs on a later task.
+    input.value='';input.disabled=true;
     const project=window.TurtleImport;
-    input.disabled=true;
     try{
       if(customSession)throw new Error('Finish editing the celebration first.');
       if(file.size>32*1024*1024)throw new Error('Layout file is too large.');
@@ -739,7 +741,7 @@
       if(customSession||JSON.stringify(config)!==source)throw new Error('The open layout changed during import. Your edits are intact. Review the import again.');
       checkpoint();useConfig(next);selected='';changed();settings();sceneTabs();imageLibrary();layers();properties();bounds();
       message('Layout imported · '+incoming.scenes.length+' scenes '+(first?'merged':'loaded')+' and '+map.size+' images. Review the result and save to apply it.');
-    }finally{input.value='';input.disabled=false;}
+    }finally{input.disabled=false;}
   }
   const leagueNames={nfl:'NFL',ncaaf:'College football',nba:'NBA',nhl:'NHL',mlb:'MLB · Baseball'};
   const sportEvents={nfl:{score:'Any score (fallback)',touchdown:'Touchdown',fieldGoal:'Field goal',extraPoint:'Extra point',safety:'Safety',win:'Win'},ncaaf:{score:'Any score (fallback)',touchdown:'Touchdown',fieldGoal:'Field goal',extraPoint:'Extra point',safety:'Safety',win:'Win'},nba:{score:'Any score (fallback)',twoPointer:'Two-pointer',threePointer:'Three-pointer',freeThrow:'Free throw',win:'Win'},nhl:{score:'Any score (fallback)',goal:'Goal',win:'Win'},mlb:{score:'Any score (fallback)',run:'Run',homeRun:'Home run',win:'Win'}};

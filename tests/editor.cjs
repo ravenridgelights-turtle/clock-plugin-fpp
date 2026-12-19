@@ -246,8 +246,12 @@ json.dump(results,sys.stdout)
     assert.equal(JSON.parse(fs.readFileSync(exported,'utf8')).assets.length,1,'Layout export includes referenced image');
     await page.locator('#tc-import').setInputFiles(exported);
     await page.locator('#tc-import-review').waitFor({state:'visible'});
+    assert.equal(await page.locator('#tc-import').inputValue(),'');
+    assert.equal(await page.locator('#tc-import').isDisabled(),true);
     await page.locator('#tc-import-cancel').click();
     await page.locator('#tc-import-review').waitFor({state:'hidden'});
+    // A hidden dialog can still be waiting for its asynchronous close event.
+    await page.locator('#tc-import:enabled').waitFor({state:'attached'});
     assert.equal(await page.locator('#tc-unsaved').isVisible(),false);
     await page.locator('#tc-import').setInputFiles(exported);
     await page.locator('#tc-import-review').waitFor({state:'visible'});

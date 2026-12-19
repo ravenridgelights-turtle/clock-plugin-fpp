@@ -2,6 +2,10 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.6.1
+
+Cancel a layout review and choose the same file again without having to browse to a different file. Import stays locked until the review closes.
+
 ## Version 2.6.0
 
 Open **Layer blending, color and picture motion → Motion keyframes** to animate a widget, including layers in your own scoring animation. Start with the existing start and end controls, or try **Fly toward viewer**, **Drift away**, **Bounce across**, **Color pulse** or **Turn and settle**. Applying a preset replaces the path. Undo restores the previous one.
