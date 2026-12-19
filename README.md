@@ -2,6 +2,16 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.5.1
+
+**Import layout** opens a review before new media is written. Check scene, widget and media counts, missing files and font substitutions. Choose replacements or keep the original font selections with temporary fallbacks. A conflicting top-level copy is identified and the saved scene takes precedence. This applies to file imports only.
+
+- **Replace layout** opens the imported project with the clock off. Enabled countdown and score commands stay off unless you explicitly retain them in the review.
+- **Merge scenes** adds independent permanent copies scaled to the current panel, combines birthdays, preserves current player settings and leaves imported playback triggers off. The current layout must have room for the copies.
+- **Cancel** leaves the editor and library alone. Confirmed imports can be undone before saving. Successful uploads stay in the media library. Save the layout to apply the new scenes.
+
+Existing JSON files are supported up to 32 MiB. Referenced images and prepared GIFs can travel inside the file. Video files and OS fonts still need to be on the destination player. Review stream URLs before sharing a project.
+
 ## Version 2.5.0
 
 Open **Try a date, weather or game** under the preview. Pick a time in the panel time zone, a holiday, the next birthday or a countdown finish. Choose weather, scores, period, game clock and timeouts, then **Apply to preview**. You can also try a season opener, intermission, final, empty schedule or missing feed. Samples use example games with the followed team as the visitor where available. Only the selected samples are frozen. Unchanged data sources continue to update.

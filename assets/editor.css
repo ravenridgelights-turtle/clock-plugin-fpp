@@ -145,3 +145,8 @@
 .tc-app .tc-compare figcaption{margin-bottom:.4rem}
 .tc-app .tc-compare canvas{display:block;width:100%;max-width:48rem;image-rendering:pixelated}
 .tc-app .tc-sim-grid[hidden],.tc-app .tc-sim-grid [hidden]{display:none!important}
+
+.tc-app #tc-import-review{width:min(94vw,36rem);max-height:88vh;overflow:auto;overflow-wrap:anywhere;background:var(--bs-body-bg,#fff);color:var(--bs-body-color,#222)}
+.tc-app #tc-import-review::backdrop{background:rgb(0 0 0 / .6)}
+.tc-app #tc-import-review select{max-width:100%}
+.tc-app #tc-import-issues{max-height:38vh;overflow:auto}

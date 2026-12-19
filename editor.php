@@ -227,6 +227,20 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <figure><figcaption>Native renderer · panel pixels</figcaption><img id="tc-actual" alt="Output frame from the FPP clock renderer"></figure>
     </div>
   </div>
+  <dialog id="tc-import-review" aria-labelledby="tc-import-title" class="border rounded p-3">
+    <h2 id="tc-import-title" class="h5">Review layout</h2>
+    <p id="tc-import-summary" class="fw-semibold"></p>
+    <div id="tc-import-issues"></div>
+    <hr>
+    <p class="small mb-2">Replace loads the project into the editor with the clock off. Save layout applies the change to the player. Undo restores your previous layout. Uploaded files stay in the media library.</p>
+    <label id="tc-import-actions-wrap" class="small mb-2"><input type="checkbox" id="tc-import-keep-actions"> Keep enabled countdown and score commands when replacing</label>
+    <p class="small" id="tc-import-merge-note"></p>
+    <div class="tc-actions">
+      <button id="tc-import-cancel" autofocus class="btn btn-sm btn-outline-secondary" type="button">Cancel</button>
+      <button id="tc-import-merge" class="btn btn-sm btn-outline-primary" type="button">Merge scenes</button>
+      <button id="tc-import-replace" class="btn btn-sm btn-primary" type="button">Replace layout</button>
+    </div>
+  </dialog>
   <details class="border rounded p-3 mt-3" id="tc-image-library">
     <summary class="fw-semibold">Media library · images, GIFs and video</summary>
     <div class="tc-media-toolbar mt-3">
@@ -307,4 +321,5 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/templates.js"></script>
 <script defer src="<?= $tcAsset ?>assets/layout-tools.js"></script>
 <script defer src="<?= $tcAsset ?>assets/preview.js"></script>
+<script defer src="<?= $tcAsset ?>assets/layout-import.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

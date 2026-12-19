@@ -1,5 +1,10 @@
 # Changes
 
+## 2.5.1
+
+- Review imports, replace missing fonts and merge scaled scenes and birthdays. Preserve editor state on cancellation, check limits before uploading media and keep triggers off by default.
+- Send explicit weather fields for the original Sample weather toggle so the PHP bridge passes them intact.
+
 ## 2.5.0
 
 - Freeze a preview in the panel time zone and simulate calendar events, weather, games, scoring animations and missing data. Compare one browser and native frame using identical inputs, with stale-response protection.

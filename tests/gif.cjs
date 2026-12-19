@@ -116,7 +116,10 @@ json.dump(results,sys.stdout)
     const downloadPromise=page.waitForEvent('download');await page.locator('#tc-export').click();const downloaded=await downloadPromise;
     const exported=path.join(tmp,'Animated-scenes.json');await downloaded.saveAs(exported);const bundle=JSON.parse(fs.readFileSync(exported,'utf8'));
     assert.equal(bundle.assets.length,2);assert.ok(bundle.assets.every(asset=>asset.animation.frames===4&&asset.rendering==='panel'),'Export includes animations, preparation mode and timing');
-    await page.locator('#tc-import').setInputFiles(exported);await until(async()=>(await page.locator('#tc-message').textContent()).includes('imported'),20000);
+    await page.locator('#tc-import').setInputFiles(exported);
+    await page.locator('#tc-import-review').waitFor({state:'visible'});
+    assert.match(await page.locator('#tc-import-summary').textContent(),/widgets/);
+    await page.locator('#tc-import-replace').click();await until(async()=>(await page.locator('#tc-message').textContent()).includes('imported'),20000);
     await page.locator('#tc-save').click();await until(async()=>!(await page.locator('#tc-unsaved').isVisible()));
     saved=await call('get');assert.equal(saved.config.backgroundImage,fireworks.id);assert.equal(saved.config.widgets[0].image,sparks.id);
     await page.locator('#tc-show-preview').check();await page.reload();await page.waitForSelector('#tc-scene-tabs [role="tab"]');

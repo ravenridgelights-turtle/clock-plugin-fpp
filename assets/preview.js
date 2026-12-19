@@ -111,7 +111,7 @@
     async function compare(){
       ready();
       const token=revision,scene=timing(),timestamp=frozen?.timestamp??now(),zone=tz();
-      const config=snapshot(),sampleWeather=frozen?.sampleWeather??($('sample').checked?{}:null);
+      const config=snapshot(),sampleWeather=frozen?.sampleWeather??($('sample').checked?{temp:72,humidity:61,wind:4,code:2,isDay:true}:null);
       const sampleSports=frozen?.sampleSports,demos=TurtleCelebrations.demos(config,scene.elapsed);
       const data=await api('preview',{config,timestamp:timestamp/1000,sceneTime:scene.elapsed,finite:scene.duration!=null,
                            compare:true,sampleWeather,sampleSports,demos});

@@ -707,15 +707,38 @@
   }
   async function importLayout(){
     const input=$('import'),file=input.files[0];if(!file)return;
+    const project=window.TurtleImport;
+    input.disabled=true;
     try{
-      if(file.size>32*1024*1024)throw new Error('Layout file is too large.');const raw=JSON.parse(await file.text()),assets=raw.assets||[];
-      if(!Array.isArray(assets)||assets.length>3200)throw new Error('Invalid image bundle.');delete raw.assets;raw.storageReserveMiB=config.storageReserveMiB;
-      const next=await api('validate',{config:raw}),map={};
-      for(const im of assets){const uploaded=im.animation?await uploadBytes(Uint8Array.from(atob(im.data),ch=>ch.charCodeAt(0)),im.name,im.animation,im.rendering||'smooth'):await api('upload_image',{data:im.data,name:im.name});map[im.id]=uploaded.id;live.images=[...(live.images||[]).filter(i=>i.id!==uploaded.id),uploaded];}
-      for(const scene of next.scenes){scene.backgroundImage=map[scene.backgroundImage]||scene.backgroundImage;scene.widgets.forEach(w=>{if(w.image)w.image=map[w.image]||w.image;for(const item of w.celebrationCustom?.widgets||[])if(item.image)item.image=map[item.image]||item.image;});}
-      const missing=next.scenes.flatMap(s=>s.widgets).flatMap(w=>[w,...Object.values(w.textStyles||{}),...Object.values(w.scoreboardText||{}),...(w.celebrationCustom?.widgets||[])]).flatMap(item=>Object.keys(item).filter(k=>k.endsWith('FontMissing')||k==='fontMissing').map(k=>item[k]));
-      checkpoint();useConfig(next);config.enabled=false;selected='';changed();settings();sceneTabs();imageLibrary();layers();properties();bounds();message('Layout imported · '+next.scenes.length+' scenes and '+assets.length+' images. '+(missing.length?missing.length+' missing font selections. Review the highlighted replacements before saving.':'Save to apply them.'),!!missing.length);
-    }finally{input.value='';}
+      if(customSession)throw new Error('Finish editing the celebration first.');
+      if(file.size>32*1024*1024)throw new Error('Layout file is too large.');
+      const raw=JSON.parse(await file.text());
+      if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('Choose a layout JSON object.');
+      const assets=raw.assets??[];
+      if(!Array.isArray(assets)||assets.length>3200)throw new Error('Invalid image bundle.');
+      delete raw.assets;raw.storageReserveMiB=config.storageReserveMiB;
+      const conflicts=project.sync(raw),incoming=await api('validate',{config:raw});
+      const report=project.inspect(incoming,raw,assets,live,conflicts,newWidget('text'));
+      const decision=await project.review(incoming,config,report,fontCatalog);
+      if(!decision)return;
+      storeScene();
+      const source=JSON.stringify(config),first=decision.mode==='merge'?config.scenes.length:0;
+      // Check scaled geometry, birthdays and combined limits before any writes.
+      const combined=project.combine(config,incoming,decision.mode,decision.actions);
+      const draft=await api('validate',{config:combined}),map=new Map();
+      for(const [index,im] of report.embedded.entries()){
+        message('Importing image '+(index+1)+' of '+report.embedded.length+'…');
+        const uploaded=im.animation?await uploadBytes(Uint8Array.from(atob(im.data),ch=>ch.charCodeAt(0)),im.name,im.animation,im.rendering||'smooth'):await api('upload_image',{data:im.data,name:im.name,rendering:im.rendering||'smooth'});
+        map.set(im.id,uploaded.id);
+        live.images=[...(live.images||[]).filter(i=>i.id!==uploaded.id),uploaded];
+      }
+      project.remap(draft.scenes.slice(first),map);project.sync(draft);
+      const next=await api('validate',{config:draft});
+      storeScene();
+      if(customSession||JSON.stringify(config)!==source)throw new Error('The open layout changed during import. Your edits are intact. Review the import again.');
+      checkpoint();useConfig(next);selected='';changed();settings();sceneTabs();imageLibrary();layers();properties();bounds();
+      message('Layout imported · '+incoming.scenes.length+' scenes '+(first?'merged':'loaded')+' and '+map.size+' images. Review the result and save to apply it.');
+    }finally{input.value='';input.disabled=false;}
   }
   const leagueNames={nfl:'NFL',ncaaf:'College football',nba:'NBA',nhl:'NHL',mlb:'MLB · Baseball'};
   const sportEvents={nfl:{score:'Any score (fallback)',touchdown:'Touchdown',fieldGoal:'Field goal',extraPoint:'Extra point',safety:'Safety',win:'Win'},ncaaf:{score:'Any score (fallback)',touchdown:'Touchdown',fieldGoal:'Field goal',extraPoint:'Extra point',safety:'Safety',win:'Win'},nba:{score:'Any score (fallback)',twoPointer:'Two-pointer',threePointer:'Three-pointer',freeThrow:'Free throw',win:'Win'},nhl:{score:'Any score (fallback)',goal:'Goal',win:'Win'},mlb:{score:'Any score (fallback)',run:'Run',homeRun:'Home run',win:'Win'}};

@@ -28,7 +28,10 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Benchmark 64 managed scenes and 8,000 scoring events. Check delayed scores, isolated snapshots, cancellation during show takeover and the timing of queued wins.
 - [x] Verify [performance gap readouts over PHP](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50449875577) and repeat the simulated show cycle.
 - [x] Test 35 simulated scoreboard states, independent pinned and followed boards, sample weather and preview isolation in Python.
-- [ ] Check the side-by-side comparison, frozen clock and discarded responses in Chromium.
+- [x] Check the side-by-side comparison, frozen clock and discarded responses in Chromium.
+- [x] Reproduce the legacy Sample weather error across the PHP bridge. Pass explicit weather fields.
+- [x] Test the original nine-scene layout through the new import parser and verify restoration, scaling and merge behavior using synthetic files.
+- [ ] Recheck the older preview toggle, GIF restoration, review dialog and merge with the real PHP bridge.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -2728,7 +2731,7 @@ These implementations may produce different font metrics and pixel output.
 - [ ] Correct asynchronous font loading.
 - [ ] Load emoji from all editable fields.
 - [ ] Improve cache invalidation.
-- [ ] Prevent stale preview responses.
+- [x] Prevent stale preview responses.
 - [ ] Ensure identical scoreboard game-state selection.
 - [ ] Ensure identical scoreboard footer information.
 - [ ] Ensure identical offseason behavior.
@@ -2737,23 +2740,23 @@ These implementations may produce different font metrics and pixel output.
 
 Build upon the existing clock/service.py preview action.
 
-- [ ] Preserve lightweight local browser preview.
-- [ ] Add optional accurate native preview.
+- [x] Preserve lightweight local browser preview.
+- [x] Add optional accurate native preview.
 - [ ] Investigate cached native text masks.
 - [ ] Investigate cached native widget rasters.
-- [ ] Debounce native requests.
-- [ ] Discard outdated requests.
-- [ ] Avoid continuous full-frame requests.
-- [ ] Respect preview visibility.
-- [ ] Respect show playback restrictions.
-- [ ] Match the editor's exact timestamp.
-- [ ] Match animation time.
-- [ ] Match sample weather.
-- [ ] Match sample sports data.
-- [ ] Indicate approximate versus native preview.
+- [x] Debounce native requests.
+- [x] Discard outdated requests.
+- [x] Avoid continuous full-frame requests.
+- [x] Respect preview visibility.
+- [x] Respect show playback restrictions.
+- [x] Match the editor's exact timestamp.
+- [x] Match animation time.
+- [x] Match sample weather.
+- [x] Match sample sports data.
+- [x] Indicate approximate versus native preview.
 - [ ] Preserve responsive editing.
-- [ ] Display native matrix pixels.
-- [ ] Keep preview zoom independent.
+- [x] Display native matrix pixels.
+- [x] Keep preview zoom independent.
 
 The native renderer remains authoritative for actual output.
 
@@ -2762,7 +2765,7 @@ The native renderer remains authoritative for actual output.
 - [x] Simulated weather.
 - [x] Simulated temperatures.
 - [x] Simulated weather conditions.
-- [ ] Simulated date and time.
+- [x] Simulated date and time.
 - [ ] Simulated holidays.
 - [ ] Simulated birthdays.
 - [x] Simulated sports games.
@@ -2773,16 +2776,16 @@ The native renderer remains authoritative for actual output.
 - [x] Simulated inning changes.
 - [x] Simulated timeout changes.
 - [x] Simulated score changes.
-- [ ] Simulated scoring celebrations.
-- [ ] Simulated winning celebrations.
+- [x] Simulated scoring celebrations.
+- [x] Simulated winning celebrations.
 - [x] Simulated halftime.
 - [x] Simulated final scores.
 - [ ] Simulated offseason.
 - [x] Simulated season opener.
 - [x] Simulated missing-data conditions.
 - [ ] Simulated countdown completion.
-- [ ] Freeze time for comparisons.
-- [ ] Use identical simulation data in Python and JavaScript.
+- [x] Freeze time for comparisons.
+- [x] Use identical simulation data in Python and JavaScript.
 
 Simulation controls must never accidentally trigger real FPP sequences, playlists or remote commands.
 
@@ -2802,19 +2805,19 @@ Simulation controls must never accidentally trigger real FPP sequences, playlist
 - [ ] List unsupported settings.
 - [ ] List incompatible settings.
 - [ ] Allow font replacement before completing import.
-- [ ] Validate media references.
-- [ ] Preserve formatting.
-- [ ] Preserve text overrides.
-- [ ] Preserve dynamic templates.
-- [ ] Preserve animation settings.
-- [ ] Preserve image movement.
-- [ ] Preserve scheduling.
-- [ ] Preserve followed-team settings.
-- [ ] Preserve custom scoreboard templates.
-- [ ] Preserve season-display preferences.
+- [x] Validate media references.
+- [x] Preserve formatting.
+- [x] Preserve text overrides.
+- [x] Preserve dynamic templates.
+- [x] Preserve animation settings.
+- [x] Preserve image movement.
+- [x] Preserve scheduling.
+- [x] Preserve followed-team settings.
+- [x] Preserve custom scoreboard templates.
+- [x] Preserve season-display preferences.
 - [ ] Preserve favorite teams.
-- [ ] Investigate top-level versus selected-scene widget conflicts.
-- [ ] Prevent stale widgets from overwriting edits.
+- [x] Investigate top-level versus selected-scene widget conflicts.
+- [x] Prevent stale widgets from overwriting edits.
 - [ ] Support merge imports.
 - [ ] Support replacement imports with confirmation.
 - [ ] Provide complete project backups.
@@ -3623,11 +3626,11 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Fix resolution scaling.
 - [x] Fix nested property scaling.
 - [x] Prevent cumulative rounding errors.
-- [ ] Improve native preview.
+- [x] Improve native preview.
 - [x] Add missing-font warnings.
 - [ ] Improve import/export.
 - [ ] Improve backups.
-- [ ] Add simulation controls.
+- [x] Add simulation controls.
 
 ### Phase 9 — Advanced designer functionality
 
