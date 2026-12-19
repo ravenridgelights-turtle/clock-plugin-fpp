@@ -32,8 +32,19 @@ def timing(w,elapsed,duration=None):
     return stage,max(0,min(1,q)),kind
 
 
+def one_shot(w):
+    return w.get('layerAnimate',False) and not w.get('layerLoop',True)
+
+
+def layer_finished(w,elapsed):
+    start=w.get('startDelay',0) if w.get('layerKeys') else 0
+    return elapsed>=start+w.get('layerSeconds',5)
+
+
 def stages(config,elapsed,duration=None):
-    return tuple(timing(w,elapsed,duration)[0] for w in config['widgets'] if configured(w))
+    # Keep the last pose due for one render, even when nothing else is moving.
+    return tuple((timing(w,elapsed,duration)[0],one_shot(w) and layer_finished(w,elapsed))
+                 for w in config['widgets'] if configured(w) or one_shot(w))
 
 
 def moving(config,elapsed,duration=None):

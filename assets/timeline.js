@@ -64,6 +64,14 @@
         const inside=Math.max(0,end-start);
         const left=element('span','tc-time-edge left'),right=element('span','tc-time-edge right');
         bar.append(left,label,right);lane.append(bar);row.append(name,lane);rows.append(row);
+        if(w.layerAnimate&&w.layerKeys?.length){
+          // Mark the first pass. Repeated cycles cost no extra DOM nodes.
+          for(const key of w.layerKeys){
+            const tick=element('span','tc-key-tick'),at=start+key.at*(w.layerSeconds||5)/100;
+            if(at>end)continue;
+            tick.style.left=(100*at/duration)+'%';tick.title='Keyframe at '+seconds(at)+' s';lane.append(tick);
+          }
+        }
         if(!inside){bar.hidden=true;name.title+=' · outside scene duration';}
         if(w.hidden)bar.style.opacity='.35';
         function set(a,b){

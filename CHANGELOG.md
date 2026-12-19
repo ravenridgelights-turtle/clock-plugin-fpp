@@ -1,5 +1,9 @@
 # Changes
 
+## 2.6.0
+
+- Add reusable motion presets and editable keyframes for position, size, angle, opacity and tint. Share the scene clock with preview and custom scoring animations. Stop rendering completed one-shot transforms when the rest of the scene is still.
+
 ## 2.5.2
 
 - Inspect exact panel pixels, pan and switch to a full-screen view. Add phone shortcuts and keep the preview usable with expanded controls.

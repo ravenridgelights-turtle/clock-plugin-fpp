@@ -1114,7 +1114,11 @@
     for(const [title,run] of [['Add color',()=>w.colorPalette.push('#ffcf4a')],['Remove color',()=>w.colorPalette.pop()]]){const button=element('button','btn btn-sm btn-outline-secondary',title);button.type='button';button.disabled=title==='Add color'?w.colorPalette.length>=8:!w.colorPalette.length;button.addEventListener('click',()=>{checkpoint();run();changed();properties();});colors.append(button);}
     check(grid,w,'chromaKey','Make a background color transparent');field(grid,w,'chromaColor','Transparent color','color');field(grid,w,'chromaTolerance','Color tolerance','number');
     check(grid,w,'layerFlipX','Flip horizontally');check(grid,w,'layerFlipY','Flip vertically');field(grid,w,'layerScale','Start / static scale (%)','number');field(grid,w,'layerRotate','Start / static rotation','number');field(grid,w,'layerX','Start / static X (%)','number');field(grid,w,'layerY','Start / static Y (%)','number');
-    check(grid,w,'layerAnimate','Animate position, scale and rotation');field(grid,w,'layerScaleEnd','End scale (%)','number');field(grid,w,'layerRotateEnd','End rotation','number');field(grid,w,'layerXEnd','End X (%)','number');field(grid,w,'layerYEnd','End Y (%)','number');field(grid,w,'layerSeconds','Motion time (seconds)','number');check(grid,w,'layerLoop','Loop layer motion');
+    check(grid,w,'layerAnimate','Animate position, scale and rotation',true);field(grid,w,'layerScaleEnd','End scale (%)','number');field(grid,w,'layerRotateEnd','End rotation','number');field(grid,w,'layerXEnd','End X (%)','number');field(grid,w,'layerYEnd','End Y (%)','number');field(grid,w,'layerSeconds','Motion time (seconds)','number');check(grid,w,'layerLoop','Loop layer motion');
+    TurtleKeyframes({w,box,element,tool,checkpoint,changed,properties,seek:time=>{
+      comparison.cancel(true);stopFollowing();
+      previewHold=Math.min(sceneCurrent()?.duration??15,Math.max(0,time));draw();
+    }});
     box.append(element('p','small text-body-secondary','Motion stays inside this widget. Use image fit/crop first, then animate its scale and position. Static color and blending controls work on every widget. Save to apply to panels.'));
   }
   function labelControls(grid,w){

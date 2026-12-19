@@ -252,6 +252,23 @@ def _validate_layout(raw, nested=False):
         for key,lo,hi,default in (('layerBrightness',0,200,100),('layerContrast',-100,100,0),('layerHue',-180,180,0),('layerSaturation',0,200,100),('layerScale',1,400,100),('layerScaleEnd',1,400,100),('layerRotate',-360,360,0),('layerRotateEnd',-360,360,0),('layerX',-200,200,0),('layerY',-200,200,0),('layerXEnd',-200,200,0),('layerYEnd',-200,200,0)):
             w[key]=number(v.get(key,default),lo,hi,key,True)
         w['layerAnimate']=bool(v.get('layerAnimate',False));w['layerLoop']=bool(v.get('layerLoop',True));w['layerSeconds']=number(v.get('layerSeconds',5),.5,120,'Layer animation seconds')
+        frames=v.get('layerKeys',[])
+        if not isinstance(frames,list) or len(frames)>16 or len(frames)==1:
+            raise ValueError('Use 2 to 16 keyframes or clear the motion path.')
+        if frames:
+            path=[]
+            for point in frames:
+                if not isinstance(point,dict):raise ValueError('Invalid layer keyframe.')
+                key=dict(tint=color(point.get('tint','#ffffff')),
+                         ease=choice(point.get('ease','linear'),('linear','smooth','in','out','hold'),'keyframe curve'))
+                for name,lo,hi,default in (('at',0,100,None),('x',-200,200,0),('y',-200,200,0),
+                                           ('rotate',-360,360,0),('scale',1,400,100),('opacity',0,100,100)):
+                    key[name]=number(point.get(name,default),lo,hi,'Keyframe '+name,True)
+                if path and key['at']<=path[-1]['at']:raise ValueError('Keyframe times must increase.')
+                path.append(key)
+            if path[0]['at']!=0 or path[-1]['at']!=100:
+                raise ValueError('Start the motion path at 0% and end at 100%.')
+            w['layerKeys']=path
         w['layerFlipX']=bool(v.get('layerFlipX',False));w['layerFlipY']=bool(v.get('layerFlipY',False));w['chromaKey']=bool(v.get('chromaKey',False));w['chromaColor']=color(v.get('chromaColor','#000000'));w['chromaTolerance']=number(v.get('chromaTolerance',0),0,255,'Chroma tolerance',True)
         palette=v.get('colorPalette',[])
         if not isinstance(palette,list) or len(palette)>8:raise ValueError('Use up to eight palette colors.')

@@ -33,7 +33,9 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Test the original nine-scene layout through the new import parser and verify restoration, scaling and merge behavior using synthetic files.
 - [x] Recheck [the older preview toggle, GIF restoration, review dialog and merge](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50513820174) with the real PHP bridge.
 - [x] Check timeline group offsets, minimum display duration, proportional resize and locked members in Node.
-- [ ] Verify the mobile shortcuts, pixel zoom, panning, full-window fallback and group timing in the browser.
+- [x] Verify [the mobile shortcuts, pixel zoom, panning, full-window fallback and group timing](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50514319052) in the browser.
+- [x] Compare 2,010 motion samples across the two renderers and test idle scheduling at the end of a one-shot path.
+- [ ] Verify the keyframe controls and rendered pixel comparisons over the PHP bridge.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -2288,7 +2290,7 @@ Do not place the entire widget library permanently above the active layer list.
 - [x] Ungroup widgets.
 - [x] Move groups together.
 - [x] Resize groups together.
-- [ ] Animate groups together where practical.
+- [x] Animate groups together where practical.
 - [x] Double-click text to edit.
 - [ ] Select individual text components.
 - [x] Clearly identify selected widgets.
@@ -2325,19 +2327,19 @@ Hidden widgets should not consume unnecessary rendering resources.
 
 ## 56. Improve canvas zoom and preview navigation
 
-- [ ] Zoom in.
-- [ ] Zoom out.
-- [ ] Fit to screen.
-- [ ] True 1:1 pixel preview.
-- [ ] Integer pixel zoom.
-- [ ] Pan around larger canvases.
+- [x] Zoom in.
+- [x] Zoom out.
+- [x] Fit to screen.
+- [x] True 1:1 pixel preview.
+- [x] Integer pixel zoom.
+- [x] Pan around larger canvases.
 - [ ] Full-screen preview.
-- [ ] Distraction-free preview.
-- [ ] Toggle widget boundaries.
-- [ ] Toggle pixel grid.
-- [ ] Toggle alignment guides.
-- [ ] Preserve zoom during editing.
-- [ ] Preserve zoom between scenes where appropriate.
+- [x] Distraction-free preview.
+- [x] Toggle widget boundaries.
+- [x] Toggle pixel grid.
+- [x] Toggle alignment guides.
+- [x] Preserve zoom during editing.
+- [x] Preserve zoom between scenes where appropriate.
 
 Visual zoom must never change saved coordinates or output resolution.
 
@@ -2636,7 +2638,7 @@ Initial functionality:
 
 - [x] Visual timeline.
 - [x] Separate row for each widget.
-- [ ] Separate row for each group.
+- [x] Separate row for each group.
 - [x] Play.
 - [x] Pause.
 - [x] Replay.
@@ -3418,8 +3420,8 @@ Verify:
 - [x] Undo.
 - [x] Redo.
 - [x] Keyboard shortcuts.
-- [ ] Mobile layouts.
-- [ ] Canvas zoom.
+- [x] Mobile layouts.
+- [x] Canvas zoom.
 - [x] Preview pause.
 - [x] Native preview.
 - [x] Browser/native comparison.
@@ -3573,7 +3575,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Improve resizing.
 - [x] Improve alignment.
 - [x] Improve zoom.
-- [ ] Improve mobile usability.
+- [x] Improve mobile usability.
 
 ### Phase 5 — Sports scoreboard overhaul
 
@@ -3641,7 +3643,7 @@ After critical functionality is stable:
 - [x] Widget groups.
 - [x] Reusable custom widgets.
 - [x] Reusable custom templates.
-- [ ] Advanced layer management.
+- [x] Advanced layer management.
 - [x] Visual animation timeline.
 - [ ] Optional keyframes.
 

@@ -6,6 +6,34 @@ from .widget_effects import transform
 MODES=('normal','add','screen','multiply','difference','lighten','darken','overlay')
 
 
+def key_style(w,elapsed):
+ # The saved points are sorted, validated and bounded during configuration.
+ # Interpolate only the current segment. Position stays relative to the box.
+ points=w['layerKeys']
+ t=max(0,elapsed-w.get('startDelay',0))/w.get('layerSeconds',5)
+ at=100*(t%1 if w.get('layerLoop',True) else min(t,1))
+ a=points[0]
+ for b in points[1:]:
+  if at<=b['at']:break
+  a=b
+ u=(at-a['at'])/(b['at']-a['at'])
+ curve=b['ease']
+ if curve=='smooth':u=u*u*(3-2*u)
+ elif curve=='in':u*=u
+ elif curve=='out':u=1-(1-u)**2
+ elif curve=='hold':u=1 if u>=1 else 0
+ def lerp(name):return a[name]+(b[name]-a[name])*u
+ tint=None
+ if a['tint']!='#ffffff' or b['tint']!='#ffffff':
+  def channel(i):
+   x=int(a['tint'][i:i+2],16);y=int(b['tint'][i:i+2],16)
+   return math.floor(x+(y-x)*u+.5)
+  tint=tuple(channel(i) for i in (1,3,5))
+ return dict(w,layerAnimate=False,layerX=lerp('x'),layerY=lerp('y'),
+             layerScale=lerp('scale'),layerRotate=lerp('rotate'),
+             layerOpacity=w.get('layerOpacity',100)*lerp('opacity')/100,_keyTint=tint)
+
+
 def motion(w,elapsed):
  t=min(1,max(0,elapsed)/w.get('layerSeconds',5))
  if w.get('layerLoop',True):t=(max(0,elapsed)/w.get('layerSeconds',5))%1
@@ -15,6 +43,7 @@ def motion(w,elapsed):
 
 
 def apply(im,w,elapsed):
+ if w.get('layerAnimate') and w.get('layerKeys'):w=key_style(w,elapsed)
  if w.get('chromaKey'):
   rgb=im.convert('RGB');key=Image.new('RGB',im.size,w.get('chromaColor','#000000'));r,g,b=ImageChops.difference(rgb,key).split();mask=ImageChops.lighter(ImageChops.lighter(r,g),b).point(lambda v:255 if v>w.get('chromaTolerance',0) else 0);im=im.copy();im.putalpha(ImageChops.multiply(im.getchannel('A'),mask))
  if w.get('paletteMode','original')!='original' and w.get('colorPalette'):
@@ -34,6 +63,9 @@ def apply(im,w,elapsed):
   matrix=[]
   for row in rotation:matrix.extend([(grey[i]*(1-sat)+row[i]*sat)*br*contrast for i in range(3)]+[128*(1-contrast)])
   rgb=im.convert('RGB').convert('RGB',tuple(matrix));rgb.putalpha(im.getchannel('A'));im=rgb
+ tint=w.get('_keyTint')
+ if tint and tint!=(255,255,255):
+  im=ImageChops.multiply(im,Image.new('RGBA',im.size,(*tint,255)))
  opacity=w.get('layerOpacity',100)
  if opacity!=100:im=im.copy();im.putalpha(im.getchannel('A').point(lambda v:math.floor(v*opacity/100+.5)))
  scale,angle,dx,dy=motion(w,elapsed)

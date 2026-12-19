@@ -2,6 +2,17 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.6.0
+
+Open **Layer blending, color and picture motion → Motion keyframes** to animate a widget, including layers in your own scoring animation. Start with the existing start and end controls, or try **Fly toward viewer**, **Drift away**, **Bounce across**, **Color pulse** or **Turn and settle**. Applying a preset replaces the path. Undo restores the previous one.
+
+1. Pick **Motion time** and decide whether the layer loops. The path starts when the widget appears.
+2. Choose a point and use **Add after** to insert a point between it and the next one. Set the time as a percentage of the path. Keep the first and last points at 0% and 100%.
+3. Set X and Y offsets, rotation, scale, opacity and tint. A white tint preserves the existing color. **Approach** controls movement into this point. Choose **Hold then jump** for an instant change.
+4. **Seek** inspects the point. Replay to watch it move. White markers on the timeline show the first pass. Motion stays inside the widget, so allow room for rotation and zoom.
+
+Each path supports up to 16 points. A non-looping path holds its last pose, then stops requesting frames unless something else is moving. Old start and end settings still work without a path.
+
 ## Version 2.5.2
 
 Choose **1:1 pixels** for a preview with one screen pixel per LED. The integer options enlarge each LED without resizing the project. Drag with the middle mouse button or check **Pan** and drag with a finger or mouse. Open **Move and resize** to hide widget boundaries or alignment guides. **Full screen** uses the same preview canvas with the editor hidden. Press Escape or the exit button to return. Narrow screens provide Add, Layers, Preview and Edit shortcuts.

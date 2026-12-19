@@ -336,4 +336,5 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/layout-tools.js"></script>
 <script defer src="<?= $tcAsset ?>assets/preview.js"></script>
 <script defer src="<?= $tcAsset ?>assets/layout-import.js"></script>
+<script defer src="<?= $tcAsset ?>assets/keyframes.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

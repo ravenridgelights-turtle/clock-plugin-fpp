@@ -98,7 +98,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.5.2')
+                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.6.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -399,7 +399,9 @@ class Clock:
         if not view:return False
         elapsed,duration=self.scene_timing()
         key=widget_effects.stages(view,elapsed,duration)
-        visible=dict(view,widgets=[w for w in view['widgets'] if widget_effects.timing(w,elapsed,duration)[0] not in (0,4)])
+        visible=dict(view,widgets=[
+            dict(w,layerAnimate=False) if widget_effects.one_shot(w) and widget_effects.layer_finished(w,elapsed) else w
+            for w in view['widgets'] if widget_effects.timing(w,elapsed,duration)[0] not in (0,4)])
         return bool(self.render_plan and self.render_plan.get('scores',{}).get('_celebrations')) or self.images.moving(visible) or widget_effects.moving(view,elapsed,duration) or bool(key and key!=getattr(self,'transition_key',None))
 
     def visual_deadline(self,at):
