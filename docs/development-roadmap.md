@@ -15,6 +15,8 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Verify [new outline masks and per-section effects](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50417378376) in both renderers.
 - [x] Check [calendar, weather, event labels and dynamic text](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418034489) in both renderers.
 - [ ] Verify independent text block motion with the emulator.
+- [x] Run 800 group geometry cases covering all resize handles, aspect lock, center resize, snapping and boundaries.
+- [ ] Verify groups, reusable selections and copying across scenes with the real editor.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -1868,30 +1870,30 @@ Use xLights TextEffect as a reference.
 
 - [ ] Smooth horizontal scrolling.
 - [ ] Smooth vertical scrolling.
-- [ ] Diagonal scrolling.
-- [ ] Custom vector movement.
-- [ ] Start X/Y coordinates.
-- [ ] End X/Y coordinates.
+- [x] Diagonal scrolling.
+- [x] Custom vector movement.
+- [x] Start X/Y coordinates.
+- [x] End X/Y coordinates.
 - [ ] Independent text position.
-- [ ] Move to center and hold.
-- [ ] Move once and hold.
-- [ ] Continuous looping.
-- [ ] Back-and-forth movement.
-- [ ] Ping-pong movement.
-- [ ] Word-by-word movement.
-- [ ] Vertical text orientation.
-- [ ] Text rotation.
-- [ ] Adjustable scroll gap.
-- [ ] Adjustable movement speed.
-- [ ] Configurable starting position.
-- [ ] Configurable off-screen entry.
-- [ ] Configurable off-screen exit.
+- [x] Move to center and hold.
+- [x] Move once and hold.
+- [x] Continuous looping.
+- [x] Back-and-forth movement.
+- [x] Ping-pong movement.
+- [x] Word-by-word movement.
+- [x] Vertical text orientation.
+- [x] Text rotation.
+- [x] Adjustable scroll gap.
+- [x] Adjustable movement speed.
+- [x] Configurable starting position.
+- [x] Configurable off-screen entry.
+- [x] Configurable off-screen exit.
 - [ ] Preserve train perspective effects.
 - [ ] Preserve approach effects.
 - [ ] Preserve recede effects.
 - [ ] Preserve existing 3D motion.
 - [ ] Preserve natural font proportions.
-- [ ] Keep movement independent of achieved FPS.
+- [x] Keep movement independent of achieved FPS.
 
 The supplied ticker contains a normal ticker speed of 30 and separate text motion speed of 42.
 
@@ -2249,20 +2251,20 @@ Do not place the entire widget library permanently above the active layer list.
 
 ## 54. Improve canvas editing
 
-- [ ] Eight resize handles instead of one bottom-right handle.
+- [x] Eight resize handles instead of one bottom-right handle.
 - [ ] Rotation handle.
-- [ ] Resize from any side.
-- [ ] Resize from any corner.
-- [ ] Aspect ratio locking.
-- [ ] Resize around the center.
-- [ ] Optional grid snapping.
-- [ ] Optional widget snapping.
+- [x] Resize from any side.
+- [x] Resize from any corner.
+- [x] Aspect ratio locking.
+- [x] Resize around the center.
+- [x] Optional grid snapping.
+- [x] Optional widget snapping.
 - [ ] Alignment guides.
 - [ ] Centering guides.
 - [ ] Horizontal alignment tools.
 - [ ] Vertical alignment tools.
-- [ ] Equal spacing.
-- [ ] Distribution tools.
+- [x] Equal spacing.
+- [x] Distribution tools.
 - [ ] Keyboard nudging.
 - [ ] Multi-select widgets.
 - [ ] Group widgets.

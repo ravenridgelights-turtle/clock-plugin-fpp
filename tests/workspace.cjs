@@ -108,6 +108,36 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
     await page.waitForFunction(()=>document.querySelectorAll('#tc-scene-tabs [role="tab"]').length===2);
     await page.locator('#tc-save').click();await page.waitForFunction(()=>document.getElementById('tc-unsaved').hidden);
     assert.equal((await call('get')).config.scenes[1].widgets.length,2);
+    // Group the two layers, move them together and paste an independent copy in another scene.
+    const selectTools=page.locator('#tc-selection-controls');
+    await page.locator('#tc-layers .tc-layer-select').first().click();
+    await page.locator('#tc-layers .tc-select-cell input').nth(1).click();
+    assert.equal(await page.locator('#tc-multi').isVisible(),true);
+    await selectTools.getByRole('button',{name:'Group selected layers',exact:true}).click();
+    const persist=async()=>{
+      await page.locator('#tc-save').click();await page.waitForFunction(()=>document.getElementById('tc-unsaved').hidden);
+      return (await call('get')).config;
+    };
+    const grouped=(await persist()).widgets;
+    assert(grouped[0].groupId&&grouped[0].groupId===grouped[1].groupId);
+    await selectTools.getByRole('button',{name:'Fold or expand selected group'}).click();
+    assert.equal(await page.locator('#tc-layers .tc-layer:visible').count(),1);
+    await selectTools.getByRole('button',{name:'Fold or expand selected group'}).click();
+    assert.equal(await page.locator('#tc-layers .tc-layer:visible').count(),2);
+    await page.locator('#tc-layers .tc-layer-select').first().focus();
+    await page.keyboard.press('ArrowDown');
+    const moved=(await persist()).widgets;assert.deepEqual(moved.map(w=>w.y),[1,1]);
+    await selectTools.getByRole('button',{name:'Copy selected layers',exact:true}).click();
+    await page.locator('#tc-add-scene').click();
+    await selectTools.getByRole('button',{name:'Paste copied layers',exact:true}).click();
+    await page.waitForFunction(()=>document.getElementById('tc-layer-count').textContent==='2');
+    const pasted=(await persist()).widgets;
+    assert(pasted[0].groupId&&pasted[0].groupId===pasted[1].groupId&&pasted[1].groupId!==moved[0].groupId);
+    assert(pasted.every(w=>!w.trigger&&!w.scoreboardActions&&!grouped.some(old=>w.id===old.id)));
+    await selectTools.getByRole('button',{name:'Ungroup selected layers',exact:true}).click();
+    assert((await persist()).widgets.every(w=>!w.groupId));
+    await page.locator('#tc-undo').click();assert((await persist()).widgets.every(w=>w.groupId));
+    await page.locator('#tc-redo').click();assert((await persist()).widgets.every(w=>!w.groupId));
     assert.deepEqual(errors,[]);assert.equal((await call('get')).config.enabled,false,'Editor layout changes never start panel output');
     console.log('PASS: collapsible Add widget menu, left layers/long names, nested drag scrolling, fixed FPP header/footer, fitted stationary preview during settings edits, bottom-control buffer, selection reset, menu persistence and responsive widths.');
   }finally{await browser.close();}

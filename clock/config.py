@@ -229,6 +229,10 @@ def _validate_layout(raw, nested=False):
                  font=normalize_font(v.get('font','pixel'),v.get('fontFamily',''),v.get('fontStyle','regular')), align=v.get('align', 'center'),
                  style=v.get('style', 'digital'),
                  fontSize=number(v.get('fontSize', 0), 0, 2048, 'Text height', True))
+        if v.get('groupId'):
+            if not isinstance(v['groupId'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',v['groupId']):
+                raise ValueError('Invalid layer group ID.')
+            w['groupId']=v['groupId']
         origins=v.get('pixelOrigins')
         if origins:
             if not isinstance(origins,dict) or len(origins)>192:raise ValueError('Invalid design coordinates.')

@@ -106,6 +106,11 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <h2 class="h6">Layers used <span id="tc-layer-count" class="small text-body-secondary">0</span></h2>
         <input type="search" id="tc-layer-search" class="form-control mb-2" placeholder="Find a layer" aria-label="Find a layer">
         <div id="tc-order" class="tc-order"></div>
+        <details class="small tc-selection">
+          <summary id="tc-selection-caption">Select, group and copy</summary>
+          <div id="tc-selection-controls" class="tc-actions mt-2"></div>
+          <p class="small mt-2 mb-0">Check layers or Shift-click the preview. Drag a selection to move it. Use its outer handles to resize. Click a layer name to edit one member. Unlock all members before moving.</p>
+        </details>
         <div class="tc-stack-label">Front · top</div>
         <div id="tc-layers"></div>
         <div class="tc-stack-label">Back · bottom</div>
@@ -124,9 +129,23 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <div id="tc-preview-wrap" class="tc-preview-wrap border rounded">
         <div id="tc-viewport"><div id="tc-stage" class="tc-stage" aria-label="Panel preview. Select a widget to move or resize it.">
           <canvas id="tc-canvas" width="128" height="64" aria-label="Live panel preview"></canvas>
+          <div id="tc-guide-x" class="tc-guide" hidden></div><div id="tc-guide-y" class="tc-guide" hidden></div>
+          <div id="tc-multi" class="selected" hidden></div>
           <div id="tc-bounds" class="tc-bounds"></div>
         </div></div>
         <p id="tc-preview-caption" class="small text-body-secondary mb-0 mt-3">Live preview · drag a widget to move it; drag its corner to resize.</p>
+        <div class="tc-actions small mt-2">
+          <span id="tc-selection-position"></span>
+          <details class="tc-snap-options">
+            <summary>Move and resize</summary>
+            <div class="tc-actions mt-2">
+              <label>Grid step (px) <input type="number" class="form-control" min="1" max="128" id="tc-snap-step" value="1"></label>
+              <label><input type="checkbox" id="tc-snap-objects"> Snap to panel and layers</label>
+              <label><input type="checkbox" id="tc-ratio"> Keep proportions</label>
+              <label><input type="checkbox" id="tc-around-center"> Resize from center</label>
+            </div>
+          </details>
+        </div>
         <details id="tc-timeline" class="mt-2">
           <summary class="small fw-semibold">Animation timeline</summary>
           <button type="button" id="tc-time-toggle" class="btn btn-sm btn-outline-secondary">Pause</button>
@@ -225,4 +244,5 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/resolution.js"></script>
 <script defer src="<?= $tcAsset ?>assets/timeline.js"></script>
 <script defer src="<?= $tcAsset ?>assets/templates.js"></script>
+<script defer src="<?= $tcAsset ?>assets/layout-tools.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

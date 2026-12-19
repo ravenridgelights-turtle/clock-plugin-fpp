@@ -7,7 +7,7 @@
     let designs=[];
     const clean=name=>String(name||'').trim().slice(0,80);
     function update(index){
-      list.replaceChildren(...designs.map((d,i)=>new Option((d.scene?'Scene · ':'Widget · ')+d.name,i)));
+      list.replaceChildren(...designs.map((d,i)=>new Option((d.scene?'Scene · ':d.visual.widgets.length>1?'Layers · ':'Widget · ')+d.name,i)));
       list.selectedIndex=index??0;
       for(const b of toolbar.children)b.disabled=!designs.length;
     }
@@ -20,7 +20,7 @@
       if(Array.isArray(stored))designs=stored.filter(d=>d&&typeof d.name==='string'&&d.visual);
     }catch(_){}
     async function checked(d){
-      if(!d||d.format!=='turtle-design-1'||!d.visual||!Array.isArray(d.visual.widgets)||!d.scene&&d.visual.widgets.length!==1)throw new Error('Choose a Turtle Clock visual template.');
+      if(!d||d.format!=='turtle-design-1'||!d.visual||!Array.isArray(d.visual.widgets)||!d.scene&&(!d.visual.widgets.length||d.visual.widgets.length>40))throw new Error('Choose a Turtle Clock visual template.');
       const {width,height,widgets,brightness,background,backgroundImage,backgroundFit,backgroundOpacity}=d.visual;
       const safe=widgets.map(w=>({...w,trigger:false,sequence:'',scoreboardActions:false,scoreActions:{}}));
       const request={width,height,widgets:safe,enabled:false};

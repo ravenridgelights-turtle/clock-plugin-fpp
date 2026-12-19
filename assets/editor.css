@@ -106,3 +106,21 @@
 .tc-app .tc-font-browser > :is(input, select, canvas, div) { margin-top: .45rem; }
 .tc-app .tc-font-browser select[size] { max-height: 9rem; }
 .tc-app .tc-font-demo { width: 100%; image-rendering: pixelated; border-radius: .25rem; }
+
+/* Selection feedback lives outside the rendered panel. */
+.tc-app .tc-selection{margin:.4rem 0}
+.tc-app .tc-select-cell{display:grid;justify-items:center;gap:.25rem}
+.tc-app .tc-select-cell input{margin:0;cursor:pointer}
+.tc-app .tc-layer.tc-in-selection{box-shadow:inset 2px 0 var(--tc-accent)}
+.tc-app .tc-widget.tc-member{border:1px dashed var(--tc-accent)}
+.tc-app .tc-multiple .tc-widget .tc-resize,.tc-app .tc-multiple .tc-widget .tc-handle{display:none}
+.tc-app #tc-multi{position:absolute;pointer-events:none;border:2px dashed var(--tc-accent);z-index:110}
+.tc-app #tc-multi[hidden]{display:none!important}
+.tc-app #tc-multi:not(.locked) .tc-handle{display:block}
+.tc-app #tc-multi [data-edge]{touch-action:none}
+.tc-app #tc-multi:not(.locked) .tc-handle{pointer-events:auto}
+.tc-app .tc-guide{position:absolute;pointer-events:none;background:#ffdb51;z-index:120}
+.tc-app #tc-guide-x{height:100%;width:1px;top:0}
+.tc-app #tc-guide-y{width:100%;height:1px;left:0}
+.tc-app .tc-snap-options input[type=number]{max-width:5rem}
+.tc-app #tc-selection-position{font-variant-numeric:tabular-nums}

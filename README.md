@@ -2,6 +2,12 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.2.2
+
+Select multiple layers with their checkboxes or Shift-click in the preview. Under **Select, group and copy**, group them to keep the selection together, or copy and paste into another scene. The copy gets fresh IDs, with playback commands cleared. **Save widget** saves the selection as a reusable template. The original layers retain their draw order and blending.
+
+Drag a member, use the arrow keys or resize the selection with its outer handles. Locked members protect the whole selection. **Move and resize** offers grid steps, snapping guides, aspect lock and centered resizing. Set a numeric property to edit just the active member. Double-click a text widget to edit its content.
+
 ## Version 2.2.1
 
 Choose **Custom text → Text animation → Move a text block**. Try **Enter from left and hold at center**, or set a path, speed or duration, pauses and repeat mode. The widget clips the travel area. For a 128 × 64 sign, try a 56 × 16 block inside a full-panel widget. Whole-message mode reuses a text image during travel. You can also show one word at a time or arrange short labels vertically. Train and fly animations remain separate choices.
