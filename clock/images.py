@@ -187,6 +187,27 @@ class Images:
         anim=animation_info(dict(width=size[0],height=size[1],frames=len(frames),columns=columns,durations=durations),sheet.size)
         return png,dict(width=size[0],height=size[1],format='GIF',animation=anim,trimmed=trimmed,rendering=rendering)
 
+    def _thumbnail(self,ident,png,info):
+        # Existing tiny stills already fit the card. Larger images and filmstrips
+        # get a single first frame during upload, never during playback.
+        if not info.get('animation') and max(info['width'],info['height'])<=192:return
+        target=self.root/(ident+'.thumb.png')
+        if target.exists():return
+        temp=target.with_suffix('.tmp')
+        try:
+            with Image.open(io.BytesIO(png)) as source:
+                if source.width*source.height>MAX_SHEET_PIXELS:return
+                frame=source.crop((0,0,info['width'],info['height']))
+                frame.thumbnail((192,192),Image.Resampling.LANCZOS)
+                output=io.BytesIO();frame.save(output,'PNG')
+            data=output.getvalue()
+            storage.require_space(self.root,len(data)+4096,self.reserve)
+            temp.write_bytes(data);os.chmod(temp,0o660);os.replace(temp,target)
+        except (ValueError,OSError):
+            # Optional preview failure cannot invalidate an uploaded image.
+            pass
+        finally:temp.unlink(missing_ok=True)
+
     def _store(self,png,info,name):
         signature=png+(json.dumps(info['animation'],sort_keys=True).encode() if info.get('animation') else b'')
         ident=hashlib.sha256(signature).hexdigest()[:32]
@@ -203,13 +224,18 @@ class Images:
                 finally:temp.unlink(missing_ok=True)
             label=re.sub(r'[\x00-\x1f]','',str(name))[:80] or 'Image'
             updated=dict(self.index)
-            updated[ident]=dict(name=label,**info)
+            # Re-importing the same pixels must preserve a user-assigned title and folder.
+            previous=updated.get(ident,{})
+            updated[ident]=dict(info,name=previous.get('name',label))
+            for key in ('folder','favorite'):
+                if key in previous:updated[ident][key]=previous[key]
             try:atomic_json(index_path,updated)
             except Exception:
                 if created:path.unlink(missing_ok=True)
                 raise
             self.index=updated
-            return dict(id=ident,**self.index[ident])
+            self._thumbnail(ident,png,info)
+            return dict(id=ident,**self.index[ident],**({'duplicate':True} if not created else {}))
 
     def begin(self,name,size,width=256,height=256,animation=None,rendering='panel',fps=5):
         fps=choice(fps,(2,5,10,20),'GIF preparation frame rate')
@@ -286,7 +312,8 @@ class Images:
         if config.get('backgroundImage')==ident or any(s.get('backgroundImage')==ident for s in config.get('scenes',[])) or any(w.get('image')==ident or any(a.get('image')==ident for a in w.get('celebrationCustom',{}).get('widgets',[])) for w in scene_widgets(config)):
             raise ValueError('That image is used in the saved layout. Remove it from the layout and save first.')
         with self.lock:
-            self.index.pop(ident,None);atomic_json(self.root/'index.json',self.index)
+            updated=dict(self.index);updated.pop(ident,None);atomic_json(self.root/'index.json',updated);self.index=updated
+            (self.root/(ident+'.thumb.png')).unlink(missing_ok=True)
             (self.root/(ident+'.png')).unlink(missing_ok=True);self._sheet.cache_clear();self._fitted.cache_clear();self._timeline.cache_clear()
 
     @lru_cache(maxsize=4)

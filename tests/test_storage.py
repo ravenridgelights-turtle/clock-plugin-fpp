@@ -69,3 +69,62 @@ class MediaSpace(unittest.TestCase):
         self.assertEqual(self.images.list(),[item])
         self.assertEqual(len(list(self.images.root.glob('*.png'))),1)
         with self.assertRaises(ValueError):validate(dict(default_config(),storageReserveMiB=0))
+
+    def test_organize_rename_reuse_and_filter_without_replacing_bytes(self):
+        import os
+        first=self.images._store(b'one',self.info,'Original')
+        other=self.images._store(b'two',self.info,'Second')
+        key=first['id'];path=self.images.root/(key+'.png')
+        os.utime(path,(100,100))
+        self.assertEqual(storage.page(self.images,self.video,{'sort':'date'})['items'][0]['id'],other['id'])
+        req=dict(id=key,kind='image',folder='Weekends',name='Logo',favorite=True)
+        storage.edit_item(self.images,self.video,req)
+        self.assertEqual(path.read_bytes(),b'one')
+        self.assertEqual(self.images._store(b'one',self.info,'Oops')['duplicate'],True)
+        restored=Images(self.images.root)
+        for folder in ['folder:Weekends','favorites','recent']:
+            result=storage.page(restored,self.video,dict(folder=folder,recent=[key]))
+            self.assertEqual(result['folders'],['Weekends'])
+            self.assertEqual([(f['name'],f['id']) for f in result['items']],[('Logo',key)])
+        self.assertEqual(storage.page(restored,self.video,dict(folder='unfiled'))['total'],1)
+        with patch('clock.config.atomic_json',side_effect=OSError('write failed')),self.assertRaises(OSError):
+            storage.edit_item(restored,self.video,dict(req,name='Change'))
+        self.assertEqual(restored.index[key]['name'],'Logo')
+        for settings in (dict(name='  '),dict(folder='../etc'),dict(id='../'),dict(name='x'*81),dict(favorite='on')):
+            with self.assertRaises(ValueError):storage.edit_item(restored,self.video,dict(req,**settings))
+        storage.edit_item(restored,self.video,dict(req,folder='',favorite=False))
+        self.assertFalse(storage.page(restored,self.video,{})['folders'])
+
+    def test_uploaded_video_metadata_and_read_only_fpp_media(self):
+        key='f'*32
+        self.video.index[key]=dict(name='old.mp4',ext='.mp4',size=3)
+        (self.video.root/(key+'.mp4')).write_bytes(b'abc')
+        self.video.media.mkdir()
+        external=self.video.media/'show.mp4';external.write_bytes(b'fpp')
+        req=dict(kind='video',name='Winter show',folder='Holiday',favorite=True,id=key)
+        storage.edit_item(self.images,self.video,req)
+        result=storage.page(self.images,self.video,dict(folder='favorites'))
+        self.assertEqual(result['items'][0]['name'],'Winter show')
+        self.assertEqual(Path(self.video.path(key)).read_bytes(),b'abc')
+        with self.assertRaises(ValueError):storage.edit_item(self.images,self.video,dict(req,id='fpp:show.mp4'))
+        self.assertEqual(external.read_bytes(),b'fpp')
+
+    def test_thumbnail_is_a_single_frame_and_follows_deletion(self):
+        import io
+        from PIL import Image
+        sheet=Image.new('RGBA',(512,128),'#ff0000')
+        sheet.paste('#0000ff',(256,0,512,128))
+        data=io.BytesIO();sheet.save(data,'PNG')
+        meta=dict(width=256,height=128,animation=dict(width=256,height=128,frames=2,columns=2,durations=[100,100]))
+        key=self.images._store(data.getvalue(),meta,'Two.gif')['id']
+        preview=self.images.root/(key+'.thumb.png')
+        with Image.open(preview) as first:
+            self.assertEqual(first.size,(192,96))
+            self.assertEqual(first.getpixel((191,95)),(255,0,0,255))
+        self.assertTrue(storage.page(self.images,self.video,{})['items'][0]['thumbnail'])
+        self.assertEqual(self.images.export(key)['data'],base64.b64encode(data.getvalue()).decode())
+        c=validate(dict(default_config(),backgroundImage=key))
+        with self.assertRaises(ValueError):self.images.remove(key,c)
+        self.assertTrue(preview.exists())
+        self.images.remove(key,validate(default_config()))
+        self.assertFalse(preview.exists())

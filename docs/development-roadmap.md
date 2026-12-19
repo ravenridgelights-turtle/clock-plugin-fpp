@@ -2348,8 +2348,8 @@ Replace filename-only selectors with a proper visual media browser.
 - [x] File type.
 - [x] GIF frame count.
 - [ ] GIF animation duration.
-- [ ] Video resolution.
-- [ ] Video duration.
+- [x] Video resolution.
+- [x] Video duration.
 - [ ] Upload date.
 - [x] Display scenes referencing the asset.
 - [ ] Display widgets referencing the asset.
@@ -2359,7 +2359,7 @@ Replace filename-only selectors with a proper visual media browser.
 - [x] Media search.
 - [x] Sort by filename.
 - [x] Sort by size.
-- [ ] Sort by date.
+- [x] Sort by date.
 - [x] Sort by type.
 - [x] Filter images.
 - [x] Filter GIFs.
@@ -2383,7 +2383,7 @@ Use the same visual media browser for:
 
 ## 58. Improve media management
 
-- [ ] Rename media without breaking references.
+- [x] Rename media without breaking references.
 - [ ] Replace media while preserving widget settings.
 - [x] Preserve media IDs where appropriate.
 - [ ] Organize media into folders.
@@ -2401,8 +2401,8 @@ Use the same visual media browser for:
 - [x] Warn before deleting referenced media.
 - [x] Display references before deletion.
 - [ ] Allow replacement of referenced media.
-- [ ] Preserve widget settings when media is renamed.
-- [ ] Avoid storing duplicate copies unnecessarily.
+- [x] Preserve widget settings when media is renamed.
+- [x] Avoid storing duplicate copies unnecessarily.
 
 ## 59. Remove arbitrary media storage limits
 
@@ -2492,7 +2492,7 @@ Do not assume operating-system storage and media storage are always on the same 
 - [x] Warn when storage is low.
 - [x] Reject uploads gracefully when insufficient space remains.
 - [x] Prevent uploads from completely filling FPP storage.
-- [ ] Clean up incomplete uploads.
+- [x] Clean up incomplete uploads.
 - [x] Clean up failed uploads.
 - [x] Support streaming uploads.
 - [x] Investigate chunked or resumable uploads.
@@ -2513,8 +2513,8 @@ Do not change unrelated FPP storage configuration without permission.
 
 ## 62. Maintain performance with large media libraries
 
-- [ ] Generate lightweight thumbnails.
-- [ ] Cache thumbnails.
+- [x] Generate lightweight thumbnails.
+- [x] Cache thumbnails.
 - [x] Load thumbnails only when visible.
 - [x] Paginate or virtualize large media lists.
 - [x] Do not decode every GIF simultaneously.

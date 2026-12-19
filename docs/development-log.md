@@ -146,3 +146,11 @@ The geometry in assets/layout-tools.js works on panel coordinates and never runs
 Tests in tests/layout-tools.cjs passed for 800 geometry combinations plus distribution, order, panel and neighbor snapping. tests/test_layer_groups.py verified the same rendered bytes before and after grouping with a blend layer in the middle. The browser test in tests/workspace.cjs checks persistence, moving, folding, copying to a third scene and undo/redo. Browser verification pending.
 
 The [initial group test](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418979177) caught a fold control that recorded true instead of the selected group ID. All other suites passed. Corrected the key in assets/editor.js. Retest pending before main.
+
+### F · media library
+
+In clock/storage.py, images.py, video.py, service.py and image.php, the content ID stays fixed across metadata edits, and a reupload preserves assigned titles, categories and favorites. Index replacement is atomic. FPP-managed files remain read-only. New animated images and large stills get a first-frame PNG during upload. Existing media can still use the full sheet for the grid. New video dimensions and duration use the existing probe. The media browser uses the same silent decoder as panel preview, only on explicit request, closing on page hide, scroll away or after 30 seconds. Up to eight 128 × 64 thumbnails remain in browser memory. There is no scheduled media scan.
+
+In editor.php and assets/editor.js, media-library.js and editor.css, added multi-file drop, per-file progress and errors, filters, sorting, configurable card sizes, metadata editing, move and protected deletion. Replacement edits references in the current design, supports Undo and needs Save. Multi-file operations run one by one. A later failure does not roll back earlier file operations. The 48 recent IDs stay in this browser. No new upload size limit or changes to global FPP media.
+
+Six storage tests passed, including folder filters, reimport, atomic failure, read-only FPP files and thumbnail removal. Fifteen GIF and eighteen update tests also passed with the real local decoder. Added PHP and Chromium cases for metadata editing, mixed-success uploads, replacing a background and undo, and explicit video preview. Integration pending.

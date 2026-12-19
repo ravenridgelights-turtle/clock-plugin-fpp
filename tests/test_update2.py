@@ -139,6 +139,8 @@ class VideoTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    source=Path(tmp)/'fixture.mp4';subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=c=red:s=64x32:r=20','-t','0.3','-threads','1','-pix_fmt','yuv420p',str(source)],check=True)
    v=Video(Path(tmp)/'library');raw=source.read_bytes();job=v.begin('clip.mp4',len(raw));v.part(job['token'],0,base64.b64encode(raw).decode());result=v.finish(job['token']);w=dict(id='video',w=64,h=32,videoFile=result['id'],videoLoop=True,videoSource='file',fit='contain');v.show(w,20)
+   entry=v.files(all_files=True)[0]
+   self.assertEqual((entry['width'],entry['height']),(64,32));self.assertGreater(entry['duration'],0)
    end=time.monotonic()+5
    while v.latest is None and time.monotonic()<end:time.sleep(.01)
    self.assertIsNotNone(v.latest,v.error);self.assertEqual(v.latest.size,(64,32));old=v.worker;v.show(w,20);self.assertIs(v.worker,old);v.stop();old.join(2);self.assertFalse(old.is_alive());self.assertIsNone(v.latest)

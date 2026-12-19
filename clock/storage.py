@@ -53,12 +53,50 @@ def report(images,video):
     return dict(info,path=str(data),sizes=sizes,counts=counts,pluginBytes=total)
 
 
+def edit_item(images,video,request):
+    """Only change display metadata in the existing, private plugin indexes."""
+    import re
+    from .config import atomic_json
+    ident=request.get('id')
+    if not isinstance(ident,str) or not re.fullmatch('[a-f0-9]{32}',ident):raise ValueError('Choose an uploaded file.')
+    kind=request.get('kind')
+    if kind not in ('video','image','gif'):raise ValueError('Choose a media type.')
+    store=video if kind=='video' else images
+    changes={}
+    for name,limit in [('name',80),('folder',40)]:
+        if name not in request:continue
+        value=request[name]
+        if not isinstance(value,str) or len(value)>limit or re.search(r'[\x00-\x1f/\\]',value) or value.strip() in ('.','..'):
+            raise ValueError(f'Use a short {name} without slashes or control characters.')
+        if name=='name' and not value.strip():raise ValueError('Enter a display name.')
+        changes[name]=value.strip()
+    if 'favorite' in request:
+        if type(request['favorite'])!=bool:raise ValueError('Invalid favorite setting.')
+        changes['favorite']=request['favorite']
+    if not changes:raise ValueError('Choose a change to save.')
+    with store.lock:
+        if ident not in store.index:raise ValueError('File is no longer in the library.')
+        updated=dict(store.index)
+        entry=dict(updated[ident],**changes)
+        updated[ident]=entry
+        path=store.root/'index.json'
+        require_space(store.root,(path.stat().st_size if path.exists() else 0)+16384,store.reserve)
+        atomic_json(path,updated)
+        store.index=updated
+        return dict(id=ident,**{key:entry.get(key) for key in ('name','folder','favorite')})
+
+
 def page(images,video,request):
     term=str(request.get('query',''))[:100].casefold()
     category=request.get('kind','all')
     sort=request.get('sort','name')
     offset=request.get('offset',0)
     if type(offset)!=int or offset<0:raise ValueError('Invalid media page.')
+    folder=request.get('folder','')
+    recent=request.get('recent',[])
+    if not isinstance(recent,list) or len(recent)>48 or any(not isinstance(k,str) or len(k)>300 for k in recent):
+        raise ValueError('Invalid recent media list.')
+    priority={key:i for i,key in enumerate(recent)}
     items=[]
     if category in ('all','image','gif'):
         with images.lock:entries=list(images.index.items())
@@ -68,12 +106,24 @@ def page(images,video,request):
             path=images.root/(ident+'.png')
             try:
                 if not path.is_file() or path.is_symlink():continue
-                size=path.stat().st_size
+                stat=path.stat()
             except OSError:continue
-            items.append(dict(im,id=ident,kind=kind,size=size))
+            items.append(dict(im,id=ident,kind=kind,size=stat.st_size,modified=int(stat.st_mtime)))
     if category in ('all','video'):
         items.extend(dict(v,kind='video') for v in video.files(all_files=True) if term in v['name'].casefold())
+    with images.lock:folders={entry.get('folder') for entry in images.index.values()}
+    with video.lock:folders.update(entry.get('folder') for entry in video.index.values())
+    if folder=='favorites':items=[item for item in items if item.get('favorite')]
+    elif folder=='recent':items=[item for item in items if item['id'] in priority]
+    elif folder=='unfiled':items=[item for item in items if not item.get('folder')]
+    elif isinstance(folder,str) and folder.startswith('folder:'):
+        items=[item for item in items if item.get('folder')==folder[7:]]
     items.sort(key=lambda entry:entry['name'].casefold())
+    if sort=='date':items.sort(key=lambda entry:-entry.get('modified',0))
+    if folder=='recent':items.sort(key=lambda entry:priority[entry['id']])
     if sort=='size':items.sort(key=lambda entry:-entry['size'])
     if sort=='kind':items.sort(key=lambda entry:entry['kind'])
-    return dict(items=items[offset:offset+18],total=len(items),offset=offset)
+    visible=items[offset:offset+18]
+    for item in visible:
+        if item['kind']!='video':item['thumbnail']=(images.root/(item['id']+'.thumb.png')).is_file()
+    return dict(items=visible,total=len(items),offset=offset,folders=sorted(filter(None,folders),key=str.casefold))

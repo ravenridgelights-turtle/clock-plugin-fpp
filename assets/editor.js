@@ -573,6 +573,33 @@
     }
     imageKey='';changed();settings();properties();draw();$('workspace').scrollIntoView({block:'start'});
   }
+  function replaceMedia(old,next){
+    if(old.id===next.id||((old.kind==='video')!==(next.kind==='video')))return false;
+    const where=mediaUses(old);
+    if(!where.length)throw new Error('This layout no longer uses '+old.name+'.');
+    if(!confirm('Replace '+old.name+' with '+next.name+' in '+where.length+' scene(s)? Review the layout and save to apply. The old file will stay in the library.'))return false;
+    checkpoint();
+    const video=old.kind==='video',key=video?'videos':'images';
+    live[key]=[...(live[key]||[]).filter(item=>item.id!==next.id),next];
+    for(const scene of config.scenes){
+      if(!video&&scene.backgroundImage===old.id)scene.backgroundImage=next.id;
+      for(const w of scene.widgets){
+        if(video){if(w.videoFile===old.id)w.videoFile=next.id;continue;}
+        if(w.image===old.id)w.image=next.id;
+        for(const child of w.celebrationCustom?.widgets||[])if(child.image===old.id)child.image=next.id;
+      }
+    }
+    bindScene();imageKey='';changed();settings();properties();bounds();draw();
+    message('Replaced media in '+where.length+' scene(s). Save to apply or Undo to restore the earlier choice.');
+    return true;
+  }
+  async function updateMedia(file,changes){
+    const result=await api('edit_media',{kind:file.kind,id:file.id,...changes});
+    Object.assign(file,result);
+    const item=(file.kind==='video'?live.videos:live.images)?.find(a=>a.id===file.id);
+    if(item)Object.assign(item,result);
+    if(changes.name){settings();properties();}
+  }
   async function removeMedia(file){
     if(mediaUses(file).length)throw new Error('Remove this file from the layout and save before deleting it.');
     const video=file.kind==='video';
@@ -581,11 +608,11 @@
     settings();properties();imageKey='';draw();
   }
   function encodeBytes(bytes){let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(binary);}
-  async function uploadBytes(bytes,name,animation=null,rendering=$('gif-rendering').value){
+  async function uploadBytes(bytes,name,animation=null,rendering=$('gif-rendering').value,progress=()=>{}){
     let token='';
     try{
       const upload=await api('begin_image',{size:bytes.length,name,width:config.width,height:config.height,animation,rendering,fps:Math.max(5,config.animationFPS)||2});token=upload.token;
-      for(let offset=0;offset<bytes.length;offset+=upload.chunkBytes){$('upload-status').textContent='Uploading '+Math.round(offset/bytes.length*100)+'%…';await api('image_part',{token,offset,data:encodeBytes(bytes.subarray(offset,offset+upload.chunkBytes))});}
+      for(let offset=0;offset<bytes.length;offset+=upload.chunkBytes){$('upload-status').textContent='Uploading '+Math.round(offset/bytes.length*100)+'%…';await api('image_part',{token,offset,data:encodeBytes(bytes.subarray(offset,offset+upload.chunkBytes))});progress(Math.min(95,95*(offset+upload.chunkBytes)/bytes.length));}
       $('upload-status').textContent='Preparing animation for the panel…';let state=await api('finish_image',{token}),start=Date.now();
       while(state.state!=='done'){
         if(state.state==='error')throw new Error(state.error||'Could not prepare that animation.');
@@ -594,25 +621,70 @@
       }return state.result;
     }catch(e){if(token)await api('cancel_image',{token}).catch(()=>{});throw e;}
   }
-  async function uploadImage(){
-    const input=$('upload'),file=input.files[0];if(!file)return;input.disabled=true;
-    try{
+  async function uploadPicture(file,progress){
       const gif=file.type==='image/gif'||/\.gif$/i.test(file.name);
       if(!gif&&!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('Choose a PNG, JPEG, WebP or GIF image.');
       if(file.size>(gif?8:20)*1024*1024)throw new Error(gif?'Choose a GIF smaller than 8 MB.':'Choose an image smaller than 20 MB.');
       let im;
-      if(gif)im=await uploadBytes(new Uint8Array(await file.arrayBuffer()),file.name);
+      if(gif)im=await uploadBytes(new Uint8Array(await file.arrayBuffer()),file.name,null,$('gif-rendering').value,progress);
       else{
         $('upload-status').textContent='Resizing in your browser…';
-        const bitmap=await createImageBitmap(file);const factor=Math.min(1,1024/bitmap.width,1024/bitmap.height,Math.sqrt(65536/(bitmap.width*bitmap.height)));
+        progress(15);const bitmap=await createImageBitmap(file);const factor=Math.min(1,1024/bitmap.width,1024/bitmap.height,Math.sqrt(65536/(bitmap.width*bitmap.height)));
         const c=document.createElement('canvas');c.width=Math.max(1,Math.floor(bitmap.width*factor));c.height=Math.max(1,Math.floor(bitmap.height*factor));c.getContext('2d').drawImage(bitmap,0,0,c.width,c.height);bitmap.close();
         const data=c.toDataURL('image/png').split(',')[1];if(data.length>470000)throw new Error('Image is still too large. Try a smaller or simpler image.');
-        $('upload-status').textContent='Uploading '+c.width+' × '+c.height+'…';im=await api('upload_image',{data,name:file.name});
+        $('upload-status').textContent='Uploading '+c.width+' × '+c.height+'…';progress(60);im=await api('upload_image',{data,name:file.name});
       }
-      live.images=[...(live.images||[]).filter(i=>i.id!==im.id),im];if(current()?.type==='image'){checkpoint();current().image=im.id;changed();}
-      imageLibrary();settings();properties();draw();schedulePreview();
-      $('upload-status').textContent='Uploaded '+im.name+(im.animation?' · animated GIF · '+im.animation.frames+' prepared frames'+(im.trimmed?' · capped clip':''):'')+'. Choose it as a background or image widget.';
-    }finally{input.value='';input.disabled=false;if(/^(Uploading|Resizing|Preparing)/.test($('upload-status').textContent))$('upload-status').textContent='';}
+      live.images=[...(live.images||[]).filter(i=>i.id!==im.id),im];
+      return {...im,kind:im.animation?'gif':'image'};
+  }
+  async function uploadClip(file,progress){
+    if(file.size>64*1024*1024)throw new Error('Use a video up to 64 MiB.');
+    const {token}=await api('begin_video',{name:file.name,size:file.size});
+    try{
+      for(let offset=0;offset<file.size;offset+=98304){
+        if(disposed)throw new Error('Video upload cancelled.');
+        const chunk=new Uint8Array(await file.slice(offset,offset+98304).arrayBuffer());
+        await api('video_part',{token,offset,data:encodeBytes(chunk)});
+        progress(95*(offset+chunk.length)/file.size);
+      }
+      const result=await api('finish_video',{token});
+      live.videos=result.files;
+      return {...result.files.find(v=>v.id===result.id),kind:'video',duplicate:result.duplicate};
+    }catch(error){await api('cancel_video',{token}).catch(()=>{});throw error;}
+  }
+  async function uploadFiles(files){
+    const input=$('upload'),status=$('upload-status'),log=$('upload-log'),total=$('upload-total');
+    if(!files.length||input.disabled)return;
+    input.disabled=true;log.replaceChildren();total.hidden=false;total.max=files.length;total.value=0;
+    let done=0,duplicates=0,summary='';
+    const target=current();
+    try{
+      for(const [index,file] of files.entries()){
+        if(disposed)break;
+        const row=element('div','tc-actions'),meter=element('progress'),note=element('span','',file.name);
+        meter.max=100;meter.value=0;meter.setAttribute('aria-label','Upload '+file.name);row.append(note,meter);log.append(row);
+        const progress=n=>{meter.value=n;total.value=index+n/100;};
+        try{
+          const video=file.type.startsWith('video/')||/\.(mp4|webm|mkv|mov|avi|m4v|ts)$/i.test(file.name);
+          status.textContent='Uploading '+(index+1)+' of '+files.length+'…';
+          const item=await (video?uploadClip:uploadPicture)(file,progress);
+          if(item.duplicate)duplicates++;
+          if(files.length===1&&target&&target===current()&&target.type===(video?'video':'image')){
+            checkpoint();
+            if(video){target.videoFile=item.id;target.videoSource='file';target.videoLive=false;}
+            else target.image=item.id;
+            changed();
+          }
+          done++;summary='Uploaded '+item.name+(item.duplicate?' · reused existing file':'')+(item.animation?' · animated GIF · '+item.animation.frames+' prepared frames'+(item.trimmed?' · capped clip':''):'');
+          note.textContent=item.duplicate?file.name+' · already in library as '+item.name:file.name+' · ready';
+          if(files.length===1)row.remove();
+        }catch(error){
+          note.textContent=file.name+' · '+(error.message||'Cannot decode this file.');note.classList.add('text-danger');
+        }finally{progress(100);meter.remove();}
+      }
+      status.textContent=files.length===1&&done===1?summary:done+' of '+files.length+' ready · '+duplicates+' reused · '+(files.length-done)+' failed';
+      if(done){imageLibrary();settings();properties();draw();schedulePreview();}
+    }finally{input.value='';input.disabled=false;total.hidden=true;}
   }
   async function exportLayout(){
     storeScene();const exported=clone(config),ids=[...new Set(config.scenes.flatMap(s=>[s.backgroundImage,...s.widgets.flatMap(w=>[w.image||'',...(w.celebrationCustom?.widgets||[]).map(a=>a.image||'')])]).filter(Boolean))];
@@ -823,9 +895,9 @@
     const result={width:config.width,height:config.height,widgets:clone(config.widgets)},session=customSession;customSession=null;config=session.config;selected=session.selected;undo=session.undo;redo=session.redo;dirty=session.dirty;if(apply){session.widget.celebrationCustom=result;session.widget.celebrationStyle='custom';changed();}session.hidden.forEach(el=>el.hidden=false);for(const key of ['save','start','stop'])$(key).disabled=false;for(const b of $('palette').querySelectorAll('[data-type]'))b.disabled=false;$('animation-edit').remove();settings();sceneTabs();layers();properties();bounds();fontKey=imageKey=emojiKey='';schedulePreview();draw();
   }
   let videoPreviewBusy=false,videoPreviewNext=0,videoPreviewGeneration=0,videoPreviewId='';const videoFrames=new Map();window.TurtleVideo={frame:id=>videoFrames.get(id)};
-  function stopVideoPreview(){videoPreviewGeneration++;videoPreviewId='';videoFrames.clear();void api('video_preview',{stop:true}).catch(()=>{});}
+  function stopVideoPreview(){videoPreviewGeneration++;videoPreviewId='';videoFrames.clear();if(!mediaBrowser?.streaming()||document.hidden)void api('video_preview',{stop:true}).catch(()=>{});}
   async function updateVideoPreview(){
-    if(videoPreviewBusy||performance.now()<videoPreviewNext)return;
+    if(mediaBrowser?.streaming()||videoPreviewBusy||performance.now()<videoPreviewNext)return;
     const timing=previewTiming(),w=config.widgets.find(a=>!a.hidden&&a.type==='video'&&TurtleEffects.timing(a,timing.elapsed,timing.duration)[1]>0);
     if(!w){if(videoPreviewId)stopVideoPreview();return;}
     videoPreviewBusy=true;videoPreviewNext=performance.now()+500;const generation=videoPreviewGeneration;videoPreviewId=w.id;
@@ -834,7 +906,14 @@
   function videoControls(w,wrap){
     const box=element('div','border rounded p-2 mt-2'),grid=element('div','tc-prop-grid');box.append(grid);wrap.append(box);field(grid,w,'videoSource','Video source','text',{file:'Uploaded or FPP video file',url:'HTTP, RTSP or YouTube URL'},true).addEventListener('change',properties);
     if(w.videoSource==='url'){field(grid,w,'videoUrl','Video / stream URL','url',null,true);check(grid,w,'videoLive','This is a live stream');}
-    else{field(grid,w,'videoFile','Video file','text',Object.fromEntries([['','Choose video'],...(live.videos||[]).map(f=>[f.id,(f.source==='fpp'?'FPP · ':'')+f.name])]),true);const upload=element('input','form-control');upload.type='file';upload.accept='video/*,.mkv,.ts';upload.setAttribute('aria-label','Upload video');upload.addEventListener('change',()=>action(async()=>{const file=upload.files[0];if(!file)return;if(file.size>64*1024*1024)throw new Error('Use a video up to 64 MiB.');upload.disabled=true;let token;try{const job=await api('begin_video',{name:file.name,size:file.size});token=job.token;for(let offset=0;offset<file.size;offset+=98304){const bytes=new Uint8Array(await file.slice(offset,offset+98304).arrayBuffer());let raw='';for(const byte of bytes)raw+=String.fromCharCode(byte);await api('video_part',{token,offset,data:btoa(raw)});message('Uploading video · '+Math.min(100,Math.round((offset+bytes.length)/file.size*100))+'%');}const result=await api('finish_video',{token});live.videos=result.files;w.videoFile=result.id;changed();properties();imageLibrary();message('Video uploaded. Save to apply to panels.');}catch(e){if(token)await api('cancel_video',{token}).catch(()=>{});throw e;}finally{upload.disabled=false;}}));box.append(upload);const refresh=element('button','btn btn-outline-secondary mt-2','Refresh FPP Videos');refresh.type='button';refresh.addEventListener('click',()=>action(async()=>{live.videos=await api('video_files');properties();}));box.append(refresh);
+    else{field(grid,w,'videoFile','Video file','text',Object.fromEntries([['','Choose video'],...(live.videos||[]).map(f=>[f.id,(f.source==='fpp'?'FPP · ':'')+f.name])]),true);const upload=element('input','form-control');upload.type='file';upload.accept='video/*,.mkv,.ts';upload.setAttribute('aria-label','Upload video');upload.addEventListener('change',()=>action(async()=>{
+      const file=upload.files[0];if(!file)return;upload.disabled=true;
+      try{
+        const item=await uploadClip(file,n=>message('Uploading video · '+Math.round(n)+'%'));
+        if(w===current()){checkpoint();w.videoFile=item.id;changed();properties();}
+        imageLibrary();message('Video uploaded. Save to apply to panels.');
+      }finally{upload.disabled=false;upload.value='';}
+    }));box.append(upload);const refresh=element('button','btn btn-outline-secondary mt-2','Refresh FPP Videos');refresh.type='button';refresh.addEventListener('click',()=>action(async()=>{live.videos=await api('video_files');properties();}));box.append(refresh);
       if(w.videoFile&&!w.videoFile.startsWith('fpp:')){const del=element('button','btn btn-outline-danger mt-2','Delete unused uploaded video');del.type='button';del.addEventListener('click',()=>action(async()=>{live.videos=await api('delete_video',{id:w.videoFile});w.videoFile='';changed();properties();}));box.append(del);}}
     check(grid,w,'videoLoop','Loop non-live video');field(grid,w,'videoStart','Start at (seconds, non-live)','number');field(grid,w,'fit','Video fit','text',{contain:'Fit inside',cover:'Fill / crop',stretch:'Stretch'},true);const status=element('p','small text-body-secondary mt-2','One decoder runs for the visible video. It sleeps off-scene and during shows. Preview uses 2 fps; panel playback uses the chosen target rate.');status.id='tc-video-status';box.append(status);box.append(element('p','small text-body-secondary','Use a direct video/stream URL; a webpage usually is not a video source. YouTube uses the installed yt-dlp resolver and depends on the source being available. Protected streams and sign-in pages are unsupported. Uploading a panel-sized clip uses less CPU than decoding an HD stream.'));
   }
@@ -1267,7 +1346,7 @@
       }
       workspace?.refresh();
     };
-    mediaBrowser=TurtleMedia({$,api,tool,element,apply:useMedia,remove:removeMedia,uses:mediaUses,canRun:()=>!disposed&&!previewPaused()});
+    mediaBrowser=TurtleMedia({$,api,tool,element,apply:useMedia,remove:removeMedia,uses:mediaUses,update:updateMedia,replace:replaceMedia,canRun:()=>!disposed&&!previewPaused()});
     $('reserve').addEventListener('change',()=>{checkpoint();config.storageReserveMiB=Math.max(32,Math.min(1048576,Math.round(+$('reserve').value||128)));$('reserve').value=config.storageReserveMiB;changed();});
     $('add-widgets').addEventListener('toggle',()=>{localStorage.setItem('tc-add-widgets-open',String($('add-widgets').open));workspace?.refresh();});
     $('save').addEventListener('click',()=>action(save));$('start').addEventListener('click',()=>action(async()=>{await save();const data=await api('start');config.enabled=true;updateLive(data);clearTimeout(pollTimer);pollTimer=setTimeout(poll,1200);}));
@@ -1301,7 +1380,14 @@
     $('actual-close').addEventListener('click',()=>{$('actual-wrap').hidden=true;$('actual').removeAttribute('src');$('workspace').scrollIntoView({block:'start'});});
     $('export').addEventListener('click',()=>action(exportLayout));
     $('import').addEventListener('change',()=>action(importLayout));
-    $('upload').addEventListener('change',()=>action(uploadImage));
+    $('upload').addEventListener('change',e=>action(()=>uploadFiles(Array.from(e.target.files))));
+    const drop=$('upload-zone');
+    drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('border-primary');});
+    drop.addEventListener('dragleave',()=>drop.classList.remove('border-primary'));
+    drop.addEventListener('drop',e=>{
+      e.preventDefault();drop.classList.remove('border-primary');
+      const files=Array.from(e.dataTransfer.files);action(()=>uploadFiles(files));
+    });
     $('stage').addEventListener('dragover',e=>e.preventDefault());$('stage').addEventListener('drop',e=>{e.preventDefault();const type=e.dataTransfer.getData('text/plain');if(!labels[type])return;const r=$('stage').getBoundingClientRect();addWidget(type,Math.max(0,Math.min(config.width-1,Math.floor((e.clientX-r.left)*config.width/r.width))),Math.max(0,Math.min(config.height-1,Math.floor((e.clientY-r.top)*config.height/r.height))));});
     $('stage').addEventListener('pointerdown',e=>{if(!e.altKey)return;const r=$('stage').getBoundingClientRect(),x=(e.clientX-r.left)*config.width/r.width,y=(e.clientY-r.top)*config.height/r.height,hits=config.widgets.filter(w=>!w.hidden&&x>=w.x&&x<w.x+w.w&&y>=w.y&&y<w.y+w.h).reverse();if(!hits.length)return;e.preventDefault();e.stopPropagation();stopFollowing();const i=hits.findIndex(w=>w.id===selected);select(hits[(i+1)%hits.length].id);},true);
     document.addEventListener('keydown',e=>{

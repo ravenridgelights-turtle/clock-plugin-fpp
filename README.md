@@ -2,6 +2,14 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.3.0
+
+Use **Media library → Upload files** or drop a group of pictures, GIFs and clips in the upload area. Each file runs separately. A failed file leaves successful uploads intact. Single uploads still update a selected matching widget. Batch uploads add files to the library.
+
+- **Organize** edits a display name, folder and favorite on the player. Recently used files are local to the browser. FPP Videos are read-only. Selecting several uploads lets you move them into one folder or delete unused files with confirmation. Each removal checks the saved layout again.
+- **Replace in scenes** redirects uses of the chosen file in the open layout, including backgrounds and custom score animations. Review before saving. Undo reverses the layout change. The original upload stays in the library.
+- New GIFs and larger images get a cached thumbnail at upload. Existing assets without a thumbnail keep their original previews. Video dimensions and duration come from probing new uploads. Click to preview a local video with the clock stopped. The silent preview shares the decoder, runs at 2 fps for at most 30 seconds and sleeps during shows. The browser can retain up to eight small video thumbnails while the page is open.
+
 ## Version 2.2.2
 
 Select multiple layers with their checkboxes or Shift-click in the preview. Under **Select, group and copy**, group them to keep the selection together, or copy and paste into another scene. The copy gets fresh IDs, with playback commands cleared. **Save widget** saves the selection as a reusable template. The original layers retain their draw order and blending.

@@ -121,6 +121,41 @@ json.dump(results,sys.stdout)
     saved=await call('get');assert.equal(saved.config.backgroundImage,fireworks.id);assert.equal(saved.config.widgets[0].image,sparks.id);
     await page.locator('#tc-show-preview').check();await page.reload();await page.waitForSelector('#tc-scene-tabs [role="tab"]');
     assert.match(await page.locator('#tc-background-image option:checked').textContent(),/GIF/);
+    await page.locator('#tc-image-library').evaluate(el=>el.open=true);
+    await page.locator('#tc-media-search').fill('');
+    await page.locator('#tc-media-kind').selectOption('all');
+    const photo=page.locator('#tc-images article').filter({hasText:'Still image sample.png'});
+    await photo.locator('summary').click();
+    await photo.getByLabel('Display name').fill('December photo');
+    await photo.getByLabel('Folder',{exact:true}).fill('Holiday');
+    await photo.getByLabel('Favorite',{exact:true}).check();
+    await photo.getByRole('button',{name:'Save details for Still image sample.png'}).click();
+    await page.getByRole('button',{name:'Preview December photo',exact:true}).waitFor();
+    await page.locator('#tc-media-folder').selectOption('favorites');
+    await until(async()=>await page.locator('#tc-images article').count()===1);
+    const kept=(await call('media_page',{folder:'folder:Holiday'})).items[0];
+    assert.equal(kept.id,still.id);assert(kept.favorite&&kept.thumbnail);
+    await page.locator('#tc-upload').setInputFiles([
+      {name:'again.png',mimeType:'image/png',buffer:Buffer.from(fixture.photo,'base64')},
+      {name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('failed decode')}
+    ]);
+    await until(async()=>(await page.locator('#tc-upload-status').textContent()).includes('1 of 2 ready · 1 reused · 1 failed'));
+    await page.locator('#tc-media-folder').selectOption('');
+    await page.getByRole('button',{name:'Replace New Year Fireworks.GIF in layout',exact:true}).click();
+    await page.getByRole('button',{name:'Replace with December photo',exact:true}).click();
+    assert.equal(await page.locator('#tc-background-image').inputValue(),still.id);
+    assert.equal((await call('get')).config.backgroundImage,fireworks.id);
+    await page.locator('#tc-undo').click();
+    assert.equal(await page.locator('#tc-background-image').inputValue(),fireworks.id);
+    const clipPath=path.join(tmp,'Library clip.mp4');
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=c=red:s=64x32:r=10','-t','1','-threads','1','-pix_fmt','yuv420p',clipPath]);
+    await page.locator('#tc-upload').setInputFiles(clipPath);
+    await until(async()=>(await page.locator('#tc-upload-status').textContent()).includes('Uploaded Library clip.mp4'));
+    await page.locator('#tc-media-kind').selectOption('video');
+    await page.getByRole('button',{name:'Preview Library clip.mp4',exact:true}).click();
+    await page.locator('#tc-media-viewer img').waitFor({timeout:12000});
+    await page.getByRole('button',{name:'Close preview',exact:true}).click();
+    await until(async()=>await page.locator('#tc-media-viewer img').count()===0);
     await call('stop');assert.deepEqual(errors,[],'GIF browser errors');
     console.log('PASS: GIF file picker, panel-pixel preparation, filtered still-image crop/fit/alpha parity, large chunked upload, prepared local frames, native/browser timing and transparency parity, background and widget layering, 2/5 fps playback, lightweight status checks, preview off/no loads, animated export/import and reload.');
   }finally{await browser.close();fs.rmSync(tmp,{recursive:true,force:true});}

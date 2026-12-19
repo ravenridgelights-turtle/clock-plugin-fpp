@@ -39,8 +39,25 @@ class Video:
         with self.lock:entries=list(self.index.items())
         return self._files(entries,all_files,used)
     def _files(self,entries,all_files,used):
-        result=[dict(id=k,name=v['name'],size=v['size'],source='upload') for k,v in entries if (self.root/(k+v['ext'])).is_file()]
-        if self.media.is_dir():result.extend(dict(id='fpp:'+p.name,name=p.name,size=p.stat().st_size,source='fpp') for p in sorted(self.media.iterdir()) if p.is_file() and p.suffix.lower() in EXTS and not p.is_symlink())
+        result=[]
+        for ident,entry in entries:
+            path=self.root/(ident+entry['ext'])
+            if path.is_file():
+                row=dict(id=ident,name=entry['name'],size=entry['size'],source='upload')
+                if all_files:
+                    try:row.update(modified=int(path.stat().st_mtime),folder=entry.get('folder',''),favorite=entry.get('favorite',False))
+                    except OSError:continue
+                    for key in ('width','height','duration'):
+                        if key in entry:row[key]=entry[key]
+                result.append(row)
+        if self.media.is_dir():
+            for path in sorted(self.media.iterdir()):
+                if path.is_symlink() or not path.is_file() or path.suffix.lower() not in EXTS:continue
+                try:stat=path.stat()
+                except OSError:continue
+                row=dict(id='fpp:'+path.name,name=path.name,size=stat.st_size,source='fpp')
+                if all_files:row['modified']=int(stat.st_mtime)
+                result.append(row)
         return result if all_files else result[:128]+[v for v in result[128:] if v['id'] in used]
     def path(self,ident):
         if ident.startswith('fpp:'):
@@ -80,8 +97,9 @@ class Video:
             job=self.job
             if not job or job['token']!=token or job['received']!=job['size']:raise ValueError('Complete the video upload first.')
             try:
-                check=subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',job['path']],capture_output=True,timeout=8,check=True)
-                stream=json.loads(check.stdout)['streams'][0]
+                check=subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height:format=duration','-of','json',job['path']],capture_output=True,timeout=8,check=True)
+                probe=json.loads(check.stdout)
+                stream=probe['streams'][0]
                 if stream['width']*stream['height']>2097152:raise ValueError('Use video up to 1920 × 1080. A small panel-sized clip needs much less CPU.')
                 with open(job['path'],'rb') as f:ident=hashlib.file_digest(f,'sha256').hexdigest()[:32]
                 known=self.index.get(ident,{})
@@ -91,13 +109,17 @@ class Video:
                 if created:os.replace(job['path'],dest)
                 else:Path(job['path']).unlink(missing_ok=True)
                 updated=dict(self.index)
-                updated[ident]=dict(name=job['name'],ext=ext,size=job['size'])
+                details=dict(known,name=known.get('name',job['name']),ext=ext,size=job['size'],width=stream['width'],height=stream['height'])
+                try:duration=float(probe.get('format',{}).get('duration',0))
+                except (ValueError,TypeError):duration=0
+                if 0<duration<1e9:details['duration']=round(duration,3)
+                updated[ident]=details
                 try:atomic_json(self.root/'index.json',updated)
                 except Exception:
                     if created:dest.unlink(missing_ok=True)
                     raise
                 self.index=updated
-                return dict(id=ident,files=self.files(used=[ident]))
+                return dict(id=ident,files=self.files(used=[ident]),duplicate=not created)
             except (OSError,ValueError,KeyError,IndexError,subprocess.SubprocessError) as exc:
                 Path(job['path']).unlink(missing_ok=True);raise ValueError('Could not read this video. Check that FFmpeg is installed and use a complete video file.') from exc
             finally:self.job=None
@@ -107,8 +129,13 @@ class Video:
         return {}
     def remove(self,ident,config):
         if any(w.get('videoFile')==ident for s in config['scenes'] for w in s['widgets']):raise ValueError('Remove this video from saved scenes before deleting it.')
-        if ident not in self.index:raise ValueError('Only clips uploaded to Turtle Clock can be deleted here.')
-        p=self.path(ident);Path(p).unlink(missing_ok=True);self.index.pop(ident);atomic_json(self.root/'index.json',self.index);return self.files()
+        with self.lock:
+            if ident not in self.index:raise ValueError('Only clips uploaded to Turtle Clock can be deleted here.')
+            path=self.path(ident)
+            updated=dict(self.index);updated.pop(ident)
+            atomic_json(self.root/'index.json',updated);self.index=updated
+            Path(path).unlink(missing_ok=True)
+            return self.files()
     def source(self,w,generation):
         if w.get('videoSource','file')=='file':return self.path(w.get('videoFile',''))
         source=url(w.get('videoUrl',''));p=urlsplit(source)

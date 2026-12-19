@@ -181,15 +181,25 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
     <div class="tc-media-toolbar mt-3">
       <input type="search" id="tc-media-search" class="form-control" aria-label="Search media" placeholder="Search images, GIFs and videos" maxlength="100">
       <select id="tc-media-kind" class="form-select" aria-label="Media type"><option value="all">All media</option><option value="image">Images</option><option value="gif">GIFs</option><option value="video">Videos</option></select>
-      <select id="tc-media-sort" class="form-select" aria-label="Sort media"><option value="name">Name</option><option value="size">Largest first</option><option value="kind">Type</option></select>
+      <select id="tc-media-sort" class="form-select" aria-label="Sort media"><option value="name">Name</option><option value="size">Largest first</option><option value="date">Newest first</option><option value="kind">Type</option></select>
+      <select id="tc-media-folder" class="form-select" aria-label="Media folder"><option value="">All folders</option></select>
       <select id="tc-media-view" class="form-select" aria-label="Media view"><option value="grid">Grid</option><option value="list">List</option></select>
+      <select id="tc-media-size" class="form-select" aria-label="Thumbnail size"><option value="14">Medium cards</option><option value="10">Small cards</option><option value="20">Large cards</option></select>
+      <label class="tc-check"><input type="checkbox" id="tc-media-checkers"> Show transparency</label>
       <button type="button" class="btn btn-outline-secondary" id="tc-media-refresh">Refresh</button>
     </div>
-    <p class="small text-body-secondary mt-2">Tap a thumbnail to preview it. Use on panel updates a selected matching widget or adds a new one. For a new video, upload through a Video widget or FPP File Manager.</p>
+    <p class="small text-body-secondary mt-2">Tap a thumbnail to preview it. Use on panel updates a selected matching widget or adds a new one. Folders and display names organize your uploads here. Files in FPP Videos stay under FPP control.</p>
     <details><summary>GIF preparation settings</summary>
     <label class="d-block mb-2">GIF resizing<select id="tc-gif-rendering" class="form-select mt-1"><option value="panel">Panel pixels · xLights style</option><option value="led">Bright trails · LED detail</option><option value="smooth">Smooth · keep proportions</option></select><span class="small text-body-secondary">Panel pixels prepares the GIF at your display’s resolution. Bright trails emphasizes fine lights. Smooth keeps original proportions. Re-upload an older GIF to use the new resizing.</span></label>
     <p class="small">GIFs up to 8 MiB are prepared at the selected frame rate, with up to 100 frames and 20 seconds per clip. Large clips may be reduced or shortened.</p></details>
-    <label class="btn btn-outline-secondary my-2">Upload image or GIF<input id="tc-upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.gif" hidden></label>
+    <div id="tc-upload-zone" class="tc-actions mt-2 mb-2 border rounded p-2">
+      <label class="btn btn-outline-secondary">Upload files<input id="tc-upload" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.gif,video/*,.ts,.mkv" multiple hidden></label>
+      <span class="small">Drop images, GIFs or videos here. Uploads run one at a time.</span>
+      <progress id="tc-upload-total" aria-label="Overall file progress" hidden></progress>
+    </div>
+    <div id="tc-upload-log" class="small"></div>
+    <div id="tc-media-tools" class="tc-actions my-2"></div>
+    <div id="tc-media-replace" class="tc-actions my-2"></div>
     <span id="tc-upload-status" role="status" class="small"></span>
     <div id="tc-media-viewer" hidden></div>
     <div class="tc-media-grid" id="tc-images"></div>
