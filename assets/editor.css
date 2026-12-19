@@ -137,3 +137,11 @@
 }
 .tc-app .tc-video-tile img{max-width:100%;object-fit:contain}
 .tc-app .tc-media-card .tc-actions button{white-space:normal}
+
+.tc-app .tc-sim-grid,.tc-app .tc-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.5rem}
+.tc-app .tc-sim-grid label,.tc-app .tc-compare figure{min-width:0;margin:0}
+.tc-app .tc-sim-grid input:not([type=checkbox]){width:100%;min-width:0}
+.tc-app .tc-compare{grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}
+.tc-app .tc-compare figcaption{margin-bottom:.4rem}
+.tc-app .tc-compare canvas{display:block;width:100%;max-width:48rem;image-rendering:pixelated}
+.tc-app .tc-sim-grid[hidden],.tc-app .tc-sim-grid [hidden]{display:none!important}

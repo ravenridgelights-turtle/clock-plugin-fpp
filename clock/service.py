@@ -14,6 +14,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from . import preview as preview_data
 
 from .config import (number, animated, atomic_json, default_config, event_signature, read_json,
                      system_zone, target_date, validate, zone, scene_layout, scene_widgets, LEAGUES)
@@ -97,7 +98,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.4.3')
+                        performance=dict(self.pacer.snapshot(self.config['animationFPS']),**(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing),serverTime=self.now(), systemTimezone=system_zone(), version='2.5.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -522,24 +523,7 @@ class Clock:
 
     def visual_scores(self,view,slim=False,*,playing=False):
         elapsed,_=self.scene_timing();scores=self.delayed_sports()[0]
-        if slim:
-            from .sports import scoreboard_game,selected_games
-            selected={};profiles={}
-            for w in view['widgets']:
-                if w['type']=='scoreboard':
-                    league=w['scoreboardLeague'];game=scoreboard_game(w,scores,self.now())
-                    if game:selected.setdefault(league,{})[game['id']]=game
-                    team=scores.get('_teams',{}).get(league,{}).get(w.get('scoreboardTeam'))
-                    if team:profiles.setdefault(league,{})[team['id']]=team
-                elif w['type']=='ticker' and w.get('source')=='espn':
-                    for league in w['leagues']:
-                        for game in selected_games(w,league,scores.get(league,[])):selected.setdefault(league,{})[game['id']]=game
-            wanted={w['scoreboardLeague'] for w in view['widgets'] if w['type']=='scoreboard'}|{league for w in view['widgets'] if w['type']=='ticker' and w.get('source')=='espn' for league in w['leagues']}
-            source={league:list(selected.get(league,{}).values()) for league in wanted if league in scores}
-            if profiles:source['_teams']=profiles
-            delayed={w['id']:scores['_delayed'][w['id']] for w in view['widgets'] if w['id'] in scores.get('_delayed',{})}
-            if delayed:source['_delayed']=delayed
-            scores=source
+        if slim:scores=preview_data.frame_scores(view,scores,self.now())
         if playing:
             _,duration=self.scene_timing()
             visible=[w for w in view['widgets'] if w['type']=='scoreboard' and not w.get('hidden')
@@ -762,15 +746,28 @@ class Clock:
                 self.images.remove(request.get('id', ''), self.config)
                 return self.images.list(self.config)
         if action == 'preview':
+            if self.background_blocked:raise ValueError('Preview is paused during playback.')
             c = validate(request.get('config', self.config))
             c=scene_layout(c,request.get('scene') or c['selectedScene'])
             elapsed=number(request.get('sceneTime',0),0,86400,'Preview scene time')
             duration=c['sceneDuration'] if request.get('finite',True) else None
             timestamp=number(request.get('timestamp',self.now()),0,4102444800,'Preview timestamp')
-            frame=render(c,timestamp,self.current_weather(),self.delayed_sports(c)[0],self.images,elapsed,elapsed,duration,self.logos)
+            weather=preview_data.sample_weather(c,request.get('sampleWeather'))
+            scores=preview_data.sample_scores(c,request.get('sampleSports'),timestamp)
+            if request.get('samplesOnly'):
+                return dict(weather=weather,sports=scores,timestamp=timestamp)
+            if weather is None:weather=self.current_weather()
+            if scores is None:
+                scores=preview_data.frame_scores(c,self.delayed_sports(c)[0],timestamp)
+            scores=preview_data.with_demos(c,scores,request.get('demos'),timestamp)
+            if self.background_blocked:raise ValueError('Preview is paused during playback.')
+            frame=render(c,timestamp,weather,scores,self.images,elapsed,elapsed,duration,self.logos)
             stream = io.BytesIO()
             frame.save(stream, 'PNG')
-            return dict(png=base64.b64encode(stream.getvalue()).decode())
+            result=dict(png=base64.b64encode(stream.getvalue()).decode())
+            if request.get('compare'):
+                result.update(weather=weather,sports=scores,timestamp=timestamp)
+            return result
         raise ValueError('Unknown clock action.')
 
 

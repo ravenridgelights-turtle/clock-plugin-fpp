@@ -172,12 +172,61 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <label class="btn btn-outline-secondary mb-0">Import layout<input id="tc-import" type="file" accept=".json,application/json" hidden></label>
       </div>
 
+      <details class="border rounded p-2 mt-2 small" id="tc-sim">
+        <summary class="fw-semibold">Try a date, weather or game</summary>
+        <p class="mb-2">Preview only. Apply freezes the clock in the panel time zone. Animations keep running until you move the Preview time slider. Samples never save or send commands.</p>
+        <div class="tc-sim-grid">
+          <label>Clock time<select id="tc-sim-date" class="form-select form-select-sm">
+            <option value="now">Freeze now</option><option value="custom">Choose date and time</option>
+            <option value="12-25">Christmas</option><option value="01-01">New Year’s Day</option>
+            <option value="10-31">Halloween</option><option value="birthday">Next birthday</option>
+            <option value="countdown">Countdown finishes</option>
+          </select></label>
+          <label id="tc-sim-local-wrap" hidden>Local date and time<input type="datetime-local" step="1" id="tc-sim-local" class="form-control form-control-sm"></label>
+          <label>Weather<select id="tc-sim-weather" class="form-select form-select-sm">
+            <option value="">Use preview weather</option><option value="missing">Unavailable</option>
+            <option value="0">Clear</option><option value="2">Partly cloudy</option><option value="3">Overcast</option>
+            <option value="45">Fog</option><option value="63">Rain</option><option value="73">Snow</option><option value="95">Thunderstorm</option>
+          </select></label>
+          <label>Scoreboards<select id="tc-sim-game" class="form-select form-select-sm">
+            <option value="">Use actual games</option><option value="opener">Season opener</option>
+            <option value="upcoming">Upcoming</option><option value="live">Live</option><option value="half">Half / intermission</option>
+            <option value="final">Final</option><option value="idle">No schedule</option><option value="missing">Feed unavailable</option>
+          </select></label>
+        </div>
+        <div id="tc-sim-conditions" class="tc-sim-grid mt-2" hidden>
+          <label>Temperature <span id="tc-sim-unit"></span><input type="number" min="-150" max="160" id="tc-sim-temp" value="72" class="form-control form-control-sm"></label>
+          <label>Humidity (%)<input type="number" min="0" max="100" id="tc-sim-humidity" value="61" class="form-control form-control-sm"></label>
+          <label>Wind speed<input type="number" min="0" max="300" id="tc-sim-wind" value="4" class="form-control form-control-sm"></label>
+          <label class="tc-check"><input type="checkbox" id="tc-sim-night" class="form-check-input"> Night sky</label>
+        </div>
+        <div id="tc-sim-game-fields" class="tc-sim-grid mt-2" hidden>
+          <label>Away score<input type="number" min="0" max="999" id="tc-sim-away" value="14" class="form-control form-control-sm"></label>
+          <label>Home score<input type="number" min="0" max="999" id="tc-sim-home" value="7" class="form-control form-control-sm"></label>
+          <label>Period / inning<input type="number" min="1" max="20" id="tc-sim-period" value="2" class="form-control form-control-sm"></label>
+          <label>Game clock<input type="text" maxlength="5" id="tc-sim-clock" value="04:20" class="form-control form-control-sm"></label>
+          <label>Away timeouts<input type="number" min="0" max="9" id="tc-sim-away-to" value="2" class="form-control form-control-sm"></label>
+          <label>Home timeouts<input type="number" min="0" max="9" id="tc-sim-home-to" value="3" class="form-control form-control-sm"></label>
+        </div>
+        <div class="tc-actions mt-2">
+          <button type="button" id="tc-sim-apply" class="btn btn-sm btn-primary">Apply to preview</button>
+          <button type="button" id="tc-sim-clear" class="btn btn-sm btn-outline-secondary">Return to live data</button>
+          <span id="tc-sim-status" aria-live="polite"></span>
+        </div>
+      </details>
     </main>
     <aside class="tc-inspector tc-scroll-panel border rounded p-3" id="tc-inspector" aria-label="Widget settings">
       <h2 class="h6 tc-inspector-title">Widget settings</h2><div id="tc-properties"><p class="text-body-secondary">Select a widget.</p></div>
     </aside>
   </div>
-  <div id="tc-actual-wrap" class="border rounded p-3 mt-3" hidden><strong>Background renderer preview</strong><p class="small text-body-secondary">Uses your current editor layout and actual weather data. This is one frame; the panels are unchanged.</p><img id="tc-actual" alt="Output frame from the FPP clock renderer"><button id="tc-actual-close" type="button" class="btn btn-sm btn-outline-secondary mt-2">Close</button></div>
+  <div id="tc-actual-wrap" class="border rounded p-3 mt-3" hidden>
+    <div class="tc-actions"><strong>Compare one frame</strong><button id="tc-actual-close" type="button" class="btn btn-sm btn-outline-secondary">Close</button></div>
+    <p class="small text-body-secondary" id="tc-actual-info"></p>
+    <div class="tc-compare">
+      <figure><figcaption>Browser estimate</figcaption><canvas id="tc-estimate" aria-label="Browser comparison frame"></canvas></figure>
+      <figure><figcaption>Native renderer · panel pixels</figcaption><img id="tc-actual" alt="Output frame from the FPP clock renderer"></figure>
+    </div>
+  </div>
   <details class="border rounded p-3 mt-3" id="tc-image-library">
     <summary class="fw-semibold">Media library · images, GIFs and video</summary>
     <div class="tc-media-toolbar mt-3">
@@ -257,4 +306,5 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/timeline.js"></script>
 <script defer src="<?= $tcAsset ?>assets/templates.js"></script>
 <script defer src="<?= $tcAsset ?>assets/layout-tools.js"></script>
+<script defer src="<?= $tcAsset ?>assets/preview.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

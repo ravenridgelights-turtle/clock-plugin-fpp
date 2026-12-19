@@ -1,0 +1,130 @@
+"""Build a frozen preview from validated controls. No player or feed access."""
+from datetime import datetime, timezone
+import re
+
+from .config import SPORT_EVENTS, number
+from .sports import scoreboard_game, selected_games
+
+
+def frame_scores(view, scores, now):
+    """Keep only the games and profiles referenced by this one scene."""
+    selected={};profiles={};wanted=set()
+    for w in view['widgets']:
+        if w['type']=='scoreboard':
+            league=w['scoreboardLeague'];wanted.add(league)
+            game=scoreboard_game(w,scores,now)
+            if game:selected.setdefault(league,{})[game['id']]=game
+            team=scores.get('_teams',{}).get(league,{}).get(w.get('scoreboardTeam'))
+            if team:profiles.setdefault(league,{})[team['id']]=team
+        elif w['type']=='ticker' and w.get('source')=='espn':
+            for league in w['leagues']:
+                wanted.add(league)
+                for game in selected_games(w,league,scores.get(league,[])):
+                    selected.setdefault(league,{})[game['id']]=game
+    source={league:list(selected.get(league,{}).values()) for league in wanted if league in scores}
+    if profiles:source['_teams']=profiles
+    delayed={w['id']:scores['_delayed'][w['id']] for w in view['widgets'] if w['id'] in scores.get('_delayed',{})}
+    if delayed:source['_delayed']=delayed
+    return source
+
+
+def sample_weather(view, options):
+    if options is None:return None
+    if not isinstance(options,dict):raise ValueError('Choose preview weather.')
+    if options.get('missing'):return {}
+    return dict(temp=number(options.get('temp',72),-150,160,'Temperature'),
+                humidity=number(options.get('humidity',61),0,100,'Humidity'),
+                wind=number(options.get('wind',4),0,300,'Wind'),
+                code=number(options.get('code',2),0,99,'Weather code',True),
+                isDay=bool(options.get('isDay',True)),units=view['weather']['units'])
+
+
+def _game(w, options, timestamp):
+    league=w['scoreboardLeague']
+    mode=options['state']
+    final=mode=='final'
+    state='post' if final else 'pre' if mode in ('upcoming','opener') else 'in'
+    period=number(options.get('period',2),1,20,'Period',True)
+    clock=options.get('clock','04:20')
+    if not isinstance(clock,str) or not re.fullmatch(r'[0-9]{1,2}:[0-5][0-9]',clock):
+        raise ValueError('Use minutes and seconds, for example 04:20.')
+    detail={'opener':'SEASON OPENER','upcoming':'UPCOMING','final':'FINAL','half':'INTERMISSION' if league=='nhl' else 'HALFTIME'}.get(mode,'LIVE')
+    if league=='mlb' and state=='in':detail=('MID ' if mode=='half' else 'TOP ')+str(period)
+    if league=='mlb' or mode!='live':clock=''
+    start=timestamp+{'in':-3600,'pre':7200,'post':-10800}[state]
+    info=dict(venue='Example Park',city='Atlanta',zone='America/New_York',tempF=68,weather='CLEAR',
+              broadcast='SAMPLE',regulation={'nhl':3,'mlb':9}.get(league,4))
+    if mode=='opener':info.update(seasonType='Regular Season',season=datetime.fromtimestamp(start,timezone.utc).year)
+    game=dict(id=w.get('scoreboardGame') or 'sample',state=state,completed=final,detail=detail,
+              date=datetime.fromtimestamp(start,timezone.utc).isoformat(),info=info,
+              period=period if state!='pre' else 0,clock=clock)
+    if final:game['finalAt']=timestamp
+    away=w.get('scoreboardTeam') or 'demo1'
+    game['away']=dict(id=away,name='Comets',shortName='Comets',abbreviation='COM',color='#257ac6',logo='',record='7-2')
+    game['away'].update(w.get('scoreboardProfile') or {})
+    if not game['away']['abbreviation']:game['away']['abbreviation']='AWY'
+    game['home']=dict(id='demo2',name='Rockets',shortName='Rockets',abbreviation='ROC',color='#a13d48',logo='',record='6-3')
+    if league in ('nfl','ncaaf') and state=='in':info.update(possession=away,down='2ND & 4',yard='35')
+    if league=='mlb':info.update(balls=2,strikes=1,outs=1)
+    for side,default in (('away',14),('home',7)):
+        team=game[side]
+        value=number(options.get(side,default),0,999,'Score',True)
+        team.update(score=str(value) if state!='pre' else '0',winner=False)
+        if state=='pre':continue
+        if league in ('nfl','ncaaf','nba'):
+            info[side+'Timeouts']=number(options.get(side+'Timeouts',2),0,9,'Timeouts',True)
+        team['lines']=[value//period+int(i<value%period) for i in range(period)]
+        if league=='mlb':team.update(hits=value+2,errors=0)
+        if league=='nhl':team.update(shotsOnGoal=value+14)
+    if final:
+        a,b=int(game['away']['score']),int(game['home']['score'])
+        game['away']['winner']=a>b;game['home']['winner']=b>a
+    return game
+
+
+def sample_scores(view, options, timestamp):
+    if options is None:return None
+    if not isinstance(options,dict) or options.get('state') not in ('opener','upcoming','live','half','final','idle','missing'):
+        raise ValueError('Choose a preview game state.')
+    if options['state']=='missing':return {}
+    scores={}
+    for w in view['widgets']:
+        if w['type']=='scoreboard':
+            league=w['scoreboardLeague']
+            games=scores.setdefault(league,[])
+            if options['state']=='idle':continue
+            game=_game(w,options,timestamp)
+            # A pinned board and a followed board can have different sample
+            # opponents in one league. Use the existing per-widget selection.
+            scores.setdefault('_delayed',{})[w['id']]={league:[game]}
+            if not games:games.append(game)
+        elif w['type']=='ticker' and w.get('source')=='espn':
+            for league in w['leagues']:
+                games=scores.setdefault(league,[])
+                if options['state']=='idle' or games:continue
+                teams=w.get('teams',{}).get(league,[])
+                picks=w.get('selectedGames',{}).get(league,[])
+                games.append(_game(dict(scoreboardLeague=league,scoreboardTeam=next(iter(teams),''),
+                                        scoreboardGame=next(iter(picks),'')),options,timestamp))
+    return scores
+
+
+def with_demos(view, scores, demos, timestamp):
+    """Resolve only known visual events. No event histories or action queues."""
+    if not demos:return scores
+    if not isinstance(demos,dict):raise ValueError('Invalid preview animation.')
+    events={}
+    for w in view['widgets']:
+        request=demos.get(w['id'])
+        if w['type']!='scoreboard' or not isinstance(request,dict):continue
+        league=w['scoreboardLeague'];kind=request.get('kind')
+        if kind not in SPORT_EVENTS[league]:raise ValueError('Choose an animation for this league.')
+        game=scoreboard_game(w,scores,timestamp)
+        if game:
+            team=next((t for t in (game['away'],game['home']) if t['id']==w.get('scoreboardTeam')),game['home'])
+        else:
+            team=scores.get('_teams',{}).get(league,{}).get(w.get('scoreboardTeam')) or w.get('scoreboardProfile')
+        events[w['id']]=dict(kind=kind,league=league,team=team or dict(id='',abbreviation='TEAM',name='Your team',color=w['accent']),
+                             sceneStart=number(request.get('sceneStart',0),0,86400,'Animation start'),
+                             duration=w['celebrationWinSeconds'] if kind=='win' else w['celebrationSeconds'])
+    return dict(scores,_celebrations=events)

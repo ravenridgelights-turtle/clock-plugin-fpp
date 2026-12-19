@@ -3,7 +3,7 @@
  const titles={score:'SCORE!',touchdown:'TOUCHDOWN!',fieldGoal:'FIELD GOAL',extraPoint:'EXTRA POINT',safety:'SAFETY',goal:'GOAL!',run:'RUN SCORED',homeRun:'HOME RUN!',twoPointer:'BASKET!',threePointer:'THREE POINTS!',freeThrow:'FREE THROW',win:'WINNER!'},demos=new Map();
  function surface(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
  function preview(w,kind,team,league,elapsed){demos.set(w.id,{kind,team:team||{id:'',abbreviation:'TEAM',name:'Your team',color:w.accent},league:league||w.scoreboardLeague,sceneStart:elapsed,duration:kind==='win'?(w.celebrationWinSeconds||10):(w.celebrationSeconds||7)});}
- function event(w,scores,elapsed){const e=demos.get(w.id);if(e){if(elapsed>=e.sceneStart&&elapsed-e.sceneStart<e.duration)return e;demos.delete(w.id);}return scores._celebrations?.[w.id];}
+ function event(w,scores,elapsed){if(scores._comparison)return scores._celebrations?.[w.id];const e=demos.get(w.id);if(e){if(elapsed>=e.sceneStart&&elapsed-e.sceneStart<e.duration)return e;demos.delete(w.id);}return scores._celebrations?.[w.id];}
  function layout(w,width,height,title,kind){
   const pad=Math.max(1,Math.floor(height/64)),inner=Math.max(1,width-2*pad),minimum=Math.min(Math.max(7,Math.floor(height*7/47)),Math.max(1,Math.floor((height-4*pad)/3)));
   if(height<18||width<18)return {captions:[{text:title,box:[0,0,width,height],scroll:kind==='touchdown'}],art:null,team:null,minimum};
@@ -41,5 +41,14 @@
   for(const caption of planned.captions){clear(caption.box);const zoom=kick&&!graphic?Math.min(1,.25+Math.max(0,age-duration*.58)*1.5):1;text(caption.text,caption.box,caption.scroll,zoom,planned.minimum);}
   tile.getContext('2d').drawImage(c,x,y);
  }
- window.TurtleCelebrations={titles,preview,event,paint,layout,active:()=>demos.size>0,clear:()=>demos.clear()};
+ function currentDemos(config,elapsed){
+  const result={};
+  for(const w of config.widgets){
+   const e=demos.get(w.id);
+   if(w.type==='scoreboard'&&e&&elapsed>=e.sceneStart&&elapsed-e.sceneStart<e.duration)
+    result[w.id]={kind:e.kind,sceneStart:e.sceneStart};
+  }
+  return result;
+ }
+ window.TurtleCelebrations={titles,preview,event,paint,layout,demos:currentDemos,active:()=>demos.size>0,clear:()=>demos.clear()};
 })();

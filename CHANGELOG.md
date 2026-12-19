@@ -1,5 +1,9 @@
 # Changes
 
+## 2.5.0
+
+- Freeze a preview in the panel time zone and simulate calendar events, weather, games, scoring animations and missing data. Compare one browser and native frame using identical inputs, with stale-response protection.
+
 ## 2.4.3
 
 - Reduce copying for background game discovery and scoreboard playback. Keep streaming delays and scoring commands separate from preview.

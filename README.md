@@ -2,6 +2,14 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.5.0
+
+Open **Try a date, weather or game** under the preview. Pick a time in the panel time zone, a holiday, the next birthday or a countdown finish. Choose weather, scores, period, game clock and timeouts, then **Apply to preview**. You can also try a season opener, intermission, final, empty schedule or missing feed. Samples use example games with the followed team as the visitor where available. Only the selected samples are frozen. Unchanged data sources continue to update.
+
+- Move **Preview time** to hold an animation. Use a scoreboard’s **Preview** buttons to try a score or win.
+- Select **Check output preview** to see the browser estimate beside one native frame with the same time and data. For actual output, trust the native frame. Live video can advance between reads.
+- Choose **Return to live data** to clear the samples. These controls never save settings, start a sequence or send an FPP command. They do not change a show currently playing.
+
 ## Version 2.4.3
 
 **Output performance** shows the 95th percentile and longest gaps over the last five seconds. During continuous animation, compare the render gaps with 50 ms at 20 fps or 100 ms at 10 fps. Output counts changed frames accepted by FPP. A stationary clock can have long output gaps by design.

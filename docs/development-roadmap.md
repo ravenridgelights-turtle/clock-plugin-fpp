@@ -26,7 +26,9 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Recheck long-range schedules, changes and cancellations locally.
 - [x] Verify [dated team cards and schedule fallback in the browser](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50449227124).
 - [x] Benchmark 64 managed scenes and 8,000 scoring events. Check delayed scores, isolated snapshots, cancellation during show takeover and the timing of queued wins.
-- [ ] Verify performance gap readouts over PHP and repeat the simulated show cycle.
+- [x] Verify [performance gap readouts over PHP](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50449875577) and repeat the simulated show cycle.
+- [x] Test 35 simulated scoreboard states, independent pinned and followed boards, sample weather and preview isolation in Python.
+- [ ] Check the side-by-side comparison, frozen clock and discarded responses in Chromium.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -2757,27 +2759,27 @@ The native renderer remains authoritative for actual output.
 
 ## 70. Add better simulation and preview testing
 
-- [ ] Simulated weather.
-- [ ] Simulated temperatures.
-- [ ] Simulated weather conditions.
+- [x] Simulated weather.
+- [x] Simulated temperatures.
+- [x] Simulated weather conditions.
 - [ ] Simulated date and time.
 - [ ] Simulated holidays.
 - [ ] Simulated birthdays.
-- [ ] Simulated sports games.
-- [ ] Simulated upcoming games.
-- [ ] Simulated live games.
-- [ ] Simulated game clocks.
-- [ ] Simulated quarter changes.
-- [ ] Simulated inning changes.
-- [ ] Simulated timeout changes.
-- [ ] Simulated score changes.
+- [x] Simulated sports games.
+- [x] Simulated upcoming games.
+- [x] Simulated live games.
+- [x] Simulated game clocks.
+- [x] Simulated quarter changes.
+- [x] Simulated inning changes.
+- [x] Simulated timeout changes.
+- [x] Simulated score changes.
 - [ ] Simulated scoring celebrations.
 - [ ] Simulated winning celebrations.
-- [ ] Simulated halftime.
-- [ ] Simulated final scores.
+- [x] Simulated halftime.
+- [x] Simulated final scores.
 - [ ] Simulated offseason.
-- [ ] Simulated season opener.
-- [ ] Simulated missing-data conditions.
+- [x] Simulated season opener.
+- [x] Simulated missing-data conditions.
 - [ ] Simulated countdown completion.
 - [ ] Freeze time for comparisons.
 - [ ] Use identical simulation data in Python and JavaScript.
