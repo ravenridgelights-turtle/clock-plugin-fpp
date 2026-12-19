@@ -62,7 +62,7 @@
   }
   async function loadFonts(config){
     await Promise.all([...new Set(config.widgets.flatMap(w=>[w.font,w.countdownLabelFont,w.celebrationFont,...(w.celebrationCustom?.widgets||[]).map(a=>a.font),...Object.values(w.scoreboardText||{}).map(style=>style.font),...Object.values(w.textStyles||{}).map(style=>style.font)]))].filter(n=>isOutline(n||'')).map(name=>{
-      if(!fontLoads.has(name))fontLoads.set(name,(async()=>{const font=new FontFace('TC-'+name,'url("'+API+'page=font.php&font='+name+'")');await font.load();document.fonts.add(font);stripCache.clear();layoutCache.clear();outlineCache.clear();})().catch(error=>{fontLoads.delete(name);throw error;}));
+      if(!fontLoads.has(name))fontLoads.set(name,(async()=>{const font=new FontFace('TC-'+name,'url("'+API+'page=font.php&font='+name+'")');await font.load();document.fonts.add(font);stripCache.clear();layoutCache.clear();outlineCache.clear();spacedRows.clear();unitTiles.clear();})().catch(error=>{fontLoads.delete(name);throw error;}));
       return fontLoads.get(name);
     }));
   }
@@ -111,14 +111,21 @@
   const outlineName=font=>font.replace(/^@/,'').replace(/Crisp$/,'');
   const isOutline=font=>/^os_[a-f0-9]{12}$/.test(outlineName(font))||['sans','mono','serif','sansBold','sansItalic','sansBoldItalic','monoBold','monoItalic','monoBoldItalic','serifBold','serifItalic','serifBoldItalic'].includes(outlineName(font));
   const textFont=w=>(w.textMetrics==='natural'?'@':'')+(isOutline(w.font||'pixel')&&w.fontRendering!=='smooth'?outlineName(w.font)+'Crisp':w.font||'pixel');
-  function textHeight(w,available,limit=2048){const font=w.font||'pixel',mode=w.textSizing||'fit';let wanted;if(mode==='native')wanted=['seven','sevenSolid'].includes(font)?18:font==='dots'?21:isOutline(font)?w.fontSize||12:glyphs.metrics?.[font]?.cap||glyphs.metrics?.[font]?.h||7;else wanted=w.fontSize||available;if(mode==='fit')wanted=Math.max(w.minFont||1,Math.min(available,wanted,w.maxFont||limit));return Math.max(1,Math.min(limit,wanted));}
+  function textHeight(w,available,limit=2048){const font=w.font||'pixel',mode=w.textSizing||'fit';let wanted;if(mode==='native')wanted=['seven','sevenSolid'].includes(font)?18:font==='dots'?21:isOutline(font)?w.fontSize||12:glyphs.metrics?.[font]?.cap||glyphs.metrics?.[font]?.h||7;else wanted=w.fontSize||available;if(mode==='fit')wanted=Math.max(w.minFont||1,Math.min(available,wanted,w.maxFont||limit));return snapHeight(w,Math.max(1,Math.min(limit,wanted)));}
+  function bitmapLetters(t,font){
+    if(!/[^\x00-\x7f]/.test(t))return t;
+    const punctuation={'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','−':'-',' ':' ','…':'...'};
+    const glyphSet=glyphs[font]||glyphs.pixel;
+    return Array.from(t.normalize('NFC'),ch=>punctuation[ch]??(glyphSet[ch]?ch:ch.normalize('NFD').replace(/\p{M}/gu,''))).join('');
+  }
   function fontForHeight(font,height){
-    if(font.startsWith('@'))return font;
+    if(font.startsWith('@'))return isOutline(font)?font:'@'+fontForHeight(font.slice(1),height);
     if(font.endsWith('Crisp')&&height<8)return height>=7?'pixel':'compact';
     if(isOutline(font))return font;
     const m=glyphs.metrics?.[font]||{},cap=m.cap||m.h||7;if(height>=cap||['sans','mono','serif','seven','sevenSolid','dots'].includes(font))return font;
     const family=m.family||'block',choices=family==='block'?['compact','pixel','bold']:family==='bold'?['compact','pixel','bold','pixel7x10bold','pixel12x15bold','pixel12x16bold','pixel16x24bold','pixel24x32bold']:['compact','pixel','pixel8x8','pixel8x12','pixel10x16','pixel12x20','pixel16x24','pixel24x32'];
-    return choices.reduce((best,key)=>(glyphs.metrics[key].cap||glyphs.metrics[key].h)<=height?key:best,'compact');
+    const capOf=k=>glyphs.metrics[k].cap||glyphs.metrics[k].h;
+    return choices.reduce((best,key)=>capOf(key)<=height&&capOf(key)>capOf(best)?key:best,'compact');
   }
   function bitmapMetrics(font,t=''){
     if(font.startsWith('@')){font=font.slice(1);t='gjpqy|Á';}
@@ -130,7 +137,7 @@
       const key=font+'-'+height;if(outlineCache.has(key))return outlineCache.get(key);
       const b=ctx(surface(1,1));let size=height,m,span;
       for(let i=0;i<3;i++){
-        b.font=size+'px "TC-'+outlineName(font)+'"';m=b.measureText('HÅÉgjpqy|0');
+        b.font=size+'px "TC-'+outlineName(font)+'"';m=b.measureText('HÅÉÁgjpqy_f|0');
         span=Math.max(1,Math.ceil(m.actualBoundingBoxAscent)+Math.ceil(m.actualBoundingBoxDescent));
         if(span<=height)break;
         size=Math.max(1,Math.min(size-1,Math.floor(size*height/span)));
@@ -145,11 +152,12 @@
   }
   function outlinePart(t,metrics){const b=ctx(surface(1,1));b.font=metrics.font;const m=b.measureText(t),left=-Math.max(0,Math.ceil(m.actualBoundingBoxLeft));return {left,width:Math.max(1,Math.ceil(Math.max(m.width,m.actualBoundingBoxRight))-left)};}
   function plainMeasure(t,font,height,reference=''){
+    t=t.normalize('NFC');
     font=fontForHeight(font,height);
     if(isOutline(font)){
       const metrics=outlineMetrics(reference||t,font,height),part=outlinePart(t,metrics);return [Math.max(1,Math.floor(part.width*height/metrics.height)),height];
     }
-    font=fontForHeight(font,height);const {seven,gh,mag}=bitmapMetrics(font,reference||t);font=font.replace(/^@/,'');if(!seven&&(!glyphs[font]||['pixel','compact'].includes(font)||glyphs.metrics?.[font]?.uppercase))t=t.toUpperCase();
+    font=fontForHeight(font,height);const {seven,gh,mag}=bitmapMetrics(font,reference||t);font=font.replace(/^@/,'');t=bitmapLetters(t,font);if(!seven&&(!glyphs[font]||['pixel','compact'].includes(font)||glyphs.metrics?.[font]?.uppercase))t=t.toUpperCase();
     const set=glyphs[font]||glyphs.pixel,chars=Array.from(t),widths=chars.map(ch=>seven?(':.'.includes(ch)?4:ch===' '?6:10):(set[ch]||set['?'])[0].length);
     const factor=height/gh;
     return [Math.max(1,Math.floor((widths.reduce((a,b)=>a+b,0)+Math.max(0,chars.length-1))*mag*factor)),Math.max(1,Math.floor(gh*factor))];
@@ -251,6 +259,7 @@
     }
   }
   function bitmap(text,font,color,dark){
+    text=bitmapLetters(text,font);
     if(['seven','sevenSolid'].includes(font)){
       const widths=Array.from(text,ch=>':.'.includes(ch)?4:ch===' '?6:10);const c=surface(widths.reduce((a,b)=>a+b,0)+Array.from(text).length-1,18),d=ctx(c);let x=0;
       Array.from(text).forEach((ch,i)=>{
@@ -347,6 +356,67 @@
     if(w.type==='scoreboard'&&/^\d+ - \d+$/.test(t))return w.scoreboardLeague==='nba'?'888 - 888':'88 - 88';
     return t;
   }
+  function snapHeight(w,height){
+    if(!w.integerScale||isOutline(w.font||'pixel'))return height;
+    const {gh}=bitmapMetrics(fontForHeight(textFont(w),height));
+    return height<gh?height:Math.floor(height/gh)*gh;
+  }
+  const spacedRows=new Map(),unitTiles=new Map();
+  const styledSpacing=w=>w.letterSpacing||w.wordSpacing||(w.textWidth||100)!==100;
+  function spacedPlan(t,w,height){
+    const font='@'+textFont(w).replace(/^@/,''),scale=w.textWidth||100,gap=mixedSpacing(font,height)+(w.letterSpacing||0),word=w.wordSpacing||0;
+    const key=JSON.stringify([t,font,height,scale,gap,word]);
+    if(spacedRows.has(key))return spacedRows.get(key);
+    const units=[],items=[],widths=new Map();
+    for(const ch of emojiTokens(t.normalize('NFC'))){
+      if(units.length&&/^\p{M}$/u.test(ch))units[units.length-1]+=ch;
+      else units.push(ch);
+    }
+    let x=0,width=1;
+    for(const unit of units){
+      if(!widths.has(unit))widths.set(unit,Math.max(1,Math.round((emojiDefs.has(unit)?height:plainMeasure(unit,font,height)[0])*scale/100)));
+      const advance=widths.get(unit);
+      items.push([x,unit,advance]);
+      const end=x+advance+(unit===' '?word:0);
+      width=Math.max(width,end);x=Math.max(x+1,end+gap);
+    }
+    return memo(spacedRows,key,{font,items,width},12);
+  }
+  function runWidth(t,w,font,size){return styledSpacing(w)?spacedPlan(t,w,size).width:mixedMeasure(t,font,size);}
+  function paintSpaced(c,t,w,elapsed=null){
+    let size=textHeight(w,c.height,512),plan;
+    const fit=elapsed===null&&(w.textSizing||'fit')==='fit',floor=w.minFont||1;
+    while(true){
+      plan=spacedPlan(t,w,size);
+      const measured=fit?Math.max(plan.width,spacedPlan(sizeReference(t,w),w,size).width):plan.width;
+      if(!fit||size<=floor||measured<=c.width)break;
+      size=snapHeight(w,Math.max(floor,Math.min(size-1,Math.floor(size*c.width/measured))));
+    }
+    if(w._metrics)w._metrics.height=size;
+    const {font,items,width}=plan,period=width+(w.gap??24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
+    let x=elapsed===null?(w.align==='left'?0:w.align==='right'?c.width-width:Math.floor((c.width-width)/2)):(w.direction==='right'?offset-period:-offset);
+    const y=Math.floor((c.height-size)/2),b=ctx(c);
+    while(x<c.width){
+      let first=0,last=items.length;
+      while(first<last){const mid=(first+last)>>1;if(items[mid][0]<-x-12*size-8)first=mid+1;else last=mid;}
+      for(let i=first;i<items.length;i++){
+        const [pos,unit,advance]=items[i],left=x+pos;
+        if(left>=c.width)break;
+        if(left+advance<=0||unit===' ')continue;
+        const limit=Math.floor(262144/size),target=Math.min(advance,limit),key=JSON.stringify([unit,font,size,target,w.color,w.dimColor]);
+        let glyph=unitTiles.get(key);
+        if(!glyph){
+          const em=emojiDefs.has(unit);
+          const source=em?emojiSprite(unit,size):plainRaster(unit,{...w,font},size,limit,'',true);
+          glyph=nearest(source,target,size);
+          if(!em&&size*target<=4096)memo(unitTiles,key,glyph,64);
+        }
+        b.drawImage(glyph,left,y);
+      }
+      if(elapsed===null)break;
+      x+=period;
+    }
+  }
   function linePlan(t,w,width,height){
     const font=textFont(w),gap=w.lineGap||0;
     let size=textHeight(w,height,512);
@@ -357,14 +427,14 @@
         let line='';
         if(w.wrapText){
           for(const word of paragraph.match(/\S+\s*|^\s+/gu)||[]){
-            if(line&&mixedMeasure(line+word,font,size)>width){lines.push(line.trimEnd());line='';}
+            if(line&&runWidth(line+word,w,font,size)>width){lines.push(line.trimEnd());line='';}
             line+=word;
           }
         }else line=paragraph;
         lines.push(line);
       }
-      const used=lines.length*(size+gap)-gap,wide=Math.max(...lines.map(line=>mixedMeasure(line,font,size)));
-      if(size<=minimum||used<=height&&wide<=width)return {lines,size,used};
+      const used=lines.length*(size+gap)-gap,wide=Math.max(...lines.map(line=>runWidth(line,w,font,size)));
+      if(size<=minimum||used<=height&&wide<=width){size=snapHeight(w,size);return {lines,size,used:lines.length*(size+gap)-gap};}
       size=Math.max(minimum,Math.min(size-1,Math.floor((height+gap)/lines.length)-gap,Math.floor(width*size/wide)));
     }
   }
@@ -384,9 +454,11 @@
       }
       return;
     }
+    if(styledSpacing(w)){paintSpaced(c,t,w);return;}
     if(hasEmoji(t)){paintMixed(c,t,w);return;}t=normalizeEmoji(t);
     const font=textFont(w);let size=textHeight(w,c.height);
     while(size>(w.minFont||1)&&(w.textSizing||'fit')==='fit'){const measured=Math.max(plainMeasure(t,font,size)[0],plainMeasure(sizeReference(t,w),font,size)[0]);if(measured<=c.width)break;size=Math.max(w.minFont||1,Math.min(size-1,Math.floor(size*c.width/measured)));}
+    size=snapHeight(w,size);
     if(w._metrics)w._metrics.height=size;
     const base=plainRaster(t,{...w,font},size,c.width,'',(w.textSizing||'fit')!=='fit'),x=w.align==='left'?0:w.align==='right'?c.width-base.width:Math.floor((c.width-base.width)/2);ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));
   }
@@ -553,7 +625,7 @@
     if(Object.keys(layout.footer).length){b.fillStyle='#38404b';b.fillRect(0,body,width,1);let start='START TBD';try{const p=parts(Date.parse(g.date),timezone);start=pad(p.month)+'/'+pad(p.day)+' '+(p.hour%12||12)+':'+pad(p.minute)+(p.hour<12?'A':'P');}catch(_){}const values=scoreFooter(w,g,timestamp,start);for(const [part,rect] of Object.entries(layout.footer))label(values[part],rect,part);}
   }
   function tickerLayout(t,w,height){
-    const chars=Array.from(t||' ').slice(0,6000);t=chars.join('');height=Math.max(1,Math.min(512,height,w.fontSize||height));
+    const chars=Array.from((t||' ').normalize('NFC')).slice(0,6000);t=chars.join('');height=Math.max(1,Math.min(512,height,w.fontSize||height));
     const key=JSON.stringify([t,w.font,w.fontSize,height]);if(layoutCache.has(key))return layoutCache.get(key);
     const maxWidth=Math.min(16384,Math.floor(262144/height));let advance,spacing,width;
     if(hasEmoji(t)){
@@ -569,10 +641,16 @@
   }
   function plainRaster(t,w,height,maxWidth,reference='',clip=false){
     w={...w,font:fontForHeight(w.font,height)};
-    t=normalizeEmoji(t);reference=reference||t;let units=Array.from(t).slice(0,1800);t=units.join('');
+    t=normalizeEmoji(t).normalize('NFC');reference=reference||t;let units=Array.from(t).slice(0,1800);t=units.join('');
     if(units.length>1&&plainMeasure(t,w.font,height,reference)[0]>maxWidth){let lo=1,hi=units.length;while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(plainMeasure(units.slice(0,mid).join(''),w.font,height,reference)[0]<=maxWidth)lo=mid;else hi=mid-1;}t=units.slice(0,clip?lo+1:lo).join('');}
     if(isOutline(w.font)){
-      const metrics=outlineMetrics(reference,w.font,height),part=outlinePart(t,metrics),raw=surface(Math.min(part.width,Math.max(1,Math.floor(4194304/metrics.height))),metrics.height),d=ctx(raw);d.font=metrics.font;d.fillStyle=w.color;d.fillText(t,-part.left,metrics.top);
+      const metrics=outlineMetrics(reference,w.font,height),part=outlinePart(t,metrics),raw=surface(Math.min(part.width,Math.max(1,Math.floor(4194304/metrics.height))),metrics.height),d=ctx(raw);d.font=metrics.font;d.fillStyle=w.color;
+      let baseline=metrics.top;
+      if(w.font.startsWith('@')){
+        const m=d.measureText(t),above=Math.ceil(m.actualBoundingBoxAscent),below=Math.ceil(m.actualBoundingBoxDescent);
+        if(above+below<=height)baseline=Math.max(above,Math.min(height-below,baseline));
+      }
+      d.fillText(t,-part.left,baseline);
       const fullWidth=Math.max(1,Math.floor(raw.width*height/metrics.height)),c=surface(Math.min(maxWidth,fullWidth),height),b=ctx(c);b.imageSmoothingEnabled=!w.font.endsWith('Crisp');b.drawImage(raw,0,0,clip?fullWidth:c.width,c.height);
       const pixels=b.getImageData(0,0,c.width,c.height);if(w.font.endsWith('Crisp')){for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=pixels.data[i]>=(w.font.startsWith('@')?96:112)?255:0;b.putImageData(pixels,0,0);}
       if(!w.font.startsWith('@')&&reference===t){let top=c.height,bottom=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(pixels.data[(y*c.width+x)*4+3]){top=Math.min(top,y);bottom=Math.max(bottom,y+1);}if(bottom>top&&(top||bottom!==c.height)){const crop=surface(c.width,bottom-top);ctx(crop).drawImage(c,0,top,c.width,bottom-top,0,0,c.width,bottom-top);if(w.font.endsWith('Crisp'))return nearest(crop,c.width,c.height);b.clearRect(0,0,c.width,c.height);b.imageSmoothingEnabled=true;b.drawImage(crop,0,0,c.width,c.height);}}return c;
@@ -594,6 +672,7 @@
   }
   function ticker(c,w,t,elapsed){if(w.textMotion?.startsWith('scroll')||w.textMotion?.startsWith('train'))paintText(c,t,{...w,_elapsed:elapsed});else textEffects(c,w,target=>plainTicker(target,w,t,elapsed));}
   function plainTicker(c,w,t,elapsed){
+    if(styledSpacing(w)){paintSpaced(c,t,w,elapsed);return;}
     const chosen=textHeight(w,c.height,512);w={...w,font:textFont(w),fontSize:chosen};
     if(w._metrics)w._metrics.height=chosen;
     const layout=tickerLayout(t,w,chosen),period=layout.total+(w.gap??24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;

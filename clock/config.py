@@ -104,8 +104,10 @@ def choice(value, options, name):
 def typography(raw,style):
     # Store only chosen options. Old layouts need no extra bytes per field.
     for key,lo,hi in (('textPadding',0,256),('textOffsetX',-2048,2048),('textOffsetY',-2048,2048),
+                      ('letterSpacing',-8,64),('wordSpacing',0,128),('textWidth',25,300),
                       ('lineGap',0,128),('minFont',1,512),('maxFont',0,2048)):
         if key in raw:style[key]=number(raw[key],lo,hi,key,True)
+    if 'integerScale' in raw:style['integerScale']=bool(raw['integerScale'])
     if 'verticalAlign' in raw:style['verticalAlign']=choice(raw['verticalAlign'],('top','middle','bottom'),'vertical alignment')
     if 'wrapText' in raw:style['wrapText']=bool(raw['wrapText'])
     if style.get('maxFont') and style.get('minFont',1)>style['maxFont']:

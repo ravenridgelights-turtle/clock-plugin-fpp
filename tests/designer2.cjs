@@ -31,6 +31,14 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
   await page.locator('[data-prop="effectFit"]').selectOption('clip');await save();
   const typography=(await call('get')).config.widgets[0];
   assert.equal(typography.textMetrics,'natural');assert.equal(typography.effectFit,'clip');
+  await page.locator('#tc-layers [data-sort-id="train"] .tc-layer-select').click();
+  await page.getByText('Text layout and wrapping',{exact:true}).first().click();
+  await page.locator('[data-prop="letterSpacing"]').first().fill('1');
+  await page.locator('[data-prop="wordSpacing"]').first().fill('3');
+  await page.locator('[data-prop="textWidth"]').first().fill('105');
+  await save();
+  const savedType=(await call('get')).config.widgets.find(w=>w.id==='train');
+  assert.deepEqual([savedType.letterSpacing,savedType.wordSpacing,savedType.textWidth],[1,3,105]);
   const heights=await page.evaluate(()=>{
     const item={id:'radio',type:'ticker',font:'pixel',color:'#ffffff',dimColor:'#000000',x:0,y:0,w:128,h:16,text:'Radio',speed:12,direction:'left',textEffect:'outline',outlineSize:2};
     const measured=[];
@@ -49,6 +57,9 @@ cases.append(('lines',validate(dict(default_config(),brightness=100,timezone='UT
 cases.append(('parts',validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('clock',0,0,128,64,style='flip',clockLeadingZero=True,seconds=True,textStyles={'hour':dict(font='pixel',text='MM',color='#ff0000'),'second':dict(visible=False)})]))))
 for kind in ('text','ticker'):
  cases.append(('natural '+kind,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget(kind,0,0,128,24,font='pixel8x12',text='Hi 89 gyp!',textMetrics='natural',effectFit='clip',textEffect='both',outlineSize=2)]))))
+for kind in ('text','ticker'):
+ cases.append(('spacing '+kind,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget(kind,0,0,128,24,font='pixel',text='JOSÉ  89.3',textMetrics='natural',integerScale=True,letterSpacing=2,wordSpacing=3,textWidth=115)]))))
+cases.append(('small bitmap',validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,64,8,font='pixel24x32',text='THANK YOU',textMetrics='natural',integerScale=True)]))))
 for motion in ('trainToward','trainAway','approach','recede'):
  cases.append((motion,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,64,text='MERRY CHRISTMAS',textMotion=motion,textDepth=2,motionAmount=6)]))))
 for face in ('stacked','diagonal','words','dots','ring'):

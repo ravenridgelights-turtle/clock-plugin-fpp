@@ -1,6 +1,8 @@
 """Small RGB frames rendered without a browser; fonts are local and offline."""
 import json
 import math
+import unicodedata
+import bisect
 import re
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -100,9 +102,28 @@ def ttf(name, size):
     return ImageFont.truetype(FONT_FILES[name], size)
 
 
+# Prefer a readable base character to a missing-glyph mark in the small LED alphabets.
+PUNCTUATION=str.maketrans({'’':"'",'‘':"'",'“':'"','”':'"','–':'-','—':'-','−':'-',' ':' ','…':'...'})
+
+@lru_cache(maxsize=256)
+def bitmap_letters(text,font):
+    if text.isascii():return text
+    glyphs=GLYPHS.get(font,GLYPHS['pixel'])
+    result=[]
+    for char in unicodedata.normalize('NFC',text).translate(PUNCTUATION):
+        if char in glyphs or char.isascii():result.append(char)
+        else:
+            result.extend(c for c in unicodedata.normalize('NFD',char) if not unicodedata.combining(c))
+    return ''.join(result)
+
+
 def font_for_height(font, height):
     """Use a readable smaller grid instead of deleting strokes on downscale."""
-    if font.startswith('@'):return font
+    if font.startswith('@'):
+        # Keep the baseline mode when a smaller native bitmap grid fits better.
+        base=font[1:]
+        if base in FONT_FILES:return font
+        return '@'+font_for_height(base,height)
     if font.endswith('Crisp') and height<8:return 'pixel' if height>=7 else 'compact'
     metrics = GLYPHS['metrics'].get(font, {})
     cap = metrics.get('cap', metrics.get('h', 7))
@@ -131,7 +152,7 @@ def bitmap_metrics(font, text=''):
 @lru_cache(maxsize=80)
 def natural_line(font,height):
     """One baseline per face/line box, independent of the current wording."""
-    sample = 'HÅÉgjpqy|0'
+    sample = 'HÅÉÁgjpqy_f|0'
     size = height
     for _ in range(3):
         face = ttf(font,size)
@@ -152,6 +173,8 @@ def natural_part(text,font,height):
         if font!='sans':
             return natural_part(text,'sans',height)
         raise ValueError('Invalid glyph bounds')
+    # A face's hinted accent or descender can project one pixel beyond the reference.
+    if bottom-top<=height:baseline=max(-top,min(height-bottom,baseline))
     return face,baseline,min(0,left),max(1,math.ceil(max(advance,right)-min(0,left)))
 
 
@@ -191,17 +214,26 @@ def text_font(w):
     return mode + (font+'Crisp' if font in FONT_FILES and not font.endswith('Crisp') and w.get('fontRendering','crisp')=='crisp' else font)
 
 
+def snap_height(w,height):
+    font=w.get('font','pixel')
+    if not w.get('integerScale') or font in FONT_FILES:return height
+    font=font_for_height(text_font(w),height)
+    step=bitmap_metrics(font)[1]
+    # A five-pixel grid is the smallest. Never expand past the available box.
+    return max(1,height//step*step) if height>=step else height
+
+
 def text_height(w,available,limit=2048):
     mode=w.get('textSizing','fit');font=w.get('font','pixel')
     if mode=='native':
         wanted=18 if font in ('seven','sevenSolid') else 21 if font=='dots' else (w.get('fontSize') or 12) if font in FONT_FILES else GLYPHS['metrics'].get(font,{}).get('cap',GLYPHS['metrics'].get(font,{}).get('h',7))
     else:wanted=w.get('fontSize') or available
     if mode=='fit':wanted=max(w.get('minFont',1),min(available,wanted,w.get('maxFont') or limit))
-    return max(1,min(limit,wanted))
+    return snap_height(w,max(1,min(limit,wanted)))
 
 
 def text_image(text, font, color, dark):
-    text = text[:1800]
+    text = bitmap_letters(text[:1800],font)
     if font in ('seven', 'sevenSolid'):
         widths = [4 if ch in ':.' else 6 if ch == ' ' else 10 for ch in text]
         im = Image.new('RGBA', (max(1, sum(widths) + len(text) - 1), 18))
@@ -297,6 +329,92 @@ def size_reference(text,w):
     return text
 
 
+def styled_spacing(w):
+    return w.get('letterSpacing') or w.get('wordSpacing') or w.get('textWidth',100)!=100
+
+
+def spacing_style(w):
+    # Use a common baseline for isolated characters, including punctuation.
+    return ('@'+text_font(w).lstrip('@'),w.get('letterSpacing',0),w.get('wordSpacing',0),w.get('textWidth',100))
+
+
+@lru_cache(maxsize=512)
+def unit_width(unit,font,height,scale):
+    original=height if unit in emoji.GLYPHS else plain_measure(unit,font,height)[0]
+    return max(1,(original*scale+50)//100)
+
+
+@lru_cache(maxsize=12)
+def spaced_plan(text,height,style):
+    """A virtual row. Store positions, never a bitmap the length of the ticker."""
+    font,tracking,extra,scale=style
+    gap=mixed_spacing(font,height)+tracking
+    # Treat combining marks and joined emoji as one unit for spacing and cropping.
+    units=[]
+    for token in emoji.tokens(unicodedata.normalize('NFC',text)):
+        if units and len(token)==1 and unicodedata.category(token).startswith('M'):
+            units[-1]+=token
+        else:units.append(token)
+    positions=[]
+    x=extent=0
+    for unit in units:
+        width=unit_width(unit,font,height,scale)
+        positions.append((x,unit,width))
+        end=x+width+(extra if unit==' ' else 0)
+        extent=max(extent,end)
+        x=max(x+1,end+gap)
+    return positions,max(1,extent)
+
+
+def run_width(text,w,font,height):
+    if styled_spacing(w):return spaced_plan(text,height,spacing_style(w))[1]
+    return mixed_measure(text,font,height)
+
+
+@lru_cache(maxsize=64)
+def _unit_tile(unit,font,height,width,color,dark):
+    return _render_unit(unit,font,height,width,color,dark)
+
+
+def _render_unit(unit,font,height,width,color,dark):
+    if unit in emoji.GLYPHS:source=pixel_resize(emoji.sprite(unit),(height,height))
+    else:source=plain_raster(unit,font,height,color,dark,max(1,262144//height),clip=True)
+    return pixel_resize(source,(width,height))
+
+
+def paint_spaced(tile,text,w,elapsed=None):
+    style=spacing_style(w)
+    size=text_height(w,tile.height,512)
+    fit=elapsed is None and w.get('textSizing','fit')=='fit'
+    while True:
+        items,width=spaced_plan(text,size,style)
+        measured=max(width,spaced_plan(size_reference(text,w),size,style)[1]) if fit else width
+        floor=w.get('minFont',1)
+        if not fit or size<=floor or measured<=tile.width:break
+        size=snap_height(w,max(floor,min(size-1,size*tile.width//measured)))
+    if elapsed is None:
+        x={'left':0,'right':tile.width-width}.get(w.get('align'),(tile.width-width)//2)
+    else:
+        period=width+w.get('gap',24)
+        offset=int(max(elapsed,0)*w.get('speed',10))%period
+        x=offset-period if w.get('direction')=='right' else -offset
+    y=(tile.height-size)//2
+    while x<tile.width:
+        # Only composite glyphs intersecting this viewport. Negative tracking may overlap.
+        start=bisect.bisect_left(items,(-x-12*size-8,)) if x<0 else 0
+        for index in range(start,len(items)):
+            pos,unit,advance=items[index]
+            left=x+pos
+            if left>=tile.width:break
+            if left+advance<=0 or unit==' ':continue
+            width_px=min(advance,262144//size)
+            build=_unit_tile if width_px*size<=4096 else _render_unit
+            glyph=build(unit,style[0],size,width_px,w['color'],w.get('dimColor','#17283d'))
+            tile.alpha_composite(glyph,(left,y))
+        if elapsed is None:break
+        x+=period
+
+
 def line_plan(text,w,width,height):
     font=text_font(w)
     gap=w.get('lineGap',0)
@@ -309,16 +427,17 @@ def line_plan(text,w,width,height):
             line=''
             if w.get('wrapText'):
                 for word in re.findall(r'\S+\s*|^\s+',paragraph):
-                    if line and mixed_measure(line+word,font,size)>width:
+                    if line and run_width(line+word,w,font,size)>width:
                         lines.append(line.rstrip());line=''
                     line+=word
             else:line=paragraph
             lines.append(line)
         used=len(lines)*(size+gap)-gap
-        wide=max(mixed_measure(line,font,size) for line in lines)
+        wide=max(run_width(line,w,font,size) for line in lines)
         if size<=minimum or used<=height and wide<=width:break
         size=max(minimum,min(size-1,(height+gap)//len(lines)-gap,width*size//wide))
-    return lines,size,used
+    size=snap_height(w,size)
+    return lines,size,len(lines)*(size+gap)-gap
 
 
 def _paint_text(im, text, w):
@@ -332,6 +451,9 @@ def _paint_text(im, text, w):
                 row=Image.new('RGBA',(im.width,size));_paint_text(row,line,style);im.alpha_composite(row,(0,y))
             y+=size+w.get('lineGap',0)
         return
+    if styled_spacing(w):
+        paint_spaced(im,text,w)
+        return
     if emoji.contains(text):
         paint_mixed(im, text, w)
         return
@@ -343,6 +465,7 @@ def _paint_text(im, text, w):
         measured=max(plain_measure(value,font,size)[0] for value in {text,size_reference(text,w)})
         if measured<=width: break
         size=max(w.get('minFont',1),min(size-1,int(size*width/measured)))
+    size=snap_height(w,size)
     base=plain_raster(text,font,size,w['color'],w.get('dimColor','#17283d'),width,clip=w.get('textSizing','fit')!='fit')
     bw,bh=base.size
     x = 0 if w.get('align') == 'left' else width-bw if w.get('align') == 'right' else (width-bw)//2
@@ -383,6 +506,7 @@ def paint_icon(im, w, weather):
 
 
 def plain_measure(text, font, height, reference=''):
+    text=unicodedata.normalize('NFC',text)
     font=font_for_height(font,height)
     if font.startswith('@') and font[1:] in FONT_FILES:
         return natural_part(text,font[1:],height)[3],height
@@ -394,6 +518,7 @@ def plain_measure(text, font, height, reference=''):
     font=font_for_height(font,height)
     seven, gh, mag = bitmap_metrics(font,reference or text)
     font=font.lstrip('@')
+    text=bitmap_letters(text,font)
     if not seven and (font not in GLYPHS or font in ('pixel','compact') or GLYPHS['metrics'].get(font,{}).get('uppercase')):
         text = text.upper()
     if seven:
@@ -467,7 +592,7 @@ def paint_mixed(im, text, w):
 
 def plain_raster(text, font, height, color, dark, max_width, reference='',clip=False):
     """One visible-height rule for static labels, tickers and emoji text runs."""
-    text = emoji.normalize(text)
+    text = unicodedata.normalize('NFC',emoji.normalize(text))
     font=font_for_height(font,height)
     reference=reference or text
     text=text[:1800]
@@ -527,7 +652,7 @@ def ticker_strip(text, font, font_size, height, color, dark, reference=''):
 @lru_cache(maxsize=8)
 def ticker_layout(text, font, font_size, height):
     """A virtual line of small chunks: long messages are never cropped to RAM."""
-    text = (text or ' ')[:6000]
+    text = unicodedata.normalize('NFC',text or ' ')[:6000]
     height = max(1, min(512, height, font_size or height))
     max_width = min(16384, 262144//height)
     if emoji.contains(text):
@@ -565,6 +690,9 @@ def paint_ticker(tile,w,text,elapsed):
 def _paint_ticker(tile, w, text, elapsed):
     font=text_font(w)
     chosen=text_height(w,tile.height,512)
+    if styled_spacing(w):
+        paint_spaced(tile,text,w,elapsed)
+        return
     chunks, total, height = ticker_layout(text, font, chosen, chosen)
     period = total+w['gap']
     offset = int(max(0, elapsed)*w['speed']) % period

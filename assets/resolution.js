@@ -3,6 +3,7 @@
   'use strict';
   const dimensions={
     fontSize:['y',1,2048],minFont:['y',1,512],maxFont:['y',1,2048],lineGap:['y',0,128],
+    letterSpacing:['x',-8,64],wordSpacing:['x',0,128],
     textOffsetX:['x',-2048,2048],textOffsetY:['y',-2048,2048],textPadding:['min',0,256],
     outlineSize:['min',1,4],shadowX:['x',-8,8],shadowY:['y',-8,8],textDepth:['min',0,8],
     motionGap:['x',0,256],gap:['x',4,256],celebrationFontSize:['y',1,2048],

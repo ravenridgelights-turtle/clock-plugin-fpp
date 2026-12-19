@@ -112,3 +112,11 @@ A short local test cycled the first six visual scenes in a temporary 128 × 64 F
 | 20 fps | 48 × 24, full travel area, left in 3 s | 19.67 fps | 60 | 49.1 ms | 60.8 ms |
 
 The original single-picture scene has two frames of 100 ms each. Identical output is suppressed, so a 20 fps target still delivers 10 changes per second until motion is added. This explains the picture-scene result only. It does not diagnose 1.5–2.3 fps on a physical ticker. All three runs stopped sending after pause and resumed after about 2.7 seconds including status polling. These short desktop tests do not establish sustained hardware throughput. The longest measured interval with travel enabled was 110 ms. Investigate real-world gaps using the controller diagnostics before changing load limits.
+
+## 2.2 · staged verification
+
+### A · text metrics and tracking
+
+The 2.1 baseline [passed on main](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50415082247). Natural bitmap sizes skipped the small-grid fallback, accents could extend a pixel outside a hinted line, and spacing changes needed another way to place letters without allocating an entire scrolling message. The layout now measures and draws the same normalized characters, uses alternative base letters in limited bitmap alphabets, checks actual ink against the available box and supports whole-grid multiples. A requested gap, word adjustment or width creates a virtual row of individually positioned letters with a shared baseline. Plain OS runs retain normal kerning. Custom tracking intentionally uses separate letter advances. Joined emoji stay together.
+
+Updated clock/config.py, clock/render.py and assets/renderer.js, editor.js and resolution.js. Added tests/test_text_runs.py and browser cases in tests/designer2.cjs. Four new tests and ten existing effect tests passed locally. Tests cover overhangs and punctuation on three italic faces at four sizes, spacing validation, 32/64 pixel layouts, and the last letter of a 5,999 character scroll. The tracked path keeps at most twelve position plans and 64 small letter tiles of up to 4,096 pixels each. Existing settings do not opt into this path. There are no font uploads or external requests. Full integration is pending. General script shaping for custom tracking, direct testing of the unavailable OTF and hardware timing remain open.
