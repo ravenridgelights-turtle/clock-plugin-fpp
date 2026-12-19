@@ -14,7 +14,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [ ] Check OS font coverage beyond the bitmap fallback and test the original problem font if available.
 - [x] Verify [new outline masks and per-section effects](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50417378376) in both renderers.
 - [x] Check [calendar, weather, event labels and dynamic text](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418034489) in both renderers.
-- [ ] Verify independent text block motion with the emulator.
+- [x] Verify [independent text block motion](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418708182) with the emulator.
 - [x] Run 800 group geometry cases covering all resize handles, aspect lock, center resize, snapping and boundaries.
 - [ ] Verify groups, reusable selections and copying across scenes with the real editor.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
@@ -486,7 +486,7 @@ Every widget displaying text should have consistent formatting controls.
 - [x] Text padding.
 - [x] Independent text X offset.
 - [x] Independent text Y offset.
-- [ ] Text rotation.
+- [x] Text rotation.
 - [x] Multiline text.
 - [x] Word wrapping.
 - [x] Overflow clipping.
@@ -499,9 +499,9 @@ Every widget displaying text should have consistent formatting controls.
 - [ ] Opacity.
 - [x] Crisp rendering.
 - [x] Smooth rendering.
-- [ ] Independent text animation.
-- [ ] Existing 3D effects.
-- [ ] Existing perspective effects.
+- [x] Independent text animation.
+- [x] Existing 3D effects.
+- [x] Existing perspective effects.
 
 Clearly distinguish:
 
@@ -1874,7 +1874,7 @@ Use xLights TextEffect as a reference.
 - [x] Custom vector movement.
 - [x] Start X/Y coordinates.
 - [x] End X/Y coordinates.
-- [ ] Independent text position.
+- [x] Independent text position.
 - [x] Move to center and hold.
 - [x] Move once and hold.
 - [x] Continuous looping.
@@ -1888,11 +1888,11 @@ Use xLights TextEffect as a reference.
 - [x] Configurable starting position.
 - [x] Configurable off-screen entry.
 - [x] Configurable off-screen exit.
-- [ ] Preserve train perspective effects.
-- [ ] Preserve approach effects.
-- [ ] Preserve recede effects.
-- [ ] Preserve existing 3D motion.
-- [ ] Preserve natural font proportions.
+- [x] Preserve train perspective effects.
+- [x] Preserve approach effects.
+- [x] Preserve recede effects.
+- [x] Preserve existing 3D motion.
+- [x] Preserve natural font proportions.
 - [x] Keep movement independent of achieved FPS.
 
 The supplied ticker contains a normal ticker speed of 30 and separate text motion speed of 42.
@@ -3538,9 +3538,9 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Implement independent movement.
 - [x] Implement picture movement presets.
 - [x] Implement off-screen movement.
-- [ ] Improve text movement.
+- [x] Improve text movement.
 - [x] Test the Santa GIF.
-- [ ] Verify animation scheduling and caching.
+- [x] Verify animation scheduling and caching.
 
 ### Phase 4 — Designer and sidebar cleanup
 

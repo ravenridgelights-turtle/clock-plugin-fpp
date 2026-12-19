@@ -259,7 +259,7 @@
     selectMany(next,add?id:next[0]?.id);
   }
   function selectionPanel(){
-    const items=selection(),group=items[0]?.groupId,common=group&&items.every(w=>w.groupId===group);
+    const items=selection(),group=items[0]?.groupId,common=group&&items.every(w=>w.groupId===group)?group:null;
     const bar=$('selection-controls'),locked=items.some(w=>w.locked);
     bar.replaceChildren();
     $('selection-caption').textContent=items.length>1?items.length+' selected'+(common?' · grouped':'')+(locked?' · locked':''):'Select, group and copy';
