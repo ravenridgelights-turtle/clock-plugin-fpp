@@ -60,6 +60,8 @@ for kind in ('text','ticker'):
 for kind in ('text','ticker'):
  cases.append(('spacing '+kind,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget(kind,0,0,128,24,font='pixel',text='JOSÉ  89.3',textMetrics='natural',integerScale=True,letterSpacing=2,wordSpacing=3,textWidth=115)]))))
 cases.append(('small bitmap',validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,64,8,font='pixel24x32',text='THANK YOU',textMetrics='natural',integerScale=True)]))))
+for shape in ['cross','open']:
+ cases.append(('edge '+shape,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('tune',0,0,128,64,tuneLayout='stacked',label='B8OO',textStyles={'label':dict(font='pixel',fontSize=14,textEffect='both',shadowX=-3,shadowY=1,outlineShape=shape,outlineColor='#328fdd',outlineSize=3,shadowColor='#00aa55')})]))))
 for motion in ('trainToward','trainAway','approach','recede'):
  cases.append((motion,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,64,text='MERRY CHRISTMAS',textMotion=motion,textDepth=2,motionAmount=6)]))))
 for face in ('stacked','diagonal','words','dots','ring'):

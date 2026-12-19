@@ -733,9 +733,41 @@
       if(['minFont','maxFont'].includes(key))input.disabled=!!w.textSizing&&w.textSizing!=='fit';
     }
   }
+  function outlineControls(grid,w){
+    field(grid,w,'outlineColor','Outline color','color');
+    field(grid,w,'outlineSize','Outline width (pixels)','number');
+    field(grid,w,'outlineShape','Outline corners','text',{square:'Square · classic',cross:'Beveled · thin corners',open:'Beveled · keep letter holes clear'},true).value=w.outlineShape||'square';
+  }
+  function sectionEffects(grid,w,style){
+    field(grid,style,'fontRendering','Section rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true).value=style.fontRendering||w.fontRendering||'crisp';
+    const detail=element('details','tc-wide border rounded p-2'),body=element('div','tc-prop-grid mt-2');
+    detail.append(element('summary','fw-semibold','Section sizing and effects'),body);grid.append(detail);
+    const inherit=(key,title,choices)=>{
+      const menu=field(body,style,key,title,'text',{'':'Use widget setting',...choices},true);
+      menu.addEventListener('input',()=>{if(!menu.value)delete style[key];});
+      return menu;
+    };
+    inherit('textSizing','Section sizing',{fit:'Fit inside',height:'Exact height',native:'Native grid'});
+    inherit('textMetrics','Section proportions',{legacy:'Stretch ink',natural:'Natural baseline'});
+    inherit('effectFit','Effect space',{inside:'Include effects in fit',clip:'Clip effects'});
+    const mode=inherit('textEffect','Section outline and shadow',{none:'None',outline:'Outline',shadow:'Shadow',both:'Outline + shadow'});
+    const group=element('div','tc-prop-grid tc-wide');
+    body.append(group);
+    const refresh=()=>{
+      group.replaceChildren();
+      const outline=['outline','both'].includes(mode.value),shadow=['shadow','both'].includes(mode.value);
+      for(const k of ['outlineColor','outlineSize','outlineShape','shadowColor','shadowX','shadowY']){
+        if(k.startsWith('outline')?outline:shadow)style[k]??=w[k]??(k==='outlineShape'?'square':k.endsWith('Color')?'#000000':1);
+        else delete style[k];
+      }
+      if(outline)outlineControls(group,style);
+      if(shadow){field(group,style,'shadowColor','Shadow color','color');field(group,style,'shadowX','Shadow X','number');field(group,style,'shadowY','Shadow Y','number');}
+    };
+    mode.addEventListener('change',()=>{refresh();changed();});refresh();
+  }
   function textSections(w,wrap){
     const sections=w.type==='clock'?{value:'Clock value',hour:'Hour',minute:'Minute',second:'Flip seconds',date:'Date caption',weather:'Weather caption',ampm:'AM / PM'}:w.type==='countdown'?{title:'Title',caption:'Days / units caption',value:'Number / badge',completed:'Completed message',icon:'Icon'}:w.type==='tune'?{label:'Tune To label',value:'Station / band'}:w.type==='birthday'?{title:'Birthday greeting',value:'Names / age'}:null;if(!sections)return;
-    const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);let selectedPart=textSectionChoice.get(w.id)||Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font');field(grid,style,'fontSize','Section text height (0 = fit)','number');field(grid,style,'color','Section color','color');field(grid,style,'align','Section alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');typographyControls(grid,style);
+    const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);let selectedPart=textSectionChoice.get(w.id)||Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font');field(grid,style,'fontSize','Section text height (0 = fit)','number');field(grid,style,'color','Section color','color');field(grid,style,'align','Section alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');typographyControls(grid,style);sectionEffects(grid,w,style);
   }
   function pictureControls(w,wrap){
     const box=element('details','mt-2 border rounded p-2'),grid=element('div','tc-prop-grid mt-2');
@@ -840,7 +872,7 @@
       else if(w.textMotion&&w.textMotion!=='none'){field(grid,w,'motionPeriod','Animation cycle (seconds)','number');if(['pop','float','tilt','trainToward','trainAway'].includes(w.textMotion))field(grid,w,'motionAmount','Animation amount','number');}
       grid.append(element('p','small text-body-secondary tc-wide','For a one-time 3D grow-and-hold entrance, choose In transition → 3D fly / grow below. Scrolling and rotation loop while this widget is displayed.'));
       const effect=field(grid,w,'textEffect',w.type==='scoreboard'?'Score outline / shadow':'Text outline / shadow','text',{none:'None',outline:'Outline',shadow:'Shadow',both:'Outline + shadow'},true);effect.addEventListener('change',properties);
-      if(['outline','both'].includes(w.textEffect)){field(grid,w,'outlineColor','Outline color','color');field(grid,w,'outlineSize','Outline width (pixels)','number');}
+      if(['outline','both'].includes(w.textEffect))outlineControls(grid,w);
       if(['shadow','both'].includes(w.textEffect)){field(grid,w,'shadowColor','Shadow color','color');field(grid,w,'shadowX','Shadow X (pixels)','number');field(grid,w,'shadowY','Shadow Y (pixels)','number');}
       if(w.textEffect&&w.textEffect!=='none')wrap.append(element('p','small text-body-secondary','Choose Keep letter size to let effects extend to the widget edge.'));
     }

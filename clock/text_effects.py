@@ -32,6 +32,49 @@ def animate(layer,w,elapsed):
     return transform(layer,sx,sy,shear,dy=dy)
 
 
+_TREAT_AS_INK=[int(i>=128) for i in range(256)]
+
+
+def outside(alpha):
+    """Find background connected to any edge. Visit horizontal spans once."""
+    width,height=alpha.size
+    step=width+2
+    mask=Image.new('L',(step,height+2))
+    mask.paste(alpha.point(_TREAT_AS_INK),(1,1))
+    data=bytearray(mask.tobytes())
+    pending=[0]
+    while pending:
+        point=pending.pop()
+        if data[point]:continue
+        row=point//step*step
+        start=data.rfind(b'\1',row,point)+1 if point>row else row
+        start=max(row,start)
+        stop=data.find(b'\1',point,row+step)
+        if stop<0:stop=row+step
+        data[start:stop]=b'\1'*(stop-start)
+        for offset in (-step,step):
+            left=start+offset
+            if left<0 or left>=len(data):continue
+            while True:
+                here=data.find(b'\0',left,stop+offset)
+                if here<0:break
+                pending.append(here)
+                left=data.find(b'\1',here,stop+offset)
+                if left<0:break
+    return Image.frombytes('L',mask.size,bytes(data)).crop((1,1,width+1,height+1)).point([0]+[255]*255)
+
+
+def border(alpha,radius,style):
+    if style=='square':return alpha.filter(ImageFilter.MaxFilter(2*radius+1))
+    width,height=alpha.size
+    result=alpha
+    for _ in range(radius):
+        previous=result
+        for dx,dy in ((-1,0),(1,0),(0,-1),(0,1)):
+            result=ImageChops.lighter(result,previous.crop((dx,dy,width+dx,height+dy)))
+    return ImageChops.multiply(result,outside(alpha)) if style=='open' else result
+
+
 def paint(im,w,draw):
     mode=w.get('textEffect','none');depth=w.get('textDepth',0);moving=w.get('textMotion','none')!='none'
     if mode=='none' and not depth and not moving:draw(im);return
@@ -67,7 +110,7 @@ def paint(im,w,draw):
             output.alpha_composite(color,(ex*step,ey*step))
     if outline:
         color=Image.new('RGBA',im.size,w.get('outlineColor','#000000'))
-        color.putalpha(alpha.filter(ImageFilter.MaxFilter(2*radius+1)))
+        color.putalpha(border(alpha,radius,w.get('outlineShape','square')))
         output.alpha_composite(color)
     output.alpha_composite(layer)
     if moving:im.alpha_composite(animate(output,w,w.get('_elapsed',0)))

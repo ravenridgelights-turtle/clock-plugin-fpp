@@ -101,6 +101,36 @@ def choice(value, options, name):
     return value
 
 
+def type_effects(v,w,nested=False):
+    if 'textMetrics' in v:
+        w['textMetrics']=choice(v['textMetrics'],('natural','legacy'),'type metrics')
+    if 'effectFit' in v:
+        w['effectFit']=choice(v['effectFit'],('clip','inside'),'effect fit')
+    if not nested or 'textEffect' in v:
+        w['textEffect'] = choice(v.get('textEffect','none'),('none','outline','shadow','both'),'text effect')
+    if not nested or 'fontRendering' in v:
+        w['fontRendering'] = choice(v.get('fontRendering','crisp'),('crisp','smooth'),'font rendering')
+    if not nested or 'textSizing' in v:
+        w['textSizing'] = choice(v.get('textSizing','fit'),('fit','height','native'),'text sizing')
+    if not nested or 'outlineColor' in v:
+        w['outlineColor'] = color(v.get('outlineColor','#000000'))
+    if not nested or 'outlineSize' in v:
+        w['outlineSize'] = number(v.get('outlineSize',1),1,4,'Outline width',True)
+    if not nested or 'shadowColor' in v:
+        w['shadowColor'] = color(v.get('shadowColor','#000000'))
+    if not nested or 'shadowX' in v:
+        w['shadowX'] = number(v.get('shadowX',1),-8,8,'Shadow X',True)
+    if not nested or 'shadowY' in v:
+        w['shadowY'] = number(v.get('shadowY',1),-8,8,'Shadow Y',True)
+    if not nested or 'textDepth' in v:
+        w['textDepth']=number(v.get('textDepth',0),0,8,'3D text depth',True)
+    if not nested or 'depthColor' in v:
+        w['depthColor']=color(v.get('depthColor','#6b1820'))
+    if not nested or 'depthDirection' in v:
+        w['depthDirection']=choice(v.get('depthDirection','downright'),('downright','downleft','upright','upleft'),'3D depth direction')
+    if 'outlineShape' in v:w['outlineShape']=choice(v['outlineShape'],('square','cross','open'),'outline shape')
+
+
 def typography(raw,style):
     # Store only chosen options. Old layouts need no extra bytes per field.
     for key,lo,hi in (('textPadding',0,256),('textOffsetX',-2048,2048),('textOffsetY',-2048,2048),
@@ -214,26 +244,13 @@ def _validate_layout(raw, nested=False):
             w['textStyles'][part]=dict(font=normalize_font(style.get('font',w['font'])),fontSize=number(style.get('fontSize',0),0,2048,'Section font size',True),color=color(style.get('color',w['color'])),align=choice(style.get('align','center'),('left','center','right'),'section alignment'),visible=bool(style.get('visible',True)),text=str(style.get('text',''))[:200],fontRendering=choice(style.get('fontRendering',w.get('fontRendering','crisp')),('crisp','smooth'),'section rendering'))
             remember_face(style,w['textStyles'][part])
             typography(style,w['textStyles'][part])
+            type_effects(style,w['textStyles'][part],True)
         if w['type']=='clock':
             for key in ('clockShowDate','clockShowWeather','clockShowAmPm','clockLeadingZero'):w[key]=bool(v.get(key,False))
             w['clockDateFormat']=str(v.get('clockDateFormat','%a %b %d'))[:80]
         if w['type']=='birthday':
             w['birthdayPerson']=str(v.get('birthdayPerson',''))[:80];w['birthdayDays']=number(v.get('birthdayDays',0),0,366,'Upcoming birthday days',True);w['birthdayAge']=bool(v.get('birthdayAge',True));w['birthdayGreeting']=str(v.get('birthdayGreeting','HAPPY BIRTHDAY'))[:100];w['birthdayEmpty']=str(v.get('birthdayEmpty',''))[:100]
-        if 'textMetrics' in v:
-            w['textMetrics']=choice(v['textMetrics'],('natural','legacy'),'type metrics')
-        if 'effectFit' in v:
-            w['effectFit']=choice(v['effectFit'],('clip','inside'),'effect fit')
-        w['textEffect'] = choice(v.get('textEffect','none'),('none','outline','shadow','both'),'text effect')
-        w['fontRendering'] = choice(v.get('fontRendering','crisp'),('crisp','smooth'),'font rendering')
-        w['textSizing'] = choice(v.get('textSizing','fit'),('fit','height','native'),'text sizing')
-        w['outlineColor'] = color(v.get('outlineColor','#000000'))
-        w['outlineSize'] = number(v.get('outlineSize',1),1,4,'Outline width',True)
-        w['shadowColor'] = color(v.get('shadowColor','#000000'))
-        w['shadowX'] = number(v.get('shadowX',1),-8,8,'Shadow X',True)
-        w['shadowY'] = number(v.get('shadowY',1),-8,8,'Shadow Y',True)
-        w['textDepth']=number(v.get('textDepth',0),0,8,'3D text depth',True)
-        w['depthColor']=color(v.get('depthColor','#6b1820'))
-        w['depthDirection']=choice(v.get('depthDirection','downright'),('downright','downleft','upright','upleft'),'3D depth direction')
+        type_effects(v,w)
         w['textMotion']=choice(v.get('textMotion','none'),('none','pop','float','tilt','scrollLeft','scrollRight','scrollUp','scrollDown','flipHorizontal','flipVertical','spin','trainToward','trainAway','approach','recede'),'Text motion')
         w['motionPeriod']=number(v.get('motionPeriod',3),.5,60,'Text animation period')
         w['motionAmount']=number(v.get('motionAmount',3),1,8,'Text animation amount',True)

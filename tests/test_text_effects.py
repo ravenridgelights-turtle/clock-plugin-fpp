@@ -109,3 +109,36 @@ class TextControls(unittest.TestCase):
         for key,value in (('outlineSize',5),('shadowX',9),('fontRendering','bad'),('textSizing','bad'),('textDepth',9),('depthDirection','bad'),('textMotion','spiral'),('motionPeriod',0),('motionAmount',9)):
             raw=dict(default_config(),widgets=[widget('text',0,0,50,8,**{key:value})])
             with self.assertRaises(ValueError):validate(raw)
+
+
+class OutlineShapes(unittest.TestCase):
+    def test_open_mask_keeps_small_counters_and_corner_gaps(self):
+        from PIL import ImageDraw
+        alpha=Image.new('L',(9,9))
+        d=ImageDraw.Draw(alpha)
+        d.rectangle((2,2,6,6),outline=255)
+        square=text_effects.border(alpha,2,'square')
+        beveled=text_effects.border(alpha,2,'cross')
+        opened=text_effects.border(alpha,2,'open')
+        self.assertEqual([im.getpixel((4,4)) for im in (square,beveled,opened)],[255,255,0])
+        self.assertEqual([im.getpixel((0,0)) for im in (square,beveled,opened)],[255,0,0])
+        d.point((4,2),fill=0)
+        self.assertEqual(text_effects.border(alpha,2,'open').getpixel((4,4)),255)
+        for size in [(1,1),(2,8),(8,2)]:
+            im=Image.new('L',size,100)
+            self.assertEqual(text_effects.border(im,2,'open').getextrema(),(100,100))
+
+    def test_section_overrides_survive_validation_and_reset(self):
+        from clock.render import part_style
+        override=dict(textSizing='native',font='pixel',textMetrics='natural',effectFit='clip',
+                      textEffect='both',outlineSize=3,outlineShape='open',outlineColor='#ff0000',
+                      shadowColor='#0000ff',shadowX=-6,shadowY=4,fontRendering='smooth')
+        c=validate(dict(default_config(),widgets=[widget('tune',0,0,128,64,textStyles={'label':override})]))
+        w=validate(c)['widgets'][0]
+        for k,v in override.items():self.assertEqual(part_style(w,'label')[k],v)
+        self.assertEqual(part_style(w,'value')['textEffect'],'none')
+        w['textStyles'].clear()
+        self.assertEqual(part_style(w,'label')['textEffect'],'none')
+        for bad in [dict(outlineShape='miss'),dict(shadowX=9),dict(outlineSize=-1)]:
+            with self.assertRaises(ValueError):
+                validate(dict(default_config(),widgets=[widget('tune',0,0,128,64,textStyles={'label':bad})]))

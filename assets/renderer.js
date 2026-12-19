@@ -301,6 +301,25 @@
     else if(w.textMotion==='spin')angle=Math.floor(phase*180/Math.PI+.5)%360;
     return window.TurtleEffects.transform(layer,sx,sy,shear,0,dy,angle);
   }
+  function crossBorder(alpha,width,height,radius,protect){
+    let result=alpha;
+    for(let r=0;r<radius;r++){
+      const source=result;result=source.slice();
+      for(let i=0;i<source.length;i++)result[i]=Math.max(source[i],i%width?source[i-1]:0,(i+1)%width?source[i+1]:0,source[i-width]||0,source[i+width]||0);
+    }
+    if(!protect)return result;
+    const visited=new Uint8Array(alpha.length),queue=new Uint32Array(alpha.length);
+    let count=0;
+    const add=i=>{if(alpha[i]<128&&!visited[i]){visited[i]=1;queue[count++]=i;}};
+    for(let x=0;x<width;x++){add(x);add(alpha.length-width+x);}
+    for(let y=0;y<height;y++){add(y*width);add((y+1)*width-1);}
+    for(let n=0;n<count;n++){
+      const i=queue[n];if(i%width)add(i-1);if((i+1)%width)add(i+1);
+      if(i>=width)add(i-width);if(i+width<alpha.length)add(i+width);
+    }
+    for(let i=0;i<alpha.length;i++)if(!visited[i]&&alpha[i]<128)result[i]=0;
+    return result;
+  }
   function textEffects(c,w,draw){
     const mode=w.textEffect||'none',depth=w.textDepth||0,moving=w.textMotion&&w.textMotion!=='none';if(mode==='none'&&!depth&&!moving){draw(c);return;}
     const outline=['outline','both'].includes(mode),shadow=['shadow','both'].includes(mode),radius=outline?(w.outlineSize||1):0,dx=shadow?(w.shadowX??1):0,dy=shadow?(w.shadowY??1):0;
@@ -317,7 +336,9 @@
     const colored=(mask,color)=>{const tile=surface(c.width,c.height),b=ctx(tile),data=b.createImageData(c.width,c.height),rgb=Array.isArray(color)?color:[1,3,5].map(n=>parseInt(color.slice(n,n+2),16));for(let i=0;i<mask.length;i++){data.data.set(rgb,i*4);data.data[i*4+3]=mask[i];}b.putImageData(data,0,0);return tile;};
     if(shadow)ctx(output).drawImage(colored(alpha,w.shadowColor||'#000000'),dx,dy);
     if(depth){const side=[1,3,5].map(n=>parseInt((w.depthColor||'#6b1820').slice(n,n+2),16));for(let step=depth;step>0;step--){const factor=1-.3*(step-1)/Math.max(1,depth-1);ctx(output).drawImage(colored(alpha,side.map(value=>Math.floor(value*factor+.5))),ex*step,ey*step);}}
-    if(outline){
+    if(outline&&['cross','open'].includes(w.outlineShape)){
+      ctx(output).drawImage(colored(crossBorder(alpha,c.width,c.height,radius,w.outlineShape==='open'),w.outlineColor||'#000000'),0,0);
+    }else if(outline){
       const horizontal=new Uint8Array(alpha.length),expanded=new Uint8Array(alpha.length);
       for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){let value=0;for(let k=Math.max(0,x-radius);k<=Math.min(c.width-1,x+radius);k++)value=Math.max(value,alpha[y*c.width+k]);horizontal[y*c.width+x]=value;}
       for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){let value=0;for(let k=Math.max(0,y-radius);k<=Math.min(c.height-1,y+radius);k++)value=Math.max(value,horizontal[k*c.width+x]);expanded[y*c.width+x]=value;}

@@ -10,7 +10,11 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Record upgrade notes, hardware checks and remaining limitations in the [2.1 guide](update-2.1.md).
 - [x] Release 2.1.0 to the FPP update branch after the [full test run](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50355439782).
 - [x] [Measure scene changes at 10 and 20 fps](development-log.md#210--final-output-and-handoff-checks) with the original and moving GIF in simulated FPP. Verify show pause and delayed return.
-- [ ] Continue the remaining text rendering checks in sections 6–11, especially overhangs, clipping, spacing and missing glyphs.
+- [x] Verify overhangs, tracking and partial bitmap fallback in [89bff8d](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50416760037).
+- [ ] Check OS font coverage beyond the bitmap fallback and test the original problem font if available.
+- [ ] Verify new outline masks and per-section effects in both renderers.
+- [ ] Check calendar, weather, event labels and dynamic text in both renderers.
+- [ ] Verify independent text block motion with the emulator.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -282,11 +286,11 @@ Specifically review:
 - [x] Preserve natural uppercase and lowercase proportions.
 - [x] Preserve lowercase descenders.
 - [ ] Correct clipping of letters.
-- [ ] Correct clipping of punctuation.
-- [ ] Correct italic character overhangs.
+- [x] Correct clipping of punctuation.
+- [x] Correct italic character overhangs.
 - [x] Correct baseline alignment.
-- [ ] Preserve proper kerning.
-- [ ] Separate glyph advance width from visible glyph bounds.
+- [x] Preserve proper kerning.
+- [x] Separate glyph advance width from visible glyph bounds.
 - [x] Prevent font size from changing based solely on displayed characters.
 - [x] Prevent punctuation from generating extreme font sizes.
 - [ ] Prevent changing clocks from unexpectedly resizing.
@@ -295,13 +299,13 @@ Specifically review:
 - [x] Improve consistency between static and scrolling text.
 - [ ] Improve consistency between static and animated text.
 - [ ] Preserve mixed-case readability.
-- [ ] Preserve intentional leading and trailing spaces.
-- [ ] Preserve intentional internal spaces.
-- [ ] Improve Unicode handling.
+- [x] Preserve intentional leading and trailing spaces.
+- [x] Preserve intentional internal spaces.
+- [x] Improve Unicode handling.
 - [ ] Improve emoji rendering.
 - [ ] Improve long ticker chunking.
 - [ ] Prevent gaps between ticker chunks.
-- [ ] Prevent missing characters in long tickers.
+- [x] Prevent missing characters in long tickers.
 - [x] Support multiline text.
 - [x] Support line breaks.
 - [x] Support word wrapping.
@@ -351,8 +355,8 @@ Every text-based widget should use this subsystem rather than implementing incom
 - [x] Preserve existing bitmap fonts.
 - [x] Preserve saved font IDs.
 - [ ] Improve bitmap font quality at small resolutions.
-- [ ] Add optional integer-only bitmap scaling.
-- [ ] Improve selection of suitable native font grids.
+- [x] Add optional integer-only bitmap scaling.
+- [x] Improve selection of suitable native font grids.
 - [ ] Prevent missing strokes when downscaling.
 - [ ] Improve fractional scaling.
 - [ ] Preserve consistent stroke thickness.
@@ -363,8 +367,8 @@ Every text-based widget should use this subsystem rather than implementing incom
 - [ ] Improve dot-matrix fonts.
 - [ ] Add additional LED-optimized fonts.
 - [ ] Add useful native bitmap font sizes.
-- [ ] Provide readable fonts for 32×32 matrices.
-- [ ] Provide readable fonts for 64×32 matrices.
+- [x] Provide readable fonts for 32×32 matrices.
+- [x] Provide readable fonts for 64×32 matrices.
 - [ ] Preserve smooth outline fonts.
 - [ ] Investigate xLights bitmap font designs.
 
@@ -471,10 +475,10 @@ Every widget displaying text should have consistent formatting controls.
 - [x] Automatic fit-to-widget sizing.
 - [x] Minimum automatic font size.
 - [x] Maximum automatic font size.
-- [ ] Optional independent font width adjustment.
-- [ ] Character spacing.
+- [x] Optional independent font width adjustment.
+- [x] Character spacing.
 - [x] Line spacing.
-- [ ] Word spacing where supported.
+- [x] Word spacing where supported.
 - [x] Horizontal alignment.
 - [x] Vertical alignment.
 - [x] Text padding.
@@ -3167,20 +3171,20 @@ Also test:
 
 ## 82. Font and text regression testing
 
-- [ ] Uppercase characters.
-- [ ] Lowercase characters.
+- [x] Uppercase characters.
+- [x] Lowercase characters.
 - [ ] Numbers.
-- [ ] Punctuation.
-- [ ] Narrow characters.
+- [x] Punctuation.
+- [x] Narrow characters.
 - [ ] Wide characters.
 - [x] Descenders.
 - [x] Italic overhangs.
-- [ ] Mixed-case strings.
-- [ ] Spaces.
-- [ ] Long tickers.
-- [ ] Unicode.
+- [x] Mixed-case strings.
+- [x] Spaces.
+- [x] Long tickers.
+- [x] Unicode.
 - [ ] Emoji.
-- [ ] Joined emoji sequences.
+- [x] Joined emoji sequences.
 - [x] Multiline text.
 - [x] Word wrapping.
 - [ ] Every sizing mode.
