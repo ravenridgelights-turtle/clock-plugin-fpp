@@ -95,6 +95,8 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <details id="tc-add-widgets">
         <summary class="fw-semibold">Add a widget</summary>
         <input type="search" class="form-control my-2" id="tc-widget-search" placeholder="Find a widget" aria-label="Find a widget">
+        <label class="tc-check small"><input type="checkbox" class="form-check-input" id="tc-widget-samples"> Preview on hover</label>
+        <canvas id="tc-widget-example" class="tc-example" aria-label="Widget sample" hidden></canvas>
         <div id="tc-palette" class="tc-palette"></div>
       </details>
       <details id="tc-templates" class="mt-2"><summary class="fw-semibold">Templates</summary>
@@ -113,6 +115,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <section id="tc-layer-panel" class="tc-layer-library mt-3" aria-label="Layers used in this scene">
         <h2 class="h6">Layers used <span id="tc-layer-count" class="small text-body-secondary">0</span></h2>
         <input type="search" id="tc-layer-search" class="form-control mb-2" placeholder="Find a layer" aria-label="Find a layer">
+        <label class="tc-check small"><input type="checkbox" class="form-check-input" id="tc-layer-previews"> Show text and pictures</label>
         <div id="tc-order" class="tc-order"></div>
         <details class="small tc-selection">
           <summary id="tc-selection-caption">Select, group and copy</summary>
@@ -371,5 +374,6 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/layout-import.js"></script>
 <script defer src="<?= $tcAsset ?>assets/keyframes.js"></script>
 <script defer src="<?= $tcAsset ?>assets/location.js"></script>
+<script defer src="<?= $tcAsset ?>assets/widget-library.js"></script>
 <script defer src="<?= $tcAsset ?>assets/designer-tabs.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

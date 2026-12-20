@@ -256,28 +256,30 @@
     const sizes={clock:[76,36],date:[38,10],weekday:[60,9],weekdays:[19,62],temperature:[30,12],weather:[60,9],icon:[16,16],humidity:[25,10],wind:[32,10],countdown:[100,32],text:[70,10],line:[60,1],rectangle:[40,24],ticker:[config.width,9],tune:[100,40],image:[40,32],marquee:[config.width,config.height],scoreboard:[config.width,config.height],birthday:[config.width,32]};
     const size=sizes[type]||(type==='shape'?[24,24]:[30,10]);return {id:'w_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),type,name:labels[type],x,y,w:Math.min(size[0],config.width-x),h:Math.min(size[1],config.height-y),font:['clock','countdown'].includes(type)?'seven':'pixel',fontSize:0,color:type==='scoreboard'?'#ffffff':'#42a5ff',accent:'#ffcf4a',dimColor:'#17283d',background:'',align:'center',text:type==='text'?'YOUR TEXT':type==='ticker'?'WELCOME TO FINCH LANDING · TUNE TO 89.3 FM':'',style:'digital',hour24:false,seconds:false,format:type==='countdown'?'days':'MM/DD',target:'',doneText:'00:00:00',trigger:false,sequence:'',actionType:'sequence',busyPolicy:'skip',locked:false,weekdayMode:type==='weekdays'?'all':'current',weekdayFormat:type==='weekdays'?'short':'long',label:'TUNE TO',station:'89.3',band:'FM',tuneLayout:'stacked',source:'custom',leagues:['nfl'],teams:{nfl:[],nba:[],nhl:[],ncaaf:[],mlb:[]},includeLive:false,sportsLogos:true,sportsNames:'name',selectedGames:{nfl:[],ncaaf:[],nba:[],nhl:[],mlb:[]},scoreboardLeague:'nfl',scoreboardTeam:'',scoreboardGame:'',scoreboardLogos:true,scoreboardNames:'abbr',scoreboardDetails:true,scoreboardCard:'next',scoreboardLayout:'adaptive',scoreboardInfo:'auto',scoreboardWaitingTitle:'NEXT GAME',scoreboardWaitingText:'Schedule not announced',scoreboardTeamLabel:'',celebrationEnabled:true,celebrationWin:true,celebrationTeam:'both',celebrationStyle:'sport',celebrationArea:'center',celebrationSeconds:7,celebrationWinSeconds:10,celebrationFont:'pixel',celebrationFontSize:0,celebrationColor:'#ffffff',celebrationSpeed:20,celebrationPalette:[],scoreboardActions:false,scoreboardStreaming:false,scoreboardDelay:0,scoreboardActionTeam:'follow',scoreboardBusyPolicy:'skip',scoreActions:{},speed:type==='marquee'?8:10,direction:'left',gap:24,image:'',fit:'contain',opacity:100,marqueeStyle:'chase',palette:['#ff3b4e','#ffe55c','#42a5ff'],bulbSize:2,bulbGap:1,thickness:1,countdownPreset:'custom',countdownStyle:'card',countdownDays:'calendar',countdownTitle:'COUNTDOWN',countdownIconMode:'event',countdownIcon:'',countdownLabelFont:'pixel',repeatYearly:false,textMetrics:'natural',effectFit:'clip',fontRendering:'crisp',textSizing:type==='text'?'native':'fit',textDepth:0,depthColor:'#6b1820',depthDirection:'downright',textMotion:'none',motionPeriod:3,motionAmount:3,motionSpeed:10,motionGap:24,inTransition:'none',outTransition:'none',inSeconds:1,outSeconds:1,startDelay:0,displaySeconds:0,transitionEase:'smooth',textEffect:'none',outlineColor:'#000000',outlineSize:1,shadowColor:'#000000',shadowX:1,shadowY:1,textStyles:{},textTemplate:'',clockShowDate:false,clockShowWeather:false,clockShowAmPm:false,clockLeadingZero:false,clockDateFormat:'%a %b %d',birthdayGreeting:'HAPPY BIRTHDAY',birthdayPerson:'',birthdayDays:0,birthdayAge:true,birthdayEmpty:'',videoSource:'file',videoFile:'',videoUrl:'',videoLoop:true,videoLive:false,videoStart:0,cropLeft:0,cropRight:0,cropTop:0,cropBottom:0,shape:'star',shapeFilled:true,shapeThickness:1,blendMode:'normal',layerOpacity:100,layerBrightness:100,layerContrast:0,layerHue:0,layerSaturation:100,layerScale:100,layerScaleEnd:100,layerRotate:0,layerRotateEnd:0,layerX:0,layerY:0,layerXEnd:0,layerYEnd:0,layerSeconds:5,layerAnimate:false,layerLoop:true,colorPalette:[],paletteMode:'original',chromaKey:false,chromaColor:'#000000',chromaTolerance:0};
   }
-  function addWidget(type,x=0,y=0){if(customSession&&(!['text','shape','image','marquee','line','rectangle','clock','tune','ticker'].includes(type)||config.widgets.length>=8)){message('Use up to eight animation widgets: text, shapes, pictures, clock and borders.',true);return;}if(config.scenes.reduce((n,s)=>n+s.widgets.length,0)>=320){message('Use up to 320 widgets across all scenes.',true);return;}if(type==='video'&&config.widgets.some(w=>w.type==='video')){message('Use one video widget per scene.',true);return;}if(config.widgets.length>=40){message('A layout supports up to 40 widgets.',true);return;}if(['ticker','marquee'].includes(type)&&config.widgets.filter(w=>w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')).length>=4){message('Use up to four moving widgets per layout.',true);return;}checkpoint();const w=newWidget(type,x,y);config.widgets.push(w);extraLayers.clear();selected=w.id;changed();layers();properties();bounds();}
+  function addWidget(type,x=0,y=0){if(customSession&&(!['text','shape','image','marquee','line','rectangle','clock','tune','ticker'].includes(type)||config.widgets.length>=8)){message('Use up to eight animation widgets: text, shapes, pictures, clock and borders.',true);return;}if(config.scenes.reduce((n,s)=>n+s.widgets.length,0)>=320){message('Use up to 320 widgets across all scenes.',true);return;}if(type==='video'&&config.widgets.some(w=>w.type==='video')){message('Use one video widget per scene.',true);return;}if(config.widgets.length>=40){message('A layout supports up to 40 widgets.',true);return;}if(['ticker','marquee'].includes(type)&&config.widgets.filter(w=>w.type==='ticker'||(w.type==='marquee'&&w.marqueeStyle!=='solid')).length>=4){message('Use up to four moving widgets per layout.',true);return;}checkpoint();const w=newWidget(type,x,y);config.widgets.push(w);extraLayers.clear();selected=w.id;widgetLibrary?.recent(type);changed();layers();properties();bounds();}
+  let widgetLibrary;
+  async function visualSample(visual,canvas){
+    const token=canvas.dataset.request=String(1+Number(canvas.dataset.request||0));
+    canvas.hidden=true;
+    if(document.hidden||!canvas.isConnected||disposed)return;
+    await TurtleRenderer.load();
+    if(token!==canvas.dataset.request||document.hidden||!canvas.isConnected||disposed)return;
+    const sample={...config,background:'#0a1220',backgroundImage:'',brightness:100,...visual};
+    const weather={temperature:72,humidity:65,wind:7,description:'Clear',code:0};
+    TurtleRenderer.draw(canvas,sample,now(),weather,tz(),live.sports||{},1,15);
+    canvas.hidden=false;
+  }
   function palette(){
-    const categories={'Text and signs':['text','ticker','tune'],'Clocks and events':['clock','date','weekday','weekdays','countdown','birthday'],'Media and sports':['image','video','scoreboard'],'Weather':['temperature','weather','icon','humidity','wind'],'Shapes and borders':['shape','line','rectangle','marquee']};
-    for(const [name,types] of Object.entries(categories)){
-      const group=element('div','tc-picker-group');group.append(element('strong','small text-body-secondary',name));
-      for(const kind of types){
-        const b=element('button','btn btn-outline-secondary',labels[kind]);
-        b.type='button';b.draggable=true;b.dataset.type=kind;b.title='Add or drag onto the panel';
-        b.onclick=()=>addWidget(kind);b.ondragstart=e=>e.dataTransfer.setData('text/plain',kind);
-        group.append(b);
-      }
-      $('palette').append(group);
-    }
-    $('widget-search').oninput=e=>{
-      const q=e.target.value.trim().toLowerCase();
-      for(const group of $('palette').children){
-        for(const b of group.querySelectorAll('button'))b.hidden=!(b.textContent+' '+b.dataset.type+' '+group.firstChild.textContent).toLowerCase().includes(q);
-        group.hidden=!group.querySelector('button:not([hidden])');
-      }
-    };
+    widgetLibrary=TurtleWidgetLibrary.start({$,element,labels,add:addWidget,
+      allowed:kind=>!customSession||['text','shape','image','marquee','line','rectangle','clock','tune','ticker'].includes(kind),
+      preview:(type,c)=>action(async()=>{
+        const w=newWidget(type);
+        if(type==='image')w.image=live.images?.[0]?.id||'';
+        if(type==='birthday')w.birthdayPreview=true;
+        await visualSample({widgets:[w],width:w.w,height:w.h},c);
+      })});
+    $('layer-previews').onchange=layers;
     $('layer-search').oninput=filterLayers;
-    $('open-media').onclick=()=>{const library=$('image-library');library.open=true;library.scrollIntoView({block:'center'});};
   }
 
   const layout=TurtleLayoutTools,extraLayers=new Set(),foldedGroups=new Set();
@@ -448,6 +450,31 @@
     b.type='button';b.title=title;b.setAttribute('aria-label',title);b.disabled=disabled;
     b.onclick=()=>action(fn);container.append(b);return b;
   }
+  function layerMenu(items){
+    if(!items.length)return;
+    const menu=element('dialog','tc-layer-menu border rounded shadow');
+    menu.setAttribute('aria-label','Choose a layer');
+    menu.append(element('strong','',items.length>1?'Choose a layer · front first':'Layer controls'));
+    const choose=(w,edit=false)=>{
+      menu.close();stopFollowing();designer.library('layers');select(w.id);
+      if(edit){
+        const name=$('properties').querySelector('[data-prop="name"]');
+        if(name){designer.reveal(name);name.closest('details').open=true;name.focus();name.select();}
+      }
+    };
+    for(const w of items){
+      const row=element('div','tc-menu-row');
+      tool(row,'Select '+w.name,w.name+(w.locked?' · Locked':''),()=>choose(w));
+      tool(row,'Rename '+w.name,'Rename',()=>choose(w,true));
+      tool(row,(w.locked?'Unlock ':'Lock ')+w.name,w.locked?'Unlock':'Lock',()=>{
+        menu.close();checkpoint();w.locked=!w.locked;changed();bounds();layers();properties();
+      });
+      menu.append(row);
+    }
+    tool(menu,'Close layer menu','Close',()=>menu.close());
+    menu.onclose=()=>menu.remove();
+    $('preview-wrap').append(menu);menu.showModal();
+  }
   function layers(){
     timeline?.refresh();
     const list=$('layers'),order=$('order'),front=[...config.widgets].reverse(),index=front.findIndex(w=>w.id===selected);
@@ -483,6 +510,20 @@
       pick.className='btn tc-layer-select '+(w.id===selected?'btn-primary':'btn-outline-secondary');
       pick.setAttribute('aria-pressed',String(w.id===selected));
       pick.append(element('small','',labels[w.type]+(w.groupId?' · '+(foldedGroups.has(w.groupId)?'Folded':'Group')+' '+(front.findIndex(m=>m.groupId===w.groupId)+1):'')+(w.hidden?' · Hidden':'')+(w.locked?' · Locked':'')));
+      pick.prepend(TurtleWidgetLibrary.icon(element,w.type));
+      if(w.x===0&&w.y===0&&w.w===config.width&&w.h===config.height){
+        pick.append(element('small','',i===front.length-1?'Full panel · back':'Full panel'));
+      }
+      if($('layer-previews').checked){
+        if(w.type==='image'&&w.image&&!previewPaused()&&!document.hidden){
+          const thumb=element('img','tc-layer-thumb');
+          thumb.alt='';thumb.loading='lazy';thumb.src=TurtleRenderer.imageURL(w.image)+'&thumb=1';
+          thumb.onerror=()=>thumb.remove();pick.append(thumb);
+        }
+        const content=w.textTemplate||(['text','ticker'].includes(w.type)?w.text:'');
+        if(content)pick.append(element('small','',content.slice(0,64)+(content.length>64?'…':'')));
+      }
+      pick.oncontextmenu=e=>{e.preventDefault();layerMenu([w]);};
       const switches=element('div','tc-layer-switches');row.append(switches);
       for(const [key,name,icon] of [['hidden',w.hidden?'Show':'Hide',w.hidden?'○':'●'],['locked',w.locked?'Unlock':'Lock',w.locked?'🔒':'🔓']]){
         const b=tool(switches,name+' '+w.name,icon,()=>{checkpoint();w[key]=!w[key];changed();bounds();layers();if(selected===w.id)properties();});
@@ -1118,12 +1159,12 @@
     const widgets=custom?clone(custom.widgets):[{...newWidget('text'),x:0,y:0,w:width,h:Math.max(1,Math.floor(height*.4)),text:'{event}',textSizing:'fit',name:'Event caption',textMotion:'scrollLeft'},{...newWidget('image'),x:Math.floor(width/4),y:Math.floor(height*.45),w:Math.floor(width/2),h:Math.max(1,Math.floor(height*.5)),celebrationTeamLogo:true,name:'Scoring team logo'}];
     const scene={id:'animation_canvas',name:'Scoring animation',enabled:true,day:true,night:true,duration:w.celebrationSeconds||7,brightness:100,background:'#081425',backgroundImage:'',backgroundFit:'contain',backgroundOpacity:100,widgets};
     config={...clone(config),enabled:false,width:custom?.width||width,height:custom?.height||height,scenes:[scene],selectedScene:scene.id,singleScene:scene.id,...Object.fromEntries(sceneFields.map(k=>[k,scene[k]])),liveScenes:{enabled:false,leagues:[],ignored:[],duration:15}};selected=widgets[0]?.id||'';undo=[];redo=[];dirty=false;customSession.hidden.forEach(el=>el.hidden=true);for(const key of ['save','start','stop'])$(key).disabled=true;
-    for(const b of $('palette').querySelectorAll('[data-type]'))b.disabled=!['text','shape','image','marquee','line','rectangle','clock','tune','ticker'].includes(b.dataset.type);
+    widgetLibrary.refresh();
     const banner=element('div','alert alert-info');banner.id='tc-animation-edit';banner.append(element('strong','','Animation canvas · '+config.width+' × '+config.height),element('p','small','This is the area between the team logos, or the full board if selected. Add up to eight widgets. Use {event}, {team}, {teamName} and {points} in text; pictures can use the scoring-team logo.'));
     for(const [title,apply] of [['Save animation',true],['Cancel',false]]){const b=element('button','btn btn-outline-primary me-2',title);b.type='button';b.addEventListener('click',()=>finishCustom(apply));banner.append(b);}$('workspace').before(banner);settings();sceneTabs();layers();properties();bounds();fontKey=imageKey=emojiKey='';previewStart=performance.now()/1000;previewHold=null;draw();banner.scrollIntoView({block:'start'});
   }
   function finishCustom(apply){
-    const result={width:config.width,height:config.height,widgets:clone(config.widgets)},session=customSession;customSession=null;config=session.config;selected=session.selected;undo=session.undo;redo=session.redo;dirty=session.dirty;if(apply){session.widget.celebrationCustom=result;session.widget.celebrationStyle='custom';changed();}session.hidden.forEach(el=>el.hidden=false);for(const key of ['save','start','stop'])$(key).disabled=false;for(const b of $('palette').querySelectorAll('[data-type]'))b.disabled=false;$('animation-edit').remove();settings();sceneTabs();layers();properties();bounds();fontKey=imageKey=emojiKey='';schedulePreview();draw();
+    const result={width:config.width,height:config.height,widgets:clone(config.widgets)},session=customSession;customSession=null;config=session.config;selected=session.selected;undo=session.undo;redo=session.redo;dirty=session.dirty;if(apply){session.widget.celebrationCustom=result;session.widget.celebrationStyle='custom';changed();}session.hidden.forEach(el=>el.hidden=false);for(const key of ['save','start','stop'])$(key).disabled=false;widgetLibrary.refresh();$('animation-edit').remove();settings();sceneTabs();layers();properties();bounds();fontKey=imageKey=emojiKey='';schedulePreview();draw();
   }
   let videoPreviewBusy=false,videoPreviewNext=0,videoPreviewGeneration=0,videoPreviewId='';const videoFrames=new Map();window.TurtleVideo={frame:id=>videoFrames.get(id)};
   function stopVideoPreview(){videoPreviewGeneration++;videoPreviewId='';videoFrames.clear();if(!mediaBrowser?.streaming()||document.hidden)void api('video_preview',{stop:true}).catch(()=>{});}
@@ -1679,6 +1720,11 @@
       const files=Array.from(e.dataTransfer.files);action(()=>uploadFiles(files));
     });
     $('stage').addEventListener('dragover',e=>e.preventDefault());$('stage').addEventListener('drop',e=>{e.preventDefault();const type=e.dataTransfer.getData('text/plain');if(!labels[type])return;const r=$('stage').getBoundingClientRect();addWidget(type,Math.max(0,Math.min(config.width-1,Math.floor((e.clientX-r.left)*config.width/r.width))),Math.max(0,Math.min(config.height-1,Math.floor((e.clientY-r.top)*config.height/r.height))));});
+    $('stage').addEventListener('contextmenu',e=>{
+      const r=$('stage').getBoundingClientRect(),x=(e.clientX-r.left)*config.width/r.width,y=(e.clientY-r.top)*config.height/r.height;
+      const items=config.widgets.filter(w=>!w.hidden&&x>=w.x&&x<w.x+w.w&&y>=w.y&&y<w.y+w.h);
+      if(items.length){e.preventDefault();layerMenu(items.reverse());}
+    });
     $('stage').addEventListener('pointerdown',e=>{if(!e.altKey)return;const r=$('stage').getBoundingClientRect(),x=(e.clientX-r.left)*config.width/r.width,y=(e.clientY-r.top)*config.height/r.height,hits=config.widgets.filter(w=>!w.hidden&&x>=w.x&&x<w.x+w.w&&y>=w.y&&y<w.y+w.h).reverse();if(!hits.length)return;e.preventDefault();e.stopPropagation();stopFollowing();const i=hits.findIndex(w=>w.id===selected);select(hits[(i+1)%hits.length].id);},true);
     document.addEventListener('keydown',e=>{
       if(!config||e.defaultPrevented||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)||document.activeElement.isContentEditable)return;

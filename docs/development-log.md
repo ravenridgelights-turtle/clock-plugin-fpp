@@ -326,3 +326,8 @@ Five new tests check all leagues at six sizes in three game states, field direct
 
 - Three native picture tests verify clipping, reverse, repeat, hold, size limits, all movement modes, three quarter-turn peekaboo paths, native proportions, non-destructive trim and near-black removal. Added browser comparisons for moving GIFs and transparency. Cropped and keyed source frames use a separate four-frame cache. Trimming is per-frame and can change the apparent size of an animation.
 - Seven native storage tests cover counts, missing entries, volume and folder accounting, a synthetic library of 300 files, indexing, thumbnails, free space and atomic updates. The media viewer can display the prepared image at actual size. The usage list includes individual layer names and background or celebration references. Existing browser tests for filters, animated and static assets, upload reuse, metadata, replacement and video preview passed in the second run.
+
+## X • Add widget and layer tools
+
+- [V passed](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50578616609) with the corrected mock for the initial GET. Browser checks cover the default tabs and stacked editor, map actions, paused browser draft, timeline, numeric limits and independent fields. The sports tests switch possession and exercise the new conditional NBA, NHL and MLB fields with synthetic data. Real feeds vary by league and game.
+- Reconciled matching checklist entries for the existing group, layer, scene and schedule controls against the workspace, editor, sports, scoreboard, birthday and scheduling suites. The new widget picker, optional previews, media shortcut and overlap menu need their own browser run.

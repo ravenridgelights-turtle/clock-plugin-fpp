@@ -65,7 +65,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Publish verified 2.6.6 to main. Leave installation to the controller owner after the show.
 - [x] Review all four follow-up walkthroughs, including the commentary on the football board and the editor during a show.
 - [x] Validate location coordinates, city results and time zones with offline tests.
-- [ ] Check tabbed tools, map selection, timeline and a browser-only draft during a paused show in Chromium.
+- [x] Check tabbed tools, map selection, timeline and a browser-only draft during a paused show in Chromium.
 - [x] Check a one-second game clock, a quarter-by-team strip, a field marker and independent scoreboard labels.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
@@ -930,11 +930,11 @@ For NBA and future supported basketball leagues:
 - [x] Game clock.
 - [x] Individual quarter or half scores.
 - [x] Overtime scoring.
-- [ ] Remaining timeouts.
-- [ ] Possession indicator, where available.
-- [ ] Shot clock, where available.
-- [ ] Team fouls.
-- [ ] Bonus indicator.
+- [x] Remaining timeouts.
+- [x] Possession indicator, where available.
+- [x] Shot clock, where available.
+- [x] Team fouls.
+- [x] Bonus indicator.
 - [x] Last scoring play.
 - [x] Team records.
 - [x] Halftime status.
@@ -952,12 +952,12 @@ For NHL:
 - [x] Individual period scores.
 - [x] Overtime status.
 - [x] Shootout status.
-- [ ] Shootout scores, where available.
+- [x] Shootout scores, where available.
 - [x] Shots on goal.
-- [ ] Power-play indicator.
-- [ ] Penalty information.
-- [ ] Penalty time remaining.
-- [ ] Empty-net indicator, where available.
+- [x] Power-play indicator.
+- [x] Penalty information.
+- [x] Penalty time remaining.
+- [x] Empty-net indicator, where available.
 - [x] Last goal information.
 - [x] Team records.
 - [x] Final status.
@@ -976,9 +976,9 @@ For MLB:
 - [x] Balls.
 - [x] Strikes.
 - [x] Outs.
-- [ ] Base runner indicators.
-- [ ] Current batter, where available.
-- [ ] Current pitcher, where available.
+- [x] Base runner indicators.
+- [x] Current batter, where available.
+- [x] Current pitcher, where available.
 - [x] Last scoring play.
 - [x] Weather.
 - [x] Temperature.
@@ -1504,13 +1504,13 @@ When the user selects a sports league:
 - [x] Automatically request its team catalog.
 - [x] Immediately display cached teams when available.
 - [x] Fetch fresh information asynchronously when required.
-- [ ] Automatically display team logos.
+- [x] Automatically display team logos.
 - [x] Show a loading indicator while retrieving data.
 - [x] Keep the interface responsive.
 - [x] Display useful error messages.
 - [x] Retain cached teams when refreshing fails.
-- [ ] Provide an optional retry button.
-- [ ] Provide an optional refresh button.
+- [x] Provide an optional retry button.
+- [x] Provide an optional refresh button.
 - [x] Do not require manual loading during normal operation.
 
 Apply this behavior to:
@@ -1576,12 +1576,12 @@ Provide:
 - [x] Clear selected team.
 - [x] Recently selected teams.
 - [x] Favorite teams.
-- [ ] Nearby teams.
+- [x] Nearby teams.
 - [ ] Conference filtering.
 - [ ] Division filtering.
 - [x] Alphabetical sorting.
-- [ ] Appropriate grouping.
-- [ ] Virtualized results where necessary.
+- [x] Appropriate grouping.
+- [x] Virtualized results where necessary.
 
 Avoid large, slow, fully populated dropdowns.
 
@@ -2025,7 +2025,7 @@ Choose the implementation that works best within the existing FPP interface.
 - [x] Allow individual panel scrolling.
 - [ ] Avoid scrolling the whole editor to reach essential controls.
 - [x] Keep the canvas visible while editing.
-- [ ] Improve use of available screen space.
+- [x] Improve use of available screen space.
 - [x] Support smaller screens.
 - [x] Maintain FPP theme compatibility.
 
@@ -2071,28 +2071,28 @@ BACK — drawn behind everything above
 - [x] Display meaningful layer order numbers.
 - [x] Preserve drag-and-drop ordering.
 - [x] Provide visible drop indicators.
-- [ ] Update canvas order immediately when dragging.
-- [ ] Provide move-to-front control.
-- [ ] Provide move-to-back control.
-- [ ] Provide move-forward control.
-- [ ] Provide move-backward control.
+- [x] Update canvas order immediately when dragging.
+- [x] Provide move-to-front control.
+- [x] Provide move-to-back control.
+- [x] Provide move-forward control.
+- [x] Provide move-backward control.
 - [x] Clearly highlight the selected layer.
 - [x] Select the matching canvas widget when clicking a layer.
 - [x] Highlight the corresponding layer when selecting a canvas widget.
 - [x] Show full layer names.
 - [ ] Allow layer names to be renamed easily.
-- [ ] Avoid excessively truncated widget names.
+- [x] Avoid excessively truncated widget names.
 - [ ] Display an appropriate icon for each widget type.
 - [ ] Display thumbnails for image layers.
 - [ ] Display optional text previews for text layers.
 - [x] Display visibility controls.
-- [ ] Display locking controls.
-- [ ] Display group expansion controls.
+- [x] Display locking controls.
+- [x] Display group expansion controls.
 - [x] Provide duplicate and delete actions.
 - [ ] Provide a contextual layer menu.
 - [x] Provide layer search and filtering.
-- [ ] Provide multi-selection.
-- [ ] Preserve undo and redo.
+- [x] Provide multi-selection.
+- [x] Preserve undo and redo.
 
 Selecting a layer must not unintentionally bring it to the front.
 
@@ -2110,10 +2110,10 @@ Selecting the correct underlying widget should be easy.
 - [x] Preserve actual layer order during selection.
 - [x] Clearly outline the selected widget.
 - [x] Allow temporarily hiding an upper layer.
-- [ ] Allow locking background layers.
+- [x] Allow locking background layers.
 - [ ] Distinguish full-canvas background layers from foreground content.
 - [x] Preserve transparent-layer compositing.
-- [ ] Avoid accidental movement of locked backgrounds.
+- [x] Avoid accidental movement of locked backgrounds.
 
 ## 52. Reorganize the widget properties inspector
 
@@ -2259,14 +2259,14 @@ Show only for applicable sports widgets.
 - [ ] Preserve scroll position.
 - [ ] Prevent unnecessary inspector rebuilding.
 - [ ] Prevent inputs from losing focus.
-- [ ] Synchronize displayed numeric values with internally clamped values.
+- [x] Synchronize displayed numeric values with internally clamped values.
 - [ ] Provide useful sliders alongside precise numeric inputs.
-- [ ] Maintain exact pixel entry.
-- [ ] Provide actual font previews.
-- [ ] Improve keyboard navigation.
-- [ ] Improve mobile usability.
+- [x] Maintain exact pixel entry.
+- [x] Provide actual font previews.
+- [x] Improve keyboard navigation.
+- [x] Improve mobile usability.
 - [ ] Maintain compatibility with FPP themes.
-- [ ] Avoid unnecessarily heavy frontend frameworks.
+- [x] Avoid unnecessarily heavy frontend frameworks.
 
 ## 53. Organize the available widget library
 
@@ -2287,7 +2287,7 @@ Suggested categories:
 - Custom widgets.
 - User templates.
 
-- [ ] Widget search.
+- [x] Widget search.
 - [ ] Clear widget icons.
 - [ ] Consistent names.
 - [ ] Short descriptions.
@@ -2295,7 +2295,7 @@ Suggested categories:
 - [ ] Recently used widgets.
 - [ ] Favorite widgets.
 - [ ] Collapsible categories.
-- [ ] Drag-and-drop placement where practical.
+- [x] Drag-and-drop placement where practical.
 
 Do not place the entire widget library permanently above the active layer list.
 
@@ -2323,7 +2323,7 @@ Do not place the entire widget library permanently above the active layer list.
 - [x] Resize groups together.
 - [x] Animate groups together where practical.
 - [x] Double-click text to edit.
-- [ ] Select individual text components.
+- [x] Select individual text components.
 - [x] Clearly identify selected widgets.
 - [x] Clearly identify locked widgets.
 - [ ] Distinguish widget boundaries from image content boundaries.
@@ -2346,13 +2346,13 @@ Editor-only controls must not increase actual FPP rendering overhead.
 - [x] Multi-select layers.
 - [x] Grouped layers.
 - [x] Expand and collapse groups.
-- [ ] Select individual text sections from the layer tree.
+- [x] Select individual text sections from the layer tree.
 - [x] Copy and paste widgets.
 - [x] Copy and paste between scenes.
 - [x] Improve undo.
 - [x] Improve redo.
 - [x] Preserve blending.
-- [ ] Distinguish hidden, disabled and locked layers.
+- [x] Distinguish hidden, disabled and locked layers.
 
 Hidden widgets should not consume unnecessary rendering resources.
 
@@ -2641,23 +2641,23 @@ Templates should be starting points rather than locked designs.
 - [ ] Improve scene naming.
 - [ ] Improve scene organization.
 - [ ] Add scene thumbnails.
-- [ ] Duplicate scenes.
-- [ ] Copy widgets between scenes.
-- [ ] Identify the currently playing scene.
-- [ ] Identify the currently edited scene.
-- [ ] Distinguish editing from live playback.
-- [ ] Improve scene reordering.
-- [ ] Preserve day/night scheduling.
-- [ ] Preserve birthday-only scenes.
-- [ ] Preserve automatic sports scenes.
-- [ ] Preserve permanent followed-team scenes.
+- [x] Duplicate scenes.
+- [x] Copy widgets between scenes.
+- [x] Identify the currently playing scene.
+- [x] Identify the currently edited scene.
+- [x] Distinguish editing from live playback.
+- [x] Improve scene reordering.
+- [x] Preserve day/night scheduling.
+- [x] Preserve birthday-only scenes.
+- [x] Preserve automatic sports scenes.
+- [x] Preserve permanent followed-team scenes.
 - [ ] Add optional fallback scenes.
 - [ ] Skip scenes when required data is unavailable if configured.
 - [ ] Warn about missing assets.
 - [ ] Warn about unavailable fonts.
-- [ ] Preview scenes without activating physical panels.
+- [x] Preview scenes without activating physical panels.
 - [ ] Support large numbers of saved scenes.
-- [ ] Avoid unnecessary background rendering.
+- [x] Avoid unnecessary background rendering.
 
 ## 66. Add a visual animation timeline
 
@@ -2941,7 +2941,7 @@ Preserve existing adaptive frame pacing, shared-buffer output, caching, scene pr
 - [x] Avoid unnecessary video decoding.
 - [x] Recognize moving images in the animation scheduler.
 - [x] Prevent moving static images from being cached as stationary.
-- [ ] Recognize nested animations.
+- [x] Recognize nested animations.
 - [x] Maintain layer ordering.
 - [x] Maintain alpha compositing.
 - [x] Keep animation timing independent of FPS.
@@ -3304,7 +3304,7 @@ Use representative recorded or simulated provider responses.
 - [x] Remaining timeouts.
 - [x] Zero remaining timeouts.
 - [x] Missing timeout data.
-- [ ] Possession changes.
+- [x] Possession changes.
 - [x] Down and distance.
 - [x] Yard line.
 - [x] Basketball-specific statistics.
@@ -3320,7 +3320,7 @@ Use representative recorded or simulated provider responses.
 - [x] Optional footer information.
 - [x] Rotating footer information.
 - [ ] Readability on 128×64 matrices.
-- [ ] Detailed layouts on larger matrices.
+- [x] Detailed layouts on larger matrices.
 - [x] Individual text customization.
 - [x] Streaming delay.
 - [x] No score spoilers through new statistics.
@@ -3343,7 +3343,7 @@ Also test professional teams.
 - [x] Schedule not announced.
 - [ ] Verified offseason.
 - [ ] Verified season completion.
-- [ ] Previous season record.
+- [x] Previous season record.
 - [ ] Season opener announced.
 - [x] Newly scheduled game discovered automatically.
 - [x] Schedule date changed.
@@ -3434,9 +3434,9 @@ Verify:
 - [x] Overlapping-widget selection.
 - [x] Locked-widget selection.
 - [x] Widget selection.
-- [ ] Individual text selection.
+- [x] Individual text selection.
 - [x] Text editing.
-- [ ] Numeric validation.
+- [x] Numeric validation.
 - [ ] Inspector focus preservation.
 - [x] Inspector scroll preservation.
 - [x] Category persistence.
@@ -3457,7 +3457,7 @@ Verify:
 - [x] Native preview.
 - [x] Browser/native comparison.
 - [x] Template application.
-- [ ] Configuration save and reload.
+- [x] Configuration save and reload.
 
 ## 89. Media library and storage testing
 
@@ -3632,7 +3632,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Add automatic logo loading.
 - [x] Add intelligent searchable team picker.
 - [x] Add typo-tolerant fuzzy search.
-- [ ] Add nearby-team prioritization.
+- [x] Add nearby-team prioritization.
 - [x] Add favorites and recent teams.
 - [x] Add year-round team information cards.
 - [x] Add offseason templates.
