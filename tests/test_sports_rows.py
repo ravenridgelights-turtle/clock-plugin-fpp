@@ -43,6 +43,7 @@ def cases():
             yield dict(w,scoreboardInfo=key),g,0
         for at in range(0,24,4):
             yield dict(w,scoreboardInfo='rotate',scoreboardPages={g['state']:['periods','lastScore','message','venue']}),g,at
+        yield dict(w,scoreboardInfo='status'),dict(g,state='in',stale=True),0
         yield dict(w,scoreboardInfo='message'),dict(g,state='pre'),0
 
 

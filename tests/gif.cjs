@@ -46,7 +46,13 @@ print(json.dumps(dict(photo=base64.b64encode(image.getvalue()).decode(),config=c
     await page.locator('#tc-upload').setInputFiles({name:'Transparent sparks.gif',mimeType:'image/gif',buffer:Buffer.from(fixture.transparent,'base64')});
     await until(async()=>(await page.locator('#tc-upload-status').textContent()).includes('Uploaded Transparent sparks.gif'));
     saved=await call('get');const sparks=saved.images.find(im=>im.name==='Transparent sparks.gif');assert.equal(sparks.animation.frames,4);
-    await page.locator('#tc-upload').setInputFiles({name:'Still image sample.png',mimeType:'image/png',buffer:Buffer.from(fixture.photo,'base64')});
+    await page.locator('#tc-upload-zone').evaluate((el,b64)=>{
+      const dataTransfer=new DataTransfer();
+      dataTransfer.items.add(new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],'Still image sample.png',{type:'image/png'}));
+      el.dispatchEvent(new DragEvent('dragover',{dataTransfer,cancelable:true}));
+      if(!el.classList.contains('border-primary'))throw Error('The media drop target did not highlight');
+      el.dispatchEvent(new DragEvent('drop',{dataTransfer,cancelable:true}));
+    },fixture.photo);
     await until(async()=>(await page.locator('#tc-upload-status').textContent()).includes('Uploaded Still image sample.png'));
     saved=await call('get');const still=saved.images.find(im=>im.name==='Still image sample.png');assert.ok(still);
     await page.locator('#tc-media-kind').selectOption('gif');

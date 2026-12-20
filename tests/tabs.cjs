@@ -13,11 +13,22 @@ const {execFileSync}=require('node:child_process');
     "print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels',brightness=100,widgets=[widget('scoreboard',0,0,128,64,id='board',scoreboardLeague='ncaaf',scoreboardLayout='adaptive'),widget('text',0,0,40,10,id='msg')]))))"
   ].join('\n')],{encoding:'utf8'}));
   let tiles=0,paused=false;
+  let startNhl,releaseNhl,finishNhl;
+  const firstNhl=new Promise(resolve=>startNhl=resolve),holdNhl=new Promise(resolve=>releaseNhl=resolve);
+  const sentNhl=new Promise(resolve=>finishNhl=resolve),requests={nhl:0,mlb:0};
   await page.route('https://tile.openstreetmap.org/**',route=>{tiles++;return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>'});});
   await page.route('**/plugin.php?**',async route=>{
     const req=route.request();
     if(!req.url().includes('page=clock-api.php'))return route.continue();
     const a=req.method()==='GET'?'get':req.postDataJSON().action;
+    if(a==='teams'&&Object.hasOwn(requests,req.postDataJSON().league)){
+      const {league}=req.postDataJSON();
+      requests[league]++;
+      if(league==='nhl'){startNhl();await holdNhl;}
+      await route.fulfill({json:{ok:true,data:[{id:'17',name:league+' team',abbreviation:'AAA',logo:''}]}});
+      if(league==='nhl')finishNhl();
+      return;
+    }
     if(a==='location_zone')return route.fulfill({json:{ok:true,data:'America/Toronto'}});
     if(paused&&(a==='get'||a==='live')){
       const r=await route.fetch(),v=await r.json();
@@ -61,6 +72,21 @@ const {execFileSync}=require('node:child_process');
     await pickLayer.locator('.tc-menu-row').last().locator('button').first().click();
     await page.locator('[data-sort-id="board"] .tc-layer-select').click();
     assert(await page.locator('[data-prop="scoreboardLeague"]').isVisible());
+    const league=page.locator('[data-prop="scoreboardLeague"]');
+    const teams=page.locator('[data-prop="scoreboardTeam"]');
+    await league.focus();await league.selectOption('nhl');await firstNhl;
+    assert(await league.evaluate(el=>el===document.activeElement),'League selection keeps keyboard focus after rebuild');
+    await league.selectOption('mlb');
+    await teams.locator('option[value="17"]').waitFor({state:'attached'});
+    await league.selectOption('nhl');await league.selectOption('mlb');
+    releaseNhl();await sentNhl;
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert.equal(await teams.locator('option[value="17"]').innerText(),'mlb team');
+    await league.selectOption('nhl');
+    await teams.locator('option[value="17"]').waitFor({state:'attached'});
+    assert.equal(await teams.locator('option[value="17"]').innerText(),'nhl team');
+    assert.deepEqual(requests,{nhl:1,mlb:1});
+    await league.selectOption('ncaaf');
     await tab('property','parts').click();assert(await field('scoreboard-text').isVisible());
     await tab('property','board').click();assert(await page.locator('[data-prop="scoreboardLayout"]').isVisible());
     await page.locator('[data-prop="scoreboardLayout"]').selectOption('broadcast');

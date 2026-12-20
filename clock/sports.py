@@ -394,6 +394,9 @@ class Sports:
                 entry=self._ensure(league);pins=self.pinned.get(league,set())|extra.get(league,set());source=entry.get('scores',{})
                 games=[g for ident,g in entry['history'].items() if (g['state']=='in' and now-g.get('observedAt',0)<=600) or (g['state']=='pre' and (game_time(g)>now-1800 or g.get('withdrawn') and (ident in pins or now-g.get('observedAt',0)<600))) or (g['state']=='post' and (now-final_time(g)<86400 or ident in pins))]
                 games.sort(key=lambda g:(0 if g['id'] in pins else 1,0 if g['state']=='in' else 1 if g['state']=='pre' else 2,game_time(g) if g['state']=='pre' else -final_time(g)))
+                # Flag the displayed snapshot, never mutate history or renew the
+                # observation time. Streaming queues release this with its score.
+                games=[dict(g,stale=True) if g['state']=='in' and now-g.get('observedAt',0)>90 else g for g in games]
                 if games or ('scores' in entry and now-source.get('at',0)<=600):result[league]=games[:120] if shared else copy.deepcopy(games[:120])
             profiles={}
             wanted={league:set() for league in LEAGUES}
@@ -655,7 +658,8 @@ def ticker_text(w, scores, tz):
                     pass
                 entries.append(f"{label} {away_name} @ {home_name} · {when}")
             else:
-                entries.append(f"{label} {away_name} {away['score']} - {home_name} {home['score']} · {game['detail']}")
+                status='STALE' if game.get('stale') else game['detail']
+                entries.append(f"{label} {away_name} {away['score']} - {home_name} {home['score']} · {status}")
     if w.get('text'):
         entries.insert(0, w['text'])
     # Fixed upper bound also limits the cached raster strip.

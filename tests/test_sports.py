@@ -90,6 +90,22 @@ class PollingTests(unittest.TestCase):
         end=time.monotonic()+3
         while self.sports.busy and time.monotonic()<end:time.sleep(.002)
         self.assertFalse(self.sports.busy)
+    def test_stale_rows_and_recovery(self):
+        from clock.scoreboard import display_status
+        c=config()
+        self.sports.refresh(c);self.wait()
+        self.now[0]+=90
+        self.assertFalse(self.sports.current()['nfl'][0].get('stale'))
+        self.now[0]+=1
+        scores=self.sports.current(shared=True)
+        self.assertEqual(display_status(scores['nfl'][0],'nfl'),'STALE')
+        self.assertIn('STALE',ticker_text({},scores,'UTC'))
+        self.assertNotIn('stale',self.sports.cache['nfl']['history']['game'])
+        self.sports.refresh(c);self.wait()
+        self.assertNotIn('stale',self.sports.current()['nfl'][0])
+        self.now[0]+=601
+        self.assertNotIn('game',[g['id'] for g in self.sports.current().get('nfl',[])])
+
     def test_live_scenes_and_details_15_seconds_final_stops_and_next_date(self):
         c=config(scoreboardActions=True,scoreActions={'touchdown':dict(sequence='TD')})
         self.sports.refresh(c);self.wait();self.assertEqual(len(self.calls),2)

@@ -682,7 +682,7 @@
         if(g.state==='pre'){
           let when=g.detail;try{const p=parts(Date.parse(g.date),timezone);when=p.weekday.slice(0,3)+' '+pad(p.month)+'/'+pad(p.day)+' '+(p.hour%12||12)+':'+pad(p.minute)+(p.hour<12?'AM':'PM');}catch(_){}
           entries.push(label+' '+(w.sportsNames==='name'?g.away.name:g.away.abbreviation)+' @ '+(w.sportsNames==='name'?g.home.name:g.home.abbreviation)+' · '+when);
-        }else entries.push(label+' '+(w.sportsNames==='name'?g.away.name:g.away.abbreviation)+' '+g.away.score+' - '+(w.sportsNames==='name'?g.home.name:g.home.abbreviation)+' '+g.home.score+' · '+g.detail);
+        }else entries.push(label+' '+(w.sportsNames==='name'?g.away.name:g.away.abbreviation)+' '+g.away.score+' - '+(w.sportsNames==='name'?g.home.name:g.home.abbreviation)+' '+g.home.score+' · '+(g.stale?'STALE':g.detail));
       }
     }
     if(w.text)entries.unshift(w.text);return entries.join('   |   ').slice(0,6000);
@@ -759,6 +759,7 @@
     return 'OT'+(n>limit+1?n-limit:'');
   }
   function scoreboardStatus(g,league){
+    if(g.stale&&g.state==='in')return 'STALE';
     const detail=gameStatus(g),stopped=['HALFTIME','INTERMISSION','END','DELAY','SUSPEND','POSTPON','CANCEL'].some(word=>detail.toUpperCase().includes(word));
     if(g.state==='pre')return stopped?detail:'UPCOMING';
     if(league==='mlb')return g.detail||(g.state==='post'?'FINAL':'LIVE');

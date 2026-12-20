@@ -1753,7 +1753,7 @@ Additional scoreboard information must not overwhelm FPP hardware or external pr
 - [x] Keep score, game clock, period, possession, timeouts and scoring breakdown synchronized.
 - [x] Avoid revealing newer scores through statistics when streaming delay is enabled.
 - [x] Retain useful cached information during provider outages.
-- [ ] Clearly distinguish stale information.
+- [x] Clearly distinguish stale information.
 - [x] Avoid fabricating missing statistics.
 - [x] Limit unnecessary history retention.
 - [x] Preserve resource limits.
@@ -2764,10 +2764,10 @@ These implementations may produce different font metrics and pixel output.
 - [x] Reuse shared glyph data.
 - [x] Use consistent font files.
 - [x] Correct asynchronous font loading.
-- [ ] Load emoji from all editable fields.
+- [x] Load emoji from all editable fields.
 - [x] Improve cache invalidation.
 - [x] Prevent stale preview responses.
-- [ ] Ensure identical scoreboard game-state selection.
+- [x] Ensure identical scoreboard game-state selection.
 - [ ] Ensure identical scoreboard footer information.
 - [ ] Ensure identical offseason behavior.
 
@@ -2904,7 +2904,7 @@ Do not unnecessarily break backward compatibility.
 - [x] Optional hide-widget behavior.
 - [x] Distinguish stale data from unavailable data.
 - [x] Preserve last valid data when configured.
-- [ ] Avoid repeatedly interrupting scene playback.
+- [x] Avoid repeatedly interrupting scene playback.
 - [x] Preserve team identity during temporary sports outages.
 - [x] Do not confuse unavailable schedules with offseason status.
 
@@ -3370,8 +3370,8 @@ The default permanent Georgia Tech scene must not simply display NCAAF and NO CU
 - [x] Cached catalogs.
 - [x] Failed refresh.
 - [x] Retry behavior.
-- [ ] Rapid league switching.
-- [ ] No outdated request overwrites.
+- [x] Rapid league switching.
+- [x] No outdated request overwrites.
 - [x] Exact team names.
 - [x] Partial team names.
 - [x] Mascot names.
@@ -3391,7 +3391,7 @@ The default permanent Georgia Tech scene must not simply display NCAAF and NO CU
 - [x] Single selection.
 - [x] Multiple selection.
 - [x] Saved selections.
-- [ ] No unnecessary requests during inspector rebuilding.
+- [x] No unnecessary requests during inspector rebuilding.
 
 ## 87. Widget and template regression testing
 
@@ -3437,7 +3437,7 @@ Verify:
 - [x] Individual text selection.
 - [x] Text editing.
 - [x] Numeric validation.
-- [ ] Inspector focus preservation.
+- [x] Inspector focus preservation.
 - [x] Inspector scroll preservation.
 - [x] Category persistence.
 - [x] Font loading.

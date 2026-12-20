@@ -237,6 +237,7 @@ def game_status(game):
 
 
 def display_status(game,league):
+    if game.get('stale') and game['state']=='in':return 'STALE'
     detail=game_status(game);stopped=any(word in detail.upper() for word in ('HALFTIME','INTERMISSION','END','DELAY','SUSPEND','POSTPON','CANCEL'))
     if game['state']=='pre':return detail if stopped else 'UPCOMING'
     if league=='mlb':return game.get('detail') or ('FINAL' if game['state']=='post' else 'LIVE')
