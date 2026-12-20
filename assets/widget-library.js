@@ -1,52 +1,22 @@
 /* The widget list and its shortcuts contain only local preferences. */
 (() => {
   'use strict';
-  // Shared drawing settings are separate from feature defaults. Build fresh
-  // arrays per layer so edits to favorites, palettes or actions stay isolated.
-  const leagueLists=()=>({nfl:[],ncaaf:[],nba:[],nhl:[],mlb:[]});
-  const features={
-    clock:()=>({style:'digital',hour24:false,seconds:false,clockShowDate:false,clockShowWeather:false,
-      clockShowAmPm:false,clockLeadingZero:false,clockDateFormat:'%a %b %d'}),
-    date:()=>({format:'MM/DD'}),
-    weekday:()=>({weekdayMode:'current',weekdayFormat:'long'}),
-    weekdays:()=>({weekdayMode:'all',weekdayFormat:'short'}),
-    countdown:()=>({format:'days',target:'',doneText:'00:00:00',trigger:false,sequence:'',actionType:'sequence',busyPolicy:'skip',
-      countdownPreset:'custom',countdownStyle:'card',countdownDays:'calendar',countdownTitle:'COUNTDOWN',
-      countdownIconMode:'event',countdownIcon:'',countdownLabelFont:'pixel',repeatYearly:false}),
-    tune:()=>({label:'TUNE TO',station:'89.3',band:'FM',tuneLayout:'stacked'}),
-    text:()=>({text:'YOUR TEXT',textSizing:'native'}),
-    ticker:()=>({text:'WELCOME TO FINCH LANDING · TUNE TO 89.3 FM',source:'custom',leagues:['nfl'],teams:leagueLists(),
-      includeLive:false,sportsLogos:true,sportsNames:'name',selectedGames:leagueLists(),speed:10,direction:'left',gap:24}),
-    scoreboard:()=>({scoreboardLeague:'nfl',scoreboardTeam:'',scoreboardGame:'',scoreboardLogos:true,scoreboardNames:'abbr',
-      scoreboardDetails:true,scoreboardCard:'next',scoreboardLayout:'adaptive',scoreboardInfo:'auto',scoreboardWaitingTitle:'NEXT GAME',
-      scoreboardWaitingText:'Schedule not announced',scoreboardTeamLabel:'',celebrationEnabled:true,celebrationWin:true,
-      celebrationTeam:'both',celebrationStyle:'sport',celebrationArea:'center',celebrationSeconds:7,celebrationWinSeconds:10,
-      celebrationFont:'pixel',celebrationFontSize:0,celebrationColor:'#ffffff',celebrationSpeed:20,celebrationPalette:[],
-      scoreboardActions:false,scoreboardStreaming:false,scoreboardDelay:0,scoreboardActionTeam:'follow',
-      scoreboardBusyPolicy:'skip',scoreActions:{}}),
-    image:()=>({image:'',fit:'contain',opacity:100}),
-    video:()=>({videoSource:'file',videoFile:'',videoUrl:'',videoLoop:true,videoLive:false,videoStart:0,fit:'contain'}),
-    marquee:()=>({speed:8,marqueeStyle:'chase',palette:['#ff3b4e','#ffe55c','#42a5ff'],bulbSize:2,bulbGap:1,thickness:1}),
-    birthday:()=>({birthdayGreeting:'HAPPY BIRTHDAY',birthdayPerson:'',birthdayDays:0,birthdayAge:true,birthdayEmpty:''}),
-    shape:()=>({shape:'star',shapeFilled:true,shapeThickness:1})
-  };
-  function defaults(type){
-    return {
-      font:['clock','countdown'].includes(type)?'seven':'pixel',fontSize:0,color:type==='scoreboard'?'#ffffff':'#42a5ff',
-      accent:'#ffcf4a',dimColor:'#17283d',background:'',align:'center',text:'',locked:false,
-      textMetrics:'natural',effectFit:'clip',fontRendering:'crisp',textSizing:'fit',textDepth:0,depthColor:'#6b1820',
-      depthDirection:'downright',textMotion:'none',motionPeriod:3,motionAmount:3,motionSpeed:10,motionGap:24,
-      inTransition:'none',outTransition:'none',inSeconds:1,outSeconds:1,startDelay:0,displaySeconds:0,transitionEase:'smooth',
-      textEffect:'none',outlineColor:'#000000',outlineSize:1,shadowColor:'#000000',shadowX:1,shadowY:1,textStyles:{},textTemplate:'',
-      cropLeft:0,cropRight:0,cropTop:0,cropBottom:0,blendMode:'normal',layerOpacity:100,layerBrightness:100,layerContrast:0,
-      layerHue:0,layerSaturation:100,layerScale:100,layerScaleEnd:100,layerRotate:0,layerRotateEnd:0,
-      layerX:0,layerY:0,layerXEnd:0,layerYEnd:0,layerSeconds:5,layerAnimate:false,layerLoop:true,
-      colorPalette:[],paletteMode:'original',chromaKey:false,chromaColor:'#000000',chromaTolerance:0,...features[type]?.()
-    };
+  let schema;
+  function configure(value){
+    if(!value?.shared||!value.widgets||!value.limits)throw Error('Reload the designer after updating the clock service.');
+    schema=value;
   }
-  // Old files may contain all feature keys on a single text layer. Import
-  // review recognizes them without adding them to new widgets.
-  const knownFields=()=>Object.assign(defaults('text'),...Object.values(features).map(create=>create()));
+  function defaults(type){
+    // Never share mutable style, league or palette lists across layers.
+    return JSON.parse(JSON.stringify({...schema.shared,...schema.widgets[type]}));
+  }
+  const knownFields=()=>Object.assign({},schema.shared,...Object.values(schema.widgets));
+  function bounds(key,w,canvas){
+    const edge={x:canvas.width-w.w,y:canvas.height-w.h,w:canvas.width-w.x,h:canvas.height-w.y};
+    const [low,high]=schema.limits[key]||[1,2048];
+    const limit=Object.hasOwn(edge,key)&&Number.isFinite(edge[key])?edge[key]:high;
+    return {low,high:limit,decimal:schema.decimal.includes(key)};
+  }
   const groups={
     'Text and signs':['text','ticker','tune'],
     'Clocks and events':['clock','date','weekday','weekdays','countdown','birthday'],
@@ -130,5 +100,5 @@
       refresh(){for(const btn of palette.querySelectorAll('[data-type],[data-shortcut]'))btn.disabled=!allowed(btn.dataset.type||btn.dataset.shortcut);}
     };
   }
-  window.TurtleWidgetLibrary={start,icon,defaults,knownFields};
+  window.TurtleWidgetLibrary={start,icon,defaults,knownFields,configure,bounds,get resets(){return schema.resets;}};
 })();

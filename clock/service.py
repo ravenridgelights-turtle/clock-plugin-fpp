@@ -680,7 +680,8 @@ class Clock:
     def dispatch(self, request):
         action = request.get('action', 'get')
         if action == 'get':
-            return self.snapshot()
+            from .config import WIDGET_SCHEMA
+            return dict(self.snapshot(),widgetSchema=WIDGET_SCHEMA)
         if action == 'measure_output':
             with self.lock:
                 scene=next((s for s in self.scene_player.pool if s['id']==self.scene_player.current),{})

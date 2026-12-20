@@ -1,6 +1,6 @@
 """User-selected FPP peers and native command payloads; no network scanning."""
 import re
-from .config import choice,number
+from .config import choice,field_number
 
 
 def host(value):
@@ -14,7 +14,7 @@ def host(value):
 def action(value):
     name=str(value.get('sequence',''))[:240]
     if name and (any(ch in name for ch in ('/','\\','\0')) or name in ('.','..')):raise ValueError('Choose a file or playlist name without a path.')
-    return dict(sequence=name,actionType=choice(value.get('actionType','sequence'),('sequence','playlist','effect','fseqEffect'),'scoring command'),host=host(value.get('host','')),startChannel=number(value.get('startChannel',1),1,8388608,'Effect start channel',True),loop=bool(value.get('loop',False)),background=bool(value.get('background',False)),ifNotRunning=bool(value.get('ifNotRunning',True)),model=str(value.get('model',''))[:200])
+    return dict(sequence=name,actionType=choice(value.get('actionType','sequence'),('sequence','playlist','effect','fseqEffect'),'scoring command'),host=host(value.get('host','')),startChannel=field_number('startChannel',value.get('startChannel', 1),'Effect start channel'),loop=bool(value.get('loop',False)),background=bool(value.get('background',False)),ifNotRunning=bool(value.get('ifNotRunning',True)),model=str(value.get('model',''))[:200])
 
 
 def payload(w):

@@ -22,6 +22,32 @@ SCENE_FIELDS = ('widgets','brightness','background','backgroundImage','backgroun
 MAX_LAYOUT_BYTES = 448*1024
 
 
+# Sent once with the initial editor snapshot. Creation defaults are distinct
+# from the legacy fallbacks used when a saved field was never present.
+WIDGET_SCHEMA=json.loads(Path(__file__).with_name('widget-schema.json').read_text())
+
+
+def field_number(key,value,label=None):
+    return number(value,*WIDGET_SCHEMA['limits'][key],label or key,key not in WIDGET_SCHEMA['decimal'])
+
+
+def extensions(source,target):
+    # Preserve opaque future metadata without forwarding unknown properties
+    # into active settings or rendering/command options.
+    if 'extensions' not in source:return
+    extra=source['extensions']
+    def safe(item,depth):
+        if depth>8:return False
+        if isinstance(item,list):return all(safe(v,depth+1) for v in item)
+        if isinstance(item,dict):
+            return all(isinstance(k,str) and k not in ('__proto__','constructor','prototype')
+                       and safe(v,depth+1) for k,v in item.items())
+        return item is None or isinstance(item,(int,str,bool)) or isinstance(item,float) and math.isfinite(item)
+    if not isinstance(extra,dict) or not safe(extra,0) or len(json.dumps(extra).encode())>16384:
+        raise ValueError('Invalid or oversized extension metadata.')
+    target['extensions']=copy.deepcopy(extra)
+
+
 def system_zone():
     try:
         return str(Path('/etc/localtime').resolve()).split('/zoneinfo/')[1]
@@ -115,15 +141,15 @@ def type_effects(v,w,nested=False):
     if not nested or 'outlineColor' in v:
         w['outlineColor'] = color(v.get('outlineColor','#000000'))
     if not nested or 'outlineSize' in v:
-        w['outlineSize'] = number(v.get('outlineSize',1),1,4,'Outline width',True)
+        w['outlineSize'] = field_number('outlineSize',v.get('outlineSize', 1),'Outline width')
     if not nested or 'shadowColor' in v:
         w['shadowColor'] = color(v.get('shadowColor','#000000'))
     if not nested or 'shadowX' in v:
-        w['shadowX'] = number(v.get('shadowX',1),-8,8,'Shadow X',True)
+        w['shadowX'] = field_number('shadowX',v.get('shadowX', 1),'Shadow X')
     if not nested or 'shadowY' in v:
-        w['shadowY'] = number(v.get('shadowY',1),-8,8,'Shadow Y',True)
+        w['shadowY'] = field_number('shadowY',v.get('shadowY', 1),'Shadow Y')
     if not nested or 'textDepth' in v:
-        w['textDepth']=number(v.get('textDepth',0),0,8,'3D text depth',True)
+        w['textDepth']=field_number('textDepth',v.get('textDepth', 0),'3D text depth')
     if not nested or 'depthColor' in v:
         w['depthColor']=color(v.get('depthColor','#6b1820'))
     if not nested or 'depthDirection' in v:
@@ -142,7 +168,7 @@ def label_options(v,w):
     if w['type'] in ('weekday','weekdays'):
         if 'weekStart' in v:w['weekStart']=number(v['weekStart'],0,6,'First weekday',True)
         if 'weekDirection' in v:w['weekDirection']=choice(v['weekDirection'],('row','column'),'Week direction')
-        if 'weekGap' in v:w['weekGap']=number(v['weekGap'],0,128,'Weekday gap',True)
+        if 'weekGap' in v:w['weekGap']=field_number('weekGap',v['weekGap'],'Weekday gap')
     if w['type']=='countdown':
         keys.update(daySuffix=12,hourSuffix=12,timeSeparator=8,singleDay=40,manyDays=40,
                     singleCaption=80,manyCaption=80,compactCaption=80,hmsCaption=80,
@@ -154,10 +180,8 @@ def label_options(v,w):
 
 def typography(raw,style):
     # Store only chosen options. Old layouts need no extra bytes per field.
-    for key,lo,hi in (('textOpacity',0,100),('textPadding',0,256),('textOffsetX',-2048,2048),('textOffsetY',-2048,2048),
-                      ('letterSpacing',-8,64),('wordSpacing',0,128),('textWidth',25,300),
-                      ('lineGap',0,128),('minFont',1,512),('maxFont',0,2048)):
-        if key in raw:style[key]=number(raw[key],lo,hi,key,True)
+    for key in ('textOpacity','textPadding','textOffsetX','textOffsetY','letterSpacing','wordSpacing','textWidth','lineGap','minFont','maxFont'):
+        if key in raw:style[key]=field_number(key,raw[key])
     if 'integerScale' in raw:style['integerScale']=bool(raw['integerScale'])
     if 'verticalAlign' in raw:style['verticalAlign']=choice(raw['verticalAlign'],('top','middle','bottom'),'vertical alignment')
     if 'wrapText' in raw:style['wrapText']=bool(raw['wrapText'])
@@ -167,11 +191,11 @@ def typography(raw,style):
 
 def section_motion(raw,style):
     for key in ('partWidth','partHeight'):
-        if key in raw:style[key]=number(raw[key],0,2048,key,True)
+        if key in raw:style[key]=field_number(key,raw[key])
     if 'textMotion' in raw:
         style['textMotion']=choice(raw['textMotion'],('none','scrollOverflow','scrollLeft','scrollRight','scrollUp','scrollDown','float','tilt','pop'),'Section motion')
-    if 'motionPeriod' in raw:style['motionPeriod']=number(raw['motionPeriod'],.5,60,'Section animation period')
-    if 'motionSpeed' in raw:style['motionSpeed']=number(raw['motionSpeed'],1,80,'Section scroll speed',True)
+    if 'motionPeriod' in raw:style['motionPeriod']=field_number('motionPeriod',raw['motionPeriod'],'Section animation period')
+    if 'motionSpeed' in raw:style['motionSpeed']=field_number('motionSpeed',raw['motionSpeed'],'Section scroll speed')
 
 
 def animated(w):
@@ -243,7 +267,7 @@ def _validate_layout(raw, nested=False):
                  text=str(v.get('text', ''))[:6000 if v['type']=='ticker' else 500], locked=bool(v.get('locked', False)),
                  font=normalize_font(v.get('font','pixel'),v.get('fontFamily',''),v.get('fontStyle','regular')), align=v.get('align', 'center'),
                  style=v.get('style', 'digital'),
-                 fontSize=number(v.get('fontSize', 0), 0, 2048, 'Text height', True))
+                 fontSize=field_number('fontSize',v.get('fontSize', 0),'Text height'))
         if v.get('groupId'):
             if not isinstance(v['groupId'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',v['groupId']):
                 raise ValueError('Invalid layer group ID.')
@@ -268,10 +292,11 @@ def _validate_layout(raw, nested=False):
         if w['font'] not in FONTS or w['align'] not in ('left', 'center', 'right'):
             raise ValueError('Invalid font or text alignment.')
         w['blendMode']=choice(v.get('blendMode','normal'),('normal','add','screen','multiply','difference','lighten','darken','overlay'),'layer blending')
-        w['layerOpacity']=number(v.get('layerOpacity',100),0,100,'Layer opacity',True)
-        for key,lo,hi,default in (('layerBrightness',0,200,100),('layerContrast',-100,100,0),('layerHue',-180,180,0),('layerSaturation',0,200,100),('layerScale',1,400,100),('layerScaleEnd',1,400,100),('layerRotate',-360,360,0),('layerRotateEnd',-360,360,0),('layerX',-200,200,0),('layerY',-200,200,0),('layerXEnd',-200,200,0),('layerYEnd',-200,200,0)):
-            w[key]=number(v.get(key,default),lo,hi,key,True)
-        w['layerAnimate']=bool(v.get('layerAnimate',False));w['layerLoop']=bool(v.get('layerLoop',True));w['layerSeconds']=number(v.get('layerSeconds',5),.5,120,'Layer animation seconds')
+        w['layerOpacity']=field_number('layerOpacity',v.get('layerOpacity', 100),'Layer opacity')
+        for key in ('layerBrightness','layerContrast','layerHue','layerSaturation','layerScale','layerScaleEnd',
+                    'layerRotate','layerRotateEnd','layerX','layerY','layerXEnd','layerYEnd'):
+            w[key]=field_number(key,v.get(key,WIDGET_SCHEMA['shared'][key]))
+        w['layerAnimate']=bool(v.get('layerAnimate',False));w['layerLoop']=bool(v.get('layerLoop',True));w['layerSeconds']=field_number('layerSeconds',v.get('layerSeconds', 5),'Layer animation seconds')
         frames=v.get('layerKeys',[])
         if not isinstance(frames,list) or len(frames)>16 or len(frames)==1:
             raise ValueError('Use 2 to 16 keyframes or clear the motion path.')
@@ -289,13 +314,13 @@ def _validate_layout(raw, nested=False):
             if path[0]['at']!=0 or path[-1]['at']!=100:
                 raise ValueError('Start the motion path at 0% and end at 100%.')
             w['layerKeys']=path
-        w['layerFlipX']=bool(v.get('layerFlipX',False));w['layerFlipY']=bool(v.get('layerFlipY',False));w['chromaKey']=bool(v.get('chromaKey',False));w['chromaColor']=color(v.get('chromaColor','#000000'));w['chromaTolerance']=number(v.get('chromaTolerance',0),0,255,'Chroma tolerance',True)
+        w['layerFlipX']=bool(v.get('layerFlipX',False));w['layerFlipY']=bool(v.get('layerFlipY',False));w['chromaKey']=bool(v.get('chromaKey',False));w['chromaColor']=color(v.get('chromaColor','#000000'));w['chromaTolerance']=field_number('chromaTolerance',v.get('chromaTolerance', 0),'Chroma tolerance')
         palette=v.get('colorPalette',[])
         if not isinstance(palette,list) or len(palette)>8:raise ValueError('Use up to eight palette colors.')
         w['colorPalette']=[color(item) for item in palette];w['paletteMode']=choice(v.get('paletteMode','original'),('original','tint','horizontal','luminance'),'palette mode')
         if w['type']=='shape':
             from .shapes import KINDS
-            w['shape']=choice(v.get('shape','star'),KINDS,'shape');w['shapeFilled']=bool(v.get('shapeFilled',True));w['shapeThickness']=number(v.get('shapeThickness',1),1,8,'Shape thickness',True)
+            w['shape']=choice(v.get('shape','star'),KINDS,'shape');w['shapeFilled']=bool(v.get('shapeFilled',True));w['shapeThickness']=field_number('shapeThickness',v.get('shapeThickness', 1),'Shape thickness')
         w['textTemplate']=str(v.get('textTemplate',''))[:500]
         label_options(v,w)
         styles=v.get('textStyles',{})
@@ -304,7 +329,7 @@ def _validate_layout(raw, nested=False):
         w['textStyles']={}
         for part,style in styles.items():
             if part not in ('title','caption','label','value','hour','minute','date','weather','ampm','unit','band','second','completed','icon','empty') or not isinstance(style,dict):raise ValueError('Invalid text section.')
-            w['textStyles'][part]=dict(font=normalize_font(style.get('font',w['font'])),fontSize=number(style.get('fontSize',0),0,2048,'Section font size',True),color=color(style.get('color',w['color'])),align=choice(style.get('align','center'),('left','center','right'),'section alignment'),visible=bool(style.get('visible',True)),text=str(style.get('text',''))[:200],fontRendering=choice(style.get('fontRendering',w.get('fontRendering','crisp')),('crisp','smooth'),'section rendering'))
+            w['textStyles'][part]=dict(font=normalize_font(style.get('font',w['font'])),fontSize=field_number('fontSize',style.get('fontSize', 0),'Section font size'),color=color(style.get('color',w['color'])),align=choice(style.get('align','center'),('left','center','right'),'section alignment'),visible=bool(style.get('visible',True)),text=str(style.get('text',''))[:200],fontRendering=choice(style.get('fontRendering',w.get('fontRendering','crisp')),('crisp','smooth'),'section rendering'))
             remember_face(style,w['textStyles'][part])
             typography(style,w['textStyles'][part])
             type_effects(style,w['textStyles'][part],True)
@@ -313,18 +338,18 @@ def _validate_layout(raw, nested=False):
             for key in ('clockShowDate','clockShowWeather','clockShowAmPm','clockLeadingZero'):w[key]=bool(v.get(key,False))
             w['clockDateFormat']=str(v.get('clockDateFormat','%a %b %d'))[:80]
         if w['type']=='birthday':
-            w['birthdayPerson']=str(v.get('birthdayPerson',''))[:80];w['birthdayDays']=number(v.get('birthdayDays',0),0,366,'Upcoming birthday days',True);w['birthdayAge']=bool(v.get('birthdayAge',True));w['birthdayGreeting']=str(v.get('birthdayGreeting','HAPPY BIRTHDAY'))[:100];w['birthdayEmpty']=str(v.get('birthdayEmpty',''))[:100]
+            w['birthdayPerson']=str(v.get('birthdayPerson',''))[:80];w['birthdayDays']=field_number('birthdayDays',v.get('birthdayDays', 0),'Upcoming birthday days');w['birthdayAge']=bool(v.get('birthdayAge',True));w['birthdayGreeting']=str(v.get('birthdayGreeting','HAPPY BIRTHDAY'))[:100];w['birthdayEmpty']=str(v.get('birthdayEmpty',''))[:100]
         type_effects(v,w)
         w['textMotion']=choice(v.get('textMotion','none'),('none','pop','float','tilt','scrollOverflow','scrollLeft','scrollRight','scrollUp','scrollDown','flipHorizontal','flipVertical','spin','trainToward','trainAway','approach','recede')+(('path',) if w['type']=='text' else ()),'Text motion')
-        w['motionPeriod']=number(v.get('motionPeriod',3),.5,60,'Text animation period')
-        w['motionAmount']=number(v.get('motionAmount',3),1,8,'Text animation amount',True)
-        w['motionSpeed']=number(v.get('motionSpeed',10),1,80,'Text scroll speed',True)
-        w['motionGap']=number(v.get('motionGap',24),0,256,'Text scroll gap',True)
+        w['motionPeriod']=field_number('motionPeriod',v.get('motionPeriod', 3),'Text animation period')
+        w['motionAmount']=field_number('motionAmount',v.get('motionAmount', 3),'Text animation amount')
+        w['motionSpeed']=field_number('motionSpeed',v.get('motionSpeed', 10),'Text scroll speed')
+        w['motionGap']=field_number('motionGap',v.get('motionGap', 24),'Text scroll gap')
         for side in ('in','out'):
             w[side+'Transition']=choice(v.get(side+'Transition','none'),TRANSITIONS,side.title()+' transition')
-            w[side+'Seconds']=number(v.get(side+'Seconds',1),0,120,side.title()+' transition seconds')
-        w['startDelay']=number(v.get('startDelay',0),0,86400,'Widget start delay')
-        w['displaySeconds']=number(v.get('displaySeconds',0),0,86400,'Widget display seconds')
+            w[side+'Seconds']=field_number(side+'Seconds',v.get(side+'Seconds',1),side.title()+' transition seconds')
+        w['startDelay']=field_number('startDelay',v.get('startDelay', 0),'Widget start delay')
+        w['displaySeconds']=field_number('displaySeconds',v.get('displaySeconds', 0),'Widget display seconds')
         w['transitionEase']=choice(v.get('transitionEase','smooth'),('linear','smooth'),'Transition easing')
         if w['style'] not in ('digital','flip','analog','stacked','diagonal','words','dots','ring'):
             raise ValueError('Invalid clock style.')
@@ -376,8 +401,8 @@ def _validate_layout(raw, nested=False):
         if w['type'] == 'ticker':
             w['source'] = choice(v.get('source', 'custom'), ('custom', 'espn'), 'ticker source')
             w['direction'] = choice(v.get('direction', 'left'), ('left', 'right'), 'ticker direction')
-            w['speed'] = number(v.get('speed', 10), 1, 40, 'Scroll speed', True)
-            w['gap'] = number(v.get('gap', 24), 4, 256, 'Ticker gap', True)
+            w['speed'] = field_number('speed',v.get('speed', 10),'Scroll speed')
+            w['gap'] = field_number('gap',v.get('gap', 24),'Ticker gap')
             leagues = v.get('leagues', ['nfl'])
             if not isinstance(leagues, list) or not leagues or any(k not in LEAGUES for k in leagues):
                 raise ValueError('Choose NFL, college football, NBA, NHL or MLB.')
@@ -406,8 +431,8 @@ def _validate_layout(raw, nested=False):
         if w['type']=='scoreboard':
             w['celebrationEnabled']=bool(v.get('celebrationEnabled',True));w['celebrationWin']=bool(v.get('celebrationWin',True))
             w['celebrationStyle']=choice(v.get('celebrationStyle','sport'),('sport','custom'),'celebration style');w['celebrationArea']=choice(v.get('celebrationArea','center'),('center','full'),'celebration area');w['celebrationTeam']=choice(v.get('celebrationTeam','both'),('both','follow','home','away'),'celebration team')
-            for key,default in (('celebrationSeconds',7),('celebrationWinSeconds',10)):w[key]=number(v.get(key,default),2,30,'Celebration seconds')
-            w['celebrationFont']=normalize_font(v.get('celebrationFont','pixel'));w['celebrationFontSize']=number(v.get('celebrationFontSize',0),0,2048,'Celebration font size',True);w['celebrationColor']=color(v.get('celebrationColor','#ffffff'));w['celebrationSpeed']=number(v.get('celebrationSpeed',20),1,80,'Celebration scroll speed',True)
+            for key,default in (('celebrationSeconds',7),('celebrationWinSeconds',10)):w[key]=field_number(key,v.get(key,default),'Celebration seconds')
+            w['celebrationFont']=normalize_font(v.get('celebrationFont','pixel'));w['celebrationFontSize']=field_number('celebrationFontSize',v.get('celebrationFontSize', 0),'Celebration font size');w['celebrationColor']=color(v.get('celebrationColor','#ffffff'));w['celebrationSpeed']=field_number('celebrationSpeed',v.get('celebrationSpeed', 20),'Celebration scroll speed')
             remember_face(v,w,'celebrationFont')
             palette=v.get('celebrationPalette',[])
             if not isinstance(palette,list) or len(palette)>8:raise ValueError('Use up to eight celebration colors.')
@@ -453,7 +478,7 @@ def _validate_layout(raw, nested=False):
             if not isinstance(pages,dict):raise ValueError('Invalid scoreboard information rows.')
             if pages or w['scoreboardInfo'] in ('rotate','scoringSummary'):
                 w['scoreboardPages']={}
-                w['scoreboardPageSeconds']=number(v.get('scoreboardPageSeconds',4),2,60,'Information row seconds',True)
+                w['scoreboardPageSeconds']=field_number('scoreboardPageSeconds',v.get('scoreboardPageSeconds', 4),'Information row seconds')
                 for state,fields in pages.items():
                     if (state not in ('pre','in','post') or not isinstance(fields,list) or len(fields)>8 or
                         any(k not in FIELDS or k in ('rotate','auto') for k in fields)):
@@ -483,14 +508,14 @@ def _validate_layout(raw, nested=False):
                 if part not in ('team','status','start','matchup','meta') and part not in text:continue
                 style=text.get(part,{})
                 if not isinstance(style,dict):raise ValueError('Invalid scoreboard text section.')
-                w['scoreboardText'][part]=dict(font=normalize_font(style.get('font','pixel')),fontSize=number(style.get('fontSize',0),0,2048,'Scoreboard label height',True),color=color(style.get('color','#dce3ec')),align=choice(style.get('align','center'),('left','center','right'),'scoreboard label alignment'),visible=bool(style.get('visible',True)),fontRendering=choice(style.get('fontRendering','crisp'),('crisp','smooth'),'scoreboard label rendering'),text=str(style.get('text',''))[:200])
+                w['scoreboardText'][part]=dict(font=normalize_font(style.get('font','pixel')),fontSize=field_number('fontSize',style.get('fontSize', 0),'Scoreboard label height'),color=color(style.get('color','#dce3ec')),align=choice(style.get('align','center'),('left','center','right'),'scoreboard label alignment'),visible=bool(style.get('visible',True)),fontRendering=choice(style.get('fontRendering','crisp'),('crisp','smooth'),'scoreboard label rendering'),text=str(style.get('text',''))[:200])
                 remember_face(style,w['scoreboardText'][part])
                 typography(style,w['scoreboardText'][part])
                 type_effects(style,w['scoreboardText'][part],True)
                 section_motion(style,w['scoreboardText'][part])
 
             w['scoreboardStreaming']=bool(v.get('scoreboardStreaming',False))
-            w['scoreboardDelay']=number(v.get('scoreboardDelay',0),0,600,'Streaming delay (seconds)',True)
+            w['scoreboardDelay']=field_number('scoreboardDelay',v.get('scoreboardDelay', 0),'Streaming delay (seconds)')
             w['scoreboardActions']=bool(v.get('scoreboardActions',False))
             w['scoreboardActionTeam']=choice(v.get('scoreboardActionTeam','follow'),('follow','home','away','both'),'scoring action team')
             w['scoreboardBusyPolicy']=choice(v.get('scoreboardBusyPolicy','skip'),('skip','queue','replace'),'scoring playback policy')
@@ -511,9 +536,9 @@ def _validate_layout(raw, nested=False):
                 if w['scoreboardActionTeam']=='follow' and not w['scoreboardTeam']:raise ValueError('Choose a followed team, or use Home, Away or Both for actions.')
         if w['type']=='video':
             from .video import url as video_url
-            w['videoSource']=choice(v.get('videoSource','file'),('file','url'),'video source');w['videoFile']=str(v.get('videoFile',''))[:250];w['videoUrl']=video_url(v.get('videoUrl',''));w['videoLoop']=bool(v.get('videoLoop',True));w['videoLive']=bool(v.get('videoLive',False));w['videoStart']=number(v.get('videoStart',0),0,86400,'Video start (seconds)');w['fit']=choice(v.get('fit','contain'),('contain','cover','stretch'),'video fit')
+            w['videoSource']=choice(v.get('videoSource','file'),('file','url'),'video source');w['videoFile']=str(v.get('videoFile',''))[:250];w['videoUrl']=video_url(v.get('videoUrl',''));w['videoLoop']=bool(v.get('videoLoop',True));w['videoLive']=bool(v.get('videoLive',False));w['videoStart']=field_number('videoStart',v.get('videoStart', 0),'Video start (seconds)');w['fit']=choice(v.get('fit','contain'),('contain','cover','stretch'),'video fit')
             if w['videoFile'] and not (re.fullmatch(r'[a-f0-9]{32}',w['videoFile']) or w['videoFile'].startswith('fpp:') and '/' not in w['videoFile'][4:] and '\\' not in w['videoFile'][4:]):raise ValueError('Choose a video from the library.')
-        for key in ('cropLeft','cropRight','cropTop','cropBottom'):w[key]=number(v.get(key,0),0,99,'Picture crop (%)',True)
+        for key in ('cropLeft','cropRight','cropTop','cropBottom'):w[key]=field_number(key,v.get(key,0),'Picture crop (%)')
         if w['cropLeft']+w['cropRight']>=100 or w['cropTop']+w['cropBottom']>=100:raise ValueError('Picture crop must leave some of the image visible.')
         if w['type']=='image' or w['type']=='text' and w['textMotion']=='path':
             from . import pictures
@@ -521,26 +546,27 @@ def _validate_layout(raw, nested=False):
             if w['type']=='image':
                 for flag in ('trimTransparent','transparentBlack'):
                     if flag in v:w[flag]=bool(v[flag])
-                if 'blackThreshold' in v:w['blackThreshold']=number(v['blackThreshold'],0,255,'Black threshold',True)
+                if 'blackThreshold' in v:w['blackThreshold']=field_number('blackThreshold',v['blackThreshold'],'Black threshold')
             if w['type']=='text':
                 w['pictureMotion']=w.get('pictureMotion','left')
                 w['textFlow']=choice(v.get('textFlow','block'),('block','words','vertical'),'Moving text layout')
-                w['wordSeconds']=number(v.get('wordSeconds',1),.1,60,'Word time')
+                w['wordSeconds']=field_number('wordSeconds',v.get('wordSeconds', 1),'Word time')
         if w['type'] == 'image':
             w['celebrationTeamLogo']=bool(v.get('celebrationTeamLogo',False)) if nested else False
             w['image'] = image_id(v.get('image', ''))
             w['fit'] = choice(v.get('fit', 'contain'), ('contain', 'cover', 'stretch'), 'image fit')
-            w['opacity'] = number(v.get('opacity', 100), 0, 100, 'Image opacity', True)
+            w['opacity'] = field_number('opacity',v.get('opacity', 100),'Image opacity')
         if w['type'] == 'marquee':
             w['marqueeStyle'] = choice(v.get('marqueeStyle', 'chase'), ('chase', 'blink', 'solid'), 'marquee style')
             palette = v.get('palette', ['#ff3b4e', '#ffe55c', '#42a5ff'])
             if not isinstance(palette, list) or not 1 <= len(palette) <= 6:
                 raise ValueError('Choose one to six marquee colors.')
             w['palette'] = [color(c) for c in palette]
-            w['speed'] = number(v.get('speed', 8), 1, 40, 'Marquee speed', True)
-            w['bulbSize'] = number(v.get('bulbSize', 2), 1, 16, 'Bulb size', True)
-            w['bulbGap'] = number(v.get('bulbGap', 1), 0, 16, 'Bulb gap', True)
-            w['thickness'] = number(v.get('thickness', 1), 1, 8, 'Border thickness', True)
+            w['speed'] = field_number('speed',v.get('speed', 8),'Marquee speed')
+            w['bulbSize'] = field_number('bulbSize',v.get('bulbSize', 2),'Bulb size')
+            w['bulbGap'] = field_number('bulbGap',v.get('bulbGap', 1),'Bulb gap')
+            w['thickness'] = field_number('thickness',v.get('thickness', 1),'Border thickness')
+        extensions(v,w)
         c['widgets'].append(w)
     if sum(animated(w) for w in c['widgets']) > 4:
         raise ValueError('Use up to four moving text, ticker or marquee widgets per scene to limit player load.')
@@ -568,6 +594,9 @@ def scene_widgets(config, enabled_only=False):
 
 def validate(raw):
     if not isinstance(raw,dict): raise ValueError('The layout must be a JSON object.')
+    version=raw.get('version',1)
+    if type(version)!=int or version not in (1,2):
+        raise ValueError('Unsupported layout version. Keep the original file and update Turtle Clock before importing.')
     source=raw.get('scenes')
     if source is None:
         source=[dict(id='scene_1',name='Scene 1',**{k:raw[k] for k in SCENE_FIELDS if k in raw})]
@@ -592,6 +621,7 @@ def validate(raw):
                    duration=number(value.get('duration',15),1,86400,'Scene duration',True),
                    day=bool(value.get('day',True)),night=bool(value.get('night',True)),birthdayOnly=bool(value.get('birthdayOnly',False)),
                    **{k:layout[k] for k in SCENE_FIELDS})
+        extensions(value,scene)
         if 'availability' in value:
             scene['availability']=choice(value['availability'],('always','weather','game','live','fallback'),'Scene availability')
         auto=value.get('autoGame')
@@ -646,6 +676,7 @@ def validate(raw):
     if single not in ids: single=next((s['id'] for s in scenes if s['enabled']),scenes[0]['id'])
     current.update(version=2,scenes=scenes,selectedScene=selected,singleScene=single,
                    birthdays=birthday_list,playMode=choice(raw.get('playMode','single'),('single','cycle'),'scene playback mode'),dayNight=daynight,liveScenes=live_settings)
+    extensions(raw,current)
     if len(json.dumps(current,ensure_ascii=False).encode())>MAX_LAYOUT_BYTES:
         raise ValueError('The scene collection is too large. Use less ticker text or fewer widgets (448 KiB limit).')
     return current

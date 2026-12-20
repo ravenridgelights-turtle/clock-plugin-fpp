@@ -6,20 +6,17 @@ from .image_resize import composite_visible
 MODES=('still','left','right','up','down','upLeft','upRight','downLeft','downRight',
        'vector','bounce','wiggle','peekUp','peekDown','peekLeft','peekRight','peek90','peek180','peek270',
        'zoomIn','zoomOut','rotate','tileLeft','tileRight','tileUp','tileDown','wave')
-FIELDS={'artWidth':(0,1024,0),'artHeight':(0,1024,0),'artX':(-2048,2048,0),'artY':(-2048,2048,0),
-        'artEndX':(-2048,2048,0),'artEndY':(-2048,2048,0),'travelSpeed':(1,500,30),
-        'travelSeconds':(.1,3600,5),'startHold':(0,300,0),'endHold':(0,300,0),
-        'artGap':(0,1024,0),'gifSpeed':(1,500,100),'artScale':(1,400,100),'artEndScale':(1,400,100),
-        'artAngle':(-360,360,0),'artEndAngle':(-720,720,0)}
+from .config import WIDGET_SCHEMA
+FIELDS={k:(*WIDGET_SCHEMA['limits'][k],default) for k,default in WIDGET_SCHEMA['pictures'].items()}
 OPTIONS={'pictureMotion':MODES,'travelRepeat':('loop','once','pingpong'),'travelTiming':('speed','duration'),
          'travelEase':('linear','smooth'),'artAlign':('center','left','right'),'artVertical':('middle','top','bottom')}
 
 
 def validate(raw,out):
-    from .config import choice,number
+    from .config import choice,field_number
     for key,(lo,hi,default) in FIELDS.items():
         if key in raw:
-            out[key]=number(raw[key],lo,hi,key,key not in ('travelSeconds','startHold','endHold'))
+            out[key]=field_number(key,raw[key])
     for key,options in OPTIONS.items():
         if key in raw:out[key]=choice(raw[key],options,key)
     for key in ('gifLoop','artNative','travelReverse'):

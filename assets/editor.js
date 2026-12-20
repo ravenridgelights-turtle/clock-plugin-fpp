@@ -672,21 +672,26 @@
     if(key==='scoreboardMessage')input.maxLength=100;
     if(key==='text')input.maxLength=w.type==='ticker'?6000:w.type?500:200;
     input.dataset.prop=key;input.value=w[key]??'';
-    const limits={textOpacity:[0,100],blackThreshold:[0,255],partWidth:[0,2048],partHeight:[0,2048],scoreboardPageSeconds:[2,60],wordSeconds:[.1,60],weekGap:[0,128],letterSpacing:[-8,64],wordSpacing:[0,128],textWidth:[25,300],artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
-    if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=['wordSeconds','travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?.1:1;}
+    const numeric=()=>TurtleWidgetLibrary.bounds(key,w,config);
+    const syncBounds=()=>{
+      const {low,high,decimal}=numeric();
+      input.min=low;input.max=high;input.step=decimal?'any':1;
+    };
+    if(type==='number'){syncBounds();input.addEventListener('focus',syncBounds);}
     if(key==='target'&&w.target){try{const p=window.TurtleRenderer.parts(window.TurtleRenderer.targetMillis(w.target,tz()),tz());input.value=p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0')+'T'+String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0')+':'+String(p.second).padStart(2,'0');}catch(_){}}
     if(key==='target')input.step=1;
     input.addEventListener('focus',checkpoint,{once:true});
     input.addEventListener('input',()=>{
-      if(type==='number'){if(input.value===''||!Number.isFinite(input.valueAsNumber))return;w[key]=['wordSeconds','travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?input.valueAsNumber:Math.round(input.valueAsNumber);if(limits[key])w[key]=Math.max(limits[key][0],Math.min(limits[key][1],w[key]));
-        if('x' in w){w.x=Math.max(0,Math.min(config.width-1,w.x));w.y=Math.max(0,Math.min(config.height-1,w.y));w.w=Math.max(1,Math.min(config.width-w.x,w.w));w.h=Math.max(1,Math.min(config.height-w.y,w.h));}
+      if(type==='number'){
+        if(input.value===''||!Number.isFinite(input.valueAsNumber))return;
+        const {low,high,decimal}=numeric();
+        w[key]=Math.max(low,Math.min(high,decimal?input.valueAsNumber:Math.round(input.valueAsNumber)));
       }else w[key]=key==='weekStart'?Number(input.value):input.value;
       changed();bounds();if(key==='name')layers();
     });
-    if(type==='number')input.addEventListener('change',()=>{input.value=w[key]??'';});
+    if(type==='number')input.addEventListener('change',()=>{input.value=w[key]??'';syncBounds();});
     label.append(input);grid.append(label);
-    const defaults={textOpacity:100,layerOpacity:100,layerBrightness:100,layerContrast:0,layerHue:0,layerSaturation:100,opacity:100,
-      layerRotate:0,layerRotateEnd:0,layerScale:100,layerScaleEnd:100,artAngle:0,artScale:100,artEndScale:100,letterSpacing:0,wordSpacing:0,textWidth:100};
+    const defaults=TurtleWidgetLibrary.resets;
     if(type==='number'&&Object.hasOwn(defaults,key)){
       const row=element('span','tc-adjust'),slider=element('input','form-range'),reset=element('button','btn btn-sm btn-outline-secondary','↺');
       slider.type='range';slider.min=input.min;slider.max=input.max;slider.step=input.step;
@@ -1948,7 +1953,7 @@
     resize.onchange=()=>localStorage.setItem('tc-resize-mode',resize.value);
     $('add-widgets').open=localStorage.getItem('tc-add-widgets-open')==='true';workspace=window.TurtleWorkspace(document.getElementById('turtle-clock'));
     $('show-preview').checked=localStorage.getItem('tc-show-preview')!=='false';observePreview();
-    try{const [initial,installedFonts]=await Promise.all([api('get'),api('font_catalog')]);fontCatalog=installedFonts;TurtleRenderer.fontVersions(fontCatalog);useConfig(initial.config);updateLive(initial);palette();wire();settings();sceneTabs();imageLibrary();layers();properties();await previewToggle();await detect();pollTimer=setTimeout(poll,8000);}
+    try{const [initial,installedFonts]=await Promise.all([api('get'),api('font_catalog')]);TurtleWidgetLibrary.configure(initial.widgetSchema);fontCatalog=installedFonts;TurtleRenderer.fontVersions(fontCatalog);useConfig(initial.config);updateLive(initial);palette();wire();settings();sceneTabs();imageLibrary();layers();properties();await previewToggle();await detect();pollTimer=setTimeout(poll,8000);}
     catch(e){message(e.message,true);for(const id of ['save','start','stop'])$(id).disabled=true;}
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();

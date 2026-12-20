@@ -3,7 +3,15 @@ const assert=require('node:assert/strict');
 global.window={};
 require('../assets/layout-tools.js');
 require('../assets/widget-library.js');
+window.TurtleWidgetLibrary.configure(require('../clock/widget-schema.json'));
 const {defaults,knownFields}=window.TurtleWidgetLibrary;
+const geometry={width:128,height:64},item={x:21,y:7,w:76,h:43};
+const limits=key=>window.TurtleWidgetLibrary.bounds(key,item,geometry);
+assert.equal(limits('x').high,52);
+assert.equal(limits('h').high,57);
+assert.equal(limits('videoStart').decimal,true);
+assert.equal(limits('layerSeconds').low,.5);
+assert.equal(limits('layerSeconds').decimal,true);
 const legacy=knownFields();
 for(const [type,key] of [['ticker','teams'],['countdown','trigger'],['scoreboard','scoreActions'],
                         ['image','image'],['video','videoUrl'],['marquee','palette'],['birthday','birthdayPerson']]){
