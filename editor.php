@@ -53,6 +53,24 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   <section class="tc-scenes border rounded p-3 mb-3" aria-label="Clock scenes">
     <div id="tc-scene-tabs" class="tc-scene-tabs" role="tablist" aria-label="Scene previews"></div>
     <div class="tc-actions mt-2">
+      <button id="tc-browse-scenes" type="button" class="btn btn-outline-secondary">Browse scenes</button>
+      <dialog id="tc-scene-browser" aria-label="Browse scenes" class="border rounded">
+        <div class="tc-actions mb-2">
+          <input type="search" placeholder="Find a scene" aria-label="Find a scene" id="tc-scene-search" class="form-control">
+          <select id="tc-scene-filter" aria-label="Filter scenes" class="form-select">
+            <option value="all">All scenes</option><option value="personal">My scenes</option>
+            <option value="game">Automatic games</option><option value="on">Enabled</option><option value="off">Disabled</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="tc-close-scenes">Close</button>
+        </div>
+        <p class="small text-body-secondary">Select to edit. Thumbnails use cached art and sample weather.</p>
+        <div id="tc-scene-results"></div>
+        <div class="tc-actions mt-2">
+          <button type="button" class="btn btn-sm btn-outline-primary" id="tc-scenes-back">Previous</button>
+          <span id="tc-scenes-count" aria-live="polite"></span>
+          <button type="button" class="btn btn-sm btn-outline-primary" id="tc-scenes-next">Next</button>
+        </div>
+      </dialog>
       <button id="tc-add-scene" type="button" class="btn btn-outline-primary">Add scene</button>
       <button id="tc-duplicate-scene" type="button" class="btn btn-outline-secondary">Duplicate scene</button>
       <button id="tc-delete-scene" type="button" class="btn btn-outline-danger">Delete scene</button>
@@ -88,6 +106,12 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <p id="tc-live-scenes-status" class="small text-body-secondary mt-2 mb-1" role="status"></p>
       <p class="small text-body-secondary mb-0">Scheduled games appear on their game day in the clock time zone, then switch to live tracking. Automatic scenes expire 24 hours after the final result. User-created or permanently kept scenes remain. Create restores dismissed games. Up to 80 scenes total, including up to 64 automatic games. Widget and layout limits still apply. Scoring actions and streaming delay start off. Save settings, then use Play scenes to cycle.</p>
     </details>
+  <div class="tc-actions tc-desktop-options mb-2">
+    <button class="btn btn-sm btn-outline-secondary" aria-controls="tc-library" aria-expanded="true" type="button" id="tc-collapse-library">Hide sidebar</button>
+    <label class="small">Sidebar width <input type="range" id="tc-sidebar-width" min="10" max="21" value="14"></label>
+    <label class="small">Inspector width <input type="range" id="tc-inspector-width" min="17" max="26" value="20"></label>
+    <button class="btn btn-sm btn-outline-secondary" type="button" id="tc-default-widths">Reset widths</button>
+  </div>
   <div class="tc-workspace" id="tc-workspace">
     <nav id="tc-jump" aria-label="Designer sections">
       <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="add-widgets">Add</button>

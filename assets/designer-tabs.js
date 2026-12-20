@@ -26,7 +26,27 @@
         b.setAttribute('aria-selected',String(selected));b.tabIndex=selected||!name?0:-1;
       }
     }
+    const collapse=$('collapse-library'),widths=[$('sidebar-width'),$('inspector-width')];
+    function columns(){
+      const folded=collapse.getAttribute('aria-expanded')==='false';
+      $('workspace').classList.toggle('tc-folded',folded);
+      collapse.textContent=folded?'Show sidebar':'Hide sidebar';
+      for(const input of widths)app.style.setProperty('--'+input.id,input.value+'rem');
+      refresh();
+    }
+    collapse.onclick=()=>{collapse.setAttribute('aria-expanded',String(collapse.getAttribute('aria-expanded')!=='true'));columns();};
+    for(const input of widths){
+      input.value=localStorage.getItem(input.id)||input.defaultValue;
+      input.oninput=columns;
+      input.onchange=()=>localStorage.setItem(input.id,input.value);
+    }
+    $('default-widths').onclick=()=>{
+      for(const input of widths){input.value=input.defaultValue;localStorage.removeItem(input.id);}
+      collapse.setAttribute('aria-expanded','true');columns();
+    };
+    columns();
     function library(key){
+      if(collapse.getAttribute('aria-expanded')==='false')collapse.click();
       side=key;mark(left,key);
       $('add-widgets').open=side==='add';
       $('library').scrollTop=0;
@@ -87,6 +107,18 @@
           if(child===grid)continue;
           const name=child.querySelector('[data-prop]')?.dataset.prop;
           add(child.hasAttribute('data-score-actions')?'commands':/^scoreboard(Logos|Details)/.test(name)?'board':'content',child);
+        }
+      }
+      if(!legacy.checked){
+        for(const note of wrap.querySelectorAll('p.small.text-body-secondary')){
+          if(note.textContent.length<140||note.children.length||note.closest('.tc-sports,[role="alert"],[data-score-actions]')||note.id)continue;
+          const help=element('details','tc-inline-help'),summary=element('summary','small','Tips');
+          summary.title=note.textContent;
+          note.replaceWith(help);help.append(summary,note);
+          for(const list of groups.values()){
+            const index=list.indexOf(note);
+            if(index>=0)list[index]=help;
+          }
         }
       }
       const choices=Object.fromEntries(Object.entries(labels).filter(([k])=>groups.has(k)));

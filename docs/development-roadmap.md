@@ -1873,8 +1873,8 @@ Some are direct xLights movement modes, while others are proposed extensions.
 - [x] Preserve PNG transparency.
 - [x] Preserve GIF transparency.
 - [x] Preserve existing crop controls.
-- [ ] Preserve horizontal flipping.
-- [ ] Preserve vertical flipping.
+- [x] Preserve horizontal flipping.
+- [x] Preserve vertical flipping.
 - [x] Clip movement to widget viewport.
 - [x] Optional movement across the entire matrix.
 
@@ -2017,13 +2017,13 @@ Choose the implementation that works best within the existing FPP interface.
 - [x] Separate widget library from active layers.
 - [x] Keep layers accessible without scrolling through available widgets.
 - [x] Separate starter templates from layer management.
-- [ ] Remove unnecessary instructional paragraphs.
-- [ ] Replace lengthy help with tooltips.
-- [ ] Provide a collapsible sidebar.
-- [ ] Provide adjustable sidebar width where practical.
+- [x] Remove unnecessary instructional paragraphs.
+- [x] Replace lengthy help with tooltips.
+- [x] Provide a collapsible sidebar.
+- [x] Provide adjustable sidebar width where practical.
 - [x] Preserve sidebar state.
 - [x] Allow individual panel scrolling.
-- [ ] Avoid scrolling the whole editor to reach essential controls.
+- [x] Avoid scrolling the whole editor to reach essential controls.
 - [x] Keep the canvas visible while editing.
 - [x] Improve use of available screen space.
 - [x] Support smaller screens.
@@ -2244,23 +2244,23 @@ Show only for applicable sports widgets.
 
 ### Inspector behavior
 
-- [ ] Show only applicable controls.
-- [ ] Hide irrelevant settings.
-- [ ] Place common controls near the top.
-- [ ] Collapse advanced settings by default.
+- [x] Show only applicable controls.
+- [x] Hide irrelevant settings.
+- [x] Place common controls near the top.
+- [x] Collapse advanced settings by default.
 - [ ] Use consistent labels.
 - [ ] Use consistent terminology.
-- [ ] Reduce excessive explanatory paragraphs.
-- [ ] Use concise tooltips.
-- [ ] Provide contextual help.
-- [ ] Provide property reset buttons.
-- [ ] Provide section reset buttons.
-- [ ] Preserve expanded and collapsed states.
-- [ ] Preserve scroll position.
-- [ ] Prevent unnecessary inspector rebuilding.
-- [ ] Prevent inputs from losing focus.
+- [x] Reduce excessive explanatory paragraphs.
+- [x] Use concise tooltips.
+- [x] Provide contextual help.
+- [x] Provide property reset buttons.
+- [x] Provide section reset buttons.
+- [x] Preserve expanded and collapsed states.
+- [x] Preserve scroll position.
+- [x] Prevent unnecessary inspector rebuilding.
+- [x] Prevent inputs from losing focus.
 - [x] Synchronize displayed numeric values with internally clamped values.
-- [ ] Provide useful sliders alongside precise numeric inputs.
+- [x] Provide useful sliders alongside precise numeric inputs.
 - [x] Maintain exact pixel entry.
 - [x] Provide actual font previews.
 - [x] Improve keyboard navigation.
@@ -2302,7 +2302,7 @@ Do not place the entire widget library permanently above the active layer list.
 ## 54. Improve canvas editing
 
 - [x] Eight resize handles instead of one bottom-right handle.
-- [ ] Rotation handle.
+- [x] Rotation handle.
 - [x] Resize from any side.
 - [x] Resize from any corner.
 - [x] Aspect ratio locking.
@@ -2326,8 +2326,8 @@ Do not place the entire widget library permanently above the active layer list.
 - [x] Select individual text components.
 - [x] Clearly identify selected widgets.
 - [x] Clearly identify locked widgets.
-- [ ] Distinguish widget boundaries from image content boundaries.
-- [ ] Display movement paths.
+- [x] Distinguish widget boundaries from image content boundaries.
+- [x] Display movement paths.
 - [x] Display widget dimensions.
 - [x] Display position indicators.
 - [x] Improve overlapping-widget selection.
@@ -2481,7 +2481,7 @@ Replace arbitrary fixed storage restrictions with capacity-aware management wher
 - [x] Remove unnecessary media-related scene limits.
 - [x] Allow large media libraries.
 - [x] Allow large numbers of saved scenes.
-- [ ] Allow large numbers of templates.
+- [x] Allow large numbers of templates.
 - [x] Reuse media across scenes without duplicating files.
 - [x] Investigate unnecessary widget-count restrictions.
 - [x] Replace unnecessary restrictions with scalable resource management.
@@ -2638,9 +2638,9 @@ Templates should be starting points rather than locked designs.
 
 ## 65. Improve scene management
 
-- [ ] Improve scene naming.
-- [ ] Improve scene organization.
-- [ ] Add scene thumbnails.
+- [x] Improve scene naming.
+- [x] Improve scene organization.
+- [x] Add scene thumbnails.
 - [x] Duplicate scenes.
 - [x] Copy widgets between scenes.
 - [x] Identify the currently playing scene.

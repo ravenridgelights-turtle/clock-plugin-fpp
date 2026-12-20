@@ -53,6 +53,15 @@ class AvailabilityTests(unittest.TestCase):
             if kind=='scoreboard':
                 self.assertIsNotNone(render(cfg(unavailable='hide'),scores={'nfl':[game()]}).getbbox())
 
+    def test_image_flips_preserve_transparent_edges(self):
+        from clock.layers import apply
+        from PIL import ImageOps
+        tile=Image.new('RGBA',(17,12))
+        tile.putpixel((2,3),(20,50,80,255))
+        for key,flip in [('layerFlipX',ImageOps.mirror),('layerFlipY',ImageOps.flip)]:
+            actual=apply(tile,dict(w=17,h=12,**{key:True}),0)
+            self.assertEqual(actual.tobytes(),flip(tile).tobytes())
+
     def test_fallback_image_and_validation(self):
         images=Mock()
         images.is_animated.return_value=False
