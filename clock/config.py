@@ -432,7 +432,7 @@ def _validate_layout(raw, nested=False):
             if 'scoreboardStat' in v:
                 w['scoreboardStat']=choice(v['scoreboardStat'],('record','conference','division','conferenceRecord',
                     'conferenceStanding','divisionStanding','leagueStanding','rank','previousRecord','standing'),'team statistic')
-            w['scoreboardCard']=choice(v.get('scoreboardCard','next'),('next','identity','banner','club'),'waiting card')
+            w['scoreboardCard']=choice(v.get('scoreboardCard','next'),('next','identity','banner','club','season'),'waiting card')
             if 'scoreboardOfflineText' in v:w['scoreboardOfflineText']=str(v['scoreboardOfflineText'])[:100]
             w['scoreboardLogos']=bool(v.get('scoreboardLogos',True))
             w['scoreboardNames']=choice(v.get('scoreboardNames','abbr'),('abbr','name'),'team label style')

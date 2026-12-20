@@ -92,6 +92,33 @@ def merge_team(previous,current):
     return out
 
 
+def season_summary(source,games,ident,now):
+    # A partial or empty schedule is never proof of an opener or season end.
+    season=obj(source.get('season'))
+    phase=short(obj(source.get('seasonType')).get('name') or obj(season.get('type')).get('name') or season.get('name'))
+    year=integer(season.get('year'),2200)
+    out={}
+    if year and year>=1900:out['season']=year
+    names={'preseason':'PRESEASON','regularseason':'REGULAR SEASON','postseason':'POSTSEASON','offseason':'OFFSEASON'}
+    normalized=names.get(phase.replace(' ','').replace('-','').lower())
+    if normalized:out['seasonType']=normalized
+    if season.get('completed') is True and out.get('season'):out['seasonComplete']=True
+    matches=sorted((g for g in games if not g.get('withdrawn') and ident in (g['away']['id'],g['home']['id']) and game_time(g)>0),key=game_time)
+    recent=[g for g in matches if g.get('completed') and g['state']=='post' and game_time(g)<=now]
+    if recent:
+        last=recent[-1]
+        result=' '.join(last[k]['abbreviation']+' '+last[k]['score'] for k in ('away','home'))
+        if '?' not in result:out['lastGame']=dict(date=last['date'],result=result)
+    full=(source.get('isCompleteSchedule') is True and len(source.get('events') or [])<=100 and
+          len(matches)==len(source.get('events') or []) and year and all(g.get('info',{}).get('season')==year for g in matches))
+    for i,g in enumerate(matches):
+        if not (g.get('info',{}).get('opener') or (i==0 and full)):continue
+        other=g['home'] if g['away']['id']==ident else g['away']
+        out['opener']=dict(date=g['date'],opponent=other['name'],id=g['id'])
+        break
+    return out
+
+
 def future_games(games,team,now):
     return sorted((g for g in games if team in (g['away']['id'],g['home']['id']) and not g.get('withdrawn')
                    and (g['state']=='in' or (g['state']=='pre' and game_time(g)>now-1800))),key=game_time)
@@ -283,7 +310,7 @@ class Sports:
                     if name in previous:value.setdefault('info',{}).setdefault(name,previous[name])
             if not value.get('info',{}).get('venue') or value['info']['venue']==previous.get('venue'):
                 retain(('city','venue','zone','indoor','venueLat','venueLon'))
-            retain(('broadcast','regulation','attendance'))
+            retain(('broadcast','regulation','attendance','season','seasonType','opener','actualStart'))
             for side in ('away','home'):
                 for name in ('alternateColor','rank','record'):
                     if name in old[side]:value[side].setdefault(name,old[side][name])
@@ -525,6 +552,7 @@ class Sports:
                         events=obj(data.get('team')).get('nextEvent',[])
                         value=games_from(dict(events=events))
                         future=future_games(value,ident,self.now())
+                        metadata=season_summary(obj(data.get('team')),value,ident,self.now())
                         # Keep team identity even if the separate schedule request fails.
                         with self.lock:
                             entry=self._ensure(league)
@@ -541,7 +569,9 @@ class Sports:
                         if not future:
                             if self.blocked() or (self.suspended and not preview):break
                             # ESPN's nextEvent can continue pointing at yesterday's final.
-                            scheduled=games_from(self.fetch(league,'teams/'+ident+'/schedule'))
+                            schedule=self.fetch(league,'teams/'+ident+'/schedule')
+                            scheduled=games_from(schedule)
+                            metadata.update(season_summary(schedule,scheduled,ident,self.now()))
                             value.extend(scheduled)
                             future=future_games(scheduled,ident,self.now())[:2]
                         with self.lock:
@@ -553,6 +583,8 @@ class Sports:
                                 old=entry['history'].get(g['id'],{})
                                 if old.get('state') in ('in','post') and g['state']=='pre':continue
                                 self._remember(league,g,self.now())
+                            if metadata and ident in entry.get('profiles',{}):
+                                entry['profiles'][ident]=dict(entry['profiles'][ident],**metadata)
                             entry.setdefault('nextGames',{})[ident]=dict(at=self.now(),value=future[:2])
                             self.next_team[league+':'+ident]=self.now()+21600
                             self.errors.pop(league+':team:'+ident,None)

@@ -842,7 +842,7 @@ Expand the normalized game data model to include additional fields when availabl
 - [x] Current quarter, period or inning.
 - [x] Game status.
 - [x] Scheduled start time.
-- [ ] Actual start time, when provided.
+- [x] Actual start time, when provided.
 - [x] Game location.
 - [x] Stadium or arena name.
 - [x] Venue city.
@@ -1384,10 +1384,10 @@ Retain and normalize useful information when available.
 
 - [x] Current season year.
 - [x] Season type.
-- [ ] Preseason status.
+- [x] Preseason status.
 - [x] Regular-season status.
-- [ ] Postseason status.
-- [ ] Offseason status.
+- [x] Postseason status.
+- [x] Offseason status.
 - [x] Team record.
 - [x] Wins.
 - [x] Losses.
@@ -1400,14 +1400,14 @@ Retain and normalize useful information when available.
 - [x] League standing.
 - [x] Current ranking.
 - [x] Previous season record.
-- [ ] First scheduled game of the season.
+- [x] First scheduled game of the season.
 - [x] Next scheduled game.
-- [ ] Most recent completed game.
-- [ ] Last game score.
-- [ ] Season opener date.
-- [ ] Season opener opponent.
+- [x] Most recent completed game.
+- [x] Last game score.
+- [x] Season opener date.
+- [x] Season opener opponent.
 - [x] Season schedule availability.
-- [ ] Verified season completion status.
+- [x] Verified season completion status.
 
 Keep older season statistics clearly identified by season year.
 
@@ -2594,10 +2594,10 @@ The number of stored files should not determine CPU usage of the currently activ
 
 Templates should be starting points rather than locked designs.
 
-- [ ] Audit every starter layout.
-- [ ] Audit every clock template.
-- [ ] Audit every holiday template.
-- [ ] Audit every sports template.
+- [x] Audit every starter layout.
+- [x] Audit every clock template.
+- [x] Audit every holiday template.
+- [x] Audit every sports template.
 - [ ] Make every displayed text component editable.
 - [ ] Allow individual component positioning.
 - [ ] Allow independent dimensions.
@@ -2605,27 +2605,27 @@ Templates should be starting points rather than locked designs.
 - [ ] Allow independent font sizes.
 - [ ] Allow independent colors.
 - [ ] Allow individual components to be hidden.
-- [ ] Allow adding components.
-- [ ] Allow removing components.
+- [x] Allow adding components.
+- [x] Allow removing components.
 - [ ] Allow individual animations.
-- [ ] Provide visual template previews.
-- [ ] Organize templates into categories.
-- [ ] Apply templates to new scenes.
-- [ ] Merge templates into existing scenes.
-- [ ] Replace scenes only with appropriate confirmation.
+- [x] Provide visual template previews.
+- [x] Organize templates into categories.
+- [x] Apply templates to new scenes.
+- [x] Merge templates into existing scenes.
+- [x] Replace scenes only with appropriate confirmation.
 - [ ] Preserve customization when changing related styles where feasible.
-- [ ] Avoid silently overwriting edits.
+- [x] Avoid silently overwriting edits.
 
 ## 64. Add reusable custom widgets and templates
 
 - [x] Save customized widgets.
-- [ ] Save groups as reusable compositions.
+- [x] Save groups as reusable compositions.
 - [x] Save complete scenes as templates.
-- [ ] Rename templates.
-- [ ] Duplicate templates.
-- [ ] Delete templates.
-- [ ] Export templates.
-- [ ] Import templates.
+- [x] Rename templates.
+- [x] Duplicate templates.
+- [x] Delete templates.
+- [x] Export templates.
+- [x] Import templates.
 - [x] Preserve media references.
 - [x] Preserve text styles.
 - [x] Preserve movement.
@@ -2633,8 +2633,8 @@ Templates should be starting points rather than locked designs.
 - [x] Preserve colors.
 - [x] Preserve effects.
 - [x] Support different resolutions.
-- [ ] Generate template thumbnails.
-- [ ] Organize templates into categories.
+- [x] Generate template thumbnails.
+- [x] Organize templates into categories.
 
 ## 65. Improve scene management
 
@@ -2815,7 +2815,7 @@ The native renderer remains authoritative for actual output.
 - [x] Simulated winning celebrations.
 - [x] Simulated halftime.
 - [x] Simulated final scores.
-- [ ] Simulated offseason.
+- [x] Simulated offseason.
 - [x] Simulated season opener.
 - [x] Simulated missing-data conditions.
 - [x] Simulated countdown completion.
@@ -3341,10 +3341,10 @@ Also test professional teams.
 - [x] Team profile retained after restarting FPP.
 - [x] Empty schedule.
 - [x] Schedule not announced.
-- [ ] Verified offseason.
-- [ ] Verified season completion.
+- [x] Verified offseason.
+- [x] Verified season completion.
 - [x] Previous season record.
-- [ ] Season opener announced.
+- [x] Season opener announced.
 - [x] Newly scheduled game discovered automatically.
 - [x] Schedule date changed.
 - [x] Game postponed.
@@ -3352,7 +3352,7 @@ Also test professional teams.
 - [x] Upcoming-to-live transition.
 - [x] Live-to-final transition.
 - [x] Final-to-next-game transition.
-- [ ] Final-to-offseason transition.
+- [x] Final-to-offseason transition.
 - [x] Year rollover.
 - [x] Season rollover.
 - [x] Provider outage.
@@ -3636,7 +3636,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Add favorites and recent teams.
 - [x] Add year-round team information cards.
 - [x] Add offseason templates.
-- [ ] Add season information.
+- [x] Add season information.
 - [x] Add schedule discovery.
 - [x] Automatically detect newly scheduled season openers.
 - [x] Verify permanent team scenes survive season transitions.

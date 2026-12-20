@@ -63,6 +63,10 @@ def label_plan(text,w,part,width,height,fallback='',minimum_size=7):
 def team_rows(w,team,timezone):
     title=w.get('scoreboardWaitingTitle','NEXT GAME')
     message=w.get('scoreboardWaitingText','Schedule not announced')
+    if w.get('scoreboardCard')=='season' and not (w.get('scoreboardStreaming') and w.get('scoreboardDelay')):
+        year=str(team.get('season',''))
+        if team.get('seasonType'):title=(year+' '+team['seasonType']).strip()
+        elif year and team.get('seasonComplete'):title=year+' COMPLETE'
     stat=w.get('scoreboardStat','record')
     at=team.get('recordAt' if stat=='record' else 'profileAt')
     if w.get('scoreboardCard')=='club' and team.get(stat) and at and not (w.get('scoreboardStreaming') and w.get('scoreboardDelay')):

@@ -227,7 +227,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
           <label>Scoreboards<select id="tc-sim-game" class="form-select form-select-sm">
             <option value="">Use actual games</option><option value="opener">Season opener</option>
             <option value="upcoming">Upcoming</option><option value="live">Live</option><option value="half">Half / intermission</option>
-            <option value="final">Final</option><option value="idle">No schedule</option><option value="missing">Feed unavailable</option>
+            <option value="final">Final</option><option value="idle">No schedule</option><option value="offseason">Offseason · season card</option><option value="missing">Feed unavailable</option>
           </select></label>
         </div>
         <div id="tc-sim-conditions" class="tc-sim-grid mt-2" hidden>
@@ -350,7 +350,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <label>Longitude<input id="tc-longitude" type="number" min="-180" max="180" step="any" class="form-control"></label>
     </div>
     <button type="button" id="tc-refresh-weather" class="btn btn-outline-secondary mt-2">Refresh saved weather location</button>
-    <p class="small text-body-secondary mb-0 mt-2">Optional weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, under CC BY 4.0. Your chosen coordinates are sent only when weather is enabled; city searches send the search text. Updates run every ten minutes while the clock is on. Stale readings disappear after one hour.</p>
+    <p class="small text-body-secondary mb-0 mt-2">Optional weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, under CC BY 4.0. City searches send the search text. Time zone lookup uses the selected point. Weather requests use your enabled weather location or a game’s published venue when selected. Updates run every ten minutes while the clock is on. Stale readings disappear after one hour.</p>
   </details>
   <details id="tc-data-clock" class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Countdown trigger status and help</summary>

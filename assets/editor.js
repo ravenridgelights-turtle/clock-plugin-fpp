@@ -870,10 +870,20 @@
     }catch(e){live.sportsFetchError=e.message;refreshSportsPanels();}finally{sportsBusy=false;refreshSportsPanels();}
   }
   function gameLabel(g){return g.away.name+' '+(g.state==='pre'?'@':g.away.score+' –')+' '+g.home.name+(g.state==='pre'?'':' '+g.home.score)+' · '+(g.state==='post'?'FINAL':g.detail||'UPCOMING');}
+  function teamHistory(w,target){
+    if(!target)return;
+    const p=live.sports?._teams?.[w.scoreboardLeague]?.[w.scoreboardTeam];
+    if(!p||w.scoreboardStreaming&&w.scoreboardDelay){target.textContent='';return;}
+    const date=s=>new Date(s).toLocaleDateString('en-US',{timeZone:tz()});
+    target.textContent=[p.season,p.seasonType||p.seasonComplete&&'Season complete',
+      p.opener&&'Opener '+date(p.opener.date)+' vs '+p.opener.opponent,
+      p.lastGame&&'Previous result '+date(p.lastGame.date)+' · '+p.lastGame.result].filter(Boolean).join(' · ');
+  }
   function refreshSportsPanels(){
     const w=current();if(!isSports(w))return;const box=$('properties').querySelector('.tc-sports');if(!box||box.dataset.widget!==w.id)return;
     const leagues=sportsLeagues(w),status=box.querySelector('[data-sports-status]'),at=Date.now()/1000;
     teamBadges.refresh();
+    teamHistory(w,box.querySelector('[data-team-history]'));
     if(status)status.textContent=leagues.map(l=>{const stamp=live.sportsUpdated?.[l],next=live.sportsPolling?.leagues?.[l],error=live.sportsPolling?.errors?.[l];return leagueNames[l]+': '+(error||(!stamp?(sportsBusy||live.sportsBusy?'Loading scores…':'Waiting for score data.'):('updated '+new Date(stamp*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})+(next>at?' · next check '+new Date(next*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''))));}).join(' | ')+(live.sportsFetchError?' · '+live.sportsFetchError:'');
     if(w.type==='ticker')for(const list of box.querySelectorAll('[data-live-games]')){
       const league=list.dataset.liveGames,games=(live.sports?.[league]||[]).filter(g=>g.state==='in'||(w.selectedGames?.[league]||[]).includes(g.id)),picks=w.selectedGames?.[league]||[],key=JSON.stringify([games,picks,w.teams?.[league],w.includeLive]);if(list.dataset.key===key)continue;list.dataset.key=key;list.replaceChildren();
@@ -954,7 +964,9 @@
       if(selectedTeam){
         const card=element('div','tc-followed-team');
         teamBadges.add(card,league,selectedTeam,true);
-        card.append(element('strong','',selectedTeam.name));holder.prepend(card);
+        const name=element('div');name.append(element('strong','',selectedTeam.name));
+        const history=element('div','small text-body-secondary');history.dataset.teamHistory='';name.append(history);
+        card.append(name);holder.prepend(card);teamHistory(w,history);
       }
       const results=element('div');holder.append(results);
       const fill=t.results({element,box:results,teams,league,search,logos:teamBadges,
@@ -1021,7 +1033,7 @@
     typographyControls(fields,style);sectionEffects(fields,w,style);partMotion(fields,style);
     box.append(element('p','small text-body-secondary','Auto keeps small-panel labels at least 7 pixels high. Long team names use abbreviations when needed; other long captions shorten. A chosen height stays fixed and clips if it exceeds the available space. Hidden footer sections free space for the others.'));
   }
-  const gameRows={status:'Game status',period:'Quarter, period or inning',clock:'Game clock',periods:'Quarter, period or inning scores',
+  const gameRows={status:'Game status',season:'Season and phase',actualStart:'Actual start (24-hour clock)',period:'Quarter, period or inning',clock:'Game clock',periods:'Quarter, period or inning scores',
     possession:'Possession',timeouts:'Timeouts left',down:'Down and field position',redZone:'Red zone',lastPlay:'Last play',lastScore:'Last scoring play',
     counts:'Balls, strikes, outs',hits:'Hits and errors',shots:'Shots on goal',rebounds:'Rebounds',assists:'Assists',fieldGoals:'Field goals made',fouls:'Team fouls',bonus:'Bonus',shotClock:'Shot clock',bases:'Occupied bases',batter:'Batter',pitcher:'Pitcher',powerPlay:'Power play',emptyNet:'Empty net',penalty:'Penalty',penaltyClock:'Penalty remaining',shootoutScore:'Shootout score',
     records:'Team records',rankings:'Rankings',venue:'Venue',city:'Game city',weather:'Game weather',local:'Venue time',venueStart:'Start at venue',broadcast:'Broadcast',
@@ -1073,7 +1085,7 @@
     followPicker(w,grid);
     field(grid,w,'scoreboardGame','Game selection','text',{'':'Automatic · follow team, final for 24h, then next game'},true).addEventListener('change',()=>{protectTeamScene(w);changed();refreshSportsPanels();});
     box.append(element('p','small text-body-secondary','For a permanent team display, choose a team and leave Game selection on Automatic. It shows live play, the final for 24 hours, then the next matchup. A specific game remains pinned. Switching an automatic scene to team-follow mode keeps that scene permanently.'));
-    field(grid,w,'scoreboardCard','When the schedule is unavailable','text',{next:'Logo and schedule message',identity:'Team identity only',banner:'Logo beside team details',club:'Team colors and dated statistic'},true).addEventListener('change',properties);
+    field(grid,w,'scoreboardCard','When the schedule is unavailable','text',{next:'Logo and schedule message',identity:'Team identity only',banner:'Logo beside team details',club:'Team colors and dated statistic',season:'Season phase when confirmed'},true).addEventListener('change',properties);
     if(w.scoreboardCard==='club'){
       field(grid,w,'scoreboardStat','Team statistic when available','text',{record:'Season record',standing:'Standing summary',conference:'Conference',division:'Division',conferenceRecord:'Conference record',conferenceStanding:'Conference standing',divisionStanding:'Division standing',leagueStanding:'League standing',rank:'Current rank',previousRecord:'Previous season record'},true);
       grid.append(element('small','tc-wide text-body-secondary','Shows the date checked. Missing statistics and delayed boards use the waiting card title.'));

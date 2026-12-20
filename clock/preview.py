@@ -54,7 +54,7 @@ def _game(w, options, timestamp):
     start=timestamp+{'in':-3600,'pre':7200,'post':-10800}[state]
     info=dict(venue='Example Park',city='Atlanta',zone='America/New_York',tempF=68,weather='CLEAR',
               broadcast='SAMPLE',regulation={'nhl':3,'mlb':9}.get(league,4))
-    if mode=='opener':info.update(seasonType='Regular Season',season=datetime.fromtimestamp(start,timezone.utc).year)
+    if mode=='opener':info.update(opener=True,seasonType='Regular Season',season=datetime.fromtimestamp(start,timezone.utc).year)
     game=dict(id=w.get('scoreboardGame') or 'sample',state=state,completed=final,detail=detail,
               date=datetime.fromtimestamp(start,timezone.utc).isoformat(),info=info,
               period=period if state!='pre' else 0,clock=clock)
@@ -64,7 +64,7 @@ def _game(w, options, timestamp):
     game['away'].update(w.get('scoreboardProfile') or {})
     if not game['away']['abbreviation']:game['away']['abbreviation']='AWY'
     game['home']=dict(id='demo2',name='Rockets',shortName='Rockets',abbreviation='ROC',color='#a13d48',logo='',record='6-3')
-    if league in ('nfl','ncaaf') and state=='in':info.update(possession=away,down='2ND & 4',yard='35')
+    if league in ('nfl','ncaaf') and state=='in':info.update(possession=away,down='2ND & 4',yard=game['away']['abbreviation']+' 35')
     if league=='mlb':info.update(balls=2,strikes=1,outs=1)
     for side,default in (('away',14),('home',7)):
         team=game[side]
@@ -84,7 +84,7 @@ def _game(w, options, timestamp):
 
 def sample_scores(view, options, timestamp):
     if options is None:return None
-    if not isinstance(options,dict) or options.get('state') not in ('opener','upcoming','live','half','final','idle','missing'):
+    if not isinstance(options,dict) or options.get('state') not in ('opener','upcoming','live','half','final','idle','offseason','missing'):
         raise ValueError('Choose a preview game state.')
     if options['state']=='missing':return {}
     scores={}
@@ -92,6 +92,13 @@ def sample_scores(view, options, timestamp):
         if w['type']=='scoreboard':
             league=w['scoreboardLeague']
             games=scores.setdefault(league,[])
+            if options['state']=='offseason':
+                team=w.get('scoreboardTeam')
+                if team:
+                    profile=dict({'id':team,'name':'Comets','abbreviation':'COM'},**(w.get('scoreboardProfile') or {}))
+                    profile.update(season=datetime.fromtimestamp(timestamp,timezone.utc).year,seasonType='OFFSEASON',seasonComplete=True)
+                    scores.setdefault('_teams',{}).setdefault(league,{})[team]=profile
+                continue
             if options['state']=='idle':continue
             game=_game(w,options,timestamp)
             # A pinned board and a followed board can have different sample
@@ -101,7 +108,7 @@ def sample_scores(view, options, timestamp):
         elif w['type']=='ticker' and w.get('source')=='espn':
             for league in w['leagues']:
                 games=scores.setdefault(league,[])
-                if options['state']=='idle' or games:continue
+                if options['state'] in ('idle','offseason') or games:continue
                 teams=w.get('teams',{}).get(league,[])
                 picks=w.get('selectedGames',{}).get(league,[])
                 games.append(_game(dict(scoreboardLeague=league,scoreboardTeam=next(iter(teams),''),

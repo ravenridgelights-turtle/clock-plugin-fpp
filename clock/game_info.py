@@ -8,7 +8,7 @@ MODES=('classic','adaptive','stadium','compact','broadcast')
 FIELDS=('auto','status','periods','possession','timeouts','down','counts','hits','shots','records',
         'venue','city','weather','local','venueStart','broadcast','matchup','message','rankings','attendance','lastPlay','lastScore','redZone',
         'rebounds','assists','fieldGoals','period','clock','rotate','fouls','shootoutScore','bonus','shotClock','bases','pitcher',
-        'batter','penalty','penaltyClock','powerPlay','emptyNet')
+        'batter','penalty','penaltyClock','powerPlay','emptyNet','season','actualStart')
 # These are display defaults only. No option schedules an additional fetch.
 DEFAULT_PAGES={'pre':['broadcast','weather','city','records','rankings'],
                'in':['down','periods','lastScore','shots','hits','rebounds','assists'],
@@ -103,8 +103,15 @@ def game_info(event,competition):
     season=obj(event.get('season'))
     year=integer(season.get('year'),2200)
     if year and year>=1900:info['season']=year
-    phase=short(obj(event.get('seasonType')).get('name'))
+    phase=short(obj(event.get('seasonType')).get('name') or season.get('name'))
     if phase:info['seasonType']=phase
+    if event.get('isSeasonOpener') is True or competition.get('isSeasonOpener') is True:info['opener']=True
+    actual=short(competition.get('actualStartDate') or event.get('actualStartDate'),40)
+    if actual:
+        try:
+            stamp=datetime.fromisoformat(actual.replace('Z','+00:00'))
+            if stamp.tzinfo and 1900<=stamp.year<=2200:info['actualStart']=int(stamp.timestamp())
+        except (ValueError,OverflowError):pass
     attendance=integer(competition.get('attendance'),500000)
     if attendance:info['attendance']=attendance
     periods=integer(obj(obj(competition.get('format')).get('regulation')).get('periods'),20)
@@ -298,6 +305,9 @@ def footer(w,game,now,start,status):
     if classic:return dict(start=start,matchup=matchup,meta=meta)
     data=dict(status=status,matchup=matchup,weather=venue_weather(w,info,state),**times)
     pages=[]
+    data['season']=' '.join(filter(None,[str(info.get('season','')),'OPENER' if info.get('opener') else info.get('seasonType')]))
+    if info.get('actualStart') and state!='pre':
+        data['actualStart']='START '+datetime.fromtimestamp(info['actualStart'],now.tzinfo).strftime('%H:%M')
     data['rankings']=' '.join('#'+str(t['rank'])+' '+t['abbreviation'] for t in (a,b) if t.get('rank'))
     if info.get('attendance'):data['attendance']=f"ATT {info['attendance']:,}"
 
@@ -307,7 +317,7 @@ def footer(w,game,now,start,status):
         if 'homeTimeouts' in info and 'awayTimeouts' in info:
             data['timeouts']=f"TO {info['awayTimeouts']} - {info['homeTimeouts']}"
         for team in (a,b):
-            if team['id'] and team['id']==info.get('possession'):data['possession']=team['abbreviation']+' BALL'
+            if team['id'] and team['id']==info.get('possession'):data['possession']=possession(w,game)
         data['period']=period_name(game,league,game.get('period'))
         if state=='in' and league!='mlb':data['clock']=game.get('clock','')
         down=info.get('down','')
@@ -346,7 +356,7 @@ def footer(w,game,now,start,status):
         if winner:start=winner['abbreviation']+' WINS'
         default=['periods','hits','shots','records']
     else:
-        start=possession(w,game) if data.get('possession') else data.get('counts') or league.upper()
+        start=data['possession'] if 'possession' in data else data.get('counts') or league.upper()
         matchup=data.get('timeouts') or matchup
         default=['down','hits','shots','periods','city']
     field=w.get('scoreboardInfo','auto')
