@@ -457,7 +457,7 @@ def _validate_layout(raw, nested=False):
                 w['scoreboardVenueClock']=choice(v['scoreboardVenueClock'],('short','ampm','24'),'venue clock format')
             for key in ('scoreboardVenueFormat','scoreboardWeatherFormat'):
                 if key in v:w[key]=str(v[key])[:80]
-            for key in ('scoreboardVenueDate','scoreboardHideZone','scoreboardHideWeather'):
+            for key in ('scoreboardVenueDate','scoreboardHideZone','scoreboardHideWeather','scoreboardOutdoor','scoreboardWeatherIcon'):
                 if key in v:w[key]=bool(v[key])
             w['scoreboardCelsius']=bool(v.get('scoreboardCelsius',False))
             w['scoreboardDetails']=bool(v.get('scoreboardDetails',True))

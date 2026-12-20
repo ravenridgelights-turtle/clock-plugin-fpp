@@ -70,10 +70,21 @@ def side_info(item):
     return out
 
 
+def coordinates(venue):
+    for point in (venue.get('geo'),venue,venue.get('address')):
+        if not isinstance(point,dict):continue
+        lat,lon=point.get('latitude'),point.get('longitude')
+        if (type(lat) in (float,int) and type(lon) in (float,int) and -90<=lat<=90 and -180<=lon<=180
+                and (lat or lon)):
+            return dict(venueLat=round(lat,5),venueLon=round(lon,5))
+    return {}
+
+
 def game_info(event,competition):
     info={}
     venue=obj(competition.get('venue'))
     address=obj(venue.get('address'))
+    info.update(coordinates(venue))
     situation=obj(competition.get('situation'))
     weather=obj(competition.get('weather') or event.get('weather'))
     tz=venue.get('timeZone') or venue.get('timezone')
@@ -223,9 +234,12 @@ def venue_weather(w,info,state):
         temp=str(math.floor((f-32)*5/9+.5))+'C' if w.get('scoreboardCelsius') else str(f)+'F'
     condition=info.get('weather','')
     template=w.get('scoreboardWeatherFormat') or '{temp} {condition}'
-    text=expand(template,dict(temp=temp,condition=condition)).strip()[:100]
+    values=dict(temp=temp,condition=condition,wind='',humidity='',rain='',chance='')
+    for field,key,unit in (('windMph','wind','MPH'),('humidity','humidity','%'),('rainMm','rain','MM'),('chance','chance','%')):
+        if field in info:values[key]=f'{info[field]:g}'+unit
+    text=expand(template,values).strip()[:100]
     if not text:return ''
-    return ('FCST ' if state=='pre' else '')+('OUTSIDE ' if info.get('indoor') else '')+text
+    return ('STALE ' if info.get('weatherStale') else '')+('FCST ' if state=='pre' else '')+('OUTSIDE ' if info.get('indoor') else '')+text
 
 
 def possession(w,game):

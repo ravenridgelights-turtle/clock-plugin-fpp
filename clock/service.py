@@ -23,6 +23,7 @@ from .images import Images
 from .video import Video
 from .sports import Sports
 from .team_logos import TeamLogos
+from .venue_weather import VenueWeather
 from .score_events import ScoreEvents
 from .sports_delay import SportsDelay
 from .celebrations import Celebrations
@@ -50,6 +51,7 @@ class Clock:
         if isinstance(self.sports,Sports):self.sports.blocked=lambda:self.background_blocked
         self.logos=TeamLogos(self.data/'team-logos',now=now)
         self.logos.blocked=lambda:self.background_blocked
+        self.venues=VenueWeather(now,lambda:self.background_blocked or not self.config['enabled'])
         self.score_events=ScoreEvents(self.data/'sports-events.json')
         self.celebrations=Celebrations()
         self.sports_delay=SportsDelay();self.preview_sports_delay=SportsDelay()
@@ -544,6 +546,7 @@ class Clock:
     def visual_scores(self,view,slim=False,*,playing=False):
         elapsed,_=self.scene_timing();scores=self.delayed_sports()[0]
         if slim:scores=preview_data.frame_scores(view,scores,self.now())
+        scores=self.venues.view(view,scores)
         if playing:
             _,duration=self.scene_timing()
             visible=[w for w in view['widgets'] if w['type']=='scoreboard' and not w.get('hidden')
@@ -615,7 +618,9 @@ class Clock:
                             self.refresh_weather()
                             self.sports.refresh(self.sports_config())
                             view=self.active_config or scene_layout(self.config)
-                            self.logos.refresh(view,self.frame_sources(view,playing=False)[1])
+                            scores=self.frame_sources(view,playing=False)[1]
+                            self.logos.refresh(view,scores)
+                            self.venues.refresh(view,scores)
                         if allowed or not self.config['enabled']:self.sync_live_scenes()
                         self.sports.suspended=not allowed;self.logos.suspended=not allowed;self.images.suspended=self.background_blocked
                         if not allowed:self.prefetch=None
@@ -741,7 +746,7 @@ class Clock:
                 source=dict(c,widgets=[],scenes=[],liveScenes=dict(c['liveScenes'],enabled=True,leagues=[league]))
             requested = self.sports.refresh(source,bool(request.get('force',True)),preview=True)
             self.logos.refresh(c,self.sports.current(c),True)
-            return dict(requested=requested,scores=self.delayed_sports(c)[0],updated=self.sports.updated(),busy=self.sports.busy,polling=self.sports.polling(),logos=self.logos.available(),error=self.sports.error())
+            return dict(requested=requested,scores=self.venues.view(c,self.delayed_sports(c)[0]),updated=self.sports.updated(),busy=self.sports.busy,polling=self.sports.polling(),logos=self.logos.available(),error=self.sports.error())
         if action=='video_files':return self.video.files()
         if action=='begin_video':return self.video.begin(request.get('name',''),request.get('size'))
         if action=='video_part':return self.video.part(request.get('token'),request.get('offset'),request.get('data'))
@@ -799,7 +804,7 @@ class Clock:
                 return dict(weather=weather,sports=scores,timestamp=timestamp)
             if weather is None:weather=self.current_weather()
             if scores is None:
-                scores=preview_data.frame_scores(c,self.delayed_sports(c)[0],timestamp)
+                scores=self.venues.view(c,preview_data.frame_scores(c,self.delayed_sports(c)[0],timestamp))
             scores=preview_data.with_demos(c,scores,request.get('demos'),timestamp)
             if self.background_blocked:raise ValueError('Preview is paused during playback.')
             frame=render(c,timestamp,weather,scores,self.images,elapsed,elapsed,duration,self.logos)

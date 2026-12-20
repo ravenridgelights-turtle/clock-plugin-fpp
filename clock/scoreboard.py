@@ -76,12 +76,23 @@ def team_rows(w,team,timezone):
 
 
 def paint(tile,w,scores,now,timezone,logos=None):
-    from .render import paint_text
+    from .render import paint_text,paint_icon
+    from .game_info import venue_weather
     width,height=tile.size;g=geometry(w,width,height);d=ImageDraw.Draw(tile)
     game=ticking_game(w,scoreboard_game(w,scores,now.timestamp()),now.timestamp())
+    weather=scores.get('_venue',{}).get(w.get('id'))
+    if (game and w.get('scoreboardOutdoor') and weather and
+        all(game.get(k)==weather.get(k) for k in ('id','state','date'))):
+        game=dict(game,info={**game.get('info',{}),**weather['info']})
+    info=(game or {}).get('info',{})
     def label(text,rect,part,fallback=''):
         x,y,ww,hh=rect
         if ww<1 or hh<1 or not text_style(w,part)['visible']:return
+        if (w.get('scoreboardWeatherIcon') and 'weatherCode' in info and text and ww>hh*2 and
+            text==venue_weather(w,info,game['state'])):
+            badge=Image.new('RGBA',(hh,hh))
+            paint_icon(badge,w,dict(code=info['weatherCode'],isDay=info.get('weatherDay',True)))
+            tile.alpha_composite(badge,(x,y));x+=hh+1;ww-=hh+1
         text=text_style(w,part).get('text','').replace('{value}',text) or text
         planned=label_plan(text,w,part,ww,hh,fallback,5 if not game or part=='start' or g['ribbon'] else 7);target=Image.new('RGBA',(ww,hh))
         paint_text(target,planned['text'],planned['style']);tile.alpha_composite(target,(x,y))

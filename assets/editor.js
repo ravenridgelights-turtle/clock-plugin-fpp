@@ -1119,9 +1119,11 @@
       check(grid,w,'scoreboardHideWeather','Hide venue weather',true);
       if(!w.scoreboardHideWeather){
         check(grid,w,'scoreboardCelsius','Game temperature in Celsius');
+        check(grid,w,'scoreboardOutdoor','Check outdoor weather at venue coordinates');
+        check(grid,w,'scoreboardWeatherIcon','Show weather icon if available');
         const format=field(grid,w,'scoreboardWeatherFormat','Venue weather template','text',null,true);
         format.placeholder='{temp} {condition}';format.maxLength=80;
-        grid.append(element('small','tc-wide text-body-secondary','Use {temp} and {condition}. Outdoor readings for indoor venues include OUTSIDE.'));
+        grid.append(element('small','tc-wide text-body-secondary','Use {temp}, {condition}, {wind}, {humidity}, {rain} or forecast {chance}. Optional Open-Meteo readings use ESPN venue coordinates on the playing board. Indoor venues show OUTSIDE.'));
       }
       grid.append(element('small','tc-wide text-body-secondary','ESPN fields vary by game. Missing data uses league and status. Period scores read away–home. FCST means forecast.'));
     }

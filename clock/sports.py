@@ -282,7 +282,7 @@ class Sports:
                 for name in keys:
                     if name in previous:value.setdefault('info',{}).setdefault(name,previous[name])
             if not value.get('info',{}).get('venue') or value['info']['venue']==previous.get('venue'):
-                retain(('city','venue','zone','indoor'))
+                retain(('city','venue','zone','indoor','venueLat','venueLon'))
             retain(('broadcast','regulation','attendance'))
             for side in ('away','home'):
                 for name in ('alternateColor','rank','record'):

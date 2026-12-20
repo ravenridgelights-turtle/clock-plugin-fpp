@@ -786,8 +786,12 @@
   function venueWeather(w,info,state){
     if(w.scoreboardHideWeather||(!info.weather&&info.tempF==null))return '';
     const temp=info.tempF==null?'':w.scoreboardCelsius?Math.round((info.tempF-32)*5/9)+'C':info.tempF+'F';
-    const text=Array.from(expand(w.scoreboardWeatherFormat||'{temp} {condition}',{temp,condition:info.weather||''}).trim()).slice(0,100).join('');
-    return text?(state==='pre'?'FCST ':'')+(info.indoor?'OUTSIDE ':'')+text:'';
+    const values={temp,condition:info.weather||''};
+    for(const [field,key,unit] of [['windMph','wind','MPH'],['humidity','humidity','%'],['rainMm','rain','MM'],['chance','chance','%']]){
+      values[key]=info[field]==null?'':info[field]+unit;
+    }
+    const text=Array.from(expand(w.scoreboardWeatherFormat||'{temp} {condition}',values).trim()).slice(0,100).join('');
+    return text?(info.weatherStale?'STALE ':'')+(state==='pre'?'FCST ':'')+(info.indoor?'OUTSIDE ':'')+text:'';
   }
   function possession(w,g){
     const team=[g.away,g.home].find(t=>t.id&&t.id===g.info?.possession);
@@ -928,8 +932,23 @@
     return [title,team.scheduleUnavailable?w.scoreboardOfflineText||'Schedule unavailable':w.scoreboardWaitingText??'Schedule not announced'];
   }
   function scoreboard(c,w,scores,timestamp,timezone){
-    const b=ctx(c),width=c.width,height=c.height,layout=scoreboardGeometry(w,width,height),g=tickingGame(w,scoreboardGame(w,scores,timestamp/1000),timestamp/1000);
-    function label(text,rect,part,fallback=''){const [x,y,ww,hh]=rect;if(ww<1||hh<1||!scoreTextStyle(w,part).visible)return;const planned=scoreLabelPlan((scoreTextStyle(w,part).text||'').replaceAll('{value}',text)||text,w,part,ww,hh,fallback,g&&!layout.ribbon&&part!=='start'?7:5),target=surface(ww,hh);paintText(target,planned.text,planned.style);b.drawImage(target,x,y);}
+    const b=ctx(c),width=c.width,height=c.height,layout=scoreboardGeometry(w,width,height),outdoor=scores._venue?.[w.id];
+    let g=tickingGame(w,scoreboardGame(w,scores,timestamp/1000),timestamp/1000);
+    if(g&&w.scoreboardOutdoor&&outdoor&&['id','state','date'].every(k=>outdoor[k]===g[k])){
+      g={...g,info:{...g.info,...outdoor.info}};
+    }
+    function label(text,rect,part,fallback=''){
+      let [x,y,ww,hh]=rect;
+      const style=scoreTextStyle(w,part);
+      if(ww<1||hh<1||!style.visible)return;
+      if(w.scoreboardWeatherIcon&&g?.info?.weatherCode!=null&&text&&ww>hh*2&&text===venueWeather(w,g.info,g.state)){
+        const badge=surface(hh,hh);
+        icon(badge,w,{code:g.info.weatherCode,isDay:g.info.weatherDay!==false});
+        b.drawImage(badge,x,y);x+=hh+1;ww-=hh+1;
+      }
+      const planned=scoreLabelPlan((style.text||'').replaceAll('{value}',text)||text,w,part,ww,hh,fallback,g&&!layout.ribbon&&part!=='start'?7:5),target=surface(ww,hh);
+      paintText(target,planned.text,planned.style);b.drawImage(target,x,y);
+    }
     if(!g){
       const custom=w.scoreboardTeamLabel;
       const team={id:w.scoreboardTeam,...w.scoreboardProfile,...scores._teams?.[w.scoreboardLeague]?.[w.scoreboardTeam]};

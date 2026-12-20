@@ -23,7 +23,7 @@ def cases():
         for instant in ['2026-03-08T06:59:00','2026-11-01T05:59:00','2026-07-20T01:05:00']:
             now=datetime.fromisoformat(instant).replace(tzinfo=timezone.utc)
             g=game(state='pre',date='2026-03-08T07:30:00Z')
-            g['info']=dict(zone=zone,indoor=True,tempF=32,weather='Cloudy')
+            g['info']=dict(zone=zone,indoor=True,tempF=32,weather='Cloudy',windMph=8,rainMm=3.5,humidity=78,chance=60)
             for opts in [{},dict(scoreboardStartZone='both'),dict(scoreboardStartZone='venue'),
                          dict(scoreboardVenueDate=True,scoreboardVenueClock='ampm'),
                          dict(scoreboardVenueClock='24',scoreboardHideZone=True),
@@ -31,6 +31,7 @@ def cases():
                          dict(scoreboardInfo='venueStart'),dict(scoreboardInfo='weather',scoreboardCelsius=True),
                          dict(scoreboardInfo='weather',scoreboardWeatherFormat='TEMP {temp}'),
                          dict(scoreboardInfo='weather',scoreboardHideWeather=True),
+                         dict(scoreboardInfo='weather',scoreboardWeatherFormat='{rain} {wind} {chance} {humidity}'),
                          dict(scoreboardInfo='message',scoreboardMessage='{venueStart} | {local}')]:
                 w={**board(),**opts}
                 yield w,g,now.timestamp(),values(w,g,now)

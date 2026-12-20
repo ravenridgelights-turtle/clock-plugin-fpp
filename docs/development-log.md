@@ -336,3 +336,9 @@ Five new tests check all leagues at six sizes in three game states, field direct
 
 - [W passed](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50578906994), including native-pixel preview, storage reporting and browser/native GIF comparisons for the additional rotated and keyed paths.
 - Starter layouts now support a detached preview, new scene, merge or confirmed replacement. Added two broadcast starters. Local templates now group scenes, layer groups and individual widgets. Test previewing, renaming, copying, removing, exporting and re-importing a template with synthetic media. Check that previewing all starters does not save or start output.
+
+## Z • Optional stadium conditions
+
+- [X passed](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50579149199), including the new picker, favorites, right-click overlap menu and optional samples.
+- 355 native tests ran locally, 353 passed and two PHP-only checks were skipped. Weather checks use synthetic current and hourly responses, local UTC dates, missing and invalid coordinates, disabled, hidden, paused and final boards, icon rendering, stale data and expiry. Weather lives in a separate visual snapshot and never reaches scoring actions.
+- An opted-in playing scoreboard uses an existing game's reported venue coordinates for [Open-Meteo](https://open-meteo.com/en/docs). There is one worker with a global 30-second request interval. Cache current readings for 10 minutes and kickoff forecasts for one hour. After that, label retained observations stale until three intervals have elapsed. Never substitute the clock's home location. Forecasts are limited to the next seven days. No new venue requests on editor refresh.

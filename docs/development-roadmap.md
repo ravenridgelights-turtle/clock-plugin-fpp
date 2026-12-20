@@ -1128,18 +1128,18 @@ The game location should have its own weather information, separate from the FPP
 For example, if the user lives in Georgia and is displaying a game in California, the scoreboard should optionally show California stadium weather.
 
 - [x] Retrieve venue location when available.
-- [ ] Retrieve venue coordinates when available.
+- [x] Retrieve venue coordinates when available.
 - [x] Determine venue timezone.
-- [ ] Obtain weather at the actual game location.
-- [ ] Display current outdoor temperature.
+- [x] Obtain weather at the actual game location.
+- [x] Display current outdoor temperature.
 - [x] Display weather condition.
-- [ ] Display weather icon.
-- [ ] Display wind speed.
-- [ ] Display precipitation information where available.
-- [ ] Display humidity where available.
+- [x] Display weather icon.
+- [x] Display wind speed.
+- [x] Display precipitation information where available.
+- [x] Display humidity where available.
 - [x] Support Fahrenheit.
 - [x] Support Celsius.
-- [ ] Support upcoming game forecasts when available.
+- [x] Support upcoming game forecasts when available.
 - [x] Distinguish forecasts from current conditions.
 - [x] Support indoor or dome venue indicators when known.
 - [x] Do not misrepresent outside weather as indoor stadium conditions.
@@ -1741,8 +1741,8 @@ Additional scoreboard information must not overwhelm FPP hardware or external pr
 - [x] Share game data between widgets.
 - [x] Share team profile data between scenes.
 - [x] Share venue information between scenes.
-- [ ] Cache weather by venue.
-- [ ] Cache venue coordinates.
+- [x] Cache weather by venue.
+- [x] Cache venue coordinates.
 - [x] Cache venue timezones.
 - [x] Cache season metadata.
 - [x] Use adaptive polling.
@@ -2080,16 +2080,16 @@ BACK — drawn behind everything above
 - [x] Select the matching canvas widget when clicking a layer.
 - [x] Highlight the corresponding layer when selecting a canvas widget.
 - [x] Show full layer names.
-- [ ] Allow layer names to be renamed easily.
+- [x] Allow layer names to be renamed easily.
 - [x] Avoid excessively truncated widget names.
-- [ ] Display an appropriate icon for each widget type.
-- [ ] Display thumbnails for image layers.
-- [ ] Display optional text previews for text layers.
+- [x] Display an appropriate icon for each widget type.
+- [x] Display thumbnails for image layers.
+- [x] Display optional text previews for text layers.
 - [x] Display visibility controls.
 - [x] Display locking controls.
 - [x] Display group expansion controls.
 - [x] Provide duplicate and delete actions.
-- [ ] Provide a contextual layer menu.
+- [x] Provide a contextual layer menu.
 - [x] Provide layer search and filtering.
 - [x] Provide multi-selection.
 - [x] Preserve undo and redo.
@@ -2106,12 +2106,12 @@ Selecting the correct underlying widget should be easy.
 
 - [x] Select overlapping widgets through the layer panel.
 - [x] Provide a way to cycle through overlapping widgets.
-- [ ] Provide an optional selection menu showing widgets beneath the pointer.
+- [x] Provide an optional selection menu showing widgets beneath the pointer.
 - [x] Preserve actual layer order during selection.
 - [x] Clearly outline the selected widget.
 - [x] Allow temporarily hiding an upper layer.
 - [x] Allow locking background layers.
-- [ ] Distinguish full-canvas background layers from foreground content.
+- [x] Distinguish full-canvas background layers from foreground content.
 - [x] Preserve transparent-layer compositing.
 - [x] Avoid accidental movement of locked backgrounds.
 
@@ -2288,13 +2288,13 @@ Suggested categories:
 - User templates.
 
 - [x] Widget search.
-- [ ] Clear widget icons.
-- [ ] Consistent names.
-- [ ] Short descriptions.
-- [ ] Visual widget previews.
-- [ ] Recently used widgets.
-- [ ] Favorite widgets.
-- [ ] Collapsible categories.
+- [x] Clear widget icons.
+- [x] Consistent names.
+- [x] Short descriptions.
+- [x] Visual widget previews.
+- [x] Recently used widgets.
+- [x] Favorite widgets.
+- [x] Collapsible categories.
 - [x] Drag-and-drop placement where practical.
 
 Do not place the entire widget library permanently above the active layer list.
@@ -3618,8 +3618,8 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Add scoring breakdowns.
 - [x] Add state-aware default layouts.
 - [x] Improve live footer information.
-- [ ] Add stadium weather.
-- [ ] Add stadium temperature.
+- [x] Add stadium weather.
+- [x] Add stadium temperature.
 - [x] Add venue-local time.
 - [ ] Add fully editable sports components.
 - [x] Preserve streaming delay.
