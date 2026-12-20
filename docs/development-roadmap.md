@@ -3689,7 +3689,7 @@ After critical functionality is stable:
 - [x] Test team searching.
 - [x] Test layer ordering.
 - [x] Test storage-aware uploads.
-- [ ] Verify existing functionality.
+- [x] Verify existing functionality.
 - [x] Benchmark resources.
 - [ ] Perform hardware testing where available.
 - [x] Update documentation.

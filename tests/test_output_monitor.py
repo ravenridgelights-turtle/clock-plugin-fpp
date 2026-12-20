@@ -33,6 +33,17 @@ class OutputMonitor(unittest.TestCase):
             with patch.object(c,'output_metrics',side_effect=AssertionError):
                 self.assertEqual(c.dispatch({'action':'measure_output'})['performance'],{})
 
+    def test_pause_counters_report_unexpected_frames_and_reset_rate_history(self):
+        c=self.c
+        c.set_state('running','test')
+        c.pacer.observe(.001,.001)
+        c.set_state('paused','test')
+        self.assertFalse(c.pacer.sent)
+        c.state['frames']+=2
+        c.set_state('paused','still paused')
+        c.diagnostics.resume(c.monotonic(),c.state['frames'],c.monotonic()-10)
+        self.assertEqual(c.output_metrics()['framesWhilePaused'],2)
+
     def test_light_live_report_preserves_scene_status_and_skips_visual_dependencies(self):
         c=self.c
         with (patch.object(c.logos,'available',side_effect=AssertionError),

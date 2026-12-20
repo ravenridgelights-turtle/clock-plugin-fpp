@@ -66,6 +66,36 @@ class FramePacer:
               p95OutputGapMilliseconds=sent95,maxOutputGapMilliseconds=sentMax,cpuBudgetPercent=round(self.budget*100,1),**self.last_resource)
 
 
+class PlaybackDiagnostics:
+    """Passive measurements from existing state changes and accepted frames."""
+    def __init__(self):
+        self.scene = self.last = self.paused = None
+        self.summary = {}
+
+    def state(self, previous, state, now, frames):
+        if state != 'running':
+            self.scene = self.last = None
+        if state == 'paused' and previous == 'running':
+            self.paused = (now, frames)
+        elif state != 'paused':
+            self.paused = None
+
+    def resume(self, now, frames, idle_since):
+        # Sample before requesting a new frame. Exclude the initial startup hold.
+        if self.paused is not None:
+            start, count = self.paused
+            self.summary.update(lastPauseSeconds=round(now-start,2),
+                                lastIdleSeconds=round(now-idle_since,2),
+                                framesWhilePaused=max(0,frames-count))
+            self.paused = None
+
+    def accepted(self, scene, now):
+        if self.scene and self.scene != scene:
+            self.summary.update(sceneSwitches=self.summary.get('sceneSwitches',0)+1,
+                                lastSwitchGapMilliseconds=round((now-self.last)*1000,1))
+        self.scene, self.last = scene, now
+
+
 class PlayerIO:
  """One worker, no polling while stopped; animation never waits on a status GET."""
  def __init__(self,fpp,now=time.monotonic,wake=None):

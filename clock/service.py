@@ -34,7 +34,7 @@ from . import countdown as countdown_api
 from .solar import Solar
 from .scenes import ScenePlayer
 from . import live_scenes
-from .performance import FramePacer,PlayerIO
+from .performance import FramePacer,PlayerIO,PlaybackDiagnostics
 
 
 class Clock:
@@ -62,6 +62,7 @@ class Clock:
         self.monotonic = monotonic
         self.animation_start = monotonic()
         self.last_frame_at = -float('inf')
+        self.diagnostics=PlaybackDiagnostics()
         self.pacer=FramePacer(monotonic);self.wake=threading.Event();self.player_io=PlayerIO(self.fpp,monotonic,self.wake);self.async_player=False;self.start_pending=False;self.background_blocked=False;self.prefetch_generation=0;self.prefetch_busy=False;self.prefetch=None;self.next_prefetch_check=0;self.sports_resume_after=0;self.was_background_blocked=False
         self.events = read_json(self.data/'events.json', {})
         # This lease lives only in /run, survives a service crash/restart, and never a reboot.
@@ -91,7 +92,7 @@ class Clock:
 
     def output_metrics(self):
         return dict(self.pacer.snapshot(self.config['animationFPS']),
-                    **(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing)
+                    **(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing,**self.diagnostics.summary)
 
     def snapshot(self, include_config=True, *, skip_visual=False):
         with self.lock:
@@ -106,7 +107,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='2.7.0')
+                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='2.8.0')
 
     def current_weather(self):
         settings=self.config['weather']
@@ -202,6 +203,11 @@ class Clock:
         atomic_json(self.run/'owner.json', {})
 
     def set_state(self, state, message, error=''):
+        if state!=self.state['state']:
+            self.diagnostics.state(self.state['state'],state,self.monotonic(),self.state['frames'])
+            if state!='running':
+                self.pacer.frames.clear()
+                self.pacer.sent.clear()
         self.state.update(state=state, message=message, error=error, model=self.config['model'], updated=self.now())
 
     def update_scene(self,visible,refresh=True):
@@ -378,6 +384,7 @@ class Clock:
                     self.release_owned()
                     self.set_state('paused', f'Playback ended. Clock returns after {math.ceil(remaining)} more seconds idle.')
                     return
+                self.diagnostics.resume(at,self.state['frames'],self.idle_since)
                 self.resume_pending, self.idle_since = False, None
             name = self.config['model']
             if self.owned and self.owned != name:
@@ -447,6 +454,8 @@ class Clock:
         goals=[(w,countdown_api.target(w,local_now,view['timezone'])) for w in view['widgets'] if w['type']=='countdown']
         fast=any(w.get('format')!='days' and goal and goal.timestamp()>now for w,goal in goals) or any(w['type']=='clock' and (w.get('seconds') or w.get('style')=='ring' or w.get('clockShowDate') and '%S' in w.get('clockDateFormat','')) or
                   '{second}' in w.get('textTemplate','').lower() or
+                  any(s.get('visible',True) and '{second}' in s.get('text','').lower()
+                      for s in w.get('textStyles',{}).values()) or
                   (w['type'] in ('text','ticker') and '{second}' in w.get('text','').lower())
                   for w in view['widgets'] if not w.get('hidden'))
         # Interpolation is local to visible boards, between feed observations.
@@ -504,6 +513,7 @@ class Clock:
                 self.model_cache=dict(self.model_cache,isActive=1)
                 if self.async_player:self.player_io.mark_active(self.config['model'])
                 self.state['frames']+=1
+                self.diagnostics.accepted(self.scene_player.current,self.monotonic())
         if accepted:self.frame_cache=frame;self.frame_bytes=data;self.frame_retry=None
         else:self.frame_retry=self.monotonic()+.003
         self.last_frame_at=at

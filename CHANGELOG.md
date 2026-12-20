@@ -1,5 +1,12 @@
 # Changes
 
+## 2.8.0
+
+- Share widget defaults, limits and raster rules. Preserve widget dimensions when moving, extension data on round trips and individual text styles on output.
+- Add separate clock sections, AM/PM space, radio band controls, score separators, pregame labels, team variables and independent possession styles. Refresh visible seconds inside nested templates.
+- Improve downscaled glyphs, emoji coverage, light and dark themes, and browser cache cleanup. Stream large uploads within the storage reserve and include approved DejaVu recovery files in backups.
+- Record scene handoff gaps, paused frames and idle delay. Reset FPS history on pause. Back off on provider denials and rate limits. Document service restrictions.
+
 ## 2.7.0
 
 - Add tabbed editing, a local draft during shows, map and FPP location choices, timing graphs and a separate live-game manager.

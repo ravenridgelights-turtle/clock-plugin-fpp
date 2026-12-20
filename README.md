@@ -2,6 +2,15 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.8.0
+
+Save a **Project backup** before updating. Update through Plugin Manager when the show is idle and reload the designer.
+
+- Open **Individual text sections** for clock digits, separators and station bands. **Scoreboard labels and game clock** includes the pregame label, score separator, individual possession styles and live team variables. Use a combined template or separate digit settings.
+- The preview and player share widget limits, font grids and baseline rules. Small text and emoji keep more detail. Use **Check output preview** to see how the controller rasterizes an OS font.
+- **Output performance** retains the latest [scene switch and show pause readings](docs/performance.md#scene-and-pause-history-in-28) without an open browser.
+- Clip uploads honor the free-space reserve. Backups can include approved DejaVu recovery files. Review [licenses, provider terms and request limits](docs/licenses-and-services.md) before enabling external feeds.
+
 ## Version 2.7.0
 
 Save a project backup before updating. Refresh the designer after updating the plugin. Existing layouts keep their saved scoreboard style. Use **Stacked controls** to return to the previous inspector layout.

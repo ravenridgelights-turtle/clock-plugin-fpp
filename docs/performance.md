@@ -36,6 +36,14 @@ Each sample reads the preceding five seconds of render and output counters. The 
 - If **Rendering** is near target and **Output** falls behind on changing content, compare **Send**, transport and buffer waits. Identical frames and static scenes naturally lower output.
 - If both fall at a switch, compare **Scene load**, preparation time, CPU throttling and the reported limiting factor. Compare another run with **Prepare next scene** set to one or two seconds. Only one upcoming scene is prepared.
 
+### Scene and pause history in 2.8
+
+**Output performance** keeps the latest observations without starting a sampler. You can close the editor and check them after playback. **Copy performance details** includes the counters.
+
+- **Last scene change** measures the interval between the previous scene's last changed frame accepted by FPP and the next scene's first accepted frame. It includes intentional static holds. Compare continuously moving scenes. The switch counter excludes pauses and restarts.
+- **Last pause through return** shows the interrupted clock's pause length, observed idle delay and number of clock frames accepted during that pause. Expect zero frames. A startup hold does not count as a show interruption. The five-second FPS window restarts after a pause.
+- Counters live in memory and reset when the service restarts. Capture them before updating. They cover plugin output, so visually check the panel for physical flicker and confirm show ownership separately.
+
 ## Frame transport
 
 For a local RGB model, the plugin asks FPP's published model `/mmap` API to prepare its overlay buffer, then maps only the existing `/dev/shm/FPP-Model-Overlay-Buffer-*` file. FPP remains the owner. The plugin validates dimensions, format, length and file identity; it never creates, resizes, changes permissions on or unlinks these files. Packed pixels are written before an atomic release-store publishes the dirty flag. The next frame waits for FPP to clear that flag, preventing overwrite during consumption. Waiting checks do not redraw the scene, and late acknowledgements do not shift every subsequent frame deadline. Missed frames are dropped rather than queued.

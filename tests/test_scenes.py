@@ -127,6 +127,7 @@ class SceneService(unittest.TestCase):
     def test_renders_one_scene_and_survives_remote_show_and_return_delay(self):
         self.clock.tick();self.assertEqual(self.fpp.frames[-1][1][:3],bytes((178,0,0)))
         self.advance(3);self.assertEqual(self.clock.scene_player.current,'two')
+        self.assertEqual(self.clock.output_metrics()['lastSwitchGapMilliseconds'],3000)
         self.fpp.current=dict(status=0,mode=8,current_sequence='remote.fseq')
         self.advance(1);remaining=self.clock.scene_player.remaining
         self.advance(200);self.assertEqual(self.clock.scene_player.remaining,remaining)
@@ -135,6 +136,21 @@ class SceneService(unittest.TestCase):
         self.advance(9);self.assertEqual(self.clock.scene_player.remaining,remaining)
         self.advance(1);self.assertEqual(self.clock.state['state'],'running')
         self.assertEqual(self.clock.scene_player.remaining,remaining)
+        metrics=self.clock.output_metrics()
+        self.assertEqual(metrics['framesWhilePaused'],0)
+        self.assertEqual(metrics['lastPauseSeconds'],211)
+        self.assertEqual(metrics['lastIdleSeconds'],10)
+        self.assertEqual(metrics['sceneSwitches'],1)
+
+    def test_nested_second_template_wakes_only_visible_labels(self):
+        view=scene_layout(self.clock.config,'one')
+        part=dict(text='{SECOND}',visible=True)
+        view['widgets']=[dict(type='clock',seconds=False,textStyles={'hour':part})]
+        def stamp(delta):
+            return self.clock.render_key(view,'one',self.at+delta,{},{})
+        self.assertNotEqual(stamp(0),stamp(1))
+        part['visible']=False
+        self.assertEqual(stamp(0),stamp(1))
 
     def test_manual_play_and_cycle_commands_survive_saved_editor_selection(self):
         self.clock.dispatch(dict(action='play_scene',id='three'));self.clock.tick()
