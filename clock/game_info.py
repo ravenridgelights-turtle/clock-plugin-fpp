@@ -254,7 +254,8 @@ def possession(w,game):
     if not team:return ''
     def token(key,default):
         part=w.get('scoreboardText',{}).get(key,{})
-        return (part.get('text') or '{value}').replace('{value}',default) if part.get('visible',True) else ''
+        from .scoreboard import section_text
+        return section_text(w,game,part.get('text'),default) if part.get('visible',True) else ''
     return (token('holder',team['abbreviation'])+' '+token('ball','BALL')).strip()
 
 

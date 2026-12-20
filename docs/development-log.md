@@ -421,3 +421,9 @@ Five new tests check all leagues at six sizes in three game states, field direct
 - clock/widget-schema.json is the source for new layer defaults, inspector resets, picture parameters, field limits and fractional fields. The daemon sends it on initial get only. The editor and Python validator use the same range definitions. Extra checks on combined values, paths and commands remain on the player. Legacy missing-value defaults stay separate to preserve earlier layouts.
 - Changing an X or Y value now stops at the available margin instead of shrinking the layer. Width and height inputs account for current position. Fractional layer, video and celebration times survive editing.
 - Accept unversioned and v1 layouts, migrate to v2 and reject unsupported versions before writing. An optional bounded extensions object preserves opaque metadata on projects, scenes and widgets. Never enable commands from unknown settings. Keep the import review for unrecognized fields. tests/test_widget_schema.py checks all 21 types, round trips, boundaries and metadata. tests/layout-tools.cjs checks position bounds and field independence.
+
+## AN • Clock, radio and sports text sections
+
+- Added separate clock digits, separator, stacked seconds, non-overlapping AM/PM and captions across faces. Split the radio band from the station when customized. Individual sections support single-pass date, time, weather and value templates.
+- Exposed pregame text, score separator and team/score/clock variables. Customized possession labels render independently. Honor nested sizing, spacing and depth in scoreboard cells. Added native and cross-renderer fixtures.
+- A combined template takes precedence over separate clock digits or possession cells. Live feed content remains dynamic. Use the section's text field to replace it.

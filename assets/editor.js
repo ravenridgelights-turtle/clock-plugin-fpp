@@ -1140,10 +1140,15 @@
     const attach=()=>{w.scoreboardText[part]=style;};
     fields.addEventListener('input',attach,true);fields.addEventListener('change',attach,true);
     check(fields,style,'visible','Show '+scoreTextSections[part].toLowerCase());field(fields,style,'text','Custom section text ({value} = game data)','text',null,true);
-    if(['holder','ball'].includes(part)){
-      fields.append(element('small','tc-wide','Hide the team or BALL separately. Use Start time / possession row for the font and size of the combined row.'));return;
+    fields.append(element('small','tc-wide','Use {value}, {league}, {clock}, {period}, {status}, {awayTeam}, {homeTeam}, {awayName}, {homeName}, {awayRecord}, {homeRecord}, {awayScore} or {homeScore}. Before scores are available, the original label is used.'));
+    if(part==='score'){
+      field(fields,w,'scoreboardVs','Pregame text','text',null,true).value=w.scoreboardVs??'VS';
+      field(fields,w,'scoreboardSeparator','Score separator','text',null,true).value=w.scoreboardSeparator??' - ';
     }
-    fontControls(fields,style,'font','Section font');field(fields,style,'fontSize','Section text height (0 = auto)','number',null,true);field(fields,style,'color','Section text color','color',null,true);field(fields,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
+    if(['holder','ball'].includes(part)){
+      fields.append(element('small','tc-wide','These labels share the possession row. Clear any custom text on the start row to use separate styles.'));
+    }
+    fontControls(fields,style,'font','Section font');field(fields,style,'fontSize','Section text height (0 = fit)','number',null,true);field(fields,style,'color','Section text color','color',null,true);field(fields,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
     typographyControls(fields,style);sectionEffects(fields,w,style);partMotion(fields,style);
     box.append(element('p','small text-body-secondary','Auto keeps small-panel labels at least 7 pixels high. Long team names use abbreviations when needed; other long captions shorten. A chosen height stays fixed and clips if it exceeds the available space. Hidden footer sections free space for the others.'));
   }
@@ -1380,7 +1385,13 @@
     mode.addEventListener('change',()=>{refresh();changed();});refresh();
   }
   function sectionNames(w){
-    return w.type==='clock'?{value:'Clock value',hour:'Hour',minute:'Minute',second:'Flip seconds',date:'Date caption',weather:'Weather caption',ampm:'AM / PM'}:w.type==='countdown'?{title:'Title',caption:'Days / units caption',value:'Number / badge',completed:'Completed message',icon:'Icon'}:w.type==='tune'?{label:'Tune To label',value:'Station / band'}:w.type==='birthday'?{title:'Birthday greeting',value:'Names / age',empty:'No upcoming birthdays'}:null;
+    if(w.type==='clock'){
+      const split=['flip','stacked','diagonal','words'].includes(w.style);
+      const fields=w.style==='analog'?{}:split?{hour:'Hour',minute:'Minute',second:'Seconds'}:
+        {value:'Clock value',hour:'Hour',minute:'Minute',second:'Seconds',separator:'Time separator'};
+      return {...fields,date:'Date caption',weather:'Weather caption',ampm:'AM / PM'};
+    }
+    return w.type==='countdown'?{title:'Title',caption:'Days / units caption',value:'Number / badge',completed:'Completed message',icon:'Icon'}:w.type==='tune'?(w.tuneLayout==='inline'?{value:'Station line'}:{label:'Tune To label',value:'Station / band',band:'Radio band'}):w.type==='birthday'?{title:'Birthday greeting',value:'Names / age',empty:'No upcoming birthdays'}:null;
   }
   const expandedParts=new Set();
   function choosePart(w,part){
@@ -1391,7 +1402,10 @@
   }
   function textSections(w,wrap){
     const sections=sectionNames(w);if(!sections)return;
-    const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);let selectedPart=textSectionChoice.get(w.id)||Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font');field(grid,style,'fontSize','Section text height (0 = fit)','number');field(grid,style,'color','Section color','color');field(grid,style,'align','Section alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');typographyControls(grid,style);sectionEffects(grid,w,style);partMotion(grid,style);
+    const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);
+    if(w.type==='clock')grid.append(element('small','tc-wide','Turn captions and seconds on in Clock settings. A custom clock template takes priority over separate digits. Separate digits use individual styles instead of the combined clock value.'));
+    grid.append(element('small','tc-wide','Combine {value} with {time}, {date}, {weekday}, {temp}, {location} or {weather}. Station text also supports {label}, {station} and {band}.'));
+    const choice=textSectionChoice.get(w.id),selectedPart=Object.hasOwn(sections,choice)?choice:Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font');field(grid,style,'fontSize','Section text height (0 = fit)','number');field(grid,style,'color','Section text color','color');field(grid,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');typographyControls(grid,style);sectionEffects(grid,w,style);partMotion(grid,style);
   }
   function partMotion(grid,style){
     const box=element('details','tc-wide border rounded p-2'),body=element('div','tc-prop-grid mt-2');

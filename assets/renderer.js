@@ -187,7 +187,7 @@
   }
   function hasEmoji(t){return !!emojiMeta&&emojiRuns(t).some(run=>run[1]);}
   function emojiFields(w,birthdays=[]){
-    return [w.weekdayNames,w.weekdayShortNames,w.monthNames,w.monthShortNames,w.weatherFallback,w.locationLabel,w.temperatureUnit,w.windUnit,w.humidityUnit,w.birthdayFormat,w.singleDay,w.manyDays,w.singleCaption,w.manyCaption,w.hmsCaption,w.fullCaption,w.compactCaption,w.missingTarget,w.missingCaption,w.daySuffix,w.hourSuffix,w.dateSeparator,w.timeSeparator,w.clockDateFormat,w.text,w.label,w.station,w.band,w.doneText,w.countdownIcon,w.countdownTitle,w.textTemplate,w.birthdayGreeting,w.birthdayEmpty,w.scoreboardTeamLabel,w.scoreboardWaitingTitle,w.scoreboardWaitingText,w.scoreboardOfflineText,w.scoreboardMessage,w.scoreboardVenueFormat,w.scoreboardWeatherFormat,w.missingInfo,w.fallbackText,w.scoreboardProfile?.name,w.scoreboardProfile?.abbreviation,
+    return [w.weekdayNames,w.weekdayShortNames,w.monthNames,w.monthShortNames,w.weatherFallback,w.locationLabel,w.temperatureUnit,w.windUnit,w.humidityUnit,w.birthdayFormat,w.singleDay,w.manyDays,w.singleCaption,w.manyCaption,w.hmsCaption,w.fullCaption,w.compactCaption,w.missingTarget,w.missingCaption,w.daySuffix,w.hourSuffix,w.dateSeparator,w.timeSeparator,w.clockDateFormat,w.text,w.label,w.station,w.band,w.doneText,w.countdownIcon,w.countdownTitle,w.textTemplate,w.birthdayGreeting,w.birthdayEmpty,w.scoreboardVs,w.scoreboardSeparator,w.scoreboardTeamLabel,w.scoreboardWaitingTitle,w.scoreboardWaitingText,w.scoreboardOfflineText,w.scoreboardMessage,w.scoreboardVenueFormat,w.scoreboardWeatherFormat,w.missingInfo,w.fallbackText,w.scoreboardProfile?.name,w.scoreboardProfile?.abbreviation,
       ...(w.type==='birthday'?birthdays.filter(b=>!w.birthdayPerson||w.birthdayPerson===b.id).map(b=>b.name):[]),...Object.values(w.celebrationLabels||{}),...[...Object.values(w.textStyles||{}),...Object.values(w.scoreboardText||{})].map(a=>a.text),...(w.celebrationCustom?.widgets||[]).flatMap(child=>emojiFields(child,birthdays))];
   }
   async function loadEmoji(config,timestamp=Date.now(),timezone='UTC'){
@@ -334,7 +334,7 @@
     let days=durationDays;
     if(w.countdownDays==='calendar'){const q=parts(target,timezone);days=Math.max(0,Math.round((Date.UTC(q.year,q.month-1,q.day)-Date.UTC(p.year,p.month-1,p.day))/86400000));}
     result.days=days;result.done=seconds===0;
-    const sep=w.timeSeparator||':',timer=[h,m,s].map(pad).join(sep),dayLabel=durationDays+(w.daySuffix||'D');
+    const sep=w.timeSeparator??':',timer=[h,m,s].map(pad).join(sep),dayLabel=durationDays+(w.daySuffix||'D');
     if(!seconds){result.value=w.doneText??'00:00:00';result.unit='';}
     else if(w.format==='days'){result.value=String(days);result.unit=days===1?(w.singleCaption||'DAY TO GO'):(w.manyCaption||'DAYS TO GO');}
     else if(w.format==='hms'){result.value=[durationDays*24+h,m,s].map(pad).join(sep);result.unit=w.hmsCaption||'HRS : MIN : SEC';}
@@ -377,9 +377,9 @@
       monthname:calendarName(w,'month',p.month-1),monthshort:calendarName(w,'month',p.month-1,true),
       weekday:calendarName(w,'weekday',index),weekdayshort:calendarName(w,'weekday',index,true),
       day:p.day,day2:pad(p.day),hour:p.hour%12||12,hour24:pad(p.hour),minute:pad(p.minute),second:pad(p.second),ampm:p.hour<12?'AM':'PM',
-      time:text({type:'clock',timeSeparator:w.timeSeparator},p,weather,now,tz),date:[pad(p.month),pad(p.day),p.year].join(w.dateSeparator||'/'),
-      location:w.locationLabel||'',tempunit:w.temperatureUnit||(celsius?'°C':'°F'),
-      windunit:w.windUnit||(celsius?'KPH':'MPH'),humidityunit:w.humidityUnit||'%'};
+      time:text({type:'clock',timeSeparator:w.timeSeparator},p,weather,now,tz),date:[pad(p.month),pad(p.day),p.year].join(w.dateSeparator??'/'),
+      location:w.locationLabel||'',tempunit:w.temperatureUnit??(celsius?'°C':'°F'),
+      windunit:w.windUnit??(celsius?'KPH':'MPH'),humidityunit:w.humidityUnit??'%'};
     if(raw!==undefined)tokens.value=raw;
     if(w.type==='tune')Object.assign(tokens,{station:w.station,band:w.band,label:w.label});
     for(const k of ['temp','humidity','wind','weather']){
@@ -398,13 +398,13 @@
     }
     switch(w.type){
       case 'clock':{
-        const sep=w.style==='flip'?':':w.timeSeparator||':';
+        const sep=w.style==='flip'?':':w.timeSeparator??':';
         return (w.hour24?pad(p.hour):w.clockLeadingZero?pad(p.hour%12||12):String(p.hour%12||12))+sep+pad(p.minute)+(w.seconds?sep+pad(p.second):'');
       }
       case 'date':{
-        if(w.format==='MON DD')return calendarName(w,'month',p.month-1,true,true)+(w.dateSeparator||' ')+pad(p.day);
-        if(w.format==='YYYY-MM-DD')return [p.year,pad(p.month),pad(p.day)].join(w.dateSeparator||'-');
-        return (w.format==='DD/MM'?[p.day,p.month]:[p.month,p.day]).map(pad).join(w.dateSeparator||'/');
+        if(w.format==='MON DD')return calendarName(w,'month',p.month-1,true,true)+(w.dateSeparator??' ')+pad(p.day);
+        if(w.format==='YYYY-MM-DD')return [p.year,pad(p.month),pad(p.day)].join(w.dateSeparator??'-');
+        return (w.format==='DD/MM'?[p.day,p.month]:[p.month,p.day]).map(pad).join(w.dateSeparator??'/');
       }
       case 'weekday':case 'weekdays':return calendarName(w,'weekday',week.indexOf(p.weekday),w.weekdayFormat==='short',true);
       case 'countdown':{
@@ -518,7 +518,7 @@
   }
   function paintText(c,t,w){
     if(w.visible===false)return;
-    if(w._partText)t=w._partText.replaceAll('{value}',t);
+    if(w._partText)t=w._textContext?templateText(w,w._partText,...w._textContext,t):expand(w._partText,{value:t});
     if(w.partWidth||w.partHeight){
       const inner=surface(Math.min(c.width,w.partWidth||c.width),Math.min(c.height,w.partHeight||c.height));
       paintText(inner,t,{...w,partWidth:0,partHeight:0,_partText:'',textOffsetX:0,textOffsetY:0});
@@ -761,8 +761,8 @@
   }
   function scoreLabelPlan(text,w,part,width,height,fallback='',minSize=7){
     const style=scoreTextStyle(w,part);let size=Math.min(style.fontSize||height,height);
-    if(!style.fontSize&&!['scrollOverflow','scrollLeft','scrollRight'].includes(style.textMotion)){const minimum=Math.min(minSize,height);while(size>minimum&&plainMeasure(text,textFont(style),size)[0]>width)size=Math.max(minimum,Math.min(size-1,Math.floor(size*width/plainMeasure(text,textFont(style),size)[0])));if(fallback&&plainMeasure(text,textFont(style),size)[0]>width)text=fallback;if(plainMeasure(text,textFont(style),size)[0]>width){let shortened=text;while(shortened&&plainMeasure(shortened+'..',textFont(style),size)[0]>width)shortened=Array.from(shortened).slice(0,-1).join('');text=shortened?shortened+'..':'';}}
-    return {text,style:{...w,...style,fontSize:Math.max(1,size),textSizing:'height',textDepth:0,textMotion:style.textMotion||'none',textEffect:style.textEffect||'none'}};
+    if((style.textSizing||'height')==='height'&&!style.fontSize&&!['scrollOverflow','scrollLeft','scrollRight'].includes(style.textMotion)){const minimum=Math.min(minSize,height);while(size>minimum&&runWidth(text,style,textFont(style),size)>width)size=Math.max(minimum,Math.min(size-1,Math.floor(size*width/runWidth(text,style,textFont(style),size))));if(fallback&&runWidth(text,style,textFont(style),size)>width)text=fallback;if(runWidth(text,style,textFont(style),size)>width){let shortened=text;while(shortened&&runWidth(shortened+'..',style,textFont(style),size)>width)shortened=Array.from(shortened).slice(0,-1).join('');text=shortened?shortened+'..':'';}}
+    return {text,style:{...w,...style,fontSize:Math.max(1,size),textSizing:style.textSizing||'height',textDepth:style.textDepth||0,textMotion:style.textMotion||'none',textEffect:style.textEffect||'none'}};
   }
   const defaultPages={pre:['broadcast','weather','city','records','rankings'],
     in:['down','periods','lastScore','shots','hits','rebounds','assists'],
@@ -839,12 +839,27 @@
     const text=Array.from(expand(w.scoreboardWeatherFormat||'{temp} {condition}',values).trim()).slice(0,100).join('');
     return text?(info.weatherStale?'STALE ':'')+(state==='pre'?'FCST ':'')+(info.indoor?'OUTSIDE ':'')+text:'';
   }
+  function sectionText(w,g,template,value){
+    if(!template)return value;
+    const data={value,league:w.scoreboardLeague.toUpperCase(),clock:g?.clock||'',
+      period:g?.period||'',status:g?scoreboardStatus(g,w.scoreboardLeague):''};
+    for(const side of ['away','home']){
+      const team=g?.[side]||{};
+      for(const [token,key] of Object.entries({team:'abbreviation',name:'name',record:'record',score:'score'})){
+        data[side+token]=key==='score'&&g?.state==='pre'?'':team[key]??'';
+      }
+    }
+    for(const [,key] of template.matchAll(/\{([a-zA-Z0-9_]+)\}/g)){
+      if(key.toLowerCase().endsWith('score')&&['','?',undefined].includes(data[key.toLowerCase()]))return value;
+    }
+    return expand(template,data);
+  }
   function possession(w,g){
     const team=[g.away,g.home].find(t=>t.id&&t.id===g.info?.possession);
     if(!team)return '';
     function token(key,value){
       const part=w.scoreboardText?.[key];
-      return part?.visible===false?'':(part?.text||'{value}').replaceAll('{value}',value);
+      return part?.visible===false?'':sectionText(w,g,part?.text,value);
     }
     return (token('holder',team.abbreviation)+' '+token('ball','BALL')).trim();
   }
@@ -1000,12 +1015,24 @@
       let [x,y,ww,hh]=rect;
       const style=scoreTextStyle(w,part);
       if(ww<1||hh<1||!style.visible)return;
+      if(part==='start'&&g?.state==='in'&&w.scoreboardLayout&&w.scoreboardLayout!=='classic'&&
+          (w.scoreboardText?.holder||w.scoreboardText?.ball)&&!style.text){
+        const team=[g.away,g.home].find(t=>t.id&&t.id===g.info?.possession);
+        if(team){
+          const items=[['holder',team.abbreviation],['ball','BALL']].filter(([key])=>scoreTextStyle(w,key).visible);
+          items.forEach(([key,value],i)=>{
+            const left=Math.floor(i*ww/items.length);
+            label(value,[x+left,y,Math.floor((i+1)*ww/items.length)-left,hh],key);
+          });
+          return;
+        }
+      }
       if(w.scoreboardWeatherIcon&&g?.info?.weatherCode!=null&&text&&ww>hh*2&&text===venueWeather(w,g.info,g.state)){
         const badge=surface(hh,hh);
         icon(badge,w,{code:g.info.weatherCode,isDay:g.info.weatherDay!==false});
         b.drawImage(badge,x,y);x+=hh+1;ww-=hh+1;
       }
-      const planned=scoreLabelPlan((style.text||'').replaceAll('{value}',text)||text,w,part,ww,hh,fallback,g&&!layout.ribbon&&part!=='start'?7:5),target=surface(ww,hh);
+      const planned=scoreLabelPlan(sectionText(w,g,style.text,text),w,part,ww,hh,style.text?'':fallback,g&&!layout.ribbon&&part!=='start'?7:5),target=surface(ww,hh);
       paintText(target,planned.text,planned.style);b.drawImage(target,x,y);
     }
     if(!g){
@@ -1042,8 +1069,8 @@
       label(w.scoreboardNames==='name'?t.name:t.abbreviation,[x+padding,body-padding-layout.teamH,Math.max(1,side-2*padding),layout.teamH],key,t.abbreviation);
     }
     const [x,y,ww,hh]=layout.score,score=surface(ww,hh),scoreStyle=w.scoreboardText?.score||{};
-    const value=g.state==='pre'?'VS':g.away.score+' - '+g.home.score;
-    paintText(score,(scoreStyle.text||'{value}').replaceAll('{value}',value),{...w,...scoreStyle});b.drawImage(score,x,y);
+    const value=g.state==='pre'?(w.scoreboardVs??'VS'):g.away.score+(w.scoreboardSeparator??' - ')+g.home.score;
+    paintText(score,sectionText(w,g,scoreStyle.text,value),{...w,...scoreStyle});b.drawImage(score,x,y);
     label(scoreboardStatus(g,w.scoreboardLeague),layout.status,'status');
     if(layout.ribbon&&g.state!=='pre'){broadcast(c,w,g,layout,label,timestamp,timezone);return;}
     if(Object.keys(layout.footer).length){b.fillStyle='#38404b';b.fillRect(0,body,width,1);let start='START TBD';try{const p=parts(Date.parse(g.date),timezone);start=pad(p.month)+'/'+pad(p.day)+' '+(p.hour%12||12)+':'+pad(p.minute)+(p.hour<12?'A':'P');}catch(_){}const values=scoreFooter(w,g,timestamp,start,timezone);for(const [part,rect] of Object.entries(layout.footer)){
@@ -1216,6 +1243,7 @@
     for(const sourceWidget of config.widgets){
       if(sourceWidget.hidden)continue;
       const w={...sourceWidget,_elapsed:elapsed};
+      if(w.textStyles)w._textContext=[p,weather,timestamp,timezone];
       // Collect the actual line height on the selected text layer's existing render pass.
       if(metrics&&w.id===metrics.id)w._metrics=metrics;
       if(window.TurtleEffects.timing(w,elapsed,sceneDuration)[1]<=0)continue;const c=surface(w.w,w.h),b=ctx(c);if(w.background){b.fillStyle=w.background;b.fillRect(0,0,c.width,c.height);}
@@ -1235,7 +1263,7 @@
           b.drawImage(row,horizontal?start:0,horizontal?0:start);
         }
       }else if(w.type==='birthday')TurtleClockWidgets.paintBirthday(c,w,p,config,paintText);
-      else if(w.type==='clock'&&(['stacked','diagonal','words','dots','ring'].includes(w.style)||w.style==='digital'&&(w.clockShowDate||w.clockShowWeather||w.clockShowAmPm)))TurtleClockWidgets.clock(c,w,p,config,weather,timestamp,timezone,paintText,shownText);
+      else if(w.type==='clock')TurtleClockWidgets.clock(c,w,p,config,weather,timestamp,timezone,paintText,shownText);
       else if(w.type==='countdown'&&(w.countdownStyle||'plain')!=='plain')countdownCard(c,w,p,timestamp,timezone);
       else if(w.type==='countdown'){
         const data=countdownData(w,p,timestamp,timezone),value=w.format==='days'&&Number.isFinite(data.target)&&!data.done?data.days+(w.daySuffix||'D'):data.value;
@@ -1254,20 +1282,17 @@
       else if(w.type==='tune'){
         const station=((w.station||'')+' '+(w.band||'')).trim();
         if(w.tuneLayout==='inline')paintText(c,shownText(w,p,weather,timestamp,timezone),TurtleClockWidgets.part(w,'value'));
-        else{const h=Math.max(1,Math.floor(c.height/3)),label=surface(c.width,h),value=surface(c.width,Math.max(1,c.height-h-1));paintText(label,w.label||'',TurtleClockWidgets.part({...w,color:w.accent},'label'));b.drawImage(label,0,0);paintText(value,station,TurtleClockWidgets.part(w,'value'));b.drawImage(value,0,h+1);}
+        else{const h=Math.max(1,Math.floor(c.height/3)),label=surface(c.width,h),value=surface(c.width,Math.max(1,c.height-h-1));paintText(label,w.label||'',TurtleClockWidgets.part({...w,color:w.accent},'label'));b.drawImage(label,0,0);if(w.textStyles?.band&&w.textStyles.band.visible!==false){
+          const split=Math.max(1,Math.floor(value.width*2/3));
+          for(const [key,left,ww,data] of [['value',0,split,w.station],['band',split,value.width-split,w.band]]){
+            const cell=surface(ww,value.height);paintText(cell,data,TurtleClockWidgets.part(w,key));ctx(value).drawImage(cell,left,0);
+          }
+        }else paintText(value,w.textStyles?.band?w.station:station,TurtleClockWidgets.part(w,'value'));b.drawImage(value,0,h+1);}
       }
       else if(w.type==='icon')icon(c,w,weather);
       else if(w.type==='line'){b.fillStyle=w.color;b.fillRect(0,0,c.width,c.height);}
       else if(w.type==='rectangle'){b.strokeStyle=w.color;b.strokeRect(.5,.5,c.width-1,c.height-1);}
-      else if(w.type==='clock'&&w.style==='analog'){
-        const cx=(c.width-1)/2,cy=(c.height-1)/2,r=Math.max(1,Math.min(cx,cy)-1);b.strokeStyle=w.dimColor;b.beginPath();b.arc(cx,cy,r,0,Math.PI*2);b.stroke();b.fillStyle=w.color;
-        for(let i=0;i<12;i++)b.fillRect(Math.round(cx+Math.sin(i*Math.PI/6)*(r-1)),Math.round(cy-Math.cos(i*Math.PI/6)*(r-1)),1,1);
-        const hands=[[p.hour%12+p.minute/60,r*.53,w.color],[p.minute/5+p.second/300,r*.8,w.color]];if(w.seconds)hands.push([p.second/5,r*.9,w.accent]);
-        hands.forEach(([v,len,color])=>{b.strokeStyle=color;b.beginPath();b.moveTo(cx,cy);b.lineTo(Math.round(cx+Math.sin(v*Math.PI/6)*len),Math.round(cy-Math.cos(v*Math.PI/6)*len));b.stroke();});
-      }else if(w.type==='clock'&&w.style==='flip'){
-        const ts=text(w,p,weather,timestamp,timezone).split(':'),cw=Math.max(1,Math.floor((c.width-(ts.length-1)*2)/ts.length));
-        ts.forEach((t,i)=>{const card=surface(cw,c.height),cc=ctx(card);cc.fillStyle=w.dimColor;cc.fillRect(0,0,cw,c.height);paintText(card,t,TurtleClockWidgets.part(w,['hour','minute','second'][i]));cc.fillStyle=w.background||config.background;cc.fillRect(0,Math.floor(c.height/2),cw,1);b.drawImage(card,i*(cw+2),0);});
-      }else if(w.type==='text'&&w.textMotion==='path')drawTravel(c,w,shownText(w,p,weather,timestamp,timezone),elapsed);
+      else if(w.type==='text'&&w.textMotion==='path')drawTravel(c,w,shownText(w,p,weather,timestamp,timezone),elapsed);
       else paintText(c,shownText(w,p,weather,timestamp,timezone),TurtleClockWidgets.part(w,'value'));
       TurtleLayers.blend(d,window.TurtleEffects.apply(TurtleLayers.apply(c,w,elapsed),w,elapsed,sceneDuration),w.x,w.y,w.blendMode||'normal');
     }

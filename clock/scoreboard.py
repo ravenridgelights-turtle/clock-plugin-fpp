@@ -1,4 +1,5 @@
 """Readable scoreboard sections with independent typography and bounded cells."""
+import re
 from datetime import datetime
 from PIL import Image,ImageDraw
 from .sports import scoreboard_game
@@ -45,19 +46,19 @@ def geometry(w,width,height):
 
 
 def label_plan(text,w,part,width,height,fallback='',minimum_size=7):
-    from .render import plain_measure,text_font
+    from .render import run_width,text_font
     style=text_style(w,part);size=min(style['fontSize'] or height,height)
-    if not style['fontSize'] and style.get('textMotion') not in ('scrollOverflow','scrollLeft','scrollRight'):
+    if style.get('textSizing','height')=='height' and not style['fontSize'] and style.get('textMotion') not in ('scrollOverflow','scrollLeft','scrollRight'):
         minimum=min(minimum_size,height)
-        while size>minimum and plain_measure(text,text_font(style),size)[0]>width:
-            measured=plain_measure(text,text_font(style),size)[0]
+        while size>minimum and run_width(text,style,text_font(style),size)>width:
+            measured=run_width(text,style,text_font(style),size)
             size=max(minimum,min(size-1,size*width//measured))
-        if fallback and plain_measure(text,text_font(style),size)[0]>width:text=fallback
-        if plain_measure(text,text_font(style),size)[0]>width:
+        if fallback and run_width(text,style,text_font(style),size)>width:text=fallback
+        if run_width(text,style,text_font(style),size)>width:
             shortened=text
-            while shortened and plain_measure(shortened+'..',text_font(style),size)[0]>width:shortened=shortened[:-1]
+            while shortened and run_width(shortened+'..',style,text_font(style),size)>width:shortened=shortened[:-1]
             text=(shortened+'..') if shortened else ''
-    return dict(text=text,style={**w,**style,'fontSize':max(1,size),'textSizing':'height','textDepth':0,'textMotion':style.get('textMotion','none'),'textEffect':style.get('textEffect','none')})
+    return dict(text=text,style={**w,**style,'fontSize':max(1,size),'textSizing':style.get('textSizing','height'),'textDepth':style.get('textDepth',0),'textMotion':style.get('textMotion','none'),'textEffect':style.get('textEffect','none')})
 
 
 def team_rows(w,team,timezone):
@@ -79,6 +80,21 @@ def team_rows(w,team,timezone):
     return title,message
 
 
+def section_text(w,game,template,value):
+    if not template:return value
+    from .render import expand
+    g=game or {}
+    data=dict(value=value,league=w['scoreboardLeague'].upper(),clock=g.get('clock',''),
+              period=g.get('period') or '',status=display_status(g,w['scoreboardLeague']) if g else '')
+    for side in ('away','home'):
+        team=g.get(side,{})
+        for token,key in [('team','abbreviation'),('name','name'),('record','record'),('score','score')]:
+            data[side+token]='' if key=='score' and g.get('state')=='pre' else team.get(key,'')
+    if any(k.lower().endswith('score') and data.get(k.lower()) in ('','?',None)
+           for k in re.findall(r'\{([a-zA-Z0-9_]+)\}',template)):return value
+    return expand(template,data)
+
+
 def paint(tile,w,scores,now,timezone,logos=None):
     from .render import paint_text,paint_icon
     from .game_info import venue_weather
@@ -92,12 +108,25 @@ def paint(tile,w,scores,now,timezone,logos=None):
     def label(text,rect,part,fallback=''):
         x,y,ww,hh=rect
         if ww<1 or hh<1 or not text_style(w,part)['visible']:return
+        # A customized possession row gives the two labels independent cells.
+        styles=w.get('scoreboardText',{})
+        if (part=='start' and game and game['state']=='in' and w.get('scoreboardLayout','classic')!='classic'
+                and ('holder' in styles or 'ball' in styles) and not styles.get('start',{}).get('text')):
+            team=next((game[k] for k in ('away','home') if game[k]['id'] and game[k]['id']==info.get('possession')),None)
+            if team:
+                parts=[(key,value) for key,value in [('holder',team['abbreviation']),('ball','BALL')] if text_style(w,key)['visible']]
+                for i,(key,value) in enumerate(parts):
+                    left=i*ww//len(parts)
+                    label(value,(x+left,y,(i+1)*ww//len(parts)-left,hh),key)
+                return
         if (w.get('scoreboardWeatherIcon') and 'weatherCode' in info and text and ww>hh*2 and
             text==venue_weather(w,info,game['state'])):
             badge=Image.new('RGBA',(hh,hh))
             paint_icon(badge,w,dict(code=info['weatherCode'],isDay=info.get('weatherDay',True)))
             tile.alpha_composite(badge,(x,y));x+=hh+1;ww-=hh+1
-        text=text_style(w,part).get('text','').replace('{value}',text) or text
+        template=text_style(w,part).get('text','')
+        text=section_text(w,game,template,text)
+        if template:fallback=''
         planned=label_plan(text,w,part,ww,hh,fallback,5 if not game or part=='start' or g['ribbon'] else 7);target=Image.new('RGBA',(ww,hh))
         paint_text(target,planned['text'],planned['style']);tile.alpha_composite(target,(x,y))
     if not game:
@@ -148,8 +177,8 @@ def paint(tile,w,scores,now,timezone,logos=None):
         label(team['name'] if w.get('scoreboardNames')=='name' else team['abbreviation'],(x+pad,body-pad-g['teamH'],max(1,side-2*pad),g['teamH']),key,team['abbreviation'])
     x,y,ww,hh=g['score'];score=Image.new('RGBA',(ww,hh))
     score_style=w.get('scoreboardText',{}).get('score',{})
-    value='VS' if game['state']=='pre' else game['away']['score']+' - '+game['home']['score']
-    paint_text(score,(score_style.get('text') or '{value}').replace('{value}',value),{**w,**score_style})
+    value=w.get('scoreboardVs','VS') if game['state']=='pre' else game['away']['score']+w.get('scoreboardSeparator',' - ')+game['home']['score']
+    paint_text(score,section_text(w,game,score_style.get('text'),value),{**w,**score_style})
     tile.alpha_composite(score,(x,y))
     label(display_status(game,w['scoreboardLeague']),g['status'],'status')
     if g['ribbon'] and game['state']!='pre':

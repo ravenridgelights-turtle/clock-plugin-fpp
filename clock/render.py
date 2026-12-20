@@ -345,7 +345,9 @@ def text_image(text, font, color, dark):
 
 def paint_text(im,text,w):
     if not w.get('visible',True):return
-    if w.get('_partText'):text=w['_partText'].replace('{value}',text)
+    if w.get('_partText'):
+        text=(template_text(w,w['_partText'],*w['_textContext'],value=text) if '_textContext' in w
+              else expand(w['_partText'],dict(value=text)))
     if w.get('partWidth') or w.get('partHeight'):
         width=min(im.width,w.get('partWidth') or im.width);height=min(im.height,w.get('partHeight') or im.height)
         inner=Image.new('RGBA',(width,height))
@@ -991,6 +993,7 @@ def missing_content(tile,w,images):
 
 def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None):
     w=dict(w,_elapsed=elapsed)
+    if w.get('textStyles'):w['_textContext']=(now,weather,config['timezone'])
     tile = Image.new('RGBA', (w['w'], w['h']), rgb(w['background'])+(255,) if w.get('background') else (0, 0, 0, 0))
     d = ImageDraw.Draw(tile)
     kind = w['type']
@@ -1015,7 +1018,7 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
     elif kind == 'birthday':
         from .birthdays import paint
         paint(tile,w,config,now)
-    elif kind == 'clock' and (w.get('style') in ('stacked','diagonal','words','dots','ring') or w.get('style')=='digital' and any(w.get(key) for key in ('clockShowDate','clockShowWeather','clockShowAmPm'))):
+    elif kind == 'clock':
         from .clock_faces import paint
         paint(tile,w,now,config,weather)
     elif kind=='countdown':
@@ -1067,7 +1070,12 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
             paint_text(label, w['label'], part_style(dict(w,color=w['accent']),'label'))
             tile.alpha_composite(label)
             value = Image.new('RGBA', (tile.width, max(1, tile.height-h-1)))
-            paint_text(value, station, part_style(w,'value'))
+            if 'band' in w.get('textStyles',{}) and w['textStyles']['band'].get('visible',True):
+                split=max(1,value.width*2//3)
+                for name,left,ww,data in [('value',0,split,w['station']),('band',split,value.width-split,w['band'])]:
+                    cell=Image.new('RGBA',(max(1,ww),value.height))
+                    paint_text(cell,data,part_style(w,name));value.alpha_composite(cell,(left,0))
+            else:paint_text(value, w['station'] if 'band' in w.get('textStyles',{}) else station, part_style(w,'value'))
             tile.alpha_composite(value, (0, h+1))
     elif kind == 'icon':
         paint_icon(tile, w, weather)
@@ -1075,27 +1083,6 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
         d.rectangle((0, 0, tile.width-1, tile.height-1), fill=rgb(w['color']))
     elif kind == 'rectangle':
         d.rectangle((0, 0, tile.width-1, tile.height-1), outline=rgb(w['color']))
-    elif kind == 'clock' and w.get('style') == 'analog':
-        cx, cy = (tile.width-1)/2, (tile.height-1)/2
-        r = max(1, min(cx, cy)-1)
-        d.ellipse((cx-r, cy-r, cx+r, cy+r), outline=rgb(w['dimColor']))
-        for i in range(12):
-            a = i*math.pi/6
-            d.point((round(cx+math.sin(a)*(r-1)), round(cy-math.cos(a)*(r-1))), fill=rgb(w['color']))
-        for value, radius, c in [(now.hour%12+now.minute/60, r*.53, w['color']),
-                                  (now.minute/5+now.second/300, r*.8, w['color'])] + (
-                                      [(now.second/5, r*.9, w['accent'])] if w.get('seconds') else []):
-            a = value*math.pi/6
-            d.line((cx, cy, round(cx+math.sin(a)*radius), round(cy-math.cos(a)*radius)), fill=rgb(c))
-    elif kind == 'clock' and w.get('style') == 'flip':
-        text = content(w, now, weather, config['timezone'])
-        parts = text.split(':')
-        gap, cw = 2, max(1, (tile.width-(len(parts)-1)*2)//len(parts))
-        for i, part in enumerate(parts):
-            card = Image.new('RGBA', (cw, tile.height), rgb(w['dimColor'])+(255,))
-            paint_text(card, part, part_style(w,('hour','minute','second')[i]))
-            ImageDraw.Draw(card).line((0, tile.height//2, cw-1, tile.height//2), fill=rgb(w.get('background') or config['background']))
-            tile.paste(card, (i*(cw+gap), 0))
     else:
         paint_text(tile, shown_content(w, now, weather, config['timezone']), part_style(w,'value'))
     return tile

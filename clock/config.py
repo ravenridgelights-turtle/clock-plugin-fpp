@@ -328,7 +328,7 @@ def _validate_layout(raw, nested=False):
         if not isinstance(styles,dict) or len(styles)>12:raise ValueError('Use up to twelve text sections.')
         w['textStyles']={}
         for part,style in styles.items():
-            if part not in ('title','caption','label','value','hour','minute','date','weather','ampm','unit','band','second','completed','icon','empty') or not isinstance(style,dict):raise ValueError('Invalid text section.')
+            if part not in ('title','caption','label','value','hour','minute','date','weather','ampm','unit','band','second','separator','completed','icon','empty') or not isinstance(style,dict):raise ValueError('Invalid text section.')
             w['textStyles'][part]=dict(font=normalize_font(style.get('font',w['font'])),fontSize=field_number('fontSize',style.get('fontSize', 0),'Section font size'),color=color(style.get('color',w['color'])),align=choice(style.get('align','center'),('left','center','right'),'section alignment'),visible=bool(style.get('visible',True)),text=str(style.get('text',''))[:200],fontRendering=choice(style.get('fontRendering',w.get('fontRendering','crisp')),('crisp','smooth'),'section rendering'))
             remember_face(style,w['textStyles'][part])
             typography(style,w['textStyles'][part])
@@ -484,6 +484,8 @@ def _validate_layout(raw, nested=False):
                         any(k not in FIELDS or k in ('rotate','auto') for k in fields)):
                         raise ValueError('Choose up to eight information rows for each game state.')
                     w['scoreboardPages'][state]=list(dict.fromkeys(fields))
+            w['scoreboardVs']=str(v.get('scoreboardVs','VS'))[:32]
+            w['scoreboardSeparator']=str(v.get('scoreboardSeparator',' - '))[:12]
             w['scoreboardMessage']=str(v.get('scoreboardMessage',''))[:100]
             if 'scoreboardStartZone' in v:
                 w['scoreboardStartZone']=choice(v['scoreboardStartZone'],('panel','venue','both'),'start time zone')

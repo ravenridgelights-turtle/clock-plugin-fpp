@@ -50,6 +50,20 @@ class ScoreboardTextTests(unittest.TestCase):
         self.assertIn((255,0,255),im.getdata());self.assertIn((255,255,255),im.getdata())
         self.assertEqual(w['color'],'#ffffff')
 
+    def test_section_tokens_and_independent_cells(self):
+        from clock.scoreboard import section_text
+        c=config(scoreboardLayout='broadcast',scoreboardSeparator=':',scoreboardVs='AT',
+                 scoreboardText={'holder':dict(color='#fe02f0'),'ball':dict(color='#85ff03'),
+                                 'status':dict(textSizing='fit',textDepth=2)})
+        w=c['widgets'][0]
+        g=dict(game(home=17),info={'possession':'1'})
+        self.assertEqual(section_text(w,g,'{AWAYteam} {HomeScore} {value}','$&{league}'),'ATL 17 $&{league}')
+        self.assertEqual(section_text(w,game(state='pre'),'{awayScore}:{homeScore}','AT'),'AT')
+        status=label_plan('LIVE',w,'status',40,12)['style']
+        self.assertEqual((status['textSizing'],status['textDepth']),('fit',2))
+        colors=set(render(c,1797198400,scores={'nfl':[g]}).getdata())
+        self.assertTrue({(254,2,240),(133,255,3)} <= colors)
+
     def test_upcoming_uses_short_status_and_live_clock_uses_espn_value(self):
         g=game(state='pre');g['detail']='12/14 - 8:15 PM EST'
         self.assertEqual(display_status(g,'nfl'),'UPCOMING')

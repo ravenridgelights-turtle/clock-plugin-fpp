@@ -2598,7 +2598,7 @@ Templates should be starting points rather than locked designs.
 - [x] Audit every clock template.
 - [x] Audit every holiday template.
 - [x] Audit every sports template.
-- [ ] Make every displayed text component editable.
+- [x] Make every displayed text component editable.
 - [x] Allow individual component positioning.
 - [x] Allow independent dimensions.
 - [x] Allow independent fonts.
@@ -3573,10 +3573,10 @@ Implement it in manageable, independently testable stages instead of one uncontr
 ### Phase 2 — Fully editable text and templates
 
 - [x] Unify individual text styles.
-- [ ] Fix ignored overrides.
-- [ ] Expose hardcoded displayed text.
+- [x] Fix ignored overrides.
+- [x] Expose hardcoded displayed text.
 - [x] Implement consistent templates.
-- [ ] Add universal formatting.
+- [x] Add universal formatting.
 - [x] Add individual component editing.
 - [x] Add multiline editing.
 - [x] Verify existing widgets and templates.
@@ -3621,7 +3621,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Add stadium weather.
 - [x] Add stadium temperature.
 - [x] Add venue-local time.
-- [ ] Add fully editable sports components.
+- [x] Add fully editable sports components.
 - [x] Preserve streaming delay.
 - [x] Preserve scoring actions.
 
