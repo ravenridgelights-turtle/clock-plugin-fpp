@@ -8,6 +8,8 @@
 - Improve small LED digits and stacked accents. Add text opacity, overflow scrolling, picture trimming, transparent black and rotated peekaboo.
 - Add reusable template previews and merge, searchable widget favorites, layer picking and portable project backups with referenced uploads.
 
+- Add proportional panel fitting and fixed pixels, weather retention and stale sports labels, punctuation for small LED grids, and drop and scroll regression tests.
+
 ## 2.6.6
 
 - Preserve kerning between ticker strips and carry fractional bitmap positions across a long message. Retain overhanging ink at the viewport edge in both scroll directions.

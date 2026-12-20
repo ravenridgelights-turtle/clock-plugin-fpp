@@ -1918,8 +1918,8 @@ A small image must be able to travel across a large matrix without being enlarge
 
 Use xLights TextEffect as a reference.
 
-- [ ] Smooth horizontal scrolling.
-- [ ] Smooth vertical scrolling.
+- [x] Smooth horizontal scrolling.
+- [x] Smooth vertical scrolling.
 - [x] Diagonal scrolling.
 - [x] Custom vector movement.
 - [x] Start X/Y coordinates.
@@ -2895,7 +2895,7 @@ Do not unnecessarily break backward compatibility.
 - [x] Configurable weather-unavailable messages.
 - [x] Configurable sports-unavailable messages.
 - [x] Configurable missing-image behavior.
-- [ ] Configurable missing-font behavior.
+- [x] Configurable missing-font behavior.
 - [x] Configurable video error messages.
 - [x] Configurable unavailable-statistic behavior.
 - [x] Optional fallback text.

@@ -42,6 +42,10 @@ const { execFileSync } = require('node:child_process');
     await page.locator('.tc-widget[data-id="clock"]').click();
     assert.ok(await page.locator('[data-prop="font"] option').count()>=8);assert.equal(await page.locator('[data-prop="font"] option').allTextContents().then(a=>new Set(a).size),await page.locator('[data-prop="font"] option').count());
     const selected=page.locator('.tc-widget[data-id="clock"]');
+    // Selecting a widget can change the inspector and move the workspace.
+    // Center the actual target before sending raw viewport coordinates.
+    await selected.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    await selected.hover();
     const before=await selected.boundingBox();
     await page.mouse.move(before.x+before.width/2,before.y+before.height/2);
     await page.mouse.down();await page.mouse.move(before.x+before.width/2+20,before.y+before.height/2+12,{steps:5});await page.mouse.up();

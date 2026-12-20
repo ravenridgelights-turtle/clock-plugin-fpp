@@ -9,6 +9,36 @@ from clock.scoreboard import label_plan
 
 
 class MiniText(unittest.TestCase):
+    def test_small_font_punctuation(self):
+        from clock.render import GLYPHS
+        for font in ('pixel','bold','compact','miniSeven','pixel8x8'):
+            for ch in map(chr, range(33,127)):
+                rows=GLYPHS[font][ch.upper()]
+                self.assertEqual(len(rows),GLYPHS['metrics'][font]['h'])
+                self.assertEqual(len(set(map(len,rows))),1)
+                self.assertIn('1',''.join(rows))
+            for ch in '~@#|':
+                self.assertNotEqual(GLYPHS[font][ch],GLYPHS[font]['?'])
+
+    def test_cardinal_scroll_steps(self):
+        from PIL import ImageChops
+        from clock.render import prepare, compose
+        for fps in (10,20):
+            for name,sx,sy in [('Left',-1,0),('Right',1,0),('Down',0,1),('Up',0,-1)]:
+                w=widget('text',0,0,128,64,text='Hello! 🎄',fontSize=14,textMotion='scroll'+name,motionSpeed=40)
+                plan=prepare(validate(dict(default_config(),brightness=100,animationFPS=fps,widgets=[w])))
+                prev=compose(plan,0)
+                dx,dy=sx*40//fps,sy*40//fps
+                inside=(max(0,dx),max(0,dy),min(128,128+dx),min(64,64+dy))
+                visible=0
+                for i in range(1,10*fps):
+                    frame=compose(plan,i/fps)
+                    diff=ImageChops.difference(ImageChops.offset(prev,dx,dy),frame).crop(inside)
+                    self.assertIsNone(diff.getbbox(),(name,fps,i))
+                    visible+=bool(frame.getbbox())
+                    prev=frame
+                self.assertGreater(visible,5*fps)
+
     def test_rare_accents_and_bold_italic_descenders_fit(self):
         from clock.render import natural_part
         from clock.fonts import LEGACY
