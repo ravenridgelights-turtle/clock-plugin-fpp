@@ -935,9 +935,11 @@
     }
     for(const [key,title] of [['fouls','FOULS'],['shootoutScore','SO']])if(a[key]!=null&&b[key]!=null)data[key]=title+' '+a[key]+'-'+b[key];
     if(w.scoreboardMessage)data.message=gameMessage(w,g,data);
+    const summary=state!=='pre'&&info.scoringSummary?info.scoringSummary.split('|'):[];
+    if(summary.length)data.scoringSummary=summary[Math.floor(+at/(1000*(w.scoreboardPageSeconds||4)))%summary.length];
     if(w.scoreboardInfo==='rotate'){
       const keys=w.scoreboardPages?.[state]||defaultPages[state]||[];
-      const items=[...new Set(keys.flatMap(key=>key==='periods'?pages:[data[key]]).filter(Boolean))];
+      const items=[...new Set(keys.flatMap(key=>key==='periods'?pages:key==='scoringSummary'?summary:[data[key]]).filter(Boolean))];
       if(items.length)meta=items[Math.floor(+at/(1000*(w.scoreboardPageSeconds||4)))%items.length];
       else if(w.missingInfo)meta=w.missingInfo;
     }

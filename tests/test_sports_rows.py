@@ -25,7 +25,7 @@ def cases():
     base=game(away=0,home=3)
     base['away'].update(lines=[0,0,0,0,0],rank=4,record='2-1')
     base['home'].update(lines=[0,0,0,1,2],rank=25,record='3-0')
-    base.update(period=5,info=dict(attendance=52012,lastScore='Kick good',redZone=True,lastPlay='Pass',downNumber=2,distance=0))
+    base.update(period=5,info=dict(attendance=52012,scoringSummary='ATL TD|CLE FG',lastScore='Kick good',redZone=True,lastPlay='Pass',downNumber=2,distance=0))
     for league in ('nfl','ncaaf','nba','nhl','mlb'):
         g=copy.deepcopy(base)
         if league=='nhl':
@@ -38,7 +38,7 @@ def cases():
         elif league=='nba':
             for t in ('away','home'):g[t].update(rebounds=10,assists=0,fieldGoalsMade=9)
         w=dict(scoreboardLayout='adaptive',scoreboardLeague=league,w=128,scoreboardMessage='{awayTeam} {AwayScore}-{homeScore} {homeTeam}')
-        for key in ('period','status','clock','rankings','records','lastScore','lastPlay','attendance','redZone','counts',
+        for key in ('period','status','clock','rankings','records','scoringSummary','lastScore','lastPlay','attendance','redZone','counts',
                     'shots','hits','rebounds','assists','fieldGoals','message','down','periods'):
             yield dict(w,scoreboardInfo=key),g,0
         for at in range(0,24,4):
@@ -75,6 +75,17 @@ class SportsRows(unittest.TestCase):
                                    assists='AST 0-0',timeouts='TO 1 - 0',down='3 & 0',fieldGoals='FG 9-9').items():
             self.assertEqual(row(dict(self.w,scoreboardInfo=field),self.g),expected)
         self.assertNotIn('lastScore',self.g['info'])
+
+    def test_recent_scoring_summary_agrees_with_current_totals(self):
+        data=dict(header=wire(game(away=6,home=3)),scoringPlays=[
+            dict(id='1',team=dict(id='1'),type=dict(text='touchdown'),homeScore=0,awayScore=6),
+            dict(id='2',team=dict(id='5'),type=dict(text='field goal'),homeScore=3,awayScore=6)])
+        g=summary_from('nfl',data)['game']
+        w=dict(w=128,scoreboardInfo='scoringSummary',scoreboardLayout='adaptive',scoreboardLeague='nfl')
+        self.assertEqual([row(w,g,at) for at in (0,4,8)],['CLE FG','ATL TD','CLE FG'])
+        data['header']=wire(game(away=7,home=3))
+        self.assertNotIn('scoringSummary',summary_from('nfl',data)['game'].get('info',{}))
+        self.assertEqual(row(dict(w,missingInfo='AWAITING DATA'),game()),'AWAITING DATA')
 
     def test_summary_preserves_compatible_situation_once_then_expires(self):
         history=Sports(Path(self.tmp.name)/'games.json')

@@ -30,6 +30,7 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
   assert.equal(await page.locator('[data-prop="style"]').inputValue(),'diagonal');await page.locator('[data-prop="font"]').first().selectOption('sans');await page.locator('[data-prop="fontStyle"]').first().selectOption('italic');await save();assert.equal((await call('get')).config.widgets[0].font,'sansItalic');
   await page.route(/page=font\.php&font=monoItalic&/,route=>route.fulfill({status:503,body:'unavailable'}),{times:1});
   const familySelect=page.locator('[data-prop="font"]').first();
+  await page.locator('#tc-preview-wrap').scrollIntoViewIfNeeded();
   await familySelect.selectOption('mono');
   await page.locator('#tc-font-retry').waitFor();
   await page.locator('#tc-font-retry').click();

@@ -74,6 +74,12 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <button id="tc-add-scene" type="button" class="btn btn-outline-primary">Add scene</button>
       <button id="tc-duplicate-scene" type="button" class="btn btn-outline-secondary">Duplicate scene</button>
       <button id="tc-delete-scene" type="button" class="btn btn-outline-danger">Delete scene</button>
+  <div class="tc-actions tc-desktop-options">
+    <button class="btn btn-sm btn-outline-secondary" aria-controls="tc-library" aria-expanded="true" type="button" id="tc-collapse-library">Hide sidebar</button>
+    <label class="small">Sidebar width <input type="range" id="tc-sidebar-width" min="10" max="21" value="14"></label>
+    <label class="small">Inspector width <input type="range" id="tc-inspector-width" min="17" max="26" value="20"></label>
+    <button class="btn btn-sm btn-outline-secondary" type="button" id="tc-default-widths">Reset widths</button>
+  </div>
     </div>
     <div class="tc-settings-grid mt-3">
       <label>Scene name<input id="tc-scene-name" class="form-control" maxlength="80"></label>
@@ -82,17 +88,17 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <label class="tc-check"><input id="tc-scene-day" type="checkbox" class="form-check-input"> Day</label>
       <label class="tc-check"><input id="tc-scene-night" type="checkbox" class="form-check-input"> Night</label>
       <label class="tc-check"><input id="tc-scene-birthdayOnly" type="checkbox" class="form-check-input"> Show only on birthdays</label>
-      <label>Include in Play scenes<select id="tc-scene-availability" class="form-select">
-        <option value="always">Always</option><option value="weather">When weather is available</option>
-        <option value="game">When a scoreboard has a game</option><option value="live">Only during a live game</option>
-        <option value="fallback">Only if no other scene qualifies</option>
-      </select></label>
       <label class="tc-check"><input id="tc-scene-keep" type="checkbox" class="form-check-input"> Keep scene permanently</label>
     </div>
     <div class="tc-actions mt-3">
       <button id="tc-play-scene" type="button" class="btn btn-success">Play scene</button>
       <button id="tc-play-scenes" type="button" class="btn btn-outline-success">Play scenes</button>
       <label class="tc-check"><input id="tc-follow-scenes" type="checkbox" class="form-check-input"> Follow playback in preview</label>
+      <label class="tc-actions small">Include in Play scenes<select style="width:auto" id="tc-scene-availability" class="form-select">
+        <option value="always">Always</option><option value="weather">When weather is available</option>
+        <option value="game">When a scoreboard has a game</option><option value="live">Only during a live game</option>
+        <option value="fallback">Only if no other scene qualifies</option>
+      </select></label>
     </div>
     <p id="tc-scene-status" class="small text-body-secondary mt-2 mb-1"></p>
     <p class="small text-body-secondary mb-0">Drag tab grips to set playback order. Play scene holds one scene; Play scenes honors durations and day/night settings. Click a tab to edit without switching the panels. Disabled scenes pause their countdown actions.</p>
@@ -106,12 +112,6 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <p id="tc-live-scenes-status" class="small text-body-secondary mt-2 mb-1" role="status"></p>
       <p class="small text-body-secondary mb-0">Scheduled games appear on their game day in the clock time zone, then switch to live tracking. Automatic scenes expire 24 hours after the final result. User-created or permanently kept scenes remain. Create restores dismissed games. Up to 80 scenes total, including up to 64 automatic games. Widget and layout limits still apply. Scoring actions and streaming delay start off. Save settings, then use Play scenes to cycle.</p>
     </details>
-  <div class="tc-actions tc-desktop-options mb-2">
-    <button class="btn btn-sm btn-outline-secondary" aria-controls="tc-library" aria-expanded="true" type="button" id="tc-collapse-library">Hide sidebar</button>
-    <label class="small">Sidebar width <input type="range" id="tc-sidebar-width" min="10" max="21" value="14"></label>
-    <label class="small">Inspector width <input type="range" id="tc-inspector-width" min="17" max="26" value="20"></label>
-    <button class="btn btn-sm btn-outline-secondary" type="button" id="tc-default-widths">Reset widths</button>
-  </div>
   <div class="tc-workspace" id="tc-workspace">
     <nav id="tc-jump" aria-label="Designer sections">
       <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="add-widgets">Add</button>

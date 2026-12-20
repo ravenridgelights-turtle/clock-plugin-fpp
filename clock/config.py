@@ -213,6 +213,8 @@ def _validate_layout(raw, nested=False):
                         label=str(weather.get('label', ''))[:120],
                         latitude=weather.get('latitude'), longitude=weather.get('longitude'),
                         units=weather.get('units', 'fahrenheit'))
+    for name in ('city','region'):
+        if weather.get(name):c['weather'][name]=str(weather[name])[:80]
     if c['weather']['units'] not in ('fahrenheit', 'celsius'):
         raise ValueError('Choose Fahrenheit or Celsius.')
     for key, limit in [('latitude', 90), ('longitude', 180)]:
@@ -447,7 +449,7 @@ def _validate_layout(raw, nested=False):
             pages=v.get('scoreboardPages',{})
             if pages==[]:pages={}
             if not isinstance(pages,dict):raise ValueError('Invalid scoreboard information rows.')
-            if pages or w['scoreboardInfo']=='rotate':
+            if pages or w['scoreboardInfo'] in ('rotate','scoringSummary'):
                 w['scoreboardPages']={}
                 w['scoreboardPageSeconds']=number(v.get('scoreboardPageSeconds',4),2,60,'Information row seconds',True)
                 for state,fields in pages.items():

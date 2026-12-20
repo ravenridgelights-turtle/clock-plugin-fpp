@@ -457,7 +457,7 @@ class Clock:
         arrivals=tuple((w['id'],bool(goal and goal.timestamp()<=now)) for w,goal in goals)
         # Rotate only visible footer pages, without a new sports fetch or per-frame rebuild.
         pages=tuple(int(now//w.get('scoreboardPageSeconds',4)) for w in view['widgets']
-                    if w['type']=='scoreboard' and w.get('scoreboardInfo')=='rotate' and not w.get('hidden')
+                    if w['type']=='scoreboard' and w.get('scoreboardInfo') in ('rotate','scoringSummary') and not w.get('hidden')
                     and w.get('scoreboardDetails') and w.get('scoreboardLayout') in ('adaptive','stadium','broadcast')
                     and w['h']>=40 and w.get('scoreboardText',{}).get('meta',{}).get('visible',True))
         return (ident,int(now) if fast else int(now)//60,arrivals,pages,json.dumps(weather,sort_keys=True),json.dumps(scores,sort_keys=True),json.dumps(self.logos.versions(),sort_keys=True) if scores else '')

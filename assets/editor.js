@@ -236,12 +236,12 @@
     const moving=window.TurtleRenderer.isMoving(visibleLayout(),live.images||[])||config.widgets.some(w=>live.sports?._celebrations?.[w.id]),rate=moving?(config.animationFPS||2):1;
     if(timer&&timerRate===rate)return;clearInterval(timer);timerRate=rate;timer=setInterval(draw,1000/rate);
   }
-  async function previewToggle(){
+  async function previewToggle(returning=false){
     if(!$('show-preview').checked){
       stopVideoPreview();
       if($('text-measurement'))$('text-measurement').textContent='';
     }
-    comparison?.cancel(!$('show-preview').checked);
+    if(!returning)comparison?.cancel(!$('show-preview').checked);
     const mine=++previewGeneration,on=$('show-preview').checked;localStorage.setItem('tc-show-preview',String(on));
     clearInterval(timer);timer=null;$('preview-wrap').hidden=!on;$('preview-off').hidden=on;$('output-preview').disabled=!on;
     $('focus').disabled=!on;showNotice();
@@ -252,7 +252,7 @@
     draw();schedulePreview();
   }
   function observePreview(){
-    previewObserver?.disconnect();previewObserver=new IntersectionObserver(entries=>{const entry=entries[entries.length-1],visible=entry.isIntersecting&&entry.intersectionRatio>=.01;if(visible===previewInView)return;previewInView=visible;if(visible)void action(previewToggle);else{comparison?.cancel();stopVideoPreview();clearInterval(timer);timer=null;timerRate=0;}},{threshold:[0,.01]});previewObserver.observe($('preview-wrap'));
+    previewObserver?.disconnect();previewObserver=new IntersectionObserver(entries=>{const entry=entries[entries.length-1],visible=entry.isIntersecting&&entry.intersectionRatio>=.01;if(visible===previewInView)return;previewInView=visible;if(visible)void action(()=>previewToggle(true));else{comparison?.cancel();stopVideoPreview();clearInterval(timer);timer=null;timerRate=0;}},{threshold:[0,.01]});previewObserver.observe($('preview-wrap'));
   }
   function scaleLayout(width,height){
     storeScene();
@@ -795,8 +795,15 @@
   async function uploadBytes(bytes,name,animation=null,rendering=$('gif-rendering').value,progress=()=>{}){
     let token='';
     try{
-      const upload=await api('begin_image',{size:bytes.length,name,width:config.width,height:config.height,animation,rendering,fps:Math.max(5,config.animationFPS)||2});token=upload.token;
-      for(let offset=0;offset<bytes.length;offset+=upload.chunkBytes){$('upload-status').textContent='Uploading '+Math.round(offset/bytes.length*100)+'%…';await api('image_part',{token,offset,data:encodeBytes(bytes.subarray(offset,offset+upload.chunkBytes))});progress(Math.min(95,95*(offset+upload.chunkBytes)/bytes.length));}
+      const size=bytes.size??bytes.length;
+      const upload=await api('begin_image',{size,name,width:config.width,height:config.height,animation,rendering,fps:Math.max(5,config.animationFPS)||2});token=upload.token;
+      for(let offset=0;offset<size;offset+=upload.chunkBytes){
+        if(disposed)throw new Error('Image upload cancelled.');
+        const end=Math.min(size,offset+upload.chunkBytes);
+        const chunk=bytes instanceof Blob?new Uint8Array(await bytes.slice(offset,end).arrayBuffer()):bytes.subarray(offset,end);
+        $('upload-status').textContent='Uploading '+Math.round(offset/size*100)+'%…';
+        await api('image_part',{token,offset,data:encodeBytes(chunk)});progress(95*end/size);
+      }
       $('upload-status').textContent='Preparing animation for the panel…';let state=await api('finish_image',{token}),start=Date.now();
       while(state.state!=='done'){
         if(state.state==='error')throw new Error(state.error||'Could not prepare that animation.');
@@ -810,7 +817,7 @@
       if(!gif&&!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('Choose a PNG, JPEG, WebP or GIF image.');
       if(file.size>(gif?8:20)*1024*1024)throw new Error(gif?'Choose a GIF smaller than 8 MB.':'Choose an image smaller than 20 MB.');
       let im;
-      if(gif)im=await uploadBytes(new Uint8Array(await file.arrayBuffer()),file.name,null,$('gif-rendering').value,progress);
+      if(gif)im=await uploadBytes(file,file.name,null,$('gif-rendering').value,progress);
       else{
         $('upload-status').textContent='Resizing in your browser…';
         progress(15);const bitmap=await createImageBitmap(file);const factor=Math.min(1,1024/bitmap.width,1024/bitmap.height,Math.sqrt(65536/(bitmap.width*bitmap.height)));
@@ -1134,7 +1141,7 @@
     box.append(element('p','small text-body-secondary','Auto keeps small-panel labels at least 7 pixels high. Long team names use abbreviations when needed; other long captions shorten. A chosen height stays fixed and clips if it exceeds the available space. Hidden footer sections free space for the others.'));
   }
   const gameRows={status:'Game status',season:'Season and phase',actualStart:'Actual start (24-hour clock)',period:'Quarter, period or inning',clock:'Game clock',periods:'Quarter, period or inning scores',
-    possession:'Possession',timeouts:'Timeouts left',down:'Down and field position',redZone:'Red zone',lastPlay:'Last play',lastScore:'Last scoring play',
+    possession:'Possession',timeouts:'Timeouts left',down:'Down and field position',redZone:'Red zone',lastPlay:'Last play',lastScore:'Last scoring play',scoringSummary:'Scoring summary · last five plays',
     counts:'Balls, strikes, outs',hits:'Hits and errors',shots:'Shots on goal',rebounds:'Rebounds',assists:'Assists',fieldGoals:'Field goals made',fouls:'Team fouls',bonus:'Bonus',shotClock:'Shot clock',bases:'Occupied bases',batter:'Batter',pitcher:'Pitcher',powerPlay:'Power play',emptyNet:'Empty net',penalty:'Penalty',penaltyClock:'Penalty remaining',shootoutScore:'Shootout score',
     records:'Team records',rankings:'Rankings',venue:'Venue',city:'Game city',weather:'Game weather',local:'Venue time',venueStart:'Start at venue',broadcast:'Broadcast',
     attendance:'Attendance',matchup:'Matchup',message:'Custom message'};
@@ -1225,6 +1232,7 @@
       field(grid,w,'scoreboardInfo','Information row','text',{auto:'Automatic by game state',rotate:'Rotate selected rows',...gameRows},true).addEventListener('change',properties);
       field(grid,w,'missingInfo','Missing statistic (blank uses game status)','text',null,true).maxLength=80;
       if(w.scoreboardInfo==='rotate')rotatingRows(w,grid);
+      if(w.scoreboardInfo==='scoringSummary')field(grid,w,'scoreboardPageSeconds','Seconds per scoring play','number').placeholder='4';
       if(['message','rotate'].includes(w.scoreboardInfo)){
         field(grid,w,'scoreboardMessage','Information text','text',null,true);
         grid.append(element('small','tc-wide text-body-secondary','Example • {awayTeam} {awayScore} – {homeScore} {homeTeam}. If a variable is missing, the row is skipped.'));
@@ -1879,7 +1887,7 @@
       $(id).addEventListener('focus',checkpoint);$(id).addEventListener('input',()=>{config[key]=checkbox?$(id).checked:['brightness','background-opacity','animation-fps','return-delay','preload-seconds'].includes(id)?Number($(id).value):$(id).value;changed();if(id==='timezone')properties();});
     }
     for(const [id,key] of [['weather-enabled','enabled'],['units','units'],['latitude','latitude'],['longitude','longitude'],['location-label','label']]){
-      $(id).addEventListener('focus',checkpoint);$(id).addEventListener('input',()=>{config.weather[key]=id==='weather-enabled'?$(id).checked:['latitude','longitude'].includes(id)?($(id).value===''?null:Number($(id).value)):$(id).value;changed();});
+      $(id).addEventListener('focus',checkpoint);$(id).addEventListener('input',()=>{if(['latitude','longitude'].includes(key)){delete config.weather.city;delete config.weather.region;}config.weather[key]=id==='weather-enabled'?$(id).checked:['latitude','longitude'].includes(id)?($(id).value===''?null:Number($(id).value)):$(id).value;changed();});
     }
     TurtleLocation({$,api,element,config:()=>config,checkpoint,changed,settings});
     $('refresh-weather').addEventListener('click',()=>action(async()=>{await save();await api('weather');message('Weather refresh requested for the saved location.');}));
@@ -1896,7 +1904,7 @@
         const r=$('performance').getBoundingClientRect();
         return r.height>0&&r.bottom>0&&r.top<innerHeight;
       }});
-    $('copy-performance').addEventListener('click',()=>action(copyPerformance));$('replay-preview').addEventListener('click',replayPreview);$('preview-time').addEventListener('input',()=>{comparison.cancel(true);stopFollowing();previewHold=+$('preview-time').value;draw();});
+    $('copy-performance').addEventListener('click',()=>action(copyPerformance));$('replay-preview').addEventListener('click',replayPreview);$('preview-time').addEventListener('input',()=>{comparison.cancel(true);stopFollowing();previewHold=+$('preview-time').value;$('preview-seconds').textContent=previewHold.toFixed(1)+' s';draw();});
     $('backup').onclick=()=>action(backupProject);
     $('export').addEventListener('click',()=>action(exportLayout));
     $('import').addEventListener('change',()=>action(importLayout));

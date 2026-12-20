@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 MODES=('classic','adaptive','stadium','compact','broadcast')
 FIELDS=('auto','status','periods','possession','timeouts','down','counts','hits','shots','records',
-        'venue','city','weather','local','venueStart','broadcast','matchup','message','rankings','attendance','lastPlay','lastScore','redZone',
+        'venue','city','weather','local','venueStart','broadcast','matchup','message','rankings','attendance','lastPlay','lastScore','scoringSummary','redZone',
         'rebounds','assists','fieldGoals','period','clock','rotate','fouls','shootoutScore','bonus','shotClock','bases','pitcher',
         'batter','penalty','penaltyClock','powerPlay','emptyNet','season','actualStart')
 # These are display defaults only. No option schedules an additional fetch.
@@ -361,11 +361,13 @@ def footer(w,game,now,start,status):
         default=['down','hits','shots','periods','city']
     field=w.get('scoreboardInfo','auto')
     if w.get('scoreboardLayout')=='stadium' and state!='pre':default=['periods']+default
+    summary=info['scoringSummary'].split('|') if state!='pre' and info.get('scoringSummary') else []
+    if summary:data['scoringSummary']=summary[int(now.timestamp()//w.get('scoreboardPageSeconds',4))%len(summary)]
     if field=='rotate':
         fields=w.get('scoreboardPages',{}).get(state,DEFAULT_PAGES.get(state,[]))
         items=[]
         for key in fields:
-            for row in (pages if key=='periods' else [data.get(key)]):
+            for row in (pages if key=='periods' else summary if key=='scoringSummary' else [data.get(key)]):
                 if row and row not in items:items.append(row)
         if items:meta=items[int(now.timestamp()//w.get('scoreboardPageSeconds',4))%len(items)]
         elif w.get('missingInfo'):meta=w['missingInfo']

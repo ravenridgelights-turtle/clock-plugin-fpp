@@ -22,7 +22,7 @@ def search(text):
     places=[]
     for p in data.get('results', []):
         label=', '.join(filter(None, [p.get('name'), p.get('admin1'), p.get('country')]))
-        places.append(dict(label=label,latitude=p['latitude'],longitude=p['longitude'],timezone=valid_zone(p.get('timezone'))))
+        places.append(dict(label=label,city=p.get('name') or '',region=p.get('admin1') or '',latitude=p['latitude'],longitude=p['longitude'],timezone=valid_zone(p.get('timezone'))))
     if region.strip():
         places.sort(key=lambda item: region.strip().casefold() not in item['label'].casefold())
     return places[:12]

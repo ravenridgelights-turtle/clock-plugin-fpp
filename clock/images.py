@@ -96,7 +96,7 @@ class Images:
     def _normalize(self,raw,width,height,animation=None,cancel=lambda:False,rendering='panel',fps=5):
         rendering=choice(rendering,('panel','led','smooth'),'GIF rendering')
         try:
-            with Image.open(io.BytesIO(raw)) as source:
+            with Image.open(raw if isinstance(raw,Path) else io.BytesIO(raw)) as source:
                 if animation is not None:
                     if source.format!='PNG':raise ValueError('An animation bundle must contain a prepared PNG sheet.')
                     anim=animation_info(animation,source.size)
@@ -280,8 +280,7 @@ class Images:
             job['state']='processing'
         def work():
             try:
-                raw=job['path'].read_bytes()
-                png,info=self._normalize(raw,job['width'],job['height'],job['animation'],lambda:job['cancel'],job['rendering'],job.get('fps',5))
+                png,info=self._normalize(job['path'],job['width'],job['height'],job['animation'],lambda:job['cancel'],job['rendering'],job.get('fps',5))
                 if job['cancel']:raise ValueError('Image upload cancelled.')
                 result=self._store(png,info,job['name'])
                 with self.lock:job.update(state='done',result=result)

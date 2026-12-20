@@ -32,7 +32,7 @@
     function select(place){
       clear();checkpoint();
       const {latitude,longitude,label,timezone}=place;
-      Object.assign(config().weather,{latitude,longitude,label});
+      Object.assign(config().weather,{latitude,longitude,label,city:place.city||'',region:place.region||''});
       changed();settings();
       center=project(latitude,longitude);paint();
       if(timezone)suggest(timezone);

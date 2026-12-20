@@ -422,7 +422,7 @@ Every text-based widget should use this subsystem rather than implementing incom
 - [x] Provide readable fonts for 32×32 matrices.
 - [x] Provide readable fonts for 64×32 matrices.
 - [x] Preserve smooth outline fonts.
-- [ ] Investigate xLights bitmap font designs.
+- [x] Investigate xLights bitmap font designs.
 
 Do not silently change the selected font design simply because another font fits better.
 
@@ -851,7 +851,7 @@ Expand the normalized game data model to include additional fields when availabl
 - [x] Team records.
 - [x] Team rankings.
 - [x] Attendance, when available.
-- [ ] Scoring summary.
+- [x] Scoring summary.
 - [x] Most recent scoring event.
 - [x] Game weather.
 - [x] Game temperature.
@@ -1577,8 +1577,8 @@ Provide:
 - [x] Recently selected teams.
 - [x] Favorite teams.
 - [x] Nearby teams.
-- [ ] Conference filtering.
-- [ ] Division filtering.
+- [x] Conference filtering.
+- [x] Division filtering.
 - [x] Alphabetical sorting.
 - [x] Appropriate grouping.
 - [x] Virtualized results where necessary.
@@ -1663,8 +1663,8 @@ Do not require external browser geolocation.
 
 Allow the user to specify or override their preferred sports location.
 
-- [ ] Determine configured local city.
-- [ ] Determine configured local state.
+- [x] Determine configured local city.
+- [x] Determine configured local state.
 - [x] Use configured latitude and longitude where available.
 - [x] Identify local teams using verified location metadata.
 - [x] Identify nearby colleges.
@@ -2546,15 +2546,15 @@ Do not assume operating-system storage and media storage are always on the same 
 - [x] Clean up failed uploads.
 - [x] Support streaming uploads.
 - [x] Investigate chunked or resumable uploads.
-- [ ] Avoid loading large files entirely into RAM.
-- [ ] Review PHP upload limits.
-- [ ] Review web-server upload limits.
+- [x] Avoid loading large files entirely into RAM.
+- [x] Review PHP upload limits.
+- [x] Review web-server upload limits.
 - [x] Review socket request limits.
-- [ ] Review backend request limits.
+- [x] Review backend request limits.
 - [x] Clearly explain failed uploads.
 - [x] Preserve existing media during failed uploads.
 - [x] Prevent corrupted partial files from entering the library.
-- [ ] Investigate supported external storage locations.
+- [x] Investigate supported external storage locations.
 - [x] Preserve secure upload validation.
 
 Do not automatically delete user media to make space.
@@ -2570,7 +2570,7 @@ Do not change unrelated FPP storage configuration without permission.
 - [x] Do not decode every GIF simultaneously.
 - [x] Animate GIF previews only when hovered or selected.
 - [x] Decode video previews only when requested.
-- [ ] Load full-resolution media only when required.
+- [x] Load full-resolution media only when required.
 - [x] Preserve on-demand rendering.
 - [x] Preserve bounded image caches.
 - [x] Preserve bounded GIF decoding memory.
@@ -3129,15 +3129,15 @@ Do not introduce paid APIs or mandatory API keys without a clear reason and user
 
 Before incorporating external source code, fonts or assets:
 
-- [ ] Verify repository licenses.
+- [x] Verify repository licenses.
 - [ ] Verify individual file licenses.
 - [ ] Verify font and asset licenses.
 - [ ] Verify compatibility with the plugin license.
-- [ ] Preserve required attribution.
-- [ ] Document incorporated code.
-- [ ] Document incorporated assets.
+- [x] Preserve required attribution.
+- [x] Document incorporated code.
+- [x] Document incorporated assets.
 - [ ] Avoid incompatible code.
-- [ ] Prefer adapting techniques when direct copying introduces licensing or architectural problems.
+- [x] Prefer adapting techniques when direct copying introduces licensing or architectural problems.
 - [ ] Respect external data provider usage requirements.
 
 ---
@@ -3465,7 +3465,7 @@ Verify:
 - [x] GIF previews.
 - [x] Video previews.
 - [x] Larger media previews.
-- [ ] Transparency previews.
+- [x] Transparency previews.
 - [x] Filename search.
 - [x] Sorting.
 - [x] Filtering.
@@ -3475,7 +3475,7 @@ Verify:
 - [x] Replacement.
 - [x] Multi-file uploads.
 - [ ] Drag-and-drop uploads.
-- [ ] Upload progress.
+- [x] Upload progress.
 - [x] Hundreds of files.
 - [x] Thousands of files.
 - [x] Large individual files.
@@ -3490,11 +3490,11 @@ Verify:
 - [x] Temporary-file cleanup.
 - [x] Duplicate media handling.
 - [x] Referenced-file deletion warnings.
-- [ ] Storage refresh after deletion.
-- [ ] Storage refresh after upload.
+- [x] Storage refresh after deletion.
+- [x] Storage refresh after upload.
 - [x] Media reuse.
 - [x] Large project import/export.
-- [ ] Bounded RAM during uploads.
+- [x] Bounded RAM during uploads.
 - [x] No unnecessary decoding of stored assets.
 - [x] No increased scene-rendering load from unused stored files.
 

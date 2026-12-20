@@ -258,8 +258,17 @@ def summary_from(league,data):
         events.append(dict(id=ident,team=team,kind=event_kind(league,play),text=str(play.get('text',''))[:240],homeScore=str(play.get('homeScore','0'))[:8],awayScore=str(play.get('awayScore','0'))[:8]))
     if game and events and game['state']!='pre':
         last=events[-1]
-        if all(last[k+'Score']==game[k]['score'] for k in ('away','home')) and short(last['text']):
-            game.setdefault('info',{})['lastScore']=short(last['text'],120)
+        if all(last[k+'Score']==game[k]['score'] for k in ('away','home')):
+            if short(last['text']):game.setdefault('info',{})['lastScore']=short(last['text'],120)
+            sides={game[k]['id']:game[k]['abbreviation'] for k in ('away','home') if game[k]['id']}
+            codes=dict(touchdown='TD',extraPoint='PAT',fieldGoal='FG',safety='SAFETY',homeRun='HR',
+                       run='RUN',goal='GOAL',freeThrow='FT',twoPointer='2PT',threePointer='3PT')
+            summary=[]
+            for event in reversed(events):
+                if event['team'] not in sides:continue
+                summary.append(sides[event['team']]+' '+codes.get(event['kind'],'SCORE'))
+                if len(summary)==5:break
+            if summary:game.setdefault('info',{})['scoringSummary']='|'.join(summary)
     return dict(game=game,events=events)
 
 
@@ -315,7 +324,7 @@ class Sports:
                 for name in ('alternateColor','rank','record'):
                     if name in old[side]:value[side].setdefault(name,old[side][name])
             same=old.get('state')==value['state'] and all(value[k]['score']!='?' and old[k]['score']==value[k]['score'] for k in ('away','home'))
-            if same:retain(('lastScore',))
+            if same:retain(('lastScore','scoringSummary'))
             if same and verified:
                 for side in ('away','home'):
                     for name in ('lines',*TEAM_STATS):

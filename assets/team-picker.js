@@ -26,10 +26,13 @@
   }
   function rank(teams,query,league,point=null){
     const q=clean(query).slice(0,70),terms=q.replace(/^ga /,'georgia ').split(' '),favorites=read(league,'favorites'),recent=read(league,'recent');
-    const rows=[];
+    const rows=[],city=clean(point?.city),region=clean(point?.region);
     for(const t of teams){
       const name=clean(t.name),abbr=clean(t.abbreviation),text=[name,abbr,clean(t.shortName),clean(t.city),clean(t.state),clean(t.location),clean(t.conference),clean(t.division)].join(' '),words=text.split(' ');
-      const km=distance(point,t),priority=favorites.includes(t.id)?0:recent.includes(t.id)?1+recent.indexOf(t.id):km<=250?10+km:300;
+      const km=distance(point,t),state=clean(t.state);
+      const local=city&&city===clean(t.city)&&(!region||!state||state===region);
+      const priority=favorites.includes(t.id)?0:recent.includes(t.id)?1+recent.indexOf(t.id):
+        km<=250?10+km:!Number.isFinite(km)&&local?261:!Number.isFinite(km)&&region&&state===region?262:300;
       let score=0;
       if(q){
         if(q===abbr||q===name)score=0;
@@ -130,7 +133,7 @@
     try{near.checked=localStorage.getItem('tc-nearby')!=='false';}catch(_){}
     near.onchange=()=>{try{localStorage.setItem('tc-nearby',String(near.checked));}catch(_){}filter();};
     label.append(near,document.createTextNode('Prefer teams within 250 km of weather location'));options.append(label);
-    options.append(element('p','text-body-secondary','Only teams with published home coordinates can be sorted by distance. Favorites and recent picks stay first.'));
+    options.append(element('p','text-body-secondary','Favorites and recent picks stay first. Where distance is unavailable, a city search can match a reported home city or region.'));
     for(const key of ['conference','division','state']){
       const values=[...new Set(teams.map(t=>t[key]).filter(Boolean))].sort();
       if(!values.length)continue;

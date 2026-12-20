@@ -18,5 +18,7 @@ class TestLocation(unittest.TestCase):
     @patch('clock.weather.get_json')
     def test_place(self,get):
         get.return_value={'results':[dict(name='London',admin1='England',country='UK',latitude=51,longitude=0,timezone='Europe/London')]}
-        self.assertEqual(weather.search('London, UK')[0]['timezone'],'Europe/London')
+        place=weather.search('London, UK')[0]
+        self.assertEqual(place['timezone'],'Europe/London')
+        self.assertEqual((place['city'],place['region']),('London','England'))
         self.assertIn('name=London&',get.call_args.args[0])
