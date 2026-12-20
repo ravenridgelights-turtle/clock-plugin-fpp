@@ -409,9 +409,9 @@ Every text-based widget should use this subsystem rather than implementing incom
 - [x] Improve bitmap font quality at small resolutions.
 - [x] Add optional integer-only bitmap scaling.
 - [x] Improve selection of suitable native font grids.
-- [ ] Prevent missing strokes when downscaling.
+- [x] Prevent missing strokes when downscaling.
 - [x] Improve fractional scaling.
-- [ ] Preserve consistent stroke thickness.
+- [x] Preserve consistent stroke thickness.
 - [x] Improve narrow characters.
 - [x] Improve punctuation.
 - [x] Improve bold bitmap fonts.
@@ -510,7 +510,7 @@ This causes text size to change when users adjust appearance settings.
 - [x] Provide independent shadow Y offset.
 - [x] Preserve existing 3D effects.
 - [x] Correct 3D depth clipping.
-- [ ] Improve effects applied to emoji.
+- [x] Improve effects applied to emoji.
 - [x] Improve mixed text effects.
 - [x] Display actual effective text height.
 - [x] Warn when effects consume excessive available space.
@@ -767,7 +767,7 @@ Create one consistent template engine shared across widgets and both rendering e
 - [x] Validate variables safely.
 - [x] Warn about unsupported variables.
 - [x] Prevent arbitrary code execution.
-- [ ] Ensure identical behavior in Python and JavaScript.
+- [x] Ensure identical behavior in Python and JavaScript.
 - [x] Load emoji from nested text sections.
 - [x] Load emoji from custom templates.
 - [x] Load emoji from celebration messages.
@@ -2248,8 +2248,8 @@ Show only for applicable sports widgets.
 - [x] Hide irrelevant settings.
 - [x] Place common controls near the top.
 - [x] Collapse advanced settings by default.
-- [ ] Use consistent labels.
-- [ ] Use consistent terminology.
+- [x] Use consistent labels.
+- [x] Use consistent terminology.
 - [x] Reduce excessive explanatory paragraphs.
 - [x] Use concise tooltips.
 - [x] Provide contextual help.
@@ -2265,7 +2265,7 @@ Show only for applicable sports widgets.
 - [x] Provide actual font previews.
 - [x] Improve keyboard navigation.
 - [x] Improve mobile usability.
-- [ ] Maintain compatibility with FPP themes.
+- [x] Maintain compatibility with FPP themes.
 - [x] Avoid unnecessarily heavy frontend frameworks.
 
 ## 53. Organize the available widget library
@@ -2751,16 +2751,16 @@ The plugin uses Python/Pillow for native output and JavaScript Canvas for browse
 
 These implementations may produce different font metrics and pixel output.
 
-- [ ] Centralize shared layout rules.
-- [ ] Standardize font measurement.
-- [ ] Standardize character positioning.
-- [ ] Standardize baselines.
-- [ ] Standardize rounding.
-- [ ] Standardize clipping.
-- [ ] Standardize image scaling.
-- [ ] Standardize image positioning.
-- [ ] Standardize animation timing.
-- [ ] Standardize effects.
+- [x] Centralize shared layout rules.
+- [x] Standardize font measurement.
+- [x] Standardize character positioning.
+- [x] Standardize baselines.
+- [x] Standardize rounding.
+- [x] Standardize clipping.
+- [x] Standardize image scaling.
+- [x] Standardize image positioning.
+- [x] Standardize animation timing.
+- [x] Standardize effects.
 - [x] Reuse shared glyph data.
 - [x] Use consistent font files.
 - [x] Correct asynchronous font loading.
@@ -3567,7 +3567,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Fix invalid installed fonts.
 - [x] Fix outlines and shadows.
 - [x] Fix ticker inconsistencies.
-- [ ] Centralize measurement and rendering.
+- [x] Centralize measurement and rendering.
 - [x] Run regression tests.
 
 ### Phase 2 — Fully editable text and templates

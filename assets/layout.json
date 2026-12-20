@@ -1,0 +1,18 @@
+{
+  "baseline": "gjpqy|Á",
+  "epsilon": 1e-7,
+  "inkFloor": 128,
+  "segmentHeight": 18,
+  "dotHeight": 21,
+  "grid": {
+    "block": ["compact", "pixel", "bold"],
+    "bold": ["compact", "pixel", "bold", "pixel7x10bold", "pixel12x15bold", "pixel12x16bold", "pixel16x24bold", "pixel24x32bold"],
+    "regular": ["compact", "pixel", "pixel8x8", "pixel8x12", "pixel10x16", "pixel12x20", "pixel16x24", "pixel24x32"]
+  },
+  "segments": {"minimum": 15, "mini": 9},
+  "dotMinimum": 18,
+  "crispMinimum": 8,
+  "pixelMinimum": 7,
+  "crispAlpha": 112,
+  "naturalAlpha": 96
+}

@@ -20,6 +20,8 @@ from . import text_effects
 from . import widget_effects, layers as layer_effects
 from .weather import condition
 
+from .layout import RULES, EPSILON
+
 GLYPHS = json.loads((Path(__file__).parent.parent / 'assets/glyphs.json').read_text())
 SEGMENTS = {
     'a': [(2, 0), (7, 0), (8, 1), (7, 2), (2, 2), (1, 1)],
@@ -173,18 +175,17 @@ def font_for_height(font, height):
         base=font[1:]
         if base in FONT_FILES:return font
         return '@'+font_for_height(base,height)
-    if font in ('seven','sevenSolid','miniSeven') and height<15:
-        return 'miniSeven' if height>=9 else 'pixel' if height>=7 else 'compact'
-    if font=='dots' and height<18:return 'pixel' if height>=7 else 'compact'
-    if font.endswith('Crisp') and height<8:return 'pixel' if height>=7 else 'compact'
+    small='pixel' if height>=RULES['pixelMinimum'] else 'compact'
+    if font in ('seven','sevenSolid','miniSeven') and height<RULES['segments']['minimum']:
+        return 'miniSeven' if height>=RULES['segments']['mini'] else small
+    if font=='dots' and height<RULES['dotMinimum']:return small
+    if font.endswith('Crisp') and height<RULES['crispMinimum']:return small
     metrics = GLYPHS['metrics'].get(font, {})
     cap = metrics.get('cap', metrics.get('h', 7))
     if height >= cap or font in FONT_FILES or font in ('seven','sevenSolid','dots'):
         return font
     family = metrics.get('family','block')
-    choices = ('compact','pixel','bold') if family=='block' else (
-        ('compact','pixel','bold','pixel7x10bold','pixel12x15bold','pixel12x16bold','pixel16x24bold','pixel24x32bold') if family=='bold' else
-        ('compact','pixel','pixel8x8','pixel8x12','pixel10x16','pixel12x20','pixel16x24','pixel24x32'))
+    choices = RULES['grid'].get(family,RULES['grid']['regular'])
     return max((key for key in choices if GLYPHS['metrics'][key].get('cap',GLYPHS['metrics'][key]['h'])<=height),
                key=lambda key:GLYPHS['metrics'][key].get('cap',GLYPHS['metrics'][key]['h']), default='compact')
 
@@ -192,11 +193,11 @@ def font_for_height(font, height):
 def bitmap_metrics(font, text=''):
     if font.startswith('@'):
         font=font[1:]
-        text='gjpqy|Á'
+        text=RULES['baseline']
     seven = font in ('seven', 'sevenSolid')
     metrics = GLYPHS['metrics'].get(font, {})
     if seven or font=='dots':
-        return seven, 18 if seven else 21, 3 if font=='dots' else 1
+        return seven, RULES['segmentHeight'] if seven else RULES['dotHeight'], 3 if font=='dots' else 1
     gh = max(metrics.get('cap',metrics.get('h',7)),max((metrics.get('bottoms',{}).get(ch,0) for ch in text),default=0))
     return False, gh, 1
 
@@ -262,7 +263,7 @@ def pixel_resize(im, size):
     # scrolling strips are cached after scaling.
     width,height=size
     return im.transform(size,Image.Transform.AFFINE,
-                        (im.width/width,0,1e-7,0,im.height/height,1e-7),Image.Resampling.NEAREST)
+                        (im.width/width,0,EPSILON,0,im.height/height,EPSILON),Image.Resampling.NEAREST)
 
 
 def text_font(w):
@@ -455,7 +456,7 @@ def _unit_tile(unit,font,height,width,color,dark):
 
 
 def _render_unit(unit,font,height,width,color,dark):
-    if unit in emoji.GLYPHS:source=pixel_resize(emoji.sprite(unit),(height,height))
+    if unit in emoji.GLYPHS:source=scaled_emoji(unit,height)
     else:source=plain_raster(unit,font,height,color,dark,max(1,262144//height),clip=True)
     return pixel_resize(source,(width,height))
 
@@ -655,7 +656,7 @@ def mixed_image(text, font, height, color, dark, max_width):
     for token in sorted({part for part,is_emoji in parts if is_emoji},key=lambda part:emoji.GLYPHS[part][0]):
         emoji.sprite(token)
     for part,is_emoji in parts:
-        tile = pixel_resize(emoji.sprite(part),(height,height)) if is_emoji else ticker_strip(part,font,0,height,color,dark,text)
+        tile = scaled_emoji(part,height) if is_emoji else ticker_strip(part,font,0,height,color,dark,text)
         im.alpha_composite(tile,(x,(height-tile.height)//2))
         x += (height if is_emoji else plain_measure(part,font,height,text)[0])+gap
     return im
@@ -677,6 +678,31 @@ def paint_mixed(im, text, w):
         base = pixel_resize(base,(im.width,max(1,int(base.height*factor))))
     x = 0 if w.get('align') == 'left' else im.width-base.width if w.get('align') == 'right' else (im.width-base.width)//2
     im.alpha_composite(base,(x,(im.height-base.height)//2))
+
+
+def reduce_ink(source,width,height,limit):
+    # Integrate every source pixel before clipping. Thin strokes get a minimum
+    # brightness, but partially covered pixels still differ from solid stems.
+    out=min(width,limit)
+    resized=source.resize((out,height),Image.Resampling.BOX,
+                          box=(0,0,source.width*out/width,source.height))
+    resized.putalpha(resized.getchannel('A').point(INK_ALPHA))
+    return resized
+
+
+INK_ALPHA=[0]+[max(RULES['inkFloor'],v) for v in range(1,256)]
+
+
+@lru_cache(maxsize=128)
+def small_emoji(token,height):
+    # Cache only reductions (at most 128 small sprite tiles).
+    return emoji.sprite(token).resize((height,height),Image.Resampling.BOX)
+
+
+def scaled_emoji(token,height):
+    original=emoji.sprite(token)
+    if height<original.height:return small_emoji(token,height)
+    return pixel_resize(original,(height,height))
 
 
 def plain_raster(text, font, height, color, dark, max_width, reference='',clip=False):
@@ -716,7 +742,7 @@ def plain_raster(text, font, height, color, dark, max_width, reference='',clip=F
             base=base.transform((width,height),Image.Transform.AFFINE,(base.width/full_width,0,0,0,base.height/height,0),Image.Resampling.NEAREST if font.endswith('Crisp') else Image.Resampling.BICUBIC)
         else:base=base.resize((width,height),Image.Resampling.NEAREST if font.endswith('Crisp') else Image.Resampling.LANCZOS)
         if font.endswith('Crisp'):
-            base.putalpha(base.getchannel('A').point(lambda value:255 if value>=112 else 0))
+            base.putalpha(base.getchannel('A').point(lambda value:255 if value>=RULES['crispAlpha'] else 0))
         ink=base.getchannel('A').getbbox()
         if reference==text and ink and (ink[1] or ink[3]!=height):
             base=base.crop((0,ink[1],base.width,ink[3])).resize((base.width,height),Image.Resampling.NEAREST if font.endswith('Crisp') else Image.Resampling.LANCZOS)
@@ -727,7 +753,9 @@ def plain_raster(text, font, height, color, dark, max_width, reference='',clip=F
         base = text_image(text, font.lstrip('@'), rgb(color), rgb(dark))
         if base.height!=gh: base=base.crop((0,0,base.width,gh))
         full_width=max(1,base.width*height//gh)
-        if clip and full_width>max_width:return base.transform((max_width,height),Image.Transform.AFFINE,(base.width/full_width,0,1e-7,0,base.height/height,1e-7),Image.Resampling.NEAREST)
+        if height<gh:
+            return reduce_ink(base,full_width if clip else min(full_width,max_width),height,max_width)
+        if clip and full_width>max_width:return base.transform((max_width,height),Image.Transform.AFFINE,(base.width/full_width,0,EPSILON,0,base.height/height,EPSILON),Image.Resampling.NEAREST)
         return pixel_resize(base,(min(max_width,full_width),height))
 
 

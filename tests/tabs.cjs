@@ -40,6 +40,24 @@ const {execFileSync}=require('node:child_process');
     await call('stop');await call('save',{config});
     await page.goto('http://127.0.0.1:9801/plugin.php?page=editor.php');
     await tab('library','layers').waitFor();
+    const schemes=await page.evaluate(()=>{
+      const root=document.documentElement,original=root.dataset.bsTheme;
+      const app=document.getElementById('turtle-clock'),prior=app.getAttribute('style');
+      const tab=app.querySelector('.tc-tabs button[aria-selected=true]');
+      try{
+        return ['light','dark'].map(scheme=>{
+          root.dataset.bsTheme=scheme;
+          app.style.setProperty('--bs-primary-bg-subtle',scheme==='light'?'#e0edff':'#052145');
+          app.style.setProperty('--bs-primary-text-emphasis',scheme==='light'?'#052145':'#e0edff');
+          const style=getComputedStyle(tab);
+          return [getComputedStyle(app).colorScheme,style.color,style.backgroundColor];
+        });
+      }finally{
+        root.dataset.bsTheme=original;
+        if(prior===null)app.removeAttribute('style');else app.setAttribute('style',prior);
+      }
+    });
+    assert.deepEqual(schemes,[['light','rgb(5, 33, 69)','rgb(224, 237, 255)'],['dark','rgb(224, 237, 255)','rgb(5, 33, 69)']]);
     const emoji=await page.evaluate(()=>TurtleRenderer.emojiFields({
       type:'birthday',birthdayPerson:'a',scoreboardWeatherFormat:'🌤️',scoreboardVenueFormat:'⌛',
       scoreboardProfile:{name:'🏈'},celebrationLabels:{goal:'🏒'},textTemplate:'🎄',

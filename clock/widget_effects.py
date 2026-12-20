@@ -1,4 +1,5 @@
 """Per-widget scene transitions, with bounded masks and native pixel transforms."""
+from .layout import EPSILON
 import math
 from functools import lru_cache
 from PIL import Image,ImageChops
@@ -74,7 +75,7 @@ def transform(layer,sx=256,sy=256,shear=0,dx=0,dy=0,angle=0):
     determinant=ax*by-bx*ay
     a,b,d,e=by/determinant,-bx/determinant,-ay/determinant,ax/determinant
     cx,cy=layer.width/2,layer.height/2
-    return layer.transform(layer.size,Image.Transform.AFFINE,(a,b,cx-a*(cx+dx)-b*(cy+dy)+1e-7,d,e,cy-d*(cx+dx)-e*(cy+dy)+1e-7),Image.Resampling.NEAREST)
+    return layer.transform(layer.size,Image.Transform.AFFINE,(a,b,cx-a*(cx+dx)-b*(cy+dy)+EPSILON,d,e,cy-d*(cx+dx)-e*(cy+dy)+EPSILON),Image.Resampling.NEAREST)
 
 
 @lru_cache(maxsize=3)
@@ -121,6 +122,6 @@ def apply(tile,w,elapsed,duration=None):
         else:
             source=gradient(kind);threshold=math.floor(q*256)
             mask=source.point([255 if v<threshold else 0 for v in range(256)])
-            mask=mask.transform(tile.size,Image.Transform.AFFINE,(source.width/width,0,1e-7,0,source.height/height,1e-7),Image.Resampling.NEAREST)
+            mask=mask.transform(tile.size,Image.Transform.AFFINE,(source.width/width,0,EPSILON,0,source.height/height,EPSILON),Image.Resampling.NEAREST)
         alpha=ImageChops.multiply(tile.getchannel('A'),mask)
     result=tile.copy();result.putalpha(alpha);return result

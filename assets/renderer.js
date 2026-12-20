@@ -6,7 +6,7 @@
   const surface=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,w);c.height=Math.max(1,h);return c;};
   const ctx=c=>{const x=c.getContext('2d');x.imageSmoothingEnabled=false;return x;};
   const pad=n=>String(n).padStart(2,'0');
-  let glyphs,emojiMeta,emojiTrie={};
+  let glyphs,rules,emojiMeta,emojiTrie={};
   const emojiDefs=new Map(),emojiSheets=new Map(),emojiLoads=new Map(),emojiTokenCache=new Map(),emojiRunCache=new Map();
   let ready;
   const fontLoads=new Map(),imageLoads=new Map(),images=new Map(),imageInfo=new Map(),imageRasters=new Map(),stripCache=new Map(),layoutCache=new Map(),outlineCache=new Map();
@@ -84,16 +84,23 @@
     const scale=source/virtual,out=[];
     for(let x=0;x<count;x++){
       const center=(offset+x+.5)*scale;
-      if(virtual>=source){out.push([[Math.min(source-1,Math.floor(center+1e-7)),4194304]]);continue;}
+      if(virtual>=source){out.push([[Math.min(source-1,Math.floor(center+rules.epsilon)),4194304]]);continue;}
       const start=Math.max(0,Math.floor(center-scale+.5)),end=Math.min(source,Math.floor(center+scale+.5)),weights=[];let sum=0;
       for(let i=start;i<end;i++){const weight=Math.max(0,1-Math.abs((i-center+.5)/scale));weights.push([i,weight]);sum+=weight;}
       out.push(weights.map(([i,w])=>[i,Math.floor(w/sum*4194304+.5)]));
     }return out;
   }
+  function imageBox(sw,sh,width,height,fit){
+    let dw=width,dh=height;
+    if(fit!=='stretch'){
+      const scale=(fit==='cover'?Math.max:Math.min)(width/sw,height/sh);
+      dw=Math.max(1,Math.floor(sw*scale+.5));dh=Math.max(1,Math.floor(sh*scale+.5));
+    }
+    return [dw,dh,Math.floor((width-dw)/2),Math.floor((height-dh)/2),Math.min(width,dw),Math.min(height,dh)];
+  }
   function imageRaster(id,index,im,sx,sy,sw,sh,width,height,fit){
     const key=JSON.stringify([id,index,width,height,fit]);if(imageRasters.has(key))return imageRasters.get(key);
-    let dw=width,dh=height;if(fit!=='stretch'){const scale=(fit==='cover'?Math.max:Math.min)(width/sw,height/sh);dw=Math.max(1,Math.floor(sw*scale+.5));dh=Math.max(1,Math.floor(sh*scale+.5));}
-    const dx=Math.floor((width-dw)/2),dy=Math.floor((height-dh)/2),ow=Math.min(width,dw),oh=Math.min(height,dh),source=surface(sw,sh);ctx(source).drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
+    const [dw,dh,dx,dy,ow,oh]=imageBox(sw,sh,width,height,fit),source=surface(sw,sh);ctx(source).drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
     if(ow===sw&&oh===sh&&dx>=0&&dy>=0){const result=surface(width,height);ctx(result).drawImage(source,dx,dy);return memo(imageRasters,key,result,16);}
     const pixels=ctx(source).getImageData(0,0,sw,sh).data,wx=imageWeights(sw,ow,dw,Math.max(0,-dx)),wy=imageWeights(sh,oh,dh,Math.max(0,-dy));
     const horizontal=new Uint8Array(ow*sh*4),result=surface(width,height),b=ctx(result),target=b.createImageData(ow,oh);
@@ -161,9 +168,9 @@
   async function load(){
     if(ready)return ready;
     ready=(async()=>{
-      const results=await Promise.all([fetch(API+'file=assets/glyphs.json'),fetch(API+'file=assets/emoji/index.json')]);
+      const results=await Promise.all([fetch(API+'file=assets/glyphs.json'),fetch(API+'file=assets/emoji/index.json'),fetch(API+'file=assets/layout.json')]);
       if(results.some(r=>!r.ok))throw new Error('Could not load bundled fonts and emoji.');
-      [glyphs,emojiMeta]=await Promise.all(results.map(r=>r.json()));
+      [glyphs,emojiMeta,rules]=await Promise.all(results.map(r=>r.json()));
       for(const [key,value] of Object.entries(emojiMeta.glyphs)){const token=key.split('-').map(hex=>String.fromCodePoint(parseInt(hex,16))).join('');emojiDefs.set(token,value);let node=emojiTrie;for(const ch of token)node=node[ch]||(node[ch]={});node['']=token;}
     })();return ready;
   }
@@ -199,7 +206,7 @@
   function emojiSprite(token,height){
     const [sheet,position]=emojiDefs.get(token),source=emojiSheets.get(sheet),size=emojiMeta.cell,base=surface(size,size);
     if(source)ctx(base).drawImage(source,(position%emojiMeta.columns)*size,Math.floor(position/emojiMeta.columns)*size,size,size,0,0,size,size);
-    return nearest(base,height,height);
+    return height<size?reduceInk(base,height,height,height,0):nearest(base,height,height);
   }
   const outlineName=font=>font.replace(/^@/,'').replace(/Crisp$/,'');
   const isOutline=font=>/^os_[a-f0-9]{12}$/.test(outlineName(font))||['sans','mono','serif','sansBold','sansItalic','sansBoldItalic','monoBold','monoItalic','monoBoldItalic','serifBold','serifItalic','serifBoldItalic'].includes(outlineName(font));
@@ -213,19 +220,20 @@
   }
   function fontForHeight(font,height){
     if(font.startsWith('@'))return isOutline(font)?font:'@'+fontForHeight(font.slice(1),height);
-    if(['seven','sevenSolid','miniSeven'].includes(font)&&height<15)return height>=9?'miniSeven':height>=7?'pixel':'compact';
-    if(font==='dots'&&height<18)return height>=7?'pixel':'compact';
-    if(font.endsWith('Crisp')&&height<8)return height>=7?'pixel':'compact';
+    const small=height>=rules.pixelMinimum?'pixel':'compact';
+    if(['seven','sevenSolid','miniSeven'].includes(font)&&height<rules.segments.minimum)return height>=rules.segments.mini?'miniSeven':small;
+    if(font==='dots'&&height<rules.dotMinimum)return small;
+    if(font.endsWith('Crisp')&&height<rules.crispMinimum)return small;
     if(isOutline(font))return font;
     const m=glyphs.metrics?.[font]||{},cap=m.cap||m.h||7;if(height>=cap||['sans','mono','serif','seven','sevenSolid','dots'].includes(font))return font;
-    const family=m.family||'block',choices=family==='block'?['compact','pixel','bold']:family==='bold'?['compact','pixel','bold','pixel7x10bold','pixel12x15bold','pixel12x16bold','pixel16x24bold','pixel24x32bold']:['compact','pixel','pixel8x8','pixel8x12','pixel10x16','pixel12x20','pixel16x24','pixel24x32'];
+    const choices=rules.grid[m.family||'block']||rules.grid.regular;
     const capOf=k=>glyphs.metrics[k].cap||glyphs.metrics[k].h;
     return choices.reduce((best,key)=>capOf(key)<=height&&capOf(key)>capOf(best)?key:best,'compact');
   }
   function bitmapMetrics(font,t=''){
-    if(font.startsWith('@')){font=font.slice(1);t='gjpqy|Á';}
+    if(font.startsWith('@')){font=font.slice(1);t=rules.baseline;}
     const seven=['seven','sevenSolid'].includes(font),m=glyphs.metrics?.[font]||{};
-    return {seven,gh:seven?18:font==='dots'?21:Math.max(m.cap||m.h||7,...Array.from(t,ch=>m.bottoms?.[ch]||0)),mag:font==='dots'?3:1};
+    return {seven,gh:seven?rules.segmentHeight:font==='dots'?rules.dotHeight:Math.max(m.cap||m.h||7,...Array.from(t,ch=>m.bottoms?.[ch]||0)),mag:font==='dots'?3:1};
   }
   function outlineMetrics(t,font,height){
     if(font.startsWith('@')){
@@ -436,6 +444,29 @@
     const chars=Array.from(text,ch=>set[ch]||set['?']);const width=chars.reduce((n,rows)=>n+rows[0].length,0)+Math.max(0,Array.from(text).length-1)+bold;
     const c=surface(width*mag,h*mag),d=ctx(c);d.fillStyle=color;let x=0;
     for(const rows of chars){rows.forEach((row,y)=>Array.from(row).forEach((bit,i)=>{if(bit!=='1')return;if(font==='dots'){d.fillRect((x+i)*3,y*3,2,2);}else d.fillRect(x+i,y,1+bold,1);}));x+=rows[0].length+1;}return c;
+  }
+  // Match Pillow BOX. Average in premultiplied color so that transparent
+  // sprite pixels cannot turn into a dark outline or erase a thin stroke.
+  function reduceInk(base,width,height,limit,minimum){
+    const out=surface(Math.min(width,limit),height),b=ctx(out);
+    const src=ctx(base).getImageData(0,0,base.width,base.height).data;
+    const result=b.createImageData(out.width,height),dest=result.data;
+    for(let y=0;y<height;y++){
+      const top=Math.round(y*base.height/height),bottom=Math.round((y+1)*base.height/height);
+      for(let x=0;x<out.width;x++){
+        const left=Math.round(x*base.width/width),right=Math.round((x+1)*base.width/width);
+        let r=0,g=0,blue=0,a=0;
+        for(let v=top;v<bottom;v++)for(let u=left;u<right;u++){
+          const i=4*(v*base.width+u),alpha=src[i+3];
+          r+=src[i]*alpha;g+=src[i+1]*alpha;blue+=src[i+2]*alpha;a+=alpha;
+        }
+        if(!a)continue;
+        const offset=4*(y*out.width+x);
+        dest[offset]=r/a;dest[offset+1]=g/a;dest[offset+2]=blue/a;
+        dest[offset+3]=Math.max(minimum,Math.round(a/((right-left)*(bottom-top))));
+      }
+    }
+    b.putImageData(result,0,0);return out;
   }
   function nearest(base,width,height){
     width=Math.max(1,width);height=Math.max(1,height);
@@ -1172,12 +1203,13 @@
       }
       d.fillText(t,-part.left,baseline);
       const fullWidth=Math.max(1,Math.floor(raw.width*height/metrics.height)),c=surface(Math.min(maxWidth,fullWidth),height),b=ctx(c);b.imageSmoothingEnabled=!w.font.endsWith('Crisp');b.drawImage(raw,0,0,clip?fullWidth:c.width,c.height);
-      const pixels=b.getImageData(0,0,c.width,c.height);if(w.font.endsWith('Crisp')){for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=pixels.data[i]>=(w.font.startsWith('@')?96:112)?255:0;b.putImageData(pixels,0,0);}
+      const pixels=b.getImageData(0,0,c.width,c.height);if(w.font.endsWith('Crisp')){for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=pixels.data[i]>=(w.font.startsWith('@')?rules.naturalAlpha:rules.crispAlpha)?255:0;b.putImageData(pixels,0,0);}
       if(!w.font.startsWith('@')&&reference===t){let top=c.height,bottom=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(pixels.data[(y*c.width+x)*4+3]){top=Math.min(top,y);bottom=Math.max(bottom,y+1);}if(bottom>top&&(top||bottom!==c.height)){const crop=surface(c.width,bottom-top);ctx(crop).drawImage(c,0,top,c.width,bottom-top,0,0,c.width,bottom-top);if(w.font.endsWith('Crisp'))return nearest(crop,c.width,c.height);b.clearRect(0,0,c.width,c.height);b.imageSmoothingEnabled=true;b.drawImage(crop,0,0,c.width,c.height);}}return c;
     }
     const font=fontForHeight(w.font,height),{gh}=bitmapMetrics(font,reference),source=bitmap(t,font.replace(/^@/,''),w.color,w.dimColor||'#17283d');let raw=source;
     if(raw.height!==gh){raw=surface(raw.width,gh);ctx(raw).drawImage(source,0,0);}
     const fullWidth=Math.max(1,Math.floor(raw.width*height/gh));
+    if(height<gh)return reduceInk(raw,clip?fullWidth:Math.min(maxWidth,fullWidth),height,maxWidth,rules.inkFloor);
     if(clip&&fullWidth>maxWidth){const c=surface(maxWidth,height),b=ctx(c),source=ctx(raw).getImageData(0,0,raw.width,raw.height),target=b.createImageData(maxWidth,height);for(let y=0;y<height;y++)for(let x=0;x<maxWidth;x++){const from=(Math.floor((y+.5)*raw.height/height)*raw.width+Math.floor((x+.5)*raw.width/fullWidth))*4,to=(y*maxWidth+x)*4;target.data.set(source.data.subarray(from,from+4),to);}b.putImageData(target,0,0);return c;}
     return nearest(raw,Math.min(maxWidth,fullWidth),height);
   }
@@ -1298,5 +1330,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,scoreboardGame,scoreboardGeometry,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
+  window.TurtleRenderer={load,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,scoreboardGame,scoreboardGeometry,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
 })();

@@ -670,6 +670,8 @@
     if(options)for(const [value,name] of Object.entries(options)){const o=element('option','',name);o.value=value;input.append(o);}
     else if(multiline){input.rows=3;input.maxLength=500;}else input.type=type;
     if(key==='scoreboardMessage')input.maxLength=100;
+    if(key==='scoreboardVs')input.maxLength=32;
+    if(key==='scoreboardSeparator')input.maxLength=12;
     if(key==='text')input.maxLength=w.type==='ticker'?6000:w.type?500:200;
     input.dataset.prop=key;input.value=w[key]??'';
     const numeric=()=>TurtleWidgetLibrary.bounds(key,w,config);
@@ -1125,7 +1127,7 @@
       const details=element('details','mt-2');details.open=true;details.append(element('summary','','Live games · '+title));const games=element('div','tc-team-list');games.dataset.liveGames=league;details.append(games);box.append(details);
     }sportsFooter(box);
   }
-  const scoreTextSections={team:'Team labels · both',away:'Away team',home:'Home team',score:'Score or VS',status:'Game status / clock',start:'Start time / possession row',holder:'Team with possession',ball:'BALL caption',matchup:'Matchup',timeouts:'Timeouts',down:'Down or information',meta:'League / game phase',periods:'Period headings',awayPeriods:'Away period scores',homePeriods:'Home period scores',missing:'No game / feed unavailable'},scoreTextSelection=new Map();
+  const scoreTextSections={team:'Team labels · both',away:'Away team',home:'Home team',score:'Score / VS',status:'Game status / clock',start:'Start time / possession row',holder:'Team with possession',ball:'BALL caption',matchup:'Matchup',timeouts:'Timeouts',down:'Down or information',meta:'League / game phase',periods:'Period headings',awayPeriods:'Away period scores',homePeriods:'Home period scores',missing:'No game / feed unavailable'},scoreTextSelection=new Map();
   function scoreboardTextControls(w,grid){
     if(!w.scoreboardText||Array.isArray(w.scoreboardText))w.scoreboardText={};for(const part of ['team','status','start','matchup','meta'])w.scoreboardText[part]={font:'pixel',fontSize:0,color:'#dce3ec',align:'center',visible:true,fontRendering:'crisp',...(w.scoreboardText[part]||{})};
     const box=element('details','tc-wide border rounded p-2 mt-2');box.id='tc-scoreboard-text';box.open=true;box.append(element('summary','fw-semibold','Scoreboard labels and game clock'));grid.append(box);
@@ -1148,7 +1150,7 @@
     if(['holder','ball'].includes(part)){
       fields.append(element('small','tc-wide','These labels share the possession row. Clear any custom text on the start row to use separate styles.'));
     }
-    fontControls(fields,style,'font','Section font');field(fields,style,'fontSize','Section text height (0 = fit)','number',null,true);field(fields,style,'color','Section text color','color',null,true);field(fields,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
+    fontControls(fields,style,'font','Section font family');field(fields,style,'fontSize','Section text height (px, 0 = fit)','number',null,true);field(fields,style,'color','Section text color','color',null,true);field(fields,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
     typographyControls(fields,style);sectionEffects(fields,w,style);partMotion(fields,style);
     box.append(element('p','small text-body-secondary','Auto keeps small-panel labels at least 7 pixels high. Long team names use abbreviations when needed; other long captions shorten. A chosen height stays fixed and clips if it exceeds the available space. Hidden footer sections free space for the others.'));
   }
@@ -1263,7 +1265,7 @@
     field(grid,w,'scoreboardNames','Team labels','text',{abbr:'Abbreviations · readable on small panels',name:'Full names · larger panels'},true);check(box,w,'scoreboardLogos','Show team logos');if(w.scoreboardLayout!=='compact')check(box,w,'scoreboardDetails',w.scoreboardLayout==='classic'?'Show start date and matchup footer':'Show game information footer',true);field(grid,w,'accent','Followed team highlight color','color',null,true);
     const overlaps=config.widgets.filter(other=>other!==w&&other.type==='scoreboard'&&other.x<w.x+w.w&&w.x<other.x+other.w&&other.y<w.y+w.h&&w.y<other.y+other.h);
     if(overlaps.length){const note=element('div','small text-warning mt-2');note.dataset.scoreboardOverlap='true';note.append(document.createTextNode('Another scoreboard overlaps this one. Its scores or footer can show through transparent areas. Select it in Layers used to edit or delete it. '));const pick=element('button','btn btn-sm btn-outline-secondary','Select overlapping scoreboard');pick.type='button';pick.addEventListener('click',()=>select(overlaps[0].id));note.append(pick);box.append(note);}
-    check(box,w,'scoreboardStreaming','I watch on a streaming service',true);if(w.scoreboardStreaming){field(grid,w,'scoreboardDelay','Streaming delay (seconds)','number',null,true);box.append(element('p','small text-body-secondary','Delay game clock, score/status changes and scoring playback together, from 0 to 600 seconds. Zero adds no delay. Save to apply. Existing scores form the starting baseline; new changes wait in a local buffer.'));}
+    check(box,w,'scoreboardStreaming','I watch on a streaming service',true);if(w.scoreboardStreaming){field(grid,w,'scoreboardDelay','Streaming delay (s)','number',null,true);box.append(element('p','small text-body-secondary','Delay game clock, score/status changes and scoring playback together, from 0 to 600 seconds. Zero adds no delay. Save to apply. Existing scores form the starting baseline; new changes wait in a local buffer.'));}
     const actions=element('details','mt-2 border rounded p-2');actions.dataset.scoreActions=w.id;actions.open=!!w.scoreboardActions||sportsActionsOpen.has(w.id);actions.addEventListener('toggle',()=>{if(actions.isConnected){if(actions.open)sportsActionsOpen.add(w.id);else sportsActionsOpen.delete(w.id);}});actions.append(element('summary','fw-semibold','Scoring commands · local or remote FPP'));box.append(actions);
     actions.append(element('p','small text-body-secondary','Watch new events for this team/game while its scene is enabled for playback. Starting or restarting baselines existing scores. Specific choices override Any score. A home run can use the Run target. A simultaneous Win takes priority unless the idle queue policy is selected. The first snapshot never plays earlier scores.'));
     const ag=element('div','tc-prop-grid');actions.append(ag);field(ag,w,'scoreboardActionTeam','Trigger for','text',{follow:'Followed team',home:'Home team',away:'Away team',both:'Both teams'},true);field(ag,w,'scoreboardBusyPolicy','When FPP is playing','text',{skip:'Skip event · preserve current show',queue:'Wait for idle · up to 60 seconds',replace:'Replace current playback'},true);
@@ -1283,7 +1285,7 @@
   }
   function celebrationControls(w,wrap){
     const box=element('details','border rounded p-2 mt-2');box.id='tc-celebrations';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Scoring and winning animations'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);
-    check(grid,w,'celebrationEnabled','Show scoring animations');check(grid,w,'celebrationWin','Show a winning animation');field(grid,w,'celebrationTeam','Celebrate','text',{both:'Both teams',follow:'Followed team',home:'Home team',away:'Away team'},true);field(grid,w,'celebrationStyle','Animation','text',{sport:'Built-in sport animation',custom:'My widget animation'},true);field(grid,w,'celebrationArea','Animation area','text',{center:'Between team logos',full:'Whole scoreboard'},true);field(grid,w,'celebrationSeconds','Scoring duration (seconds)','number');field(grid,w,'celebrationWinSeconds','Win duration (seconds)','number');fontControls(grid,w,'celebrationFont','Celebration font');field(grid,w,'celebrationFontSize','Celebration text height (0 = fit)','number');field(grid,w,'celebrationColor','Celebration text color','color');field(grid,w,'celebrationSpeed','Touchdown scroll speed','number');
+    check(grid,w,'celebrationEnabled','Show scoring animations');check(grid,w,'celebrationWin','Show a winning animation');field(grid,w,'celebrationTeam','Celebrate','text',{both:'Both teams',follow:'Followed team',home:'Home team',away:'Away team'},true);field(grid,w,'celebrationStyle','Animation','text',{sport:'Built-in sport animation',custom:'My widget animation'},true);field(grid,w,'celebrationArea','Animation area','text',{center:'Between team logos',full:'Whole scoreboard'},true);field(grid,w,'celebrationSeconds','Scoring duration (s)','number');field(grid,w,'celebrationWinSeconds','Win duration (s)','number');fontControls(grid,w,'celebrationFont','Celebration font');field(grid,w,'celebrationFontSize','Celebration text height (px, 0 = fit)','number');field(grid,w,'celebrationColor','Celebration text color','color');field(grid,w,'celebrationSpeed','Touchdown scroll speed','number');
     w.celebrationLabels=w.celebrationLabels||{};const choice=Object.keys(sportEvents[w.scoreboardLeague]),labelState={kind:choice[0]},pick=field(grid,labelState,'kind','Caption to edit','text',Object.fromEntries(choice.map(k=>[k,TurtleCelebrations.titles[k]])),true),caption=field(grid,w.celebrationLabels,labelState.kind,'Custom caption (blank = built-in)','text',null,true);caption.dataset.celebrationCaption='true';pick.addEventListener('change',()=>{const old=grid.querySelector('[data-celebration-caption]')?.closest('label')||caption.closest('label');const next=field(grid,w.celebrationLabels,pick.value,'Custom caption (blank = built-in)','text',null,true);next.dataset.celebrationCaption='true';old.replaceWith(next.closest('label'));});
     const tests=element('div','tc-actions mt-2');box.append(tests);for(const kind of choice.filter(k=>k!=='score'||choice.length===1)){const b=element('button','btn btn-outline-secondary','Preview '+TurtleCelebrations.titles[kind]);b.type='button';b.dataset.previewCelebration=kind;b.addEventListener('click',()=>{replayPreview();const {timestamp,sports}=comparison.inputs(live),game=TurtleRenderer.scoreboardGame(w,sports,timestamp/1000),team=game?[game.away,game.home].find(t=>t.id===w.scoreboardTeam)||game.home:sports._teams?.[w.scoreboardLeague]?.[w.scoreboardTeam]||w.scoreboardProfile;TurtleCelebrations.preview(w,kind,team,w.scoreboardLeague,previewTiming().elapsed);schedulePreview();draw();});tests.append(b);}
     const edit=element('button','btn btn-outline-primary mt-2','Edit animation with widgets');edit.type='button';edit.id='tc-edit-celebration';edit.addEventListener('click',()=>beginCustom(w));box.append(edit);box.append(element('p','small text-body-secondary','Previews only draw on this screen. Built-ins keep the caption, sport graphic and team label in separate areas. Long captions wrap or scroll to stay readable. Text height fits within the caption area. Built-ins include confetti, a team logo, a football kicker and uprights, baseball, hockey, basketball and a winner trophy. New scores are baselined on start; animations wait up to 60 seconds for their scene. Streaming delay applies to the animation too.'));
@@ -1354,11 +1356,11 @@
   }
   function outlineControls(grid,w){
     field(grid,w,'outlineColor','Outline color','color');
-    field(grid,w,'outlineSize','Outline width (pixels)','number');
+    field(grid,w,'outlineSize','Outline width (px)','number');
     field(grid,w,'outlineShape','Outline corners','text',{square:'Square · classic',cross:'Beveled · thin corners',open:'Beveled · keep letter holes clear'},true).value=w.outlineShape||'square';
   }
   function sectionEffects(grid,w,style){
-    field(grid,style,'fontRendering','Section rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true).value=style.fontRendering||w.fontRendering||'crisp';
+    field(grid,style,'fontRendering','Section font rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true).value=style.fontRendering||w.fontRendering||'crisp';
     const detail=element('details','tc-wide border rounded p-2'),body=element('div','tc-prop-grid mt-2');
     detail.append(element('summary','fw-semibold','Section sizing and effects'),body);grid.append(detail);
     const inherit=(key,title,choices)=>{
@@ -1366,7 +1368,7 @@
       menu.addEventListener('input',()=>{if(!menu.value)delete style[key];});
       return menu;
     };
-    inherit('textSizing','Section sizing',{fit:'Fit inside',height:'Exact height',native:'Native grid'});
+    inherit('textSizing','Section sizing',{fit:'Fit inside box',height:'Exact pixel height',native:'Native font size'});
     inherit('textMetrics','Section proportions',{legacy:'Stretch ink',natural:'Natural baseline'});
     inherit('effectFit','Effect space',{inside:'Include effects in fit',clip:'Clip effects'});
     const mode=inherit('textEffect','Section outline and shadow',{none:'None',outline:'Outline',shadow:'Shadow',both:'Outline + shadow'});
@@ -1405,7 +1407,7 @@
     const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);
     if(w.type==='clock')grid.append(element('small','tc-wide','Turn captions and seconds on in Clock settings. A custom clock template takes priority over separate digits. Separate digits use individual styles instead of the combined clock value.'));
     grid.append(element('small','tc-wide','Combine {value} with {time}, {date}, {weekday}, {temp}, {location} or {weather}. Station text also supports {label}, {station} and {band}.'));
-    const choice=textSectionChoice.get(w.id),selectedPart=Object.hasOwn(sections,choice)?choice:Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font');field(grid,style,'fontSize','Section text height (0 = fit)','number');field(grid,style,'color','Section text color','color');field(grid,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');typographyControls(grid,style);sectionEffects(grid,w,style);partMotion(grid,style);
+    const choice=textSectionChoice.get(w.id),selectedPart=Object.hasOwn(sections,choice)?choice:Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font family');field(grid,style,'fontSize','Section text height (px, 0 = fit)','number');field(grid,style,'color','Section text color','color');field(grid,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');typographyControls(grid,style);sectionEffects(grid,w,style);partMotion(grid,style);
   }
   function partMotion(grid,style){
     const box=element('details','tc-wide border rounded p-2'),body=element('div','tc-prop-grid mt-2');
@@ -1416,7 +1418,7 @@
     const menu=field(body,style,'textMotion','Movement','text',{'':'Use default',none:'Still',scrollOverflow:'Scroll only if too wide',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',float:'Float',tilt:'Rock',pop:'Grow'},true);
     menu.addEventListener('input',()=>{if(!menu.value)delete style.textMotion;});
     field(body,style,'motionSpeed','Scroll speed (px/s)','number').placeholder='10';
-    field(body,style,'motionPeriod','Cycle (seconds)','number').placeholder='3';
+    field(body,style,'motionPeriod','Cycle (s)','number').placeholder='3';
     body.append(element('small','tc-wide','Use text offsets to position this part. Each part stays inside its own cell.'));
   }
   function pictureControls(w,wrap){
@@ -1492,7 +1494,7 @@
     for(const [title,run] of [['Add color',()=>w.colorPalette.push('#ffcf4a')],['Remove color',()=>w.colorPalette.pop()]]){const button=element('button','btn btn-sm btn-outline-secondary',title);button.type='button';button.disabled=title==='Add color'?w.colorPalette.length>=8:!w.colorPalette.length;button.addEventListener('click',()=>{checkpoint();run();changed();properties();});colors.append(button);}
     check(grid,w,'chromaKey','Make a background color transparent');field(grid,w,'chromaColor','Transparent color','color');field(grid,w,'chromaTolerance','Color tolerance','number');
     check(grid,w,'layerFlipX','Flip horizontally');check(grid,w,'layerFlipY','Flip vertically');field(grid,w,'layerScale','Start / static scale (%)','number');field(grid,w,'layerRotate','Start / static rotation','number');field(grid,w,'layerX','Start / static X (%)','number');field(grid,w,'layerY','Start / static Y (%)','number');
-    check(grid,w,'layerAnimate','Animate position, scale and rotation',true);field(grid,w,'layerScaleEnd','End scale (%)','number');field(grid,w,'layerRotateEnd','End rotation','number');field(grid,w,'layerXEnd','End X (%)','number');field(grid,w,'layerYEnd','End Y (%)','number');field(grid,w,'layerSeconds','Motion time (seconds)','number');check(grid,w,'layerLoop','Loop layer motion');
+    check(grid,w,'layerAnimate','Animate position, scale and rotation',true);field(grid,w,'layerScaleEnd','End scale (%)','number');field(grid,w,'layerRotateEnd','End rotation','number');field(grid,w,'layerXEnd','End X (%)','number');field(grid,w,'layerYEnd','End Y (%)','number');field(grid,w,'layerSeconds','Motion time (s)','number');check(grid,w,'layerLoop','Loop layer motion');
     const reset=element('button','btn btn-sm btn-outline-secondary tc-wide','Reset layer transform');
     reset.type='button';reset.title='Restore position, rotation, scale and flips. Animation keys are kept.';
     reset.onclick=()=>{
@@ -1610,11 +1612,11 @@
     teamBadges.reset();
     const wrap=$('properties'),previousId=wrap.dataset.widget,openActions=wrap.querySelector('[data-score-actions]');if(previousId){propertyPanels.set(previousId,new Set([...wrap.querySelectorAll('details[id][open]')].map(el=>el.id)));if(openActions?.open)sportsActionsOpen.add(previousId);else sportsActionsOpen.delete(previousId);}wrap.replaceChildren();const w=current();wrap.dataset.widget=w?.id||'';if(!w){designer?.inspect(null);wrap.append(element('p','text-body-secondary','Select a widget from the preview or layer list.'));return;}
     const grid=element('div','tc-prop-grid');wrap.append(grid);field(grid,w,'name','Widget name','text',null,true);
-    for(const [key,title] of [['x','X pixel'],['y','Y pixel'],['w','Width'],['h','Height']])field(grid,w,key,title,'number');
+    for(const [key,title] of [['x','X (px)'],['y','Y (px)'],['w','Width'],['h','Height']])field(grid,w,key,title,'number');
     const hasText=!['video','image','marquee','rectangle','line','icon','shape'].includes(w.type)&&!(w.type==='clock'&&w.style==='analog');
     const allDays=['weekday','weekdays'].includes(w.type)&&w.weekdayMode==='all';
     if(hasText){
-      fontControls(grid,w,'font',w.type==='scoreboard'?'Score / VS font':'Font family');field(grid,w,'fontSize',w.type==='ticker'?'Text height (0 = fit; ticker max 512)':w.type==='countdown'?'Number height (0 = fit)':w.type==='scoreboard'?'Score / VS height (0 = fit)':'Text height (0 = fit)','number',null,true);
+      fontControls(grid,w,'font',w.type==='scoreboard'?'Score / VS font':'Font family');field(grid,w,'fontSize',w.type==='ticker'?'Text height (px, 0 = fit, max 512)':w.type==='countdown'?'Number height (px, 0 = fit)':w.type==='scoreboard'?'Score / VS height (px, 0 = fit)':'Text height (px, 0 = fit)','number',null,true);
       if(isOSFont(w.font))field(grid,w,'fontRendering','Font rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
       field(grid,w,'textSizing',w.type==='scoreboard'?'Score / VS sizing':'Text sizing','text',{fit:'Fit inside box',height:'Exact pixel height · clip overflow',native:'Native font size · clip overflow'},true).addEventListener('change',properties);
       field(grid,w,'textMetrics','Letter proportions','text',{legacy:'Legacy · stretch ink to height',natural:'Natural · fixed baseline'},true).value=w.textMetrics||'legacy';
@@ -1643,22 +1645,22 @@
       if(w.textDepth){field(grid,w,'depthColor','3D side color','color');field(grid,w,'depthDirection','3D direction','text',{downright:'Down / right',downleft:'Down / left',upright:'Up / right',upleft:'Up / left'},true);}
       const motion=field(grid,w,'textMotion',w.type==='scoreboard'?'Score animation':'Text animation','text',{none:'None',scrollOverflow:'Scroll only if too wide',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',pop:'3D pop / grow',float:'Float',tilt:'Tilt / rock',flipHorizontal:'3D horizontal flip',flipVertical:'3D vertical flip',spin:'Spin / rotate',trainToward:'Perspective train · toward audience',trainAway:'Perspective train · away from audience',approach:'Fly toward audience',recede:'Fly away from audience',...(w.type==='text'?{path:'Move a text block · choose path below'}:{})},true);
       motion.addEventListener('change',()=>{if(w.textMotion==='path')w.pictureMotion??='left';properties();});
-      if(w.textMotion?.startsWith('scroll')||w.textMotion?.startsWith('train')){field(grid,w,'motionSpeed','Scroll speed (pixels / second)','number');field(grid,w,'motionGap','Scroll gap (pixels)','number');if(w.textMotion.startsWith('train'))field(grid,w,'motionAmount','Perspective depth','number');}
+      if(w.textMotion?.startsWith('scroll')||w.textMotion?.startsWith('train')){field(grid,w,'motionSpeed','Scroll speed (px/s)','number');field(grid,w,'motionGap','Scroll gap (px)','number');if(w.textMotion.startsWith('train'))field(grid,w,'motionAmount','Perspective depth','number');}
       else if(w.type==='text'&&w.textMotion==='path')pictureControls(w,wrap);
-      else if(w.textMotion&&w.textMotion!=='none'){field(grid,w,'motionPeriod','Animation cycle (seconds)','number');if(['pop','float','tilt','trainToward','trainAway'].includes(w.textMotion))field(grid,w,'motionAmount','Animation amount','number');}
+      else if(w.textMotion&&w.textMotion!=='none'){field(grid,w,'motionPeriod','Animation cycle (s)','number');if(['pop','float','tilt','trainToward','trainAway'].includes(w.textMotion))field(grid,w,'motionAmount','Animation amount','number');}
       grid.append(element('p','small text-body-secondary tc-wide','For a one-time 3D grow-and-hold entrance, choose In transition → 3D fly / grow below. Scrolling and rotation loop while this widget is displayed.'));
       const effect=field(grid,w,'textEffect',w.type==='scoreboard'?'Score outline / shadow':'Text outline / shadow','text',{none:'None',outline:'Outline',shadow:'Shadow',both:'Outline + shadow'},true);effect.addEventListener('change',properties);
       if(['outline','both'].includes(w.textEffect))outlineControls(grid,w);
-      if(['shadow','both'].includes(w.textEffect)){field(grid,w,'shadowColor','Shadow color','color');field(grid,w,'shadowX','Shadow X (pixels)','number');field(grid,w,'shadowY','Shadow Y (pixels)','number');}
+      if(['shadow','both'].includes(w.textEffect)){field(grid,w,'shadowColor','Shadow color','color');field(grid,w,'shadowX','Shadow X (px)','number');field(grid,w,'shadowY','Shadow Y (px)','number');}
       if(w.textEffect&&w.textEffect!=='none')wrap.append(element('p','small text-body-secondary','Choose Keep letter size to let effects extend to the widget edge.'));
     }
     const transitions=element('details','tc-wide border rounded p-2 mt-2');transitions.id='tc-transition-options';transitions.open=window.TurtleEffects.configured(w);transitions.append(element('summary','fw-semibold','Widget transitions'));
     const transitionGrid=element('div','tc-prop-grid mt-2');transitions.append(transitionGrid);grid.append(transitions);
     for(const side of ['in','out']){
       field(transitionGrid,w,side+'Transition',side==='in'?'In transition':'Out transition','text',window.TurtleEffects.labels(side),true).addEventListener('change',()=>{replayPreview();properties();});
-      if((w[side+'Transition']||'none')!=='none')field(transitionGrid,w,side+'Seconds',side==='in'?'In time (seconds)':'Out time (seconds)','number');
+      if((w[side+'Transition']||'none')!=='none')field(transitionGrid,w,side+'Seconds',side==='in'?'In time (s)':'Out time (s)','number');
     }
-    field(transitionGrid,w,'startDelay','Start delay (seconds)','number');field(transitionGrid,w,'displaySeconds','Display time (0 = until scene ends)','number');
+    field(transitionGrid,w,'startDelay','Start delay (s)','number');field(transitionGrid,w,'displaySeconds','Display time (0 = until scene ends)','number');
     field(transitionGrid,w,'transitionEase','Transition pacing','text',{smooth:'Smooth',linear:'Linear'},true);
     transitionGrid.append(element('p','small text-body-secondary tc-wide','Applies only to this widget, including its background. None keeps weather and other widgets steady. Display time includes In and Out; 0 follows the scene. A held scene stays visible after its entrance unless Display time is set. Short scenes shorten overlapping transitions. Show playback interrupts immediately.'));
     const transparent=element('label','tc-check tc-wide'),transparentInput=element('input','form-check-input');transparentInput.type='checkbox';transparentInput.checked=!w.background;transparent.append(transparentInput,document.createTextNode('Transparent widget background'));grid.append(transparent);
@@ -1700,7 +1702,7 @@
       const source=field(grid,w,'source','Ticker source','text',{custom:'Custom text / show information',espn:'ESPN scores'},true);source.addEventListener('change',properties);
       field(grid,w,'text',w.source==='espn'?'Custom message before scores (optional)':'Scrolling text / template','text',null,true);
       if(!w.textMotion?.startsWith('scroll')&&!w.textMotion?.startsWith('train')||w.source==='espn'&&w.sportsLogos&&w.textMotion?.startsWith('train')){
-        field(grid,w,'speed','Speed (pixels / second)','number');field(grid,w,'direction','Direction','text',{left:'Scroll left',right:'Scroll right'});field(grid,w,'gap','Gap between repeats (pixels)','number',null,true);}
+        field(grid,w,'speed','Speed (px/s)','number');field(grid,w,'direction','Direction','text',{left:'Scroll left',right:'Scroll right'});field(grid,w,'gap','Gap between repeats (px)','number',null,true);}
       emojiHelp(wrap);
       if(w.source==='espn')sportsControls(w,wrap);
     }

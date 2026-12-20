@@ -1,4 +1,5 @@
 """One-time GIF preparation for sparse bright detail on small LED panels."""
+from .layout import EPSILON, image_box
 from PIL import Image,ImageFilter
 
 # Work in linear light while reducing pixels: averaging encoded RGB directly
@@ -31,14 +32,8 @@ def gif_resize(frame,size,rendering='panel'):
 
 def fit_image(im,width,height,fit='contain'):
     """Filter reductions, keep hard pixel edges on enlargement, clip to a box."""
-    import math
     sw,sh=im.size
-    if fit=='stretch':dw,dh=width,height
-    else:
-        scale=(max if fit=='cover' else min)(width/sw,height/sh)
-        dw=max(1,math.floor(sw*scale+.5));dh=max(1,math.floor(sh*scale+.5))
-    dx=(width-dw)//2;dy=(height-dh)//2
-    ow,oh=min(width,dw),min(height,dh)
+    dw,dh,dx,dy,ow,oh=image_box(sw,sh,width,height,fit)
     left=max(0,-dx)*sw/dw;top=max(0,-dy)*sh/dh
     if (ow,oh)==(sw,sh) and left==top==0:resized=im.copy()
     else:
@@ -46,10 +41,10 @@ def fit_image(im,width,height,fit='contain'):
         # transparent palette colors bleeding into an image's visible edges.
         resized=im.convert('RGBa')
         if ow!=sw or left:
-            if dw>=sw:resized=resized.transform((ow,sh),Image.Transform.AFFINE,(sw/dw,0,left+1e-7,0,1,0),Image.Resampling.NEAREST)
+            if dw>=sw:resized=resized.transform((ow,sh),Image.Transform.AFFINE,(sw/dw,0,left+EPSILON,0,1,0),Image.Resampling.NEAREST)
             else:resized=resized.resize((ow,sh),Image.Resampling.BILINEAR,box=(left,0,left+ow*sw/dw,sh))
         if oh!=sh or top:
-            if dh>=sh:resized=resized.transform((ow,oh),Image.Transform.AFFINE,(1,0,0,0,sh/dh,top+1e-7),Image.Resampling.NEAREST)
+            if dh>=sh:resized=resized.transform((ow,oh),Image.Transform.AFFINE,(1,0,0,0,sh/dh,top+EPSILON),Image.Resampling.NEAREST)
             else:resized=resized.resize((ow,oh),Image.Resampling.BILINEAR,box=(0,top,ow,top+oh*sh/dh))
         resized=resized.convert('RGBA')
     tile=Image.new('RGBA',(width,height));tile.alpha_composite(resized,(max(0,dx),max(0,dy)))
