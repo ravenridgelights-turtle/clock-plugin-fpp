@@ -18,12 +18,18 @@
     if(kind==='recent'||!ids.includes(id))others.unshift(id);
     try{localStorage.setItem(key(league,kind),JSON.stringify(others.slice(0,kind==='recent'?8:24)));}catch(_){}
   }
-  function rank(teams,query,league){
+  function distance(point,t){
+    if(![point?.latitude,point?.longitude,t.latitude,t.longitude].every(Number.isFinite))return Infinity;
+    const k=Math.PI/180,dy=k*(point.latitude-t.latitude),dx=k*(point.longitude-t.longitude);
+    const a=Math.sin(dy/2)**2+Math.cos(k*point.latitude)*Math.cos(k*t.latitude)*Math.sin(dx/2)**2;
+    return Math.round(12742*Math.asin(Math.min(1,Math.sqrt(a))));
+  }
+  function rank(teams,query,league,point=null){
     const q=clean(query).slice(0,70),terms=q.replace(/^ga /,'georgia ').split(' '),favorites=read(league,'favorites'),recent=read(league,'recent');
     const rows=[];
     for(const t of teams){
-      const name=clean(t.name),abbr=clean(t.abbreviation),text=[name,abbr,clean(t.shortName)].join(' '),words=text.split(' ');
-      const priority=favorites.includes(t.id)?0:recent.includes(t.id)?1+recent.indexOf(t.id):10;
+      const name=clean(t.name),abbr=clean(t.abbreviation),text=[name,abbr,clean(t.shortName),clean(t.city),clean(t.state),clean(t.location),clean(t.conference),clean(t.division)].join(' '),words=text.split(' ');
+      const km=distance(point,t),priority=favorites.includes(t.id)?0:recent.includes(t.id)?1+recent.indexOf(t.id):km<=250?10+km:300;
       let score=0;
       if(q){
         if(q===abbr||q===name)score=0;
@@ -109,7 +115,7 @@
   }
 
   // The single and multi selectors share a small page of real buttons/checkboxes.
-  function results({element,box,teams,league,search,logos,selected,choose,select,selectedName}){
+  function results({element,box,teams,league,search,logos,selected,choose,select,selectedName,location,refresh}){
     const size=24,single=!!select;
     const list=element('div','tc-team-list tc-team-results'),nav=element('div','tc-team-nav');
     const status=element('small','text-body-secondary'),back=element('button','btn btn-outline-secondary btn-sm','Previous'),
@@ -117,14 +123,37 @@
     list.setAttribute('aria-label','Team results');list.setAttribute('role','group');
     status.setAttribute('aria-live','polite');back.type=more.type='button';
     let offset=0,matches=[];
-    nav.append(back,status,more);box.append(nav,list);
+    const options=element('details','mt-2 small'),filters=[];
+    options.append(element('summary','','Team filters and refresh'));
+    const near=element('input','form-check-input'),label=element('label','tc-check');
+    near.type='checkbox';near.checked=true;
+    try{near.checked=localStorage.getItem('tc-nearby')!=='false';}catch(_){}
+    near.onchange=()=>{try{localStorage.setItem('tc-nearby',String(near.checked));}catch(_){}filter();};
+    label.append(near,document.createTextNode('Prefer teams within 250 km of weather location'));options.append(label);
+    options.append(element('p','text-body-secondary','Only teams with published home coordinates can be sorted by distance. Favorites and recent picks stay first.'));
+    for(const key of ['conference','division','state']){
+      const values=[...new Set(teams.map(t=>t[key]).filter(Boolean))].sort();
+      if(!values.length)continue;
+      const select=element('select','form-select mb-1');
+      select.setAttribute('aria-label','Filter by '+key);
+      select.append(new Option('All '+key+'s',''),...values.map(v=>new Option(v,v)));
+      options.append(select);filters.push([key,select]);select.onchange=filter;
+    }
+    const reload=element('button','btn btn-sm btn-outline-secondary','Refresh teams');
+    reload.type='button';reload.onclick=refresh;options.append(reload);
+    nav.append(back,status,more);box.append(options,nav,list);
     function fill(){
       logos.remove(list);
       const favorites=read(league,'favorites'),recent=read(league,'recent');
       const items=matches.slice(offset,offset+size);
       if(single)select.replaceChildren(new Option('Any team',''));
+      let previous='';
       for(const t of items){
         const chosen=selected(t.id),fav=favorites.includes(t.id);
+        const km=near.checked?distance(location?.(),t):Infinity;
+        const group=fav?'Favorites':recent.includes(t.id)?'Recent':km<=250?'Nearby teams':'All other teams';
+        if(group!==previous&&(group!=='All other teams'||previous))list.append(element('strong','small',group));
+        previous=group;
         const name=(fav?'★ ':recent.includes(t.id)?'Recent · ':'')+t.name;
         const row=element(single?'button':'label','tc-team-result'+(single?'':' tc-check'));
         row.dataset.choice=t.id;
@@ -143,7 +172,7 @@
         }
         logos.add(row,league,t,chosen);
         const words=element('span','tc-team-info',name);
-        words.append(element('small','text-body-secondary',[t.abbreviation,t.shortName!==t.name?t.shortName:'',single&&chosen?'Following':''].filter(Boolean).join(' · ')));
+        words.append(element('small','text-body-secondary',[t.abbreviation,t.shortName!==t.name?t.shortName:'',single&&chosen?'Following':'',km<=250?km+' km':''].filter(Boolean).join(' · ')));
         row.append(words);list.append(row);
       }
       if(single){
@@ -165,7 +194,7 @@
     }
     back.onclick=()=>page(-1);more.onclick=()=>page(1);
     function filter(){
-      matches=rank(teams,search.value,league);offset=0;fill();
+      matches=rank(teams.filter(t=>filters.every(([key,s])=>!s.value||t[key]===s.value)),search.value,league,near.checked?location?.():null);offset=0;fill();
     }
     search.oninput=filter;
     search.onkeydown=e=>{
@@ -188,5 +217,5 @@
     filter();
     return filter;
   }
-  window.TurtleTeams={rank,read,remember,badges,results};
+  window.TurtleTeams={rank,read,remember,badges,results,distance};
 })();

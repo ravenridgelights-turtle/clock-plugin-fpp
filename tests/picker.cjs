@@ -36,3 +36,25 @@ async function run(){
   assert.equal(calls.length,2);
   console.log('PASS team badges and visible demand, selected first, hidden cancellation and bounded requests');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+const preferences=new Map();
+global.localStorage={getItem:key=>preferences.get(key),setItem:(k,v)=>preferences.set(k,v)};
+const origin={latitude:33.74,longitude:-84.39};
+const catalog=[{name:'Georgia Tech Yellow Jackets',id:'59',abbreviation:'GT',city:'Atlanta',state:'Georgia',conference:'ACC',latitude:33.77,longitude:-84.39},
+    {name:'Pittsburgh Steelers',id:'23',abbreviation:'PIT',latitude:40.44,longitude:-80},
+    {name:'Atlanta Falcons',id:'1',abbreviation:'ATL',latitude:33.75,longitude:-84.39},
+    ...Array.from({length:997},(_,i)=>({name:'A College '+i,id:String(300+i)}))];
+const sorted=(q='',point=origin)=>TurtleTeams.rank(catalog,q,'test',point).map(t=>t.id);
+for(const term of ['Georgia Tech Yellow Jackets','Geor','jackets','gt','ga tech','Georiga Tech','Yellow Atlanta','ACC Georgia','GEORGIA','Tech','AtlántA Jackets'])
+  assert.equal(sorted(term)[0],'59',term);
+assert.deepEqual(sorted('PIT'),['23']);
+assert.deepEqual(sorted().slice(0,3),['1','59','300']);
+assert.equal(sorted('',null)[0],'300');
+assert.equal(TurtleTeams.distance(origin,catalog[3]),Infinity);
+TurtleTeams.remember('test','recent','310');TurtleTeams.remember('test','favorites','23');
+assert.deepEqual(sorted().slice(0,4),['23','310','1','59']);
+assert.deepEqual(TurtleTeams.read('nfl','favorites'),[]);
+TurtleTeams.remember('test','favorites','23');
+assert.deepEqual(sorted().slice(0,3),['310','1','59']);
+assert.equal(sorted().length,1000);
+console.log('PASS local team search, favorites, recent picks and optional distance in 1000 teams');

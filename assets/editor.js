@@ -843,6 +843,18 @@
   const teamBadges=TurtleTeams.badges({api,element,available:()=>live.teamLogos||{},
     active:()=>!disposed&&!document.hidden&&!previewPaused()});
   const catalogRequests=new Map(),catalogRetry=new Map();
+  function refreshTeams(league){
+    return ()=>action(async()=>{
+      if(previewPaused()||document.hidden||disposed)return;
+      if(catalogRequests.has(league))return;
+      const task=api('teams',{league,refresh:true}).then(teams=>teamCatalog[league]=teams);
+      catalogRequests.set(league,task);
+      try{
+        await task;catalogRetry.delete(league);
+        if(isSports(current())&&sportsLeagues(current()).includes(league))properties();
+      }finally{catalogRequests.delete(league);}
+    });
+  }
   function withCatalog(league,target,ready){
     if(teamCatalog[league]){ready(teamCatalog[league]);return;}
     target.dataset.catalog=league;
@@ -861,7 +873,10 @@
         delete target.dataset.catalog;target.replaceChildren();ready(teams);
       }catch(err){
         catalogRetry.set(league,Date.now()+60000);
-        if(target.isConnected)target.textContent=err.message;
+        if(target.isConnected){
+          target.textContent=err.message+' ';
+          tool(target,'Retry team lookup','Retry',refreshTeams(league));
+        }
       }
     };
     target.retryCatalog=load;queueMicrotask(load);
@@ -894,7 +909,7 @@
       }
       const results=element('div');holder.append(results);
       const fill=t.results({element,box:results,teams,league,search,logos:teamBadges,
-        select:pick,selected:id=>id===undefined?w.scoreboardTeam:w.scoreboardTeam===id,
+        location:()=>config.weather,refresh:refreshTeams(league),select:pick,selected:id=>id===undefined?w.scoreboardTeam:w.scoreboardTeam===id,
         selectedName:selectedTeam?.name||choices[w.scoreboardTeam],
         choose:id=>{
           pick.value=id;pick.dispatchEvent(new Event('input'));pick.dispatchEvent(new Event('change'));
@@ -914,7 +929,7 @@
     const all=element('button','btn btn-sm btn-outline-secondary','All '+leagueNames[league]+' teams');all.type='button';all.addEventListener('click',()=>{checkpoint();w.teams[league]=[];changed();properties();});box.append(all);
     const search=element('input','form-control mt-1');search.type='search';search.placeholder='Search '+leagueNames[league]+' teams';search.setAttribute('aria-label',search.placeholder);box.append(search);
     search.maxLength=70;
-    TurtleTeams.results({element,box,teams,league,search,logos:teamBadges,
+    TurtleTeams.results({element,box,teams,league,search,logos:teamBadges,location:()=>config.weather,refresh:refreshTeams(league),
       selected:id=>(w.teams[league]||[]).includes(id),
       choose:(id,checked)=>{
         checkpoint();
@@ -1009,7 +1024,11 @@
     followPicker(w,grid);
     field(grid,w,'scoreboardGame','Game selection','text',{'':'Automatic · follow team, final for 24h, then next game'},true).addEventListener('change',()=>{protectTeamScene(w);changed();refreshSportsPanels();});
     box.append(element('p','small text-body-secondary','For a permanent team display, choose a team and leave Game selection on Automatic. It shows live play, the final for 24 hours, then the next matchup. A specific game remains pinned. Switching an automatic scene to team-follow mode keeps that scene permanently.'));
-    field(grid,w,'scoreboardCard','When the schedule is unavailable','text',{next:'Logo and schedule message',identity:'Team identity only',banner:'Logo beside team details',club:'Team colors and dated record'},true);
+    field(grid,w,'scoreboardCard','When the schedule is unavailable','text',{next:'Logo and schedule message',identity:'Team identity only',banner:'Logo beside team details',club:'Team colors and dated statistic'},true).addEventListener('change',properties);
+    if(w.scoreboardCard==='club'){
+      field(grid,w,'scoreboardStat','Team statistic when available','text',{record:'Season record',standing:'Standing summary',conference:'Conference',division:'Division',conferenceRecord:'Conference record',conferenceStanding:'Conference standing',divisionStanding:'Division standing',leagueStanding:'League standing',rank:'Current rank',previousRecord:'Previous season record'},true);
+      grid.append(element('small','tc-wide text-body-secondary','Shows the date checked. Missing statistics and delayed boards use the waiting card title.'));
+    }
     field(grid,w,'scoreboardTeamLabel','Waiting card team name (blank = ESPN)','text',null,true);field(grid,w,'scoreboardWaitingTitle','Waiting card title','text',null,true);field(grid,w,'scoreboardWaitingText','Waiting card message','text',null,true);
     const offline=field(grid,w,'scoreboardOfflineText','Schedule lookup failed','text',null,true);
     offline.placeholder='Schedule unavailable';offline.maxLength=100;

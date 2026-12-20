@@ -53,6 +53,23 @@ def team_profile(team):
     if re_full_color(alternate):profile['alternateColor']='#'+alternate
     standing=short(team.get('standingSummary'),64)
     if standing:profile['standing']=standing
+    venue=obj(team.get('venue'));address=obj(venue.get('address'))
+    for key,raw in (('city',address.get('city') or team.get('city')),('state',address.get('state') or team.get('state')),
+                    ('location',team.get('location')),('conference',team.get('conference')),('division',team.get('division')),
+                    ('divisionStanding',team.get('divisionStanding')),('conferenceStanding',team.get('conferenceStanding')),
+                    ('leagueStanding',team.get('leagueStanding')),('previousRecord',team.get('previousSeasonRecord'))):
+        value=short(obj(raw).get('name',raw),64)
+        if value:profile[key]=value
+    point=obj(venue.get('geo')) or venue
+    lat=point.get('latitude');lon=point.get('longitude')
+    if (type(lat) in (float,int) and type(lon) in (float,int) and -90<=lat<=90 and -180<=lon<=180
+            and (lat or lon)):
+        profile.update(latitude=lat,longitude=lon)
+    rank=integer(obj(team.get('curatedRank')).get('current'),100)
+    if rank:profile['rank']=rank
+    for item in strings(obj(team.get('record')).get('items'))[:12]:
+        if obj(item).get('type')=='conference' and short(item.get('summary'),20):
+            profile['conferenceRecord']=short(item.get('summary'),20)
     for item in strings(obj(team.get('record')).get('items'))[:12]:
         if obj(item).get('type')!='total':continue
         record=short(item.get('summary'),20)
@@ -311,14 +328,14 @@ class Sports:
             teams={team['id']:team for team in catalog if team['id'] in ids}
             return [(league,teams[i]) for i in dict.fromkeys(ids) if i in teams]
 
-    def team_list(self,league):
+    def team_list(self,league,refresh=False):
         if league not in LEAGUES:raise ValueError('Choose NFL, college football, NBA, NHL or MLB.')
         with self.catalog_locks[league]:
-            return self._team_list(league)
+            return self._team_list(league,refresh)
 
-    def _team_list(self,league):
+    def _team_list(self,league,refresh=False):
         with self.lock:cache=self.cache.get(league,{}).get('teams',{})
-        if cache and (self.blocked() or self.now()-cache.get('at',0)<7*86400):return copy.deepcopy(cache['value'])
+        if cache and (self.blocked() or self.now()-cache.get('at',0)<(60 if refresh else 7*86400)):return copy.deepcopy(cache['value'])
         if self.blocked():raise ValueError('Team search is paused during playback.')
         if self.now()<self.catalog_retry.get(league,0):
             if cache:return copy.deepcopy(cache['value'])
@@ -351,7 +368,10 @@ class Sports:
                 if config and not wanted.get(league):continue
                 known=dict(entry.get('profiles',{}))
                 for team in entry.get('teams',{}).get('value',[]):
-                    if team['id'] in wanted.get(league,set()):known[team['id']]=merge_team(team,known.get(team['id'],{}))
+                    if team['id'] in wanted.get(league,set()):
+                        detail=known.get(team['id'],{})
+                        identity={k:team[k] for k in ('id','name','logo','abbreviation','shortName','color','alternateColor') if k in team}
+                        known[team['id']]=merge_team(identity if detail.get('profileAt') else team,detail)
                 for ident in wanted.get(league,set()):
                     if league+':team:'+ident in self.errors:
                         known[ident]=dict(known.get(ident,{}),id=ident,scheduleUnavailable=True)
@@ -510,9 +530,13 @@ class Sports:
                             entry=self._ensure(league)
                             profile=team_profile(data.get('team',{}))
                             if profile['id']==ident:
-                                if profile.get('record'):profile['recordAt']=self.now()
+                                profile['profileAt']=self.now()
+                                if profile.get('record'):profile['recordAt']=profile['profileAt']
                                 profiles=entry.setdefault('profiles',{})
-                                profiles[ident]=merge_team(profiles.get(ident,{}),profile)
+                                # Don't re-date stats missing from a partial team response.
+                                previous=profiles.get(ident,{})
+                                profiles[ident]=merge_team({k:previous[k] for k in
+                                    ('name','logo','abbreviation','shortName','color','alternateColor','record','recordAt') if k in previous},profile)
                                 while len(entry['profiles'])>128:entry['profiles'].pop(next(iter(entry['profiles'])))
                         if not future:
                             if self.blocked() or (self.suspended and not preview):break

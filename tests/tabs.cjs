@@ -16,8 +16,8 @@ const {execFileSync}=require('node:child_process');
   await page.route('https://tile.openstreetmap.org/**',route=>{tiles++;return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>'});});
   await page.route('**/plugin.php?**',async route=>{
     const req=route.request();
-    if(req.method()!=='POST')return route.continue();
-    const a=req.postDataJSON().action;
+    if(!req.url().includes('page=clock-api.php'))return route.continue();
+    const a=req.method()==='GET'?'get':req.postDataJSON().action;
     if(a==='location_zone')return route.fulfill({json:{ok:true,data:'America/Toronto'}});
     if(paused&&(a==='get'||a==='live')){
       const r=await route.fetch(),v=await r.json();

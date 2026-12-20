@@ -715,7 +715,9 @@ class Clock:
             from .remote import catalog
             return catalog(self.fpp,request.get('host',''))
         if action == 'teams':
-            return self.sports.team_list(request.get('league', ''))
+            league=request.get('league','')
+            if request.get('refresh') is True:return self.sports.team_list(league,refresh=True)
+            return self.sports.team_list(league)
         if action == 'picker_logos':
             teams=self.sports.cached_picker_teams(request.get('league'),request.get('ids'))
             if self.background_blocked:return dict(retry=60)

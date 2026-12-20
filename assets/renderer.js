@@ -694,7 +694,7 @@
   }
   function scoreLabelPlan(text,w,part,width,height,fallback='',minSize=7){
     const style=scoreTextStyle(w,part);let size=Math.min(style.fontSize||height,height);
-    if(!style.fontSize){const minimum=Math.min(minSize,height);while(size>minimum&&plainMeasure(text,textFont(style),size)[0]>width)size=Math.max(minimum,Math.min(size-1,Math.floor(size*width/plainMeasure(text,textFont(style),size)[0])));if(fallback&&plainMeasure(text,textFont(style),size)[0]>width)text=fallback;if(plainMeasure(text,textFont(style),size)[0]>width){let shortened=text;while(shortened&&plainMeasure(shortened+'..',textFont(style),size)[0]>width)shortened=Array.from(shortened).slice(0,-1).join('');text=shortened?shortened+'..':'';}}
+    if(!style.fontSize&&!['scrollLeft','scrollRight'].includes(style.textMotion)){const minimum=Math.min(minSize,height);while(size>minimum&&plainMeasure(text,textFont(style),size)[0]>width)size=Math.max(minimum,Math.min(size-1,Math.floor(size*width/plainMeasure(text,textFont(style),size)[0])));if(fallback&&plainMeasure(text,textFont(style),size)[0]>width)text=fallback;if(plainMeasure(text,textFont(style),size)[0]>width){let shortened=text;while(shortened&&plainMeasure(shortened+'..',textFont(style),size)[0]>width)shortened=Array.from(shortened).slice(0,-1).join('');text=shortened?shortened+'..':'';}}
     return {text,style:{...w,...style,fontSize:Math.max(1,size),textSizing:'height',textDepth:0,textMotion:style.textMotion||'none',textEffect:style.textEffect||'none'}};
   }
   const defaultPages={pre:['broadcast','weather','city','records','rankings'],
@@ -898,9 +898,10 @@
   }
   function teamRows(w,team,timezone){
     let title=w.scoreboardWaitingTitle??'NEXT GAME';
-    if(w.scoreboardCard==='club'&&team.record&&team.recordAt&&!(w.scoreboardStreaming&&w.scoreboardDelay))try{
-      const p=parts(team.recordAt*1000,timezone);
-      title=team.record+'  '+pad(p.month)+'/'+pad(p.day)+'/'+String(p.year).slice(-2);
+    const stat=w.scoreboardStat||'record',at=stat==='record'?team.recordAt:team.profileAt;
+    if(w.scoreboardCard==='club'&&team[stat]&&at&&!(w.scoreboardStreaming&&w.scoreboardDelay))try{
+      const p=parts(at*1000,timezone),prefix=({rank:'#',previousRecord:'PREV ',conferenceRecord:'CONF '})[stat]||'';
+      title=prefix+team[stat]+'  '+pad(p.month)+'/'+pad(p.day)+'/'+String(p.year).slice(-2);
     }catch(_){}
     return [title,team.scheduleUnavailable?w.scoreboardOfflineText||'Schedule unavailable':w.scoreboardWaitingText??'Schedule not announced'];
   }

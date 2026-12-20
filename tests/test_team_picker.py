@@ -93,3 +93,39 @@ class PickerLogos(unittest.TestCase):
             self.wait()
         self.assertEqual(len(self.logos.next_check),256)
         self.assertEqual(set(self.logos.next_check),set(self.logos.failures))
+
+class CatalogDetails(unittest.TestCase):
+    def test_geo_metadata_and_retry(self):
+        from clock.sports import Sports, team_profile
+        from clock.scoreboard import team_rows
+        now=[1700000000]
+        calls=[]
+        team=dict(id='59',displayName='Georgia Tech',conference={'name':'ACC'},division='Atlantic',
+                  conferenceStanding='1st',divisionStanding='2nd',leagueStanding='3rd',
+                  record=dict(items=[dict(type='conference',summary='8-0')]),
+                  curatedRank={'current':8},previousSeasonRecord='7-6',
+                  venue=dict(address=dict(city='Atlanta',state='GA'),geo=dict(latitude=33.77,longitude=-84.39)))
+        def fetch(league,path):
+            calls.append(path)
+            if len(calls)==2:raise ValueError('offline')
+            return dict(sports=[dict(leagues=[dict(teams=[dict(team=team)])])])
+        with tempfile.TemporaryDirectory() as tmp:
+            sports=Sports(Path(tmp)/'sports.json',now=lambda:now[0],fetch=fetch)
+            profile=sports.team_list('ncaaf')[0]
+            self.assertEqual((profile['city'],profile['state'],profile['latitude']),('Atlanta','GA',33.77))
+            for geo in [(91,42),(31,181),(0,0),(None,1),(True,1)]:
+                self.assertNotIn('latitude',team_profile(dict(team,venue=dict(latitude=geo[0],longitude=geo[1]))))
+            for advance,expected in [(59,1),(1,2),(59,2),(1,3)]:
+                now[0]+=advance
+                self.assertEqual(sports.team_list('ncaaf',True),[profile])
+                self.assertEqual(len(calls),expected)
+            sports.blocked=lambda:True
+            now[0]+=10*86400
+            self.assertEqual(sports.team_list('ncaaf',True),[profile])
+            self.assertEqual(len(calls),3)
+            profile['profileAt']=1700000000
+            for key,value in dict(conference='ACC',division='Atlantic',conferenceRecord='CONF 8-0',rank='#8',
+                    previousRecord='PREV 7-6',conferenceStanding='1st',divisionStanding='2nd',leagueStanding='3rd').items():
+                w=dict(scoreboardCard='club',scoreboardStat=key)
+                self.assertEqual(team_rows(w,profile,'UTC')[0],value+'  11/14/23')
+                self.assertEqual(team_rows(dict(w,scoreboardStreaming=True,scoreboardDelay=30),profile,'UTC')[0],'NEXT GAME')

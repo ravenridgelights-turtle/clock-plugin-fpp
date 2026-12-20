@@ -47,7 +47,7 @@ def geometry(w,width,height):
 def label_plan(text,w,part,width,height,fallback='',minimum_size=7):
     from .render import plain_measure,text_font
     style=text_style(w,part);size=min(style['fontSize'] or height,height)
-    if not style['fontSize']:
+    if not style['fontSize'] and style.get('textMotion') not in ('scrollLeft','scrollRight'):
         minimum=min(minimum_size,height)
         while size>minimum and plain_measure(text,text_font(style),size)[0]>width:
             measured=plain_measure(text,text_font(style),size)[0]
@@ -63,10 +63,13 @@ def label_plan(text,w,part,width,height,fallback='',minimum_size=7):
 def team_rows(w,team,timezone):
     title=w.get('scoreboardWaitingTitle','NEXT GAME')
     message=w.get('scoreboardWaitingText','Schedule not announced')
-    if w.get('scoreboardCard')=='club' and team.get('record') and team.get('recordAt') and not (w.get('scoreboardStreaming') and w.get('scoreboardDelay')):
+    stat=w.get('scoreboardStat','record')
+    at=team.get('recordAt' if stat=='record' else 'profileAt')
+    if w.get('scoreboardCard')=='club' and team.get(stat) and at and not (w.get('scoreboardStreaming') and w.get('scoreboardDelay')):
         try:
-            stamp=datetime.fromtimestamp(team['recordAt'],zone(timezone))
-            title=team['record']+'  '+stamp.strftime('%m/%d/%y')
+            stamp=datetime.fromtimestamp(at,zone(timezone))
+            prefix={'rank':'#','previousRecord':'PREV ','conferenceRecord':'CONF '}.get(stat,'')
+            title=prefix+str(team[stat])+'  '+stamp.strftime('%m/%d/%y')
         except (ValueError,TypeError,OverflowError,OSError):pass
     if team.get('scheduleUnavailable'):message=w.get('scoreboardOfflineText') or 'Schedule unavailable'
     return title,message

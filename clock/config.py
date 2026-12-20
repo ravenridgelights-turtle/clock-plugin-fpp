@@ -429,6 +429,9 @@ def _validate_layout(raw, nested=False):
                 for key in ('color','alternateColor'):
                     if isinstance(profile.get(key),str) and re.fullmatch(r'#[0-9a-fA-F]{6}',profile[key]):
                         w['scoreboardProfile'][key]=profile[key].lower()
+            if 'scoreboardStat' in v:
+                w['scoreboardStat']=choice(v['scoreboardStat'],('record','conference','division','conferenceRecord',
+                    'conferenceStanding','divisionStanding','leagueStanding','rank','previousRecord','standing'),'team statistic')
             w['scoreboardCard']=choice(v.get('scoreboardCard','next'),('next','identity','banner','club'),'waiting card')
             if 'scoreboardOfflineText' in v:w['scoreboardOfflineText']=str(v['scoreboardOfflineText'])[:100]
             w['scoreboardLogos']=bool(v.get('scoreboardLogos',True))

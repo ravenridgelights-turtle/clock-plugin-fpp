@@ -66,7 +66,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Review all four follow-up walkthroughs, including the commentary on the football board and the editor during a show.
 - [x] Validate location coordinates, city results and time zones with offline tests.
 - [ ] Check tabbed tools, map selection, timeline and a browser-only draft during a paused show in Chromium.
-- [ ] Check a one-second game clock, a quarter-by-team strip, a field marker and independent scoreboard labels.
+- [x] Check a one-second game clock, a quarter-by-team strip, a field marker and independent scoreboard labels.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
@@ -1392,14 +1392,14 @@ Retain and normalize useful information when available.
 - [x] Wins.
 - [x] Losses.
 - [x] Ties.
-- [ ] Conference.
-- [ ] Division.
-- [ ] Conference record.
-- [ ] Conference standing.
-- [ ] Division standing.
-- [ ] League standing.
-- [ ] Current ranking.
-- [ ] Previous season record.
+- [x] Conference.
+- [x] Division.
+- [x] Conference record.
+- [x] Conference standing.
+- [x] Division standing.
+- [x] League standing.
+- [x] Current ranking.
+- [x] Previous season record.
 - [ ] First scheduled game of the season.
 - [x] Next scheduled game.
 - [ ] Most recent completed game.
@@ -1665,18 +1665,18 @@ Allow the user to specify or override their preferred sports location.
 
 - [ ] Determine configured local city.
 - [ ] Determine configured local state.
-- [ ] Use configured latitude and longitude where available.
-- [ ] Identify local teams using verified location metadata.
-- [ ] Identify nearby colleges.
-- [ ] Identify nearby professional teams.
-- [ ] Rank nearby teams by distance where reliable coordinates exist.
-- [ ] Provide a Nearby Teams section.
-- [ ] Display Favorite Teams near the top.
-- [ ] Display Recently Used Teams.
-- [ ] Display all other teams afterward.
-- [ ] Allow location prioritization to be disabled.
-- [ ] Allow the user to manually choose preferred local teams.
-- [ ] Preserve preferences across sessions.
+- [x] Use configured latitude and longitude where available.
+- [x] Identify local teams using verified location metadata.
+- [x] Identify nearby colleges.
+- [x] Identify nearby professional teams.
+- [x] Rank nearby teams by distance where reliable coordinates exist.
+- [x] Provide a Nearby Teams section.
+- [x] Display Favorite Teams near the top.
+- [x] Display Recently Used Teams.
+- [x] Display all other teams afterward.
+- [x] Allow location prioritization to be disabled.
+- [x] Allow the user to manually choose preferred local teams.
+- [x] Preserve preferences across sessions.
 
 For example, a local college could appear before a distant one in an unfiltered list.
 
@@ -3365,32 +3365,32 @@ The default permanent Georgia Tech scene must not simply display NCAAF and NO CU
 
 ## 86. Team picker and search testing
 
-- [ ] Automatic league catalog loading.
-- [ ] Automatic logo loading.
-- [ ] Cached catalogs.
-- [ ] Failed refresh.
-- [ ] Retry behavior.
+- [x] Automatic league catalog loading.
+- [x] Automatic logo loading.
+- [x] Cached catalogs.
+- [x] Failed refresh.
+- [x] Retry behavior.
 - [ ] Rapid league switching.
 - [ ] No outdated request overwrites.
-- [ ] Exact team names.
-- [ ] Partial team names.
-- [ ] Mascot names.
-- [ ] Abbreviations.
-- [ ] Alternate spellings.
-- [ ] Typographical errors.
-- [ ] City names.
-- [ ] School names.
-- [ ] State names.
-- [ ] Multiple search terms.
-- [ ] Nearby team prioritization.
-- [ ] Favorite teams.
-- [ ] Recently used teams.
-- [ ] Large college team catalogs.
-- [ ] Responsive search results.
-- [ ] Keyboard navigation.
-- [ ] Single selection.
-- [ ] Multiple selection.
-- [ ] Saved selections.
+- [x] Exact team names.
+- [x] Partial team names.
+- [x] Mascot names.
+- [x] Abbreviations.
+- [x] Alternate spellings.
+- [x] Typographical errors.
+- [x] City names.
+- [x] School names.
+- [x] State names.
+- [x] Multiple search terms.
+- [x] Nearby team prioritization.
+- [x] Favorite teams.
+- [x] Recently used teams.
+- [x] Large college team catalogs.
+- [x] Responsive search results.
+- [x] Keyboard navigation.
+- [x] Single selection.
+- [x] Multiple selection.
+- [x] Saved selections.
 - [ ] No unnecessary requests during inspector rebuilding.
 
 ## 87. Widget and template regression testing
