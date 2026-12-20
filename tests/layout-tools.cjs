@@ -2,6 +2,20 @@
 const assert=require('node:assert/strict');
 global.window={};
 require('../assets/layout-tools.js');
+require('../assets/widget-library.js');
+const {defaults,knownFields}=window.TurtleWidgetLibrary;
+const legacy=knownFields();
+for(const [type,key] of [['ticker','teams'],['countdown','trigger'],['scoreboard','scoreActions'],
+                        ['image','image'],['video','videoUrl'],['marquee','palette'],['birthday','birthdayPerson']]){
+  assert(Object.hasOwn(legacy,key));
+  assert(Object.hasOwn(defaults(type),key));
+  assert(!Object.hasOwn(defaults('text'),key));
+}
+const ticker=defaults('ticker');
+ticker.teams.nfl.push('17');
+assert.deepEqual(ticker.selectedGames.nfl,[]);
+assert.deepEqual(defaults('ticker').teams.nfl,[]);
+assert.deepEqual(legacy.teams.nfl,[]);
 const {box,members,reorder,move,resize,fit,distribute}=window.TurtleLayoutTools;
 const items=[
  {id:'label',groupId:'sign',x:0,y:4,w:8,h:8},

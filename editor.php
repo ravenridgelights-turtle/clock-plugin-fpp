@@ -19,8 +19,9 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   <details class="tc-settings border rounded p-3 mb-3" open>
     <summary class="fw-semibold">Panel and clock settings</summary>
     <div class="tc-settings-grid mt-3">
-      <label>Overlay model<select id="tc-model" class="form-select"></select></label>
-      <div class="align-self-end"><label>Resize widgets on model change or import<select id="tc-resize-mode" class="form-select"><option value="stretch">Stretch to panel</option><option value="fit">Fit proportionally · center</option><option value="fixed">Keep pixels · clamp to panel</option></select></label><button type="button" id="tc-detect" class="btn btn-outline-secondary">Refresh panel detection</button></div>
+      <div><label for="tc-model">Overlay model</label> <button type="button" id="tc-detect" title="Refresh panel detection" aria-label="Refresh panel detection" class="btn btn-link btn-sm py-0">Refresh</button>
+        <select id="tc-model" class="form-select mt-1"></select></div>
+      <label title="Applies on model change or import">Resize widgets on model change or import<select id="tc-resize-mode" class="form-select"><option value="stretch">Stretch to panel</option><option value="fit">Fit proportionally · center</option><option value="fixed">Keep pixels · clamp to panel</option></select></label>
       <label>Time zone<input id="tc-timezone" class="form-control" placeholder="system or America/New_York"></label>
       <label>Clock brightness <span id="tc-brightness-value"></span><input id="tc-brightness" type="range" min="1" max="100" class="form-range"></label>
       <label>Background color<input id="tc-background" type="color" class="form-control form-control-color"></label>

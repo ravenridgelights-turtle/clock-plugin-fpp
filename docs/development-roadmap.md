@@ -2874,15 +2874,15 @@ Investigate a cleaner widget-specific schema.
 
 - [x] Preserve saved configurations.
 - [x] Preserve widget IDs.
-- [ ] Define common properties consistently.
-- [ ] Define widget-specific properties.
+- [x] Define common properties consistently.
+- [x] Define widget-specific properties.
 - [ ] Centralize defaults.
 - [ ] Centralize validation.
-- [ ] Reduce duplicated defaults.
+- [x] Reduce duplicated defaults.
 - [ ] Ensure frontend and backend accept the same ranges.
 - [ ] Provide safe schema migrations.
 - [ ] Preserve forward-compatible settings appropriately.
-- [ ] Avoid unnecessary duplicate data.
+- [x] Avoid unnecessary duplicate data.
 - [ ] Prevent controls from silently changing unrelated properties.
 - [x] Preserve existing layer order.
 - [x] Preserve existing scoreboard layouts.
