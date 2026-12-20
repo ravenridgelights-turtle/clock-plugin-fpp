@@ -1017,7 +1017,7 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
         if source is not None:tile.alpha_composite(source)
         else:paint_text(tile,'VIDEO',dict(w,font='pixel',fontSize=0))
     elif kind == 'image':
-        if images and (w.get('pictureMotion','still')!='still' or any(w.get(k) for k in ('artWidth','artHeight','artNative','artX','artY','artAngle')) or w.get('artScale',100)!=100 or w.get('gifSpeed',100)!=100 or not w.get('gifLoop',True) or w.get('artAlign','center')!='center' or w.get('artVertical','middle')!='middle'):
+        if images and (w.get('pictureMotion','still')!='still' or any(w.get(k) for k in ('artWidth','artHeight','artNative','artX','artY','artAngle','trimTransparent','transparentBlack')) or w.get('artScale',100)!=100 or w.get('gifSpeed',100)!=100 or not w.get('gifLoop',True) or w.get('artAlign','center')!='center' or w.get('artVertical','middle')!='middle'):
             from .pictures import paint
             paint(tile,w,images,elapsed,config['animationFPS'])
             return tile

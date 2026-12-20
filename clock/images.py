@@ -14,7 +14,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageOps, UnidentifiedImageError
 from . import storage
 from .config import atomic_json, image_id, read_json, scene_widgets, animated, number, choice
 
@@ -314,7 +314,7 @@ class Images:
         with self.lock:
             updated=dict(self.index);updated.pop(ident,None);atomic_json(self.root/'index.json',updated);self.index=updated
             (self.root/(ident+'.thumb.png')).unlink(missing_ok=True)
-            (self.root/(ident+'.png')).unlink(missing_ok=True);self._sheet.cache_clear();self._fitted.cache_clear();self._timeline.cache_clear()
+            (self.root/(ident+'.png')).unlink(missing_ok=True);self._sheet.cache_clear();self._prepared.cache_clear();self._fitted.cache_clear();self._timeline.cache_clear()
 
     @lru_cache(maxsize=4)
     def _sheet(self,ident):
@@ -340,8 +340,25 @@ class Images:
         try:return self._fitted(ident,width,height,fit,opacity,self.frame_index(ident,elapsed,fps),tuple(crop))
         except (OSError,ValueError,KeyError):return None
 
-    @lru_cache(maxsize=16)
-    def _fitted(self,ident,width,height,fit,opacity,frame,crop=(0,0,0,0)):
+    def prepared_size(self,ident,elapsed,fps,crop):
+        image_id(ident)
+        return self._prepared(ident,self.frame_index(ident,elapsed,fps),crop).size
+
+    @lru_cache(maxsize=4)
+    def _prepared(self,ident,frame,crop):
+        # Key before filtering and fitting, keeping the original source immutable.
+        im=self._cropped(ident,frame,crop[:4])
+        trim,threshold=crop[4:]
+        if threshold>=0:
+            r,g,b,a=im.split()
+            peak=ImageChops.lighter(ImageChops.lighter(r,g),b)
+            im.putalpha(ImageChops.multiply(a,peak.point([255 if i>threshold else 0 for i in range(256)])))
+        if trim:
+            bounds=im.getchannel('A').getbbox()
+            if bounds:im=im.crop(bounds)
+        return im
+
+    def _cropped(self,ident,frame,crop):
         source=self._sheet(ident);anim=self.index.get(ident,{}).get('animation')
         if anim:
             x=(frame%anim['columns'])*anim['width'];y=(frame//anim['columns'])*anim['height']
@@ -349,6 +366,11 @@ class Images:
         else:im=source.copy()
         if any(crop):
             left,top,right,bottom=crop;im=im.crop((int(im.width*left/100),int(im.height*top/100),max(int(im.width*left/100)+1,im.width-int(im.width*right/100)),max(int(im.height*top/100)+1,im.height-int(im.height*bottom/100))))
+        return im
+
+    @lru_cache(maxsize=16)
+    def _fitted(self,ident,width,height,fit,opacity,frame,crop=(0,0,0,0)):
+        im=self._prepared(ident,frame,crop).copy() if len(crop)>4 else self._cropped(ident,frame,crop)
         im=fit_image(im,width,height,fit)
         if opacity<100:im.putalpha(im.getchannel('A').point([round(i*opacity/100) for i in range(256)]))
         return im

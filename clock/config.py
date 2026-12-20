@@ -509,6 +509,10 @@ def _validate_layout(raw, nested=False):
         if w['type']=='image' or w['type']=='text' and w['textMotion']=='path':
             from . import pictures
             pictures.validate(v,w)
+            if w['type']=='image':
+                for flag in ('trimTransparent','transparentBlack'):
+                    if flag in v:w[flag]=bool(v[flag])
+                if 'blackThreshold' in v:w['blackThreshold']=number(v['blackThreshold'],0,255,'Black threshold',True)
             if w['type']=='text':
                 w['pictureMotion']=w.get('pictureMotion','left')
                 w['textFlow']=choice(v.get('textFlow','block'),('block','words','vertical'),'Moving text layout')

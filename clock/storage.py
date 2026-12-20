@@ -36,21 +36,41 @@ def report(images,video):
     counts=dict.fromkeys(sizes,0)
     with images.lock:entries=list(images.index.items())
     with video.lock:clips=list(video.index.items())
-    def count(path,kind):
+    missing=[]
+    def count(path,kind,item):
         try:
             if path.is_file() and not path.is_symlink():
                 sizes[kind]+=path.stat().st_size
                 counts[kind]+=1
+                return
         except OSError:pass
-    for key,item in entries:count(images.root/(key+'.png'),'gif' if item.get('animation') else 'image')
-    for key,item in clips:count(video.root/(key+item['ext']),'video')
+        if len(missing)<24:missing.append(item.get('name',path.name))
+    for key,item in entries:count(images.root/(key+'.png'),'gif' if item.get('animation') else 'image',item)
+    for key,item in clips:count(video.root/(key+item['ext']),'video',item)
     # Measure the plugin directory only. FPP's other media shares the volume.
-    total=0
+    total=thumbs=cache=fonts=0
     for directory,_,files in os.walk(data,followlinks=False):
+        relative=os.path.relpath(directory,data).split(os.sep)[0]
         for name in files:
-            try:total+=os.stat(os.path.join(directory,name),follow_symlinks=False).st_size
-            except OSError:pass
-    return dict(info,path=str(data),sizes=sizes,counts=counts,pluginBytes=total)
+            try:size=os.stat(os.path.join(directory,name),follow_symlinks=False).st_size
+            except OSError:continue
+            total+=size
+            if name.endswith('.thumb.png'):thumbs+=size
+            elif relative in ('team-logos','cache') or name in ('sports.json','weather.json'):cache+=size
+            elif name.lower().endswith(('.ttf','.otf','.ttc','.woff','.woff2')):fonts+=size
+    def mount(path):
+        path=path.resolve()
+        while path.parent!=path and not os.path.ismount(path):path=path.parent
+        return str(path)
+    present=sum(counts.values())
+    extra={}
+    if video.media!=video.root and video.media.is_dir():
+        try:
+            extra=dict(capacity(video.media,0),path=str(video.media),mount=mount(video.media))
+        except (OSError,ValueError):pass
+    return dict(info,path=str(data),sizes=sizes,counts=counts,pluginBytes=total,mediaCount=present,
+                missingCount=len(entries)+len(clips)-present,missing=missing,mount=mount(images.root),
+                thumbnailBytes=thumbs,cacheBytes=cache,fontBytes=fonts,fppVideos=extra)
 
 
 def edit_item(images,video,request):

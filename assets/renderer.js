@@ -29,15 +29,37 @@
       w.textMotion&&w.textMotion!=='none'&&!['image','line','rectangle','marquee','icon'].includes(w.type)&&!(w.type==='clock'&&w.style==='analog')||
       ['ticker','video'].includes(w.type)||w.type==='marquee'&&w.marqueeStyle!=='solid'));
   }
+  const preparedFrames=new Map();
+  function preparedFrame(key,im,x,y,width,height,trim,cutoff){
+    if(preparedFrames.has(key))return preparedFrames.get(key);
+    const source=surface(width,height),b=ctx(source);
+    b.drawImage(im,x,y,width,height,0,0,width,height);
+    const pixels=b.getImageData(0,0,width,height),p=pixels.data;
+    let left=width,top=height,right=0,bottom=0;
+    for(let i=0;i<p.length;i+=4){
+      if(Math.max(p[i],p[i+1],p[i+2])<=cutoff)p[i+3]=0;
+      if(!trim||!p[i+3])continue;
+      const col=(i/4)%width,row=Math.floor(i/4/width);
+      left=Math.min(left,col);top=Math.min(top,row);
+      right=Math.max(right,col+1);bottom=Math.max(bottom,row+1);
+    }
+    if(cutoff>=0)b.putImageData(pixels,0,0);
+    const bounds=right>left?[source,left,top,right-left,bottom-top]:[source,0,0,width,height];
+    return memo(preparedFrames,key,bounds,4);
+  }
   function image(c,id,fit,opacity=100,elapsed=0,fps=2,crop={}){
     const im=images.get(id);if(!im)return;
     const anim=imageInfo.get(id)?.animation,index=imageFrame(id,elapsed*(crop.gifSpeed||100)/100,fps,crop.gifLoop!==false),sw=anim?.width||im.width,sh=anim?.height||im.height,sx=anim?(index%anim.columns)*sw:0,sy=anim?Math.floor(index/anim.columns)*sh:0;
     const b=ctx(c);b.save();b.globalAlpha=opacity/100;
     const left=Math.floor(sw*(crop.cropLeft||0)/100),top=Math.floor(sh*(crop.cropTop||0)/100),right=Math.floor(sw*(crop.cropRight||0)/100),bottom=Math.floor(sh*(crop.cropBottom||0)/100);
-    const width=Math.max(1,sw-left-right),height=Math.max(1,sh-top-bottom);
+    let width=Math.max(1,sw-left-right),height=Math.max(1,sh-top-bottom),source=im,x=sx+left,y=sy+top;
+    const key=id+JSON.stringify([left,top,right,bottom,!!crop.trimTransparent,crop.transparentBlack?crop.blackThreshold||0:-1]);
+    if(crop.trimTransparent||crop.transparentBlack){
+      [source,x,y,width,height]=preparedFrame(key+':'+index,im,x,y,width,height,crop.trimTransparent,crop.transparentBlack?crop.blackThreshold||0:-1);
+    }
     const custom=crop.pictureMotion&&crop.pictureMotion!=='still'||crop.artWidth||crop.artHeight||crop.artNative||crop.artX||crop.artY||crop.artAngle||(crop.artScale||100)!==100||(crop.gifSpeed||100)!==100||crop.gifLoop===false||(crop.artAlign||'center')!=='center'||(crop.artVertical||'middle')!=='middle';
     const geometry=custom?TurtlePictures.position(crop,c.width,c.height,width,height,elapsed):[c.width,c.height];
-    const art=imageRaster(id+JSON.stringify([left,top,right,bottom]),index,im,sx+left,sy+top,width,height,geometry[0],geometry[1],fit);
+    const art=imageRaster(key,index,source,x,y,width,height,geometry[0],geometry[1],fit);
     if(custom)TurtlePictures.paint(b,crop,art,geometry);else b.drawImage(art,0,0);
     b.restore();
   }

@@ -34,3 +34,29 @@ class Pictures(unittest.TestCase):
                     self.assertIsNone(compose(plan,0).getbbox())
                     self.assertIsNone(compose(plan,4).getbbox())
             with self.assertRaises(ValueError):validate(dict(default_config(),widgets=[dict(w,travelSpeed=0)]))
+
+    def test_key_then_trim_before_native_geometry_and_animated_offsets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            images=Images(tmp)
+            def upload(color):
+                im=Image.new('RGBA',(8,12),(8,5,1,255))
+                im.paste(color,(3,1,5,11))
+                im.putpixel((4,9),(10,40,90,128))
+                buf=BytesIO();im.save(buf,format='PNG')
+                return images.upload(base64.b64encode(buf.getvalue()).decode())['id']
+            ident=upload('red')
+            key=(0,0,0,0,True,8)
+            self.assertEqual(images.prepared_size(ident,0,10,key),(2,10))
+            self.assertEqual(images.fitted(ident,2,10,'stretch',100,0,10,key).getpixel((1,8)),(10,40,90,128))
+            self.assertEqual(images.prepared_size(ident,0,10,key[:-1]+(7,)),(8,12))
+            self.assertIsNone(images.fitted(ident,8,12,crop=key[:-1]+(255,)).getbbox())
+            self.assertEqual(images.fitted(ident,8,12).getpixel((0,0)),(8,5,1,255))
+            w=widget('image',0,0,128,64,image=ident,artNative=True,trimTransparent=True,transparentBlack=True,
+                     blackThreshold=8,travelTiming='duration',travelSeconds=4,travelRepeat='once')
+            for angle in (90,180,270):
+                cfg=validate(dict(default_config(),widgets=[dict(w,pictureMotion='peek'+str(angle))]))
+                plan=prepare(cfg,0,images=images)
+                self.assertIsNone(compose(plan,0).getbbox())
+                self.assertIsNone(compose(plan,4).getbbox())
+                self.assertEqual(compose(plan,2).getbbox(),(59,31,69,33) if angle!=180 else (63,27,65,37))
+            with self.assertRaises(ValueError):validate(dict(default_config(),widgets=[dict(w,blackThreshold=256)]))

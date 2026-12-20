@@ -587,7 +587,7 @@
     if(key==='scoreboardMessage')input.maxLength=100;
     if(key==='text')input.maxLength=w.type==='ticker'?6000:w.type?500:200;
     input.dataset.prop=key;input.value=w[key]??'';
-    const limits={partWidth:[0,2048],partHeight:[0,2048],scoreboardPageSeconds:[2,60],wordSeconds:[.1,60],weekGap:[0,128],letterSpacing:[-8,64],wordSpacing:[0,128],textWidth:[25,300],artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
+    const limits={blackThreshold:[0,255],partWidth:[0,2048],partHeight:[0,2048],scoreboardPageSeconds:[2,60],wordSeconds:[.1,60],weekGap:[0,128],letterSpacing:[-8,64],wordSpacing:[0,128],textWidth:[25,300],artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
     if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=['wordSeconds','travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?.1:1;}
     if(key==='target'&&w.target){try{const p=window.TurtleRenderer.parts(window.TurtleRenderer.targetMillis(w.target,tz()),tz());input.value=p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0')+'T'+String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0')+':'+String(p.second).padStart(2,'0');}catch(_){}}
     if(key==='target')input.step=1;
@@ -631,8 +631,16 @@
   function imageLibrary(){mediaBrowser?.refresh();}
   function mediaUses(file){
     storeScene();
-    return config.scenes.filter(s=>s.backgroundImage===file.id||s.widgets.some(w=>
-      (file.kind==='video'?w.videoFile===file.id:w.image===file.id)||(w.celebrationCustom?.widgets||[]).some(item=>item.image===file.id))).map(s=>s.name);
+    const scenes=[];
+    for(const s of config.scenes){
+      const names=s.backgroundImage===file.id?['Background']:[];
+      for(const w of s.widgets){
+        if(file.kind==='video'?w.videoFile===file.id:w.image===file.id)names.push(w.name||labels[w.type]);
+        for(const item of w.celebrationCustom?.widgets||[])if(item.image===file.id)names.push((w.name||labels[w.type])+' / '+(item.name||'Celebration'));
+      }
+      if(names.length)scenes.push(s.name+' — '+names.join(', '));
+    }
+    return scenes;
   }
   function useMedia(file,background){
     const video=file.kind==='video',type=video?'video':'image',key=video?'videos':'images';
@@ -1243,7 +1251,7 @@
       };grid.append(center);
     }
     const mode=w.pictureMotion||(text?'left':'still');
-    pick('pictureMotion','Movement',{still:'Stationary',left:'Move left',right:'Move right',up:'Move up',down:'Move down',upLeft:'Up left',upRight:'Up right',downLeft:'Down left',downRight:'Down right',vector:'Custom start and end',bounce:'Bounce',wiggle:'Wiggle',peekUp:'Peek from bottom',peekDown:'Peek from top',peekLeft:'Peek from right',peekRight:'Peek from left',zoomIn:'Zoom in',zoomOut:'Zoom out',rotate:'Rotate',wave:'Flag wave',tileLeft:'Tile left',tileRight:'Tile right',tileUp:'Tile up',tileDown:'Tile down'},true);
+    pick('pictureMotion','Movement',{still:'Stationary',left:'Move left',right:'Move right',up:'Move up',down:'Move down',upLeft:'Up left',upRight:'Up right',downLeft:'Down left',downRight:'Down right',vector:'Custom start and end',bounce:'Bounce',wiggle:'Wiggle',peekUp:'Peek from bottom',peekDown:'Peek from top',peekLeft:'Peek from right',peekRight:'Peek from left',peek90:'Peek 90° from left',peek180:'Peek 180° from top',peek270:'Peek 270° from right',zoomIn:'Zoom in',zoomOut:'Zoom out',rotate:'Rotate',wave:'Flag wave',tileLeft:'Tile left',tileRight:'Tile right',tileUp:'Tile up',tileDown:'Tile down'},true);
     const full=element('button','btn btn-sm btn-outline-secondary tc-wide','Use full panel for travel');full.type='button';full.disabled=w.locked;
     full.onclick=()=>{checkpoint();if(!w.artWidth&&!w.artHeight&&!w.artNative){w.artWidth=w.w;w.artHeight=w.h;}Object.assign(w,{x:0,y:0,w:config.width,h:config.height});changed();bounds();properties();};grid.append(full);
     grid.append(element('small','tc-wide',text?'Width and height set the block used to fit the text. The widget clips its travel. Set both dimensions smaller for a bounce.':'The widget clips the moving art. Set one dimension to preserve proportions. Leave both at zero for widget or native size. Artwork is limited to 65,536 pixels.'));
@@ -1442,6 +1450,13 @@
     if(w.type==='image'){pictureControls(w,wrap);for(const [key,title] of [['cropLeft','Crop left (%)'],['cropRight','Crop right (%)'],['cropTop','Crop top (%)'],['cropBottom','Crop bottom (%)']])field(grid,w,key,title,'number');if(customSession)check(grid,w,'celebrationTeamLogo','Use scoring team logo');
       const choices=Object.fromEntries([['','Choose an image…'],...(live.images||[]).map(im=>[im.id,im.name+' · '+im.width+' × '+im.height+(im.animation?' · GIF · '+im.animation.frames+' frames':'')])]);
       field(grid,w,'image','Uploaded image','text',choices,true);field(grid,w,'fit','Image fit','text',{contain:'Fit inside',cover:'Fill / crop',stretch:'Stretch'},true);field(grid,w,'opacity','Image opacity (%)','number',null,true);
+      check(grid,w,'trimTransparent','Trim transparent margins');
+      check(grid,w,'transparentBlack','Make black transparent',true);
+      if(w.transparentBlack){
+        const cutoff=field(grid,w,'blackThreshold','Black threshold (0–255)','number',null,true);
+        cutoff.value=w.blackThreshold??0;
+        cutoff.title='A pixel disappears when all three colors are at or below this level. Zero removes pure black.';
+      }
       const upload=element('button','btn btn-outline-secondary mt-2','Upload an image');upload.type='button';upload.addEventListener('click',()=>$('upload').click());wrap.append(upload);
     }
     if(w.type==='scoreboard')scoreboardControls(w,wrap);

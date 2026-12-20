@@ -45,14 +45,18 @@
       }
     }
     function picture(file,largeView=false){
-      const c=element('canvas','tc-thumb'),factor=Math.min(1,(largeView?768:192)/Math.max(file.width,file.height));
+      const c=element('canvas','tc-thumb'),factor=largeView?1:Math.min(1,192/Math.max(file.width,file.height));
       c.width=Math.max(1,Math.round(file.width*factor));c.height=Math.max(1,Math.round(file.height*factor));
       c.setAttribute('aria-label',file.name);c.asset=file;
       return c;
     }
     function show(file){
       stop();viewer.hidden=false;
-      const c=picture(file,true);viewer.append(c,element('strong','',file.name));
+      const c=picture(file,true),windowBox=element('div','tc-image-window');
+      windowBox.append(c);viewer.append(windowBox,element('strong','',file.name+' · '+c.width+' × '+c.height));
+      const zoom=tool(viewer,'Toggle actual pixel size','Actual pixels',()=>{
+        zoom.textContent=c.classList.toggle('tc-native')?'Fit window':'Actual pixels';
+      });
       tool(viewer,'Close preview','Close',stop);preview(file,c,true,large);
       viewer.scrollIntoView({block:'nearest'});
     }
@@ -175,7 +179,12 @@
         [video?(file.source==='fpp'?'FPP video':'Video'):file.kind==='gif'?'GIF · '+file.animation.frames+' frames · '+(file.animation.durations.reduce((a,b)=>a+b,0)/1000).toFixed(1)+' s':'Image',
          file.width?file.width+' × '+file.height:'',file.duration?file.duration.toFixed(1)+' s':'',bytes(file.size)].filter(Boolean).join(' · '));
       const where=uses(file),usage=element('small','text-body-secondary',where.length?'Used in '+where.length+' scene'+(where.length===1?'':'s'):'Unused in this layout');
-      usage.title=where.join(', ');article.append(title,info,usage);
+      article.append(title,info);
+      if(where.length){
+        const refs=element('details','small');refs.append(element('summary','',usage.textContent));
+        for(const row of where)refs.append(element('div','text-body-secondary',row));
+        article.append(refs);
+      }else article.append(usage);
       if(file.modified)info.append(document.createTextNode(' · '+new Date(file.modified*1000).toLocaleDateString()));
       if(file.source!=='fpp')editFields(article,file);
       const buttons=element('div','tc-actions');article.append(buttons);
@@ -228,6 +237,10 @@
         const meter=element('progress','w-100');meter.max=s.total||1;meter.value=s.used;meter.setAttribute('aria-label','FPP filesystem used');
         wrap.replaceChildren(title,meter,element('div','small','Turtle Clock '+bytes(s.pluginBytes)+' · '+Object.keys(s.counts).map(k=>s.counts[k]+' '+k+' ('+bytes(s.sizes[k])+')').join(' · ')),
           element('div','small text-body-secondary',s.path+' · '+bytes(s.reserve)+' reserved · '+bytes(s.available)+' before upload overhead'));
+        wrap.append(element('div','small','Plugin media files '+s.mediaCount+' · Thumbnails '+bytes(s.thumbnailBytes)+' · Cached data '+bytes(s.cacheBytes)+' · Local font files '+bytes(s.fontBytes)),
+          element('div','small text-body-secondary','Storage volume '+s.mount));
+        if(s.fppVideos?.path)wrap.append(element('div','small','FPP videos · '+s.fppVideos.path+' · '+bytes(s.fppVideos.free)+' free on '+s.fppVideos.mount));
+        if(s.missingCount)wrap.append(element('div','small text-warning',s.missingCount+' missing media file(s) · '+s.missing.join(', ')+(s.missingCount>s.missing.length?' …':'')));
         if(s.low)wrap.append(element('div','text-warning','Storage is low. FPP’s free-space reserve is protected.'));
       }catch(e){wrap.textContent=e.message;}
     }

@@ -1,7 +1,8 @@
 /* Geometry mirrors clock/pictures.py. The time argument is scene seconds. */
 (()=>{'use strict';
  function position(w,width,height,sw,sh,at){
-   const mode=w.pictureMotion||'still',gap=w.artGap||0;
+   const choice=w.pictureMotion||'still',gap=w.artGap||0;
+   const [mode,turn]=({peek90:['peekRight',90],peek180:['peekDown',180],peek270:['peekLeft',270]})[choice]||[choice,0];
    let aw=w.artWidth||0,ah=w.artHeight||0;
    if(!aw&&!ah)[aw,ah]=w.artNative?[sw,sh]:[width,height];
    else if(!ah)ah=aw*sh/sw;
@@ -26,13 +27,14 @@
    if(a*b>65536){if(a>=b)a=Math.floor(65536/b);else b=Math.floor(65536/a);}
    let cx=w.artAlign==='left'?0:w.artAlign==='right'?width-a:Math.floor((width-a)/2);
    let cy=w.artVertical==='top'?0:w.artVertical==='bottom'?height-b:Math.floor((height-b)/2);
-   const angle=(w.artAngle||0)*(1-t)+(w.artEndAngle||0)*t+(mode==='rotate'?360*t:0);
+   const angle=turn+(w.artAngle||0)*(1-t)+(w.artEndAngle||0)*t+(mode==='rotate'?360*t:0);
    if(mode==='vector'){x+=dx*t;y+=dy*t;}
    else if(mode==='bounce'){cx=(width-a)*(1-Math.abs(2*t-1));cy=(height-b)*Math.abs(Math.sin(t*2*Math.PI));}
    else if(mode==='wiggle')x+=Math.sin(4*Math.PI*t)*width/8;
    else if(mode.startsWith('peek')){
      const f=Math.min(1,3*Math.min(t,1-t));
-     if(horiz)cx=cx*f+(left?width:-a)*(1-f);
+     const inset=turn%180?Math.max(0,Math.ceil((b-a)/2)):0;
+     if(horiz)cx=cx*f+(left?width+inset:-a-inset)*(1-f);
      if(vert)cy=cy*f+(up?height:-b)*(1-f);
    }else if(tiled){
      if(horiz)cx=-(a+gap)*(left?t:1-t);

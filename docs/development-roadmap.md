@@ -1841,7 +1841,7 @@ Some are direct xLights movement modes, while others are proposed extensions.
 - [x] Stretch.
 - [x] Independent image width.
 - [x] Independent image height.
-- [ ] Image anchor point.
+- [x] Image anchor point.
 - [x] Horizontal image alignment.
 - [x] Vertical image alignment.
 - [x] Image X offset.
@@ -1867,9 +1867,9 @@ Some are direct xLights movement modes, while others are proposed extensions.
 - [x] Automatically calculate off-screen starting positions.
 - [x] Automatically calculate off-screen ending positions.
 - [x] Automatically calculate travel distance.
-- [ ] Optional transparent-margin trimming.
-- [ ] Transparent black.
-- [ ] Adjustable transparent-black threshold.
+- [x] Optional transparent-margin trimming.
+- [x] Transparent black.
+- [x] Adjustable transparent-black threshold.
 - [x] Preserve PNG transparency.
 - [x] Preserve GIF transparency.
 - [x] Preserve existing crop controls.
@@ -2509,15 +2509,15 @@ Display:
 - [x] Image storage usage.
 - [x] GIF storage usage.
 - [x] Video storage usage.
-- [ ] Font storage usage where applicable.
-- [ ] Thumbnail storage usage.
-- [ ] Cache storage usage.
+- [x] Font storage usage where applicable.
+- [x] Thumbnail storage usage.
+- [x] Cache storage usage.
 - [x] Number of stored images.
 - [x] Number of stored GIFs.
 - [x] Number of stored videos.
-- [ ] Total media file count.
+- [x] Total media file count.
 - [x] Storage location.
-- [ ] Mounted device or volume.
+- [x] Mounted device or volume.
 - [x] Low-storage warnings.
 
 Add a visual storage usage bar.
@@ -3257,26 +3257,26 @@ Preserve intended legacy behavior through explicit legacy-mode tests.
 
 ## 83. Image and animation regression testing
 
-- [ ] Static images.
-- [ ] Transparent PNGs.
+- [x] Static images.
+- [x] Transparent PNGs.
 - [ ] Animated GIFs.
 - [ ] Native dimensions.
-- [ ] Contain.
-- [ ] Cover.
-- [ ] Stretch.
-- [ ] Independent movement.
-- [ ] Independent GIF speed.
+- [x] Contain.
+- [x] Cover.
+- [x] Stretch.
+- [x] Independent movement.
+- [x] Independent GIF speed.
 - [x] Off-screen movement.
-- [ ] Repeating movement.
-- [ ] One-time movement.
-- [ ] Ping-pong movement.
+- [x] Repeating movement.
+- [x] One-time movement.
+- [x] Ping-pong movement.
 - [x] Diagonal movement.
-- [ ] Tile movement.
+- [x] Tile movement.
 - [x] Scaling during movement.
 - [ ] Rotation during movement.
-- [ ] Transparency.
-- [ ] Clipping.
-- [ ] Layer ordering.
+- [x] Transparency.
+- [x] Clipping.
+- [x] Layer ordering.
 - [x] Scene transitions.
 - [ ] Paused playback.
 - [ ] Return from show playback.
@@ -3463,17 +3463,17 @@ Verify:
 
 - [x] Image thumbnails.
 - [x] GIF previews.
-- [ ] Video previews.
+- [x] Video previews.
 - [x] Larger media previews.
 - [ ] Transparency previews.
 - [x] Filename search.
 - [x] Sorting.
 - [x] Filtering.
-- [ ] Folders.
-- [ ] Categories.
-- [ ] Renaming.
-- [ ] Replacement.
-- [ ] Multi-file uploads.
+- [x] Folders.
+- [x] Categories.
+- [x] Renaming.
+- [x] Replacement.
+- [x] Multi-file uploads.
 - [ ] Drag-and-drop uploads.
 - [ ] Upload progress.
 - [x] Hundreds of files.
@@ -3488,11 +3488,11 @@ Verify:
 - [x] Interrupted uploads.
 - [x] Failed uploads.
 - [x] Temporary-file cleanup.
-- [ ] Duplicate media handling.
-- [ ] Referenced-file deletion warnings.
+- [x] Duplicate media handling.
+- [x] Referenced-file deletion warnings.
 - [ ] Storage refresh after deletion.
 - [ ] Storage refresh after upload.
-- [ ] Media reuse.
+- [x] Media reuse.
 - [ ] Large project import/export.
 - [ ] Bounded RAM during uploads.
 - [x] No unnecessary decoding of stored assets.

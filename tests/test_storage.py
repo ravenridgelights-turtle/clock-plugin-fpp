@@ -128,3 +128,17 @@ class MediaSpace(unittest.TestCase):
         self.assertTrue(preview.exists())
         self.images.remove(key,validate(default_config()))
         self.assertFalse(preview.exists())
+
+    def test_storage_breakdown_missing_media_and_volume(self):
+        (self.root/'team-logos').mkdir()
+        (self.root/'team-logos'/'icon.png').write_bytes(b'icon')
+        (self.root/'weather.json').write_bytes(b'{}')
+        (self.root/'type.otf').write_bytes(b'face')
+        (self.images.root/'fake.thumb.png').write_bytes(b'thumb')
+        self.video.media.mkdir(exist_ok=True)
+        self.images.index['0'*32]=dict(name='Missing image')
+        report=storage.report(self.images,self.video)
+        self.assertEqual((report['cacheBytes'],report['fontBytes'],report['thumbnailBytes']),(6,4,5))
+        self.assertEqual((report['mediaCount'],report['missingCount'],report['missing']),(0,1,['Missing image']))
+        self.assertTrue(Path(report['mount']).is_mount())
+        self.assertEqual(report['fppVideos']['path'],str(self.video.media))

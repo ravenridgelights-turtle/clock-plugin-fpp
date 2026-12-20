@@ -4,7 +4,7 @@ from PIL import Image
 from .image_resize import composite_visible
 
 MODES=('still','left','right','up','down','upLeft','upRight','downLeft','downRight',
-       'vector','bounce','wiggle','peekUp','peekDown','peekLeft','peekRight',
+       'vector','bounce','wiggle','peekUp','peekDown','peekLeft','peekRight','peek90','peek180','peek270',
        'zoomIn','zoomOut','rotate','tileLeft','tileRight','tileUp','tileDown','wave')
 FIELDS={'artWidth':(0,1024,0),'artHeight':(0,1024,0),'artX':(-2048,2048,0),'artY':(-2048,2048,0),
         'artEndX':(-2048,2048,0),'artEndY':(-2048,2048,0),'travelSpeed':(1,500,30),
@@ -28,6 +28,7 @@ def validate(raw,out):
 
 def position(w,width,height,sw,sh,at):
     mode=w.get('pictureMotion','still')
+    mode,turn={'peek90':('peekRight',90),'peek180':('peekDown',180),'peek270':('peekLeft',270)}.get(mode,(mode,0))
     aw,ah=w.get('artWidth',0),w.get('artHeight',0)
     if not aw and not ah:
         aw,ah=(sw,sh) if w.get('artNative') else (width,height)
@@ -64,14 +65,15 @@ def position(w,width,height,sw,sh,at):
         else:b=65536//a
     cx={'left':0,'right':width-a}.get(w.get('artAlign'),(width-a)//2)
     cy={'top':0,'bottom':height-b}.get(w.get('artVertical'),(height-b)//2)
-    angle=w.get('artAngle',0)*(1-t)+w.get('artEndAngle',0)*t+(360*t if mode=='rotate' else 0)
+    angle=turn+w.get('artAngle',0)*(1-t)+w.get('artEndAngle',0)*t+(360*t if mode=='rotate' else 0)
     if mode=='vector':x+=dx*t;y+=dy*t
     elif mode=='bounce':
         cx=(width-a)*(1-abs(2*t-1));cy=(height-b)*abs(math.sin(t*2*math.pi))
     elif mode=='wiggle':x+=math.sin(4*math.pi*t)*width/8
     elif mode.startswith('peek'):
         f=min(1,3*min(t,1-t))
-        if horiz:cx=cx*f+(width if left else -a)*(1-f)
+        inset=max(0,math.ceil((b-a)/2)) if turn%180 else 0
+        if horiz:cx=cx*f+(width+inset if left else -a-inset)*(1-f)
         if vert:cy=cy*f+(height if up else -b)*(1-f)
     elif tiled:
         if horiz:cx=-(a+gap)*(t if left else 1-t)
@@ -91,10 +93,14 @@ def paint(tile,w,images,elapsed,fps):
     sw,sh=meta['width'],meta['height']
     sw-=sw*crop[0]//100+sw*crop[2]//100
     sh-=sh*crop[1]//100+sh*crop[3]//100
-    a,b,x,y,angle,t=position(w,*tile.size,sw,sh,elapsed)
     time=elapsed*w.get('gifSpeed',100)/100
     if info.get('animation') and not w.get('gifLoop',True):
         time=min(time,(images._timeline(ident,fps)[1]-.01)/1000)
+    if w.get('trimTransparent') or w.get('transparentBlack'):
+        crop+=(w.get('trimTransparent',False),w.get('blackThreshold',0) if w.get('transparentBlack') else -1)
+        try:sw,sh=images.prepared_size(ident,time,fps,crop)
+        except (OSError,KeyError,ValueError):return
+    a,b,x,y,angle,t=position(w,*tile.size,sw,sh,elapsed)
     art=images.fitted(ident,a,b,w['fit'],w['opacity'],time,fps,crop)
     if art is None:return
     place(tile,w,art,(a,b,x,y,angle,t))

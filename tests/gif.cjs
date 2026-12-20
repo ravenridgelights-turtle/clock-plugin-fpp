@@ -53,7 +53,10 @@ print(json.dumps(dict(photo=base64.b64encode(image.getvalue()).decode(),config=c
     await page.locator('#tc-media-search').fill('sparks');
     await until(async()=>await page.locator('#tc-images article').count()===1&&await page.locator('#tc-images').textContent().then(t=>t.includes('sparks')));
     await page.getByRole('button',{name:'Preview Transparent sparks.gif',exact:true}).click();
-    await page.locator('#tc-media-viewer canvas').waitFor();await page.getByRole('button',{name:'Close preview',exact:true}).click();
+    await page.locator('#tc-media-viewer canvas').waitFor();
+    await page.getByRole('button',{name:'Toggle actual pixel size'}).click();
+    assert.equal(await page.locator('#tc-media-viewer canvas.tc-native').count(),1);
+    await page.getByRole('button',{name:'Close preview',exact:true}).click();
     await page.locator('#tc-media-space progress').waitFor();
     assert.match(await page.locator('#tc-media-space').textContent(),/reserved/);
     assert.equal((await call('live')).images,undefined,'Periodic updates omit image catalogs');
@@ -71,9 +74,10 @@ print(json.dumps(dict(photo=base64.b64encode(image.getvalue()).decode(),config=c
     for(const [width,height] of [[40,45],[37,46],[87,46],[128,64],[256,128],[25,75],[100,1],[1,100]])for(const fit of ['contain','cover','stretch'])for(const opacity of [45,100]){
       cases.push({label:'still filter '+width+'x'+height+'/'+fit+'/'+opacity,elapsed:0,config:{...fixture.config,width:256,height:128,background:'#120020',widgets:[{id:'still',type:'image',x:0,y:0,w:width,h:height,image:still.id,fit,opacity,background:''}]}});
     }
-    for(const pictureMotion of ['left','downRight','vector','tileRight','bounce','wiggle','peekUp','zoomOut','wave']){
+    for(const pictureMotion of ['left','downRight','vector','tileRight','bounce','wiggle','peekUp','peek90','peek180','peek270','zoomOut','wave']){
       for(const elapsed of [.25,1.5,3.6])cases.push({label:'picture '+pictureMotion+' '+elapsed,elapsed,config:{...fixture.config,animationFPS:5,background:'#120020',widgets:[{id:'traveler',type:'image',x:0,y:0,w:128,h:64,image:sparks.id,fit:'contain',opacity:100,artWidth:32,travelSeconds:4,travelTiming:'duration',artEndX:24,artEndY:-8,gifSpeed:150,travelRepeat:'pingpong',pictureMotion}]}});
     }
+    for(const elapsed of [0,.75,1.5])cases.push({label:'trim and key '+elapsed,elapsed,config:{...fixture.config,animationFPS:5,background:'#120020',widgets:[{id:'keyed',type:'image',x:0,y:0,w:128,h:64,image:sparks.id,fit:'contain',opacity:100,trimTransparent:true,transparentBlack:true,blackThreshold:12,artNative:true}]}});
     const expected=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`
 import base64,io,json,sys,tempfile
 from clock.images import Images

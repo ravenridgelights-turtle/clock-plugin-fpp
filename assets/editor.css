@@ -91,6 +91,8 @@
 .tc-app #tc-media-space,.tc-app #tc-media-viewer{overflow-wrap:anywhere}
 .tc-app #tc-media-viewer .tc-thumb{height:min(50vh,25rem);background:#111a2b;display:block}
 .tc-app #tc-media-viewer button{margin:.5rem}
+.tc-app .tc-image-window{max-height:60vh;overflow:auto}
+.tc-app #tc-media-viewer .tc-native{width:auto;height:auto;max-width:none;margin:auto}
 .tc-app #tc-zoom{width:auto}
 .tc-app #tc-viewport.tc-zoomed{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;outline:1px solid var(--bs-border-color)}
 .tc-app #tc-tracks{max-height:10rem;overflow:auto;overscroll-behavior:contain;margin:.45rem 0}
