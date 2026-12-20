@@ -1,4 +1,5 @@
 """Optional ESPN scoreboards, cached per league, independent of team filters."""
+from .provider_limits import limits
 import copy
 import json
 import logging
@@ -22,7 +23,7 @@ def get_json(base, league, resource):
     url=base.rstrip('/')+'/'+LEAGUES[league]+'/'+resource
     limit=2097152 if resource.startswith(('summary?','teams')) else 1048576
     request=Request(url,headers={'User-Agent':'TurtleClock/1.10 (FPP personal scoreboard)'})
-    with urlopen(request,timeout=8) as response:raw=response.read(limit+1)
+    with limits.open('sports',urlopen,request) as response:raw=response.read(limit+1)
     if len(raw)>limit:raise ValueError('ESPN response is too large.')
     result=json.loads(raw)
     if not isinstance(result,dict):raise ValueError('Invalid ESPN response.')

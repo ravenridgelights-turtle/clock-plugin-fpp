@@ -8,6 +8,7 @@ import time
 from functools import lru_cache
 from pathlib import Path
 from urllib.request import Request,build_opener,HTTPRedirectHandler
+from .provider_limits import limits
 from PIL import Image,ImageOps
 from .config import LEAGUES,atomic_json,read_json
 from .sports import scoreboard_game,selected_games
@@ -27,7 +28,7 @@ class TeamLogos:
 
     @staticmethod
     def download(url):
-        with build_opener(NoRedirect).open(Request(url,headers={'User-Agent':'TurtleClock/1.8'}),timeout=8) as r:raw=r.read(262145)
+        with limits.open('logos',build_opener(NoRedirect).open,Request(url,headers={'User-Agent':'TurtleClockFPP/2.8'})) as r:raw=r.read(262145)
         if len(raw)>262144:raise ValueError('Team logo exceeds 256 KiB.')
         return raw
 

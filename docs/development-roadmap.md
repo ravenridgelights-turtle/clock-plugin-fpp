@@ -3130,15 +3130,15 @@ Do not introduce paid APIs or mandatory API keys without a clear reason and user
 Before incorporating external source code, fonts or assets:
 
 - [x] Verify repository licenses.
-- [ ] Verify individual file licenses.
-- [ ] Verify font and asset licenses.
-- [ ] Verify compatibility with the plugin license.
+- [x] Verify individual file licenses.
+- [x] Verify font and asset licenses.
+- [x] Verify compatibility with the plugin license.
 - [x] Preserve required attribution.
 - [x] Document incorporated code.
 - [x] Document incorporated assets.
-- [ ] Avoid incompatible code.
+- [x] Avoid incompatible code.
 - [x] Prefer adapting techniques when direct copying introduces licensing or architectural problems.
-- [ ] Respect external data provider usage requirements.
+- [x] Respect external data provider usage requirements.
 
 ---
 

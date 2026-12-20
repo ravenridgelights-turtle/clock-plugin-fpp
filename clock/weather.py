@@ -1,4 +1,5 @@
 """Optional Open-Meteo requests, off the rendering thread, at ten-minute intervals."""
+from .provider_limits import limits
 import json
 import urllib.parse
 import urllib.request
@@ -8,7 +9,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 def get_json(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'TurtleClockFPP/1.0', 'Accept': 'application/json'})
-    with urllib.request.urlopen(req, timeout=8) as r:
+    with limits.open('weather',urllib.request.urlopen,req) as r:
         return json.loads(r.read(1024 * 1024))
 
 

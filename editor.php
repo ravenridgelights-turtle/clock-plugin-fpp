@@ -348,7 +348,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   </details>
   <details id="tc-data-sports" class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Sports ticker information</summary>
-    <p class="small text-body-secondary mt-2 mb-0">Add a Scrolling ticker and choose ESPN scores. Choose NFL, college football, NBA, NHL or MLB. Pick favorites, individual live games, or Include live. Add Sports scoreboard for team logos, scores and optional scoring playback/streaming delay. Live scoreboard scenes check every 15 seconds; text tickers every 30 seconds. Finals stop frequent polling. Idle checks wait for upcoming starts. Fetch status appears in widget settings. ESPN is an independent data source; this plugin is not affiliated with ESPN.</p>
+    <p class="small text-body-secondary mt-2 mb-0">Add a Scrolling ticker and choose ESPN scores. Choose NFL, college football, NBA, NHL or MLB. Pick favorites, individual live games, or Include live. Add Sports scoreboard for team logos, scores and optional scoring playback/streaming delay. Live scoreboard scenes check every 15 seconds; text tickers every 30 seconds. Finals stop frequent polling. Idle checks wait for upcoming starts. Fetch status appears in widget settings. Use only with permission for automated feed access and display of team logos. Review the <a href="https://disneytermsofuse.com/english/" target="_blank" rel="noopener noreferrer">provider terms</a> before enabling. Turtle Clock is independent of ESPN.</p>
   </details>
   <details id="tc-data-weather" class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Weather location</summary>
@@ -383,7 +383,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <label>Longitude<input id="tc-longitude" type="number" min="-180" max="180" step="any" class="form-control"></label>
     </div>
     <button type="button" id="tc-refresh-weather" class="btn btn-outline-secondary mt-2">Refresh saved weather location</button>
-    <p class="small text-body-secondary mb-0 mt-2">Optional weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, under CC BY 4.0. City searches send the search text. Time zone lookup uses the selected point. Weather requests use your enabled weather location or a game’s published venue when selected. Updates run every ten minutes while the clock is on. Stale readings disappear after one hour.</p>
+    <p class="small text-body-secondary mb-0 mt-2">Optional weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, under CC BY 4.0. The <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">free service</a> is for non-commercial use. City searches send the search text. Time zone lookup uses the selected point. Weather requests use your enabled weather location or a game’s published venue when selected. Updates run every ten minutes while the clock is on. Stale readings disappear after one hour.</p>
   </details>
   <details id="tc-data-clock" class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Countdown trigger status and help</summary>

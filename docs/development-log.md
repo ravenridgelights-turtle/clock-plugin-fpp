@@ -433,3 +433,8 @@ Five new tests check all leagues at six sizes in three game states, field direct
 - assets/layout.json supplies baseline samples, small-font choices, coverage thresholds and rounding rules. Bitmap measurement and drawing share the grid and reference height. Area reductions keep thin strokes and average emoji colors before applying outlines, shadows or depth. Cached reductions are limited to small sprites.
 - test_layout_contract.py compares both engines directly across bitmap metrics, combined marks, tracking, emoji, time zones, templates, clipping, all picture movements and transition stages. OS fonts still depend on platform rasterization. Use Check output preview for exact Pillow output.
 - Aligned inspector labels and units. Theme variables control tabs, inspector and library surfaces, native form colors and focus. Added light/dark browser checks.
+
+## AP • Distribution review and provider backoff
+
+- Recorded the file inventory, attribution, applicable terms and external permission limits in [Licenses and services](licenses-and-services.md). The review covers plugin distribution and handling of requests. It does not grant access to third-party services or rights to a user's media.
+- Added shared provider backoff for 401, 403, 429 and 503, Retry-After parsing, a rolling weather budget and source notices in the editor. Added automated tests of gates, notices and emoji inventory.

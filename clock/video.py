@@ -158,7 +158,7 @@ class Video:
         if p.hostname in ('youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtu.be'):
             cached=self.resolved.get(source)
             if cached and self.now()-cached[0]<900:return cached[1]
-            proc=subprocess.Popen(['yt-dlp','--no-playlist','--no-warnings','--no-cache-dir','--socket-timeout','5','-f','worst[vcodec!=none][height<=480]/worst[vcodec!=none]','--get-url','--',source],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+            proc=subprocess.Popen(['yt-dlp','--ignore-config','--no-playlist','--no-warnings','--no-cache-dir','--socket-timeout','5','-f','worst[vcodec!=none][height<=480]/worst[vcodec!=none]','--get-url','--',source],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
             with self.lock:
                 if generation!=self.generation:proc.kill();proc.wait();return ''
                 self.proc=proc
