@@ -198,6 +198,32 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
     assert((await persist()).widgets.every(w=>!w.groupId));
     await page.locator('#tc-undo').click();assert((await persist()).widgets.every(w=>w.groupId));
     await page.locator('#tc-redo').click();assert((await persist()).widgets.every(w=>!w.groupId));
+    // Template operations are local and must not replace or activate the current scene.
+    await page.locator('#tc-templates').evaluate(el=>el.open=true);
+    const designs=page.locator('#tc-saved-templates'),preset=page.locator('#tc-preset');
+    const command=name=>page.getByRole('button',{name,exact:true}).click();
+    await page.locator('#tc-template-name').fill('New label');await command('Rename selected template');
+    assert.equal(await designs.locator('option:checked').textContent(),'New label');
+    await command('Copy selected template');assert.equal(await designs.locator('option').count(),3);
+    const downloading=page.waitForEvent('download');await command('Export selected template');
+    const exported=await downloading;await command('Remove selected template');
+    assert.equal(await designs.locator('option').count(),2);
+    await page.locator('#tc-template-import').setInputFiles({name:'Design.json',mimeType:'application/json',buffer:fs.readFileSync(await exported.path())});
+    await page.waitForFunction(()=>document.getElementById('tc-saved-templates').options.length===3);
+    await command('Preview selected template');await page.locator('#tc-template-example').waitFor();
+    const before=await call('get');
+    for(const kind of await preset.locator('option').evaluateAll(rows=>rows.map(r=>r.value))){
+      await preset.selectOption(kind);await page.locator('#tc-preview-preset').click();
+      await page.locator('#tc-preset-example').waitFor();
+      assert.equal(await page.locator('#tc-preset-example').evaluate(el=>el.width),128);
+    }
+    assert.deepEqual((await call('get')).config,before.config);
+    await preset.selectOption('college-football');await page.locator('#tc-preset-mode').selectOption('new');
+    await page.locator('#tc-apply-preset').click();await page.waitForFunction(()=>document.getElementById('tc-layer-count').textContent==='1');
+    assert.equal((await persist()).widgets[0].scoreboardLeague,'ncaaf');
+    await page.locator('#tc-preset-mode').selectOption('merge');await preset.selectOption('analog');
+    await page.locator('#tc-apply-preset').click();await page.waitForFunction(()=>document.getElementById('tc-layer-count').textContent==='6');
+    const merged=await persist();assert.equal(merged.widgets[0].type,'scoreboard');assert.equal(merged.widgets[1].style,'analog');
     assert.deepEqual(errors,[]);assert.equal((await call('get')).config.enabled,false,'Editor layout changes never start panel output');
     console.log('PASS: collapsible Add widget menu, left layers/long names, nested drag scrolling, fixed FPP header/footer, fitted stationary preview during settings edits, bottom-control buffer, selection reset, menu persistence and responsive widths.');
   }finally{await browser.close();}

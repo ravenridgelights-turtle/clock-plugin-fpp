@@ -331,3 +331,8 @@ Five new tests check all leagues at six sizes in three game states, field direct
 
 - [V passed](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50578616609) with the corrected mock for the initial GET. Browser checks cover the default tabs and stacked editor, map actions, paused browser draft, timeline, numeric limits and independent fields. The sports tests switch possession and exercise the new conditional NBA, NHL and MLB fields with synthetic data. Real feeds vary by league and game.
 - Reconciled matching checklist entries for the existing group, layer, scene and schedule controls against the workspace, editor, sports, scoreboard, birthday and scheduling suites. The new widget picker, optional previews, media shortcut and overlap menu need their own browser run.
+
+## Y • Starter layouts and reusable templates
+
+- [W passed](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50578906994), including native-pixel preview, storage reporting and browser/native GIF comparisons for the additional rotated and keyed paths.
+- Starter layouts now support a detached preview, new scene, merge or confirmed replacement. Added two broadcast starters. Local templates now group scenes, layer groups and individual widgets. Test previewing, renaming, copying, removing, exporting and re-importing a template with synthetic media. Check that previewing all starters does not save or start output.

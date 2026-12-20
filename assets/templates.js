@@ -1,14 +1,17 @@
 /* Reusable visual templates live on the editing device. Always validate before applying. */
 (() => {
   'use strict';
-  window.TurtleTemplates=({$,tool,element,api,action,capture,apply})=>{
+  window.TurtleTemplates=({$,tool,element,api,action,capture,apply,preview})=>{
     const key='tc-design-templates-v1',list=$('saved-templates'),title=$('template-name');
     const toolbar=$('template-actions');
     let designs=[];
     const clean=name=>String(name||'').trim().slice(0,80);
     function update(index){
-      list.replaceChildren(...designs.map((d,i)=>new Option((d.scene?'Scene · ':d.visual.widgets.length>1?'Layers · ':'Widget · ')+d.name,i)));
-      list.selectedIndex=index??0;
+      const groups=['Scenes','Layer groups','Widgets'].map(label=>{const group=element('optgroup');group.label=label;return group;});
+      designs.forEach((d,i)=>groups[d.scene?0:d.visual.widgets.length>1?1:2].append(new Option(d.name,i)));
+      list.replaceChildren(...groups.filter(g=>g.children.length));
+      list.value=String(index??0);
+      $('template-example').hidden=true;
       for(const b of toolbar.children)b.disabled=!designs.length;
     }
     function persist(entries,index){
@@ -17,7 +20,7 @@
     }
     try{
       const stored=JSON.parse(localStorage.getItem(key));
-      if(Array.isArray(stored))designs=stored.filter(d=>d&&typeof d.name==='string'&&d.visual);
+      if(Array.isArray(stored))designs=stored.filter(d=>d&&typeof d.name==='string'&&Array.isArray(d.visual?.widgets));
     }catch(_){}
     async function checked(d){
       if(!d||d.format!=='turtle-design-1'||!d.visual||!Array.isArray(d.visual.widgets)||!d.scene&&(!d.visual.widgets.length||d.visual.widgets.length>40))throw new Error('Choose a Turtle Clock visual template.');
@@ -37,11 +40,21 @@
         add(await checked(d));
       });
     }
-    function selected(){return designs[list.selectedIndex];}
+    function selected(){return designs[Number(list.value)];}
+    list.onchange=()=>{$('template-example').hidden=true;};
+    tool(toolbar,'Preview selected template','Preview',async()=>{
+      const d=selected(),result=await checked(d);
+      if(d===selected())await preview(result.visual,$('template-example'));
+    });
+    tool(toolbar,'Add template layers to current scene','Add layers',async()=>{
+      const design=await checked(selected());
+      if(!design.visual.widgets.length)throw new Error('This template has no layers to add.');
+      await apply({...design,scene:false});
+    });
     tool(toolbar,'Use selected template','Insert',async()=>apply(await checked(selected())));
     tool(toolbar,'Rename selected template','Rename',()=>{
       if(!clean(title.value))throw new Error('Enter a template name first.');
-      persist(designs.map(d=>d===selected()?{...d,name:clean(title.value)}:d),list.selectedIndex);title.value='';
+      persist(designs.map(d=>d===selected()?{...d,name:clean(title.value)}:d),Number(list.value));title.value='';
     });
     tool(toolbar,'Copy selected template','Copy',()=>add({...selected(),name:clean(selected().name+' copy')}));
     tool(toolbar,'Export selected template','Export',()=>{

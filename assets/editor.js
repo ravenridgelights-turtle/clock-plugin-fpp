@@ -265,7 +265,7 @@
     await TurtleRenderer.load();
     if(token!==canvas.dataset.request||document.hidden||!canvas.isConnected||disposed)return;
     const sample={...config,background:'#0a1220',backgroundImage:'',brightness:100,...visual};
-    const weather={temperature:72,humidity:65,wind:7,description:'Clear',code:0};
+    const weather={temp:72,humidity:65,wind:7,units:'fahrenheit',isDay:true,code:0};
     TurtleRenderer.draw(canvas,sample,now(),weather,tz(),live.sports||{},1,15);
     canvas.hidden=false;
   }
@@ -1567,11 +1567,15 @@
         if(others.length===1)delete others[0].groupId;
         extraLayers.clear();selected='';}]]){const b=element('button','btn btn-outline-secondary',title);b.type='button';b.addEventListener('click',()=>action(()=>{fn();changed();layers();properties();bounds();}));buttons.append(b);}wrap.append(buttons);designer?.inspect(w);
   }
-  async function preset(kind){
+  async function preset(kind,preview=false){
+    if(customSession)throw new Error('Finish the scoring animation before using a starter layout.');
+    const mode=$('preset-mode').value,scene=sceneCurrent(),name=$('preset').selectedOptions[0].textContent;
+    if(!preview&&mode==='replace'&&config.widgets.length&&!confirm('Replace the widgets in “'+scene.name+'” with '+name+'?'))return;
     const holiday={countdown:'christmas','countdown-newyear':'newyear','countdown-halloween':'halloween'}[kind];
     const holidayValues=holiday?await api('countdown_preset',{preset:holiday,timezone:config.timezone}):null;
-    checkpoint();const width=config.width,height=config.height;config.width=128;config.height=64;config.widgets=[];
-    function put(type,x,y,w,h,extra={}){const a={...newWidget(type,x,y),x,y,w,h,...extra};config.widgets.push(a);}
+    if(sceneCurrent()!==scene||$('preset').value!==kind||customSession)return;
+    const widgets=[];
+    function put(type,x,y,w,h,extra={}){widgets.push({...newWidget(type),x,y,w,h,...extra});}
     if(kind==='bank'){
       put('weekdays',1,1,19,62);put('clock',21,7,76,43,{font:'seven'});put('temperature',99,2,28,12);put('icon',104,16,18,15);put('line',99,33,28,1);put('date',99,37,28,12);put('text',23,54,73,8,{text:'FINCH LANDING'});
     }else if(kind==='modern'){
@@ -1580,10 +1584,20 @@
       put('clock',3,3,122,43,{style:'flip',font:'mono',color:'#ffffff',dimColor:'#173149'});put('text',4,53,85,8,{text:'{weekday} {ampm}'});put('temperature',93,52,32,9);
     }else if(kind==='analog'){
       put('clock',1,1,62,62,{style:'analog',seconds:true,color:'#ffffff'});put('weekday',67,5,58,9);put('date',66,21,60,10,{format:'MON DD'});put('icon',71,39,19,19);put('temperature',91,40,35,15);
+    }else if(kind==='pro-football'||kind==='college-football'){
+      put('scoreboard',0,0,128,64,{scoreboardLayout:'broadcast',scoreboardLeague:kind==='pro-football'?'nfl':'ncaaf'});
     }else if(holiday){
       put('countdown',2,2,124,47,holidayValues);put('clock',4,53,52,9,{font:'pixel'});put('date',72,53,52,9,{format:'MON DD'});
     }
-    TurtleResolution.scale(config.widgets,128,64,width,height);config.width=width;config.height=height;extraLayers.clear();selected=config.widgets[0]?.id||'';changed();layers();properties();bounds();
+    const visual={width:128,height:64,widgets,background:'#000000',backgroundImage:'',brightness:100,backgroundFit:'cover',backgroundOpacity:100};
+    if(preview)return visualSample(visual,$('preset-example'));
+    if(mode!=='replace'){
+      if(mode==='merge'&&!widgets.length)throw new Error('Blank canvas has no layers to add.');
+      return insertTemplate({name,duration:15,scene:mode==='new',visual});
+    }
+    if(config.scenes.reduce((n,s)=>n+(s===scene?0:s.widgets.length),0)+widgets.length>320)throw new Error('Use up to 320 widgets across all scenes.');
+    TurtleResolution.scale(widgets,128,64,config.width,config.height);
+    checkpoint();config.widgets=widgets;extraLayers.clear();selected=widgets[0]?.id||'';changed();layers();properties();bounds();
   }
   function updateLive(data){
     if(data.skipVisual)data={...data,sports:live.sports,weather:live.weather,teamLogos:live.teamLogos};
@@ -1665,7 +1679,7 @@
       else schedulePreview();
       showNotice();
     });
-    TurtleTemplates({$,tool,element,api,action,capture:captureTemplate,apply:insertTemplate});
+    TurtleTemplates({$,tool,element,api,action,capture:captureTemplate,apply:insertTemplate,preview:visualSample});
     timeline=TurtleTimeline({$,element,select,checkpoint,changed,properties,config:()=>config,current:sceneCurrent,timing:previewTiming,
       paused:()=>previewHold!==null,seek:time=>{comparison.cancel(true);stopFollowing();previewHold=time;draw();},
       resume:()=>{comparison.cancel(true);stopFollowing();previewStart=performance.now()/1000-previewHold;previewHold=null;draw();}});
@@ -1697,6 +1711,8 @@
     }
     TurtleLocation({$,api,element,config:()=>config,checkpoint,changed,settings});
     $('refresh-weather').addEventListener('click',()=>action(async()=>{await save();await api('weather');message('Weather refresh requested for the saved location.');}));
+    $('preset').onchange=()=>{$('preset-example').hidden=true;};
+    $('preview-preset').onclick=()=>action(()=>preset($('preset').value,true));
     $('apply-preset').addEventListener('click',()=>action(()=>preset($('preset').value)));
     $('undo').addEventListener('click',()=>{if(!undo.length)return;storeScene();redo.push(clone(config));useConfig(undo.pop());selected='';changed();settings();sceneTabs();layers();properties();bounds();historyButtons();});
     $('redo').addEventListener('click',()=>{if(!redo.length)return;storeScene();undo.push(clone(config));useConfig(redo.pop());selected='';changed();settings();sceneTabs();layers();properties();bounds();historyButtons();});

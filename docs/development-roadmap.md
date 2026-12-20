@@ -1816,9 +1816,9 @@ Implement or adapt:
 - [x] Bounce.
 - [x] Ping-pong.
 - [x] Peekaboo.
-- [ ] Peekaboo 90 degrees.
-- [ ] Peekaboo 180 degrees.
-- [ ] Peekaboo 270 degrees.
+- [x] Peekaboo 90 degrees.
+- [x] Peekaboo 180 degrees.
+- [x] Peekaboo 270 degrees.
 - [x] Wiggle.
 - [x] Flag wave.
 - [x] Zoom in.
@@ -2390,7 +2390,7 @@ Replace filename-only selectors with a proper visual media browser.
 - [x] Video thumbnails.
 - [x] On-demand video previews.
 - [x] Larger preview when selecting media.
-- [ ] Full-size image preview.
+- [x] Full-size image preview.
 - [x] Checkerboard transparency backgrounds.
 - [x] Original filename.
 - [x] Image dimensions.
@@ -2402,7 +2402,7 @@ Replace filename-only selectors with a proper visual media browser.
 - [x] Video duration.
 - [x] Upload date.
 - [x] Display scenes referencing the asset.
-- [ ] Display widgets referencing the asset.
+- [x] Display widgets referencing the asset.
 - [x] Grid view.
 - [x] List view.
 - [x] Adjustable thumbnail sizes.
@@ -2446,7 +2446,7 @@ Use the same visual media browser for:
 - [x] Overall upload progress.
 - [x] Clear upload errors.
 - [x] Clear decoding errors.
-- [ ] Identify missing assets.
+- [x] Identify missing assets.
 - [x] Detect duplicate media where practical.
 - [x] Warn before deleting referenced media.
 - [x] Display references before deletion.
@@ -3260,7 +3260,7 @@ Preserve intended legacy behavior through explicit legacy-mode tests.
 - [x] Static images.
 - [x] Transparent PNGs.
 - [ ] Animated GIFs.
-- [ ] Native dimensions.
+- [x] Native dimensions.
 - [x] Contain.
 - [x] Cover.
 - [x] Stretch.
@@ -3273,7 +3273,7 @@ Preserve intended legacy behavior through explicit legacy-mode tests.
 - [x] Diagonal movement.
 - [x] Tile movement.
 - [x] Scaling during movement.
-- [ ] Rotation during movement.
+- [x] Rotation during movement.
 - [x] Transparency.
 - [x] Clipping.
 - [x] Layer ordering.
@@ -3482,7 +3482,7 @@ Verify:
 - [x] Storage capacity reporting.
 - [x] Storage usage reporting.
 - [x] Available-space reporting.
-- [ ] External storage reporting.
+- [x] External storage reporting.
 - [ ] Low-storage warnings.
 - [x] Insufficient-space handling.
 - [x] Interrupted uploads.

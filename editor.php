@@ -103,13 +103,19 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <label class="w-100 mt-2">Template name<input id="tc-template-name" class="form-control" type="text" maxlength="80" placeholder="Optional name"></label>
         <div id="tc-template-capture" class="tc-actions my-2"></div>
         <select id="tc-saved-templates" aria-label="Saved visual templates" class="form-select"></select>
+        <canvas id="tc-template-example" class="tc-example" aria-label="Selected template preview" hidden></canvas>
         <div id="tc-template-actions" class="tc-actions my-2"></div>
         <label class="btn btn-sm btn-outline-secondary">Import template<input type="file" hidden accept=".json" id="tc-template-import"></label>
         <p class="small text-body-secondary">Saved in this browser. Templates reference local media and omit playback commands. Inserting a scene creates a new tab.</p>
         <hr>
-        <label class="w-100">Starter layout<select id="tc-preset" class="form-select mt-1"><option value="bank">Bank wall clock</option><option value="modern">Modern weather</option><option value="flip">Flip clock</option><option value="analog">Analog clock</option><option value="countdown">Christmas countdown</option><option value="countdown-newyear">New Year countdown</option><option value="countdown-halloween">Halloween countdown</option><option value="blank">Blank canvas</option></select></label>
+        <label class="w-100">Starter layout<select id="tc-preset" class="form-select mt-1"><optgroup label="Clocks"><option value="bank">Bank wall clock</option><option value="modern">Modern weather</option><option value="flip">Flip clock</option><option value="analog">Analog clock</option></optgroup><optgroup label="Holidays"><option value="countdown">Christmas countdown</option><option value="countdown-newyear">New Year countdown</option><option value="countdown-halloween">Halloween countdown</option></optgroup><optgroup label="Sports"><option value="pro-football">NFL broadcast</option><option value="college-football">College football broadcast</option></optgroup><option value="blank">Blank canvas</option></select></label>
+        <label class="w-100 mt-1">Destination<select id="tc-preset-mode" class="form-select">
+          <option value="replace">Replace widgets in this scene</option><option value="new">Create a new scene</option><option value="merge">Add layers to this scene</option>
+        </select></label>
+        <canvas id="tc-preset-example" class="tc-example" aria-label="Starter layout preview" hidden></canvas>
+        <button type="button" id="tc-preview-preset" class="btn btn-outline-secondary w-100 mt-2">Preview layout</button>
         <button type="button" id="tc-apply-preset" class="btn btn-outline-secondary w-100 mt-2">Apply layout</button>
-        <p class="small text-body-secondary mt-2 mb-0">Replaces the selected scene. Save to apply it to the panels.</p>
+        <p class="small text-body-secondary mt-2 mb-0">Previews use cached media. Choose Save layout to update the panels.</p>
       </details>
       <button type="button" class="btn btn-outline-secondary w-100 mt-2" id="tc-open-media">Media library</button>
       <section id="tc-layer-panel" class="tc-layer-library mt-3" aria-label="Layers used in this scene">
