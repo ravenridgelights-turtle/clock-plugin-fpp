@@ -831,11 +831,11 @@
       return {...im,kind:im.animation?'gif':'image'};
   }
   async function uploadClip(file,progress){
-    if(file.size>64*1024*1024)throw new Error('Use a video up to 64 MiB.');
+    if(file.size>TurtleBackup.maxClip)throw Error('Video exceeds the project archive format. Use a shared FPP video.');
     const {token}=await api('begin_video',{name:file.name,size:file.size});
     try{
       for(let offset=0;offset<file.size;offset+=98304){
-        if(disposed)throw new Error('Video upload cancelled.');
+        if(disposed||previewPaused())throw new Error('Video upload cancelled on page exit or show start.');
         const chunk=new Uint8Array(await file.slice(offset,offset+98304).arrayBuffer());
         await api('video_part',{token,offset,data:encodeBytes(chunk)});
         progress(95*(offset+chunk.length)/file.size);
@@ -894,7 +894,7 @@
         if(previewPaused()||disposed)throw Error('Backup interrupted by show or page change.');
         return api(name,args);
       },(i,n)=>message('Packing file '+i+' of '+n+'…'));
-      if(done)message('Backup prepared. Keep it private. It includes your settings and uploaded media used in this project. Shared FPP videos, installed fonts and links still use their original sources.');
+      if(done)message('Backup prepared. Keep it private. It includes your settings and uploaded media used in this project. Verified DejaVu files are included when available. Other fonts, shared FPP videos and streams remain linked.');
     }finally{$('backup').disabled=false;}
   }
   async function exportLayout(){
@@ -923,7 +923,7 @@
       const videos=(bundle?.videos||[]).filter(v=>used.has(v.id));
       const media={...live,videos:[...(live.videos||[]),...videos]};
       const report=project.inspect(incoming,raw,assets,media,conflicts,TurtleWidgetLibrary.knownFields());
-      report.clips=videos.length;
+      report.clips=videos.length;report.faces=bundle?.fonts?.length||0;
       const favorites=teamFavorites(bundle?.favorites||{});
       report.favorites=Object.values(favorites).some(ids=>ids.length);
       const decision=await project.review(incoming,config,report,fontCatalog);

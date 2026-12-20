@@ -234,7 +234,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <button type="button" id="tc-undo" class="btn btn-outline-secondary" disabled>Undo</button>
         <button type="button" id="tc-redo" class="btn btn-outline-secondary" disabled>Redo</button>
         <button type="button" id="tc-output-preview" class="btn btn-outline-secondary">Check output preview</button>
-        <button type="button" id="tc-backup" title="Pack this layout and its uploaded pictures, GIFs and videos. FPP videos and installed fonts remain linked." class="btn btn-outline-secondary">Back up project</button>
+        <button type="button" id="tc-backup" title="Pack this layout and its uploaded pictures, GIFs and videos. Verified DejaVu copies included when available. Shared FPP videos and other OS fonts remain linked." class="btn btn-outline-secondary">Back up project</button>
         <button type="button" id="tc-export" class="btn btn-outline-secondary">Export layout</button>
         <label class="btn btn-outline-secondary mb-0">Import layout<input id="tc-import" type="file" accept=".tar,.json,application/json,application/x-tar" hidden></label>
       </div>

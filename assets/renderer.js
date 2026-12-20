@@ -14,7 +14,24 @@
   async function loadImages(config,entries=null){
     if(entries){const ids=new Set(entries.map(im=>im.id));for(const id of imageInfo.keys())if(!ids.has(id)){images.delete(id);imageLoads.delete(id);imageInfo.delete(id);}for(const im of entries)imageInfo.set(im.id,im);}
     const ids=[config.backgroundImage,...config.widgets.flatMap(w=>[w.image,w.fallbackImage,...(w.celebrationCustom?.widgets||[]).flatMap(a=>[a.image,a.fallbackImage])])].filter(Boolean);
-    await Promise.all([...new Set(ids)].map(id=>{if(!imageLoads.has(id))imageLoads.set(id,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{images.set(id,im);resolve();};im.onerror=()=>reject(new Error('Could not load an uploaded image.'));im.src=imageURL(id);}));return imageLoads.get(id);}));
+    const wanted=new Set(ids);
+    // Keep active assets and a bounded set of recent ones. Do not let resolved
+    // jobs pin every image viewed since opening the editor.
+    for(const id of imageLoads.keys())if(!wanted.has(id))imageLoads.delete(id);
+    for(const id of images.keys())if(!wanted.has(id)&&images.size>16)images.delete(id);
+    await Promise.all([...wanted].map(id=>{
+      if(images.has(id))return;
+      if(!imageLoads.has(id)){
+        const job=new Promise((resolve,reject)=>{
+          const im=new Image();
+          im.onload=()=>{if(imageLoads.get(id)===job)images.set(id,im);resolve();};
+          im.onerror=()=>reject(new Error('Could not load an uploaded image.'));
+          im.src=imageURL(id);
+        }).finally(()=>{if(imageLoads.get(id)===job)imageLoads.delete(id);});
+        imageLoads.set(id,job);
+      }
+      return imageLoads.get(id);
+    }));
   }
   function imageFrame(id,elapsed,fps,loop=true){
     const anim=imageInfo.get(id)?.animation;if(!anim)return 0;
@@ -714,7 +731,7 @@
   const sportsLogos=new Map(),logoLoads=new Map(),richLayouts=new Map();
   function sportsLogoKey(config,scores,available){return JSON.stringify(logoTargets(config,scores).map(t=>[t.league,t.team,available[t.league+'_'+t.team]||'']));}
   async function loadSportsLogos(config,scores,available){
-    const jobs=new Set();for(const t of logoTargets(config,scores)){const key=t.league+'_'+t.team,version=available[key];if(!version)continue;const id=key+':'+version;jobs.add(id);if(!logoLoads.has(id))logoLoads.set(id,new Promise(resolve=>{const im=new Image();im.onload=()=>{memo(sportsLogos,id,im,64);resolve();};im.onerror=()=>resolve();im.src=API+'page=team-logo.php&league='+encodeURIComponent(t.league)+'&team='+encodeURIComponent(t.team)+'&v='+encodeURIComponent(version);}));}for(const id of logoLoads.keys())if(!jobs.has(id))logoLoads.delete(id);await Promise.all([...jobs].map(id=>logoLoads.get(id)));
+    const jobs=new Set();for(const t of logoTargets(config,scores)){const key=t.league+'_'+t.team,version=available[key];if(!version)continue;const id=key+':'+version;jobs.add(id);if(!sportsLogos.has(id)&&!logoLoads.has(id))logoLoads.set(id,new Promise(resolve=>{const im=new Image();im.onload=()=>{memo(sportsLogos,id,im,64);logoLoads.delete(id);resolve();};im.onerror=()=>{logoLoads.delete(id);resolve();};im.src=API+'page=team-logo.php&league='+encodeURIComponent(t.league)+'&team='+encodeURIComponent(t.team)+'&v='+encodeURIComponent(version);}));}for(const id of logoLoads.keys())if(!jobs.has(id))logoLoads.delete(id);await Promise.all([...jobs].map(id=>logoLoads.get(id)));
   }
   function teamLogo(league,team){const prefix=league+'_'+team+':';return [...sportsLogos.entries()].reverse().find(([id])=>id.startsWith(prefix));}
   function richSportsTicker(c,w,scores,timezone,elapsed){

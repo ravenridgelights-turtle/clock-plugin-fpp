@@ -803,6 +803,10 @@ class Clock:
         if action == 'finish_image':return self.images.finish(request.get('token'))
         if action == 'image_upload':return self.images.upload_status(request.get('token'))
         if action == 'cancel_image':return self.images.cancel(request.get('token'))
+        if action == 'export_font':
+            if self.background_blocked:raise ValueError('Font backup is paused during playback.')
+            from .portable import export_face
+            return export_face(request.get('font'),request.get('offset',0))
         if action == 'export_video':
             if self.background_blocked:raise ValueError('Video backup is paused during playback.')
             return self.video.export_part(request.get('id'),request.get('offset'))

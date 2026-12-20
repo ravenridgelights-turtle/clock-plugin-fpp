@@ -148,7 +148,8 @@
       ' widgets · '+report.images+' images ('+report.embedded.length+' bundled) · '+report.videos+' video files · '+input.birthdays.length+' birthdays';
     $('favorites-wrap').hidden=!report.favorites;
     $('favorites').checked=false;
-    if(report.clips)line(report.clips+' local video files bundled. Installed fonts and shared FPP videos still use player files.');
+    if(report.clips)line(report.clips+' uploaded video files bundled. Shared FPP videos remain linked.');
+    if(report.faces)line(report.faces+' DejaVu files included in fonts/ for recovery. The player uses its installed copies. Import never installs fonts from an archive.');
     if(report.streams)line(report.streams+' video links may contact external services during preview or playback. Only load a project you trust.');
     if(report.unused)line(report.unused+' unused embedded images will be skipped.');
     if(report.conflicts.length)line('The selected scene differs from the top-level copy. Using the saved scene for '+report.conflicts.join(', ')+'.');

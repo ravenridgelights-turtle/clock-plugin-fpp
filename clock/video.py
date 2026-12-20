@@ -18,7 +18,7 @@ from .config import atomic_json,read_json,number,choice
 from .image_resize import fit_image
 
 EXTS=('.mp4','.mkv','.webm','.mov','.avi','.m4v','.ts')
-MAX_UPLOAD=64*1024*1024
+MAX_UPLOAD=(1<<33)-1  # 11 octal size digits in a portable ustar header
 
 
 def url(value):
@@ -90,7 +90,7 @@ class Video:
             if self.job and self.now()-self.job['at']<300:raise ValueError('Finish or cancel the current video upload.')
             storage.require_space(self.root,size+storage.MIB,self.reserve)
             if self.job:Path(self.job['path']).unlink(missing_ok=True)
-            token=os.urandom(16).hex();path=self.root/(token+'.part');path.touch();self.job=dict(token=token,path=str(path),name=name,size=size,received=0,ext=ext,at=self.now())
+            token=os.urandom(16).hex();path=self.root/(token+'.part');path.touch();self.job=dict(token=token,path=str(path),name=name,size=size,received=0,ext=ext,at=self.now(),digest=hashlib.sha256())
             return dict(token=token)
     def part(self,token,offset,data):
         with self.lock:
@@ -106,6 +106,7 @@ class Video:
             except (ValueError,OSError):
                 Path(job['path']).unlink(missing_ok=True);self.job=None
                 raise
+            job['digest'].update(raw)
             job['received']+=len(raw);job['at']=self.now();return dict(received=job['received'])
     def finish(self,token):
         with self.lock:
@@ -116,7 +117,7 @@ class Video:
                 probe=json.loads(check.stdout)
                 stream=probe['streams'][0]
                 if stream['width']*stream['height']>2097152:raise ValueError('Use video up to 1920 × 1080. A small panel-sized clip needs much less CPU.')
-                with open(job['path'],'rb') as f:ident=hashlib.file_digest(f,'sha256').hexdigest()[:32]
+                ident=job['digest'].hexdigest()[:32]
                 known=self.index.get(ident,{})
                 ext=known.get('ext',job['ext'])
                 dest=self.root/(ident+ext)
@@ -166,6 +167,7 @@ class Video:
             direct=out.decode().splitlines()
             if proc.returncode or not direct:raise ValueError('YouTube could not be resolved by the installed yt-dlp version. Use a direct video URL or update yt-dlp.')
             source=url(direct[0]);self.resolved[w['videoUrl']]=(self.now(),source)
+            if len(self.resolved)>16:self.resolved.pop(min(self.resolved,key=lambda k:self.resolved[k][0]))
         return source
     def stop(self):
         with self.lock:

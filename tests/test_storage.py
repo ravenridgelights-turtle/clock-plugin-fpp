@@ -143,6 +143,28 @@ class MediaSpace(unittest.TestCase):
         self.assertTrue(Path(report['mount']).is_mount())
         self.assertEqual(report['fppVideos']['path'],str(self.video.media))
 
+    def test_large_video_is_limited_by_available_space(self):
+        size=120*storage.MIB
+        with patch('clock.storage.shutil.disk_usage',return_value=(1<<30,1<<29,1<<29)):
+            self.video.cancel(self.video.begin('test.mp4',size)['token'])
+        with self.low,self.assertRaisesRegex(ValueError,'Insufficient storage'):
+            self.video.begin('test.mp4',size)
+
+    def test_portable_only_exports_known_files(self):
+        from clock import portable
+        from hashlib import sha256
+        with self.assertRaises(ValueError):portable.export_face('os_123456abcdef',0)
+        face=portable.export_face('sans',0)
+        if face:
+            self.assertIn('Bitstream',face['notice'])
+            data=b''.join(base64.b64decode(portable.export_face('sans',i)['data'])
+                          for i in range(0,face['size'],196608))
+            self.assertEqual(sha256(data).hexdigest(),portable.APPROVED['sans'])
+        path=self.root/'DejaVuSans.ttf'
+        path.write_bytes(b'not an approved file')
+        with patch.dict(portable.FONT_FILES,{'sans':str(path)}):
+            self.assertIsNone(portable.export_face('sans',0))
+
     def test_export_uploaded_video_in_bounded_chunks(self):
         ident='9'*32
         raw=b'panel'*60000

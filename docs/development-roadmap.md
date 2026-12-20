@@ -475,7 +475,7 @@ Five widgets reportedly changed fonts during the supplied configuration import b
 - [x] Support bold italic fonts.
 - [x] Investigate user-uploaded TTF fonts.
 - [x] Investigate user-uploaded OTF fonts.
-- [ ] Support portable fonts in project backups where licensing permits.
+- [x] Support portable fonts in project backups where licensing permits.
 - [x] Prevent temporary fallback fonts from appearing as final previews.
 - [x] Improve asynchronous font loading.
 - [x] Invalidate caches when fonts change.
@@ -2477,7 +2477,7 @@ Replace arbitrary fixed storage restrictions with capacity-aware management wher
 - [x] Remove arbitrary maximum GIF counts.
 - [x] Remove arbitrary maximum video counts.
 - [x] Remove arbitrary total media quotas.
-- [ ] Replace unnecessary individual file limits.
+- [x] Replace unnecessary individual file limits.
 - [x] Remove unnecessary media-related scene limits.
 - [x] Allow large media libraries.
 - [x] Allow large numbers of saved scenes.
@@ -2855,9 +2855,9 @@ Simulation controls must never accidentally trigger real FPP sequences, playlist
 - [x] Prevent stale widgets from overwriting edits.
 - [x] Support merge imports.
 - [x] Support replacement imports with confirmation.
-- [ ] Provide complete project backups.
+- [x] Provide complete project backups.
 - [x] Include supported local media.
-- [ ] Include portable fonts where permitted.
+- [x] Include portable fonts where permitted.
 - [x] Provide clear migration behavior.
 
 Large exports should avoid loading the entire media library into memory.
@@ -2946,7 +2946,7 @@ Preserve existing adaptive frame pacing, shared-buffer output, caching, scene pr
 - [x] Maintain alpha compositing.
 - [x] Keep animation timing independent of FPS.
 - [x] Prevent excessive allocations from malformed fonts.
-- [ ] Keep runtime caches bounded.
+- [x] Keep runtime caches bounded.
 - [x] Preserve performance diagnostics.
 - [x] Avoid heavy dependencies.
 - [x] Avoid excessive sports requests.
