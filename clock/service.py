@@ -106,7 +106,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='2.6.6')
+                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='2.7.0')
 
     def current_weather(self):
         if self.weather.get('settings') != self.config['weather']:
@@ -203,7 +203,18 @@ class Clock:
         if not visible and self.config['enabled']:self.video.stop()
         solar=self.solar.snapshot(self.config['dayNight']) if self.config['playMode']=='cycle' and self.config['dayNight']['enabled'] else None
         previous=self.scene_player.current
-        ident=self.scene_player.choose(dict(self.config,_wallTime=self.now()),self.monotonic(),solar,visible) if refresh else self.scene_player.advance(self.monotonic(),visible)
+        if refresh:
+            snapshot=dict(self.config,_wallTime=self.now())
+            if visible and self.config['playMode']=='cycle':
+                conditions={s.get('availability') for s in self.config['scenes'] if s['enabled']}
+                if 'weather' in conditions:snapshot['_weather']=self.current_weather()
+                if conditions & {'game','live'}:snapshot['_scores']=self.delayed_sports()[0]
+            if (not visible and self.active_config and self.scene_player.signature and self.config['playMode']=='cycle'
+                    and self.scene_player.current and any(s.get('availability') for s in self.config['scenes'])):
+                # Preserve the actual cycle position through a show pause.
+                ident=self.scene_player.advance(self.monotonic(),False)
+            else:ident=self.scene_player.choose(snapshot,self.monotonic(),solar,visible)
+        else:ident=self.scene_player.advance(self.monotonic(),visible)
         if ident!=previous or self.active_config is None:
             self.video.stop()
             self.active_config=scene_layout(self.config,ident) if ident else None

@@ -97,6 +97,9 @@ for kind,settings in [
  cases.append(('labels '+kind,validate(dict(default_config(),brightness=100,timezone='UTC',birthdays=[dict(id='a',name='ALEX',year=2000,date='12-15')],widgets=[widget(kind,0,0,128,64,**settings)]))))
 for mode,flow in [('downRight','block'),('vector','words'),('wiggle','vertical'),('zoomIn','block'),('tileLeft','block')]:
  cases.append(('text path '+mode,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,64,text='GO TEAM' if flow!='vertical' else 'HI',textMotion='path',textFlow=flow,pictureMotion=mode,artWidth=56,artHeight=32,travelSeconds=2.5,travelTiming='duration',artGap=4)]))))
+for kind in ('scoreboard','video','image','temperature','icon'):
+ for mode in ('text','hide'):
+  cases.append(('unavailable '+kind+mode,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget(kind,0,0,128,32,unavailable=mode,background='#332211',fallbackText='OFFLINE',font='pixel')]))))
 for face in ('seven','sevenSolid','miniSeven','dots'):
  for size in (7,9,12,18):
   cases.append(('compact '+face+str(size),validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,32,text='08:21',font=face,fontSize=size,textSizing='height',textMetrics='natural')]))))

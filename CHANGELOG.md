@@ -1,5 +1,13 @@
 # Changes
 
+## 2.7.0
+
+- Add tabbed editing, a local draft during shows, map and FPP location choices, timing graphs and a separate live-game manager.
+- Add Broadcast boards, game clocks, field position, optional stadium weather, season and team cards and independent text controls.
+- Add conditional scenes, missing-data messages and stills. Allow up to 80 scenes within the existing memory and layout limits.
+- Improve small LED digits and stacked accents. Add text opacity, overflow scrolling, picture trimming, transparent black and rotated peekaboo.
+- Add reusable template previews and merge, searchable widget favorites, layer picking and portable project backups with referenced uploads.
+
 ## 2.6.6
 
 - Preserve kerning between ticker strips and carry fractional bitmap positions across a long message. Retain overhanging ink at the viewport edge in both scroll directions.

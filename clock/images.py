@@ -68,7 +68,8 @@ class Images:
             if config is not None:
                 used={s.get('backgroundImage') for s in config.get('scenes',[config])}
                 for w in scene_widgets(config):
-                    used.add(w.get('image'))
+                    used.update((w.get('image'),w.get('fallbackImage')))
+                    used.update(a.get('fallbackImage') for a in w.get('celebrationCustom',{}).get('widgets',[]))
                     used.update(a.get('image') for a in w.get('celebrationCustom',{}).get('widgets',[]))
                 ids=dict.fromkeys(list(self.index)[-96:]+sorted(i for i in used if i and i in self.index))
             return [dict(id=k,**self.index[k]) for k in ids if (self.root/(k+'.png')).is_file()]
@@ -309,7 +310,7 @@ class Images:
 
     def remove(self,ident,config):
         image_id(ident)
-        if config.get('backgroundImage')==ident or any(s.get('backgroundImage')==ident for s in config.get('scenes',[])) or any(w.get('image')==ident or any(a.get('image')==ident for a in w.get('celebrationCustom',{}).get('widgets',[])) for w in scene_widgets(config)):
+        if config.get('backgroundImage')==ident or any(s.get('backgroundImage')==ident for s in config.get('scenes',[])) or any(ident in (w.get('image'),w.get('fallbackImage')) or any(ident in (a.get('image'),a.get('fallbackImage')) for a in w.get('celebrationCustom',{}).get('widgets',[])) for w in scene_widgets(config)):
             raise ValueError('That image is used in the saved layout. Remove it from the layout and save first.')
         with self.lock:
             updated=dict(self.index);updated.pop(ident,None);atomic_json(self.root/'index.json',updated);self.index=updated

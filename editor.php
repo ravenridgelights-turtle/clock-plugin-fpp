@@ -64,6 +64,11 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <label class="tc-check"><input id="tc-scene-day" type="checkbox" class="form-check-input"> Day</label>
       <label class="tc-check"><input id="tc-scene-night" type="checkbox" class="form-check-input"> Night</label>
       <label class="tc-check"><input id="tc-scene-birthdayOnly" type="checkbox" class="form-check-input"> Show only on birthdays</label>
+      <label>Include in Play scenes<select id="tc-scene-availability" class="form-select">
+        <option value="always">Always</option><option value="weather">When weather is available</option>
+        <option value="game">When a scoreboard has a game</option><option value="live">Only during a live game</option>
+        <option value="fallback">Only if no other scene qualifies</option>
+      </select></label>
       <label class="tc-check"><input id="tc-scene-keep" type="checkbox" class="form-check-input"> Keep scene permanently</label>
     </div>
     <div class="tc-actions mt-3">
@@ -81,7 +86,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <label class="mt-2">New scene duration (seconds)<input id="tc-live-scenes-duration" class="form-control" type="number" min="1" max="86400" step="1" value="15"></label>
       <button id="tc-create-live-scenes" type="button" class="btn btn-outline-primary mt-2">Create today’s game scenes now</button>
       <p id="tc-live-scenes-status" class="small text-body-secondary mt-2 mb-1" role="status"></p>
-      <p class="small text-body-secondary mb-0">Scheduled games appear on their game day in the clock time zone, then switch to live tracking. Automatic scenes expire 24 hours after the final result. User-created or permanently kept scenes remain. Existing and dismissed games are skipped. Up to 64 automatic game scenes plus 16 user scenes; the widget/layout limits still apply. Scoring actions and streaming delay start off. Save settings, then use Play scenes to cycle.</p>
+      <p class="small text-body-secondary mb-0">Scheduled games appear on their game day in the clock time zone, then switch to live tracking. Automatic scenes expire 24 hours after the final result. User-created or permanently kept scenes remain. Create restores dismissed games. Up to 80 scenes total, including up to 64 automatic games. Widget and layout limits still apply. Scoring actions and streaming delay start off. Save settings, then use Play scenes to cycle.</p>
     </details>
   <div class="tc-workspace" id="tc-workspace">
     <nav id="tc-jump" aria-label="Designer sections">

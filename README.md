@@ -2,6 +2,16 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.7.0
+
+Save a project backup before updating. Refresh the designer after updating the plugin. Existing layouts keep their saved scoreboard style. Use **Stacked controls** to return to the previous inspector layout.
+
+- **Sports scoreboard** → **Layout** → **Broadcast** adds a top clock, team period scores and a field marker when the feed identifies the side of the field. At smaller sizes the layout simplifies. The clock estimates up to 15 seconds between reports, then holds. A repeated unchanged reading stops the estimate. Official scores, streaming delays and triggers still use feed data. Open **Text parts** to edit possession, BALL, labels and other sections.
+- Use **Include in Play scenes** for weather, a matching game or live play. A fallback scene plays only when nothing else qualifies. Day, night, birthday and enabled settings still apply. **Play scene** lets you hold a board even while waiting. Conditions control the display only. Review scoring actions separately. Weather, picture, video and scoreboard widgets can show a message, a still image or hide if unavailable.
+- The designer has separate widget, layer and data tabs. During shows, the optional browser draft uses cached content. Live video and uncached graphics can be absent. **Output FPS** measures frame handoffs to FPP. Static scenes need fewer frames. Check [performance](docs/performance.md) for frame gaps and CPU limits.
+- Select weather by city, FPP coordinates or the optional map. Choosing a map point requests a time zone suggestion. Apply a suggested clock zone explicitly. Map tiles come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Stadium conditions are optional and depend on reported venue coordinates.
+- **Project backup** packs the layout and distinct referenced uploads into a TAR file. Shared FPP videos, system fonts, remote targets and streams remain references. Keep backups private because they may contain personal information and media URLs. The package includes no player settings outside this plugin. The existing JSON format remains available.
+
 ## Version 2.6.6
 
 Long tickers keep the letter spacing through each strip boundary. Italic ink can cross the boundary, and scaled bitmap positions keep their fractional progress along the line. Repeat gaps and scroll speeds stay as configured. This also applies to text spans between sports logos.
@@ -226,7 +236,7 @@ Each scene has its own widgets, background, brightness, enabled checkbox and
 Durations count visible time, freezing while a show, Remote sequence, test or
 another overlay owns the panel, including the configured return delay. Only
 one scene renders at a time, and lightweight editor polling omits the full
-scene collection. Up to 16 user scenes plus 64 automatic game scenes (80 total)
+scene collection. Up to 80 total scenes (at most 64 automatic games)
 and 320 widgets total are allowed,
 with 40 widgets and four moving widgets per scene; service resource limits
 remain in place. Disabling a scene pauses its countdown actions. Enabled-scene
@@ -430,7 +440,7 @@ Open **Live-game scenes** above the preview to select leagues and a duration. En
 
 Automatic game scenes remain through the final, then are removed **24 hours after completion**, plus any configured streaming delay. ESPN’s final last-play time is used when available; otherwise the first observed final supplies a stable deadline. The timer persists across restarts and midnight. **User-created scenes are never automatically deleted.** Check **Keep scene permanently** to retain a generated game; switching it to Follow team / Automatic also makes it permanent. A copied scene is a user scene. Styling or disabling a generated scene does not stop its normal final cleanup.
 
-Existing game scenes are skipped, including disabled ones or manually pinned scoreboards. Deleting a generated scene dismisses that game during automatic checks. **Create today’s game scenes now** explicitly restores eligible dismissed games. Unchecking a league removes only its managed scenes. Rechecking searches that league again. Save to apply changes. There is room for **64 automatic game scenes plus 16 user scenes**, so yesterday’s finals do not fill the original manual-scene allowance. The **320 widgets / 448 KiB layout** limits still apply. The browser receives additions and expiry without replacing unsaved user edits. An expired scene currently being edited stays reviewable until Save, with a Keep option; Save applies the same cleanup as the player. If the last scene expires, a simple waiting clock remains. Auto creation stops while the clock is off; known final cleanup still runs locally.
+Existing game scenes are skipped, including disabled ones or manually pinned scoreboards. Deleting a generated scene dismisses that game during automatic checks. **Create today’s game scenes now** explicitly restores eligible dismissed games. Unchecking a league removes only its managed scenes. Rechecking searches that league again. Save to apply changes. There is room for **80 total scenes including up to 64 automatic game scenes**. The **320 widgets / 448 KiB layout** limits still apply. The browser receives additions and expiry without replacing unsaved user edits. An expired scene currently being edited stays reviewable until Save, with a Keep option; Save applies the same cleanup as the player. If the last scene expires, a simple waiting clock remains. Auto creation stops while the clock is off; known final cleanup still runs locally.
 
 **Scoring sequences and playlists** are off initially. Select a followed team or specific game, configure event targets, then enable. Football offers touchdown, field goal, extra point, safety, general score and win; NBA offers two/three-pointer, free throw, general score and win; NHL offers goal and win; MLB offers run, home run and win. Specific event targets override the general score target; MLB home runs fall back to the Run target when no separate home-run target is set. A configured Win takes priority when a final score and win arrive together, unless the idle queue policy is chosen to play both. Official event details determine event types; touchdown/home-run/shot types are never guessed from a point delta. Events already present when monitoring starts or restarts form a baseline and do not play. Events are durably consumed before a command, and uncertain command outcomes never retry. Actions watch eligible playback scenes, including other scenes in a cycle; merely opening an editor tab does not arm it. A copied widget/scene has actions off. Up to eight scoreboards can have actions enabled across all scenes.
 

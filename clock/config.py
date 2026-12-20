@@ -254,6 +254,11 @@ def _validate_layout(raw, nested=False):
                     raise ValueError('Invalid design coordinates.')
                 w['pixelOrigins'][key]=entry
         if v.get("hidden") is True:w["hidden"]=True
+        if 'unavailable' in v:
+            w['unavailable']=choice(v['unavailable'],('default','hide','text','image'),'Missing data behavior')
+            if 'fallbackText' in v:w['fallbackText']=str(v['fallbackText'])[:120]
+            if 'fallbackImage' in v:w['fallbackImage']=image_id(v['fallbackImage'])
+        if 'missingInfo' in v:w['missingInfo']=str(v['missingInfo'])[:80]
         remember_face(v,w)
         typography(v,w)
         if w['font'] not in FONTS or w['align'] not in ('left', 'center', 'right'):
@@ -563,7 +568,7 @@ def validate(raw):
     if source is None:
         source=[dict(id='scene_1',name='Scene 1',**{k:raw[k] for k in SCENE_FIELDS if k in raw})]
     if not isinstance(source,list) or not 1<=len(source)<=80:
-        raise ValueError('Use up to 16 user scenes and 64 automatic game scenes (80 total).')
+        raise ValueError('Use up to 80 scenes including up to 64 automatic game scenes.')
     selected=raw.get('selectedScene',source[0].get('id') if isinstance(source[0],dict) else '')
     scenes=[];ids=set();widget_ids=set();current=None
     for value in source:
@@ -583,6 +588,8 @@ def validate(raw):
                    duration=number(value.get('duration',15),1,86400,'Scene duration',True),
                    day=bool(value.get('day',True)),night=bool(value.get('night',True)),birthdayOnly=bool(value.get('birthdayOnly',False)),
                    **{k:layout[k] for k in SCENE_FIELDS})
+        if 'availability' in value:
+            scene['availability']=choice(value['availability'],('always','weather','game','live','fallback'),'Scene availability')
         auto=value.get('autoGame')
         if auto is not None:
             if not isinstance(auto,dict) or auto.get('league') not in LEAGUES or not isinstance(auto.get('id'),str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,40}',auto['id']):raise ValueError('Invalid live-game scene marker.')
@@ -594,7 +601,6 @@ def validate(raw):
         if ident==selected: current=layout
         scenes.append(scene)
     if current is None: raise ValueError('Choose a valid selected scene.')
-    if sum(not s.get('autoGame') for s in scenes)>16:raise ValueError('Use up to 16 user-created scenes.')
     if sum(bool(s.get('autoGame')) for s in scenes)>64:raise ValueError('Use up to 64 automatic game scenes.')
     if sum(w['type']=='scoreboard' and w['scoreboardActions'] for s in scenes for w in s['widgets'])>8:raise ValueError('Use up to eight action-enabled scoreboards across all scenes.')
     if len(widget_ids)>320: raise ValueError('Use up to 320 widgets across all scenes (40 per scene).')

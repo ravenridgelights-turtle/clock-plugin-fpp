@@ -13,7 +13,7 @@
   const imageURL=id=>API+'page=image.php&image='+encodeURIComponent(id);
   async function loadImages(config,entries=null){
     if(entries){const ids=new Set(entries.map(im=>im.id));for(const id of imageInfo.keys())if(!ids.has(id)){images.delete(id);imageLoads.delete(id);imageInfo.delete(id);}for(const im of entries)imageInfo.set(im.id,im);}
-    const ids=[config.backgroundImage,...config.widgets.flatMap(w=>[...(w.type==='image'?[w.image]:[]),...(w.celebrationCustom?.widgets||[]).filter(a=>a.type==='image').map(a=>a.image)])].filter(Boolean);
+    const ids=[config.backgroundImage,...config.widgets.flatMap(w=>[w.image,w.fallbackImage,...(w.celebrationCustom?.widgets||[]).flatMap(a=>[a.image,a.fallbackImage])])].filter(Boolean);
     await Promise.all([...new Set(ids)].map(id=>{if(!imageLoads.has(id))imageLoads.set(id,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{images.set(id,im);resolve();};im.onerror=()=>reject(new Error('Could not load an uploaded image.'));im.src=imageURL(id);}));return imageLoads.get(id);}));
   }
   function imageFrame(id,elapsed,fps,loop=true){
@@ -170,7 +170,7 @@
   }
   function hasEmoji(t){return !!emojiMeta&&emojiRuns(t).some(run=>run[1]);}
   function emojiFields(w,birthdays=[]){
-    return [w.weekdayNames,w.weekdayShortNames,w.monthNames,w.monthShortNames,w.weatherFallback,w.locationLabel,w.temperatureUnit,w.windUnit,w.humidityUnit,w.birthdayFormat,w.singleDay,w.manyDays,w.singleCaption,w.manyCaption,w.hmsCaption,w.fullCaption,w.compactCaption,w.missingTarget,w.missingCaption,w.daySuffix,w.hourSuffix,w.dateSeparator,w.timeSeparator,w.clockDateFormat,w.text,w.label,w.station,w.band,w.doneText,w.countdownIcon,w.countdownTitle,w.textTemplate,w.birthdayGreeting,w.birthdayEmpty,w.scoreboardTeamLabel,w.scoreboardWaitingTitle,w.scoreboardWaitingText,w.scoreboardOfflineText,w.scoreboardMessage,w.scoreboardVenueFormat,w.scoreboardWeatherFormat,w.scoreboardProfile?.name,w.scoreboardProfile?.abbreviation,
+    return [w.weekdayNames,w.weekdayShortNames,w.monthNames,w.monthShortNames,w.weatherFallback,w.locationLabel,w.temperatureUnit,w.windUnit,w.humidityUnit,w.birthdayFormat,w.singleDay,w.manyDays,w.singleCaption,w.manyCaption,w.hmsCaption,w.fullCaption,w.compactCaption,w.missingTarget,w.missingCaption,w.daySuffix,w.hourSuffix,w.dateSeparator,w.timeSeparator,w.clockDateFormat,w.text,w.label,w.station,w.band,w.doneText,w.countdownIcon,w.countdownTitle,w.textTemplate,w.birthdayGreeting,w.birthdayEmpty,w.scoreboardTeamLabel,w.scoreboardWaitingTitle,w.scoreboardWaitingText,w.scoreboardOfflineText,w.scoreboardMessage,w.scoreboardVenueFormat,w.scoreboardWeatherFormat,w.missingInfo,w.fallbackText,w.scoreboardProfile?.name,w.scoreboardProfile?.abbreviation,
       ...(w.type==='birthday'?birthdays.filter(b=>!w.birthdayPerson||w.birthdayPerson===b.id).map(b=>b.name):[]),...Object.values(w.celebrationLabels||{}),...[...Object.values(w.textStyles||{}),...Object.values(w.scoreboardText||{})].map(a=>a.text),...(w.celebrationCustom?.widgets||[]).flatMap(child=>emojiFields(child,birthdays))];
   }
   async function loadEmoji(config,timestamp=Date.now(),timezone='UTC'){
@@ -939,6 +939,7 @@
       const keys=w.scoreboardPages?.[state]||defaultPages[state]||[];
       const items=[...new Set(keys.flatMap(key=>key==='periods'?pages:[data[key]]).filter(Boolean))];
       if(items.length)meta=items[Math.floor(+at/(1000*(w.scoreboardPageSeconds||4)))%items.length];
+      else if(w.missingInfo)meta=w.missingInfo;
     }
     let fields;
     if(state==='pre')fields=['broadcast','weather','city','records'];
@@ -952,7 +953,7 @@
     if(w.scoreboardLayout==='stadium'&&state!=='pre')fields.unshift('periods');
     if(w.scoreboardInfo==='rotate')return {start,matchup,meta};
     if(w.scoreboardInfo&&w.scoreboardInfo!=='auto')fields=[w.scoreboardInfo];
-    meta=fields.map(k=>data[k]).find(Boolean)||meta;
+    meta=fields.map(k=>data[k]).find(Boolean)||w.missingInfo||meta;
     return {start,matchup,meta};
   }
   function teamRows(w,team,timezone){
@@ -1182,6 +1183,12 @@
     if(w._metrics)w._metrics.resolved=result;
     return result;
   }
+  function missingContent(c,w){
+    if(w.unavailable==='hide')ctx(c).clearRect(0,0,c.width,c.height);
+    else if(w.unavailable==='image')image(c,w.fallbackImage,'contain');
+    else if(w.unavailable==='text')paintText(c,w.fallbackText||'UNAVAILABLE',{...w,textMotion:'none'});
+    else if(w.type==='video')paintText(c,'VIDEO',{...w,font:'pixel',fontSize:0});
+  }
   function draw(canvas,config,timestamp,weather,timezone,scores={},elapsed=0,sceneDuration=null,metrics=null){
     if(!glyphs)return;
     const p=parts(timestamp,timezone);canvas.width=config.width;canvas.height=config.height;const d=ctx(canvas);if(!config._transparent){d.fillStyle=config.background;d.fillRect(0,0,canvas.width,canvas.height);}
@@ -1192,7 +1199,10 @@
       // Collect the actual line height on the selected text layer's existing render pass.
       if(metrics&&w.id===metrics.id)w._metrics=metrics;
       if(window.TurtleEffects.timing(w,elapsed,sceneDuration)[1]<=0)continue;const c=surface(w.w,w.h),b=ctx(c);if(w.background){b.fillStyle=w.background;b.fillRect(0,0,c.width,c.height);}
-      if(['weekday','weekdays'].includes(w.type)&&(w.weekdayMode||(w.type==='weekdays'?'all':'current'))==='all'){
+      const dependency=w.type==='icon'?'code':weatherFields[w.type];
+      if(w.unavailable&&w.unavailable!=='default'&&((dependency&&weather?.[dependency]==null)||
+         (w.type==='scoreboard'&&!scoreboardGame(w,scores,timestamp/1000))))missingContent(c,w);
+      else if(['weekday','weekdays'].includes(w.type)&&(w.weekdayMode||(w.type==='weekdays'?'all':'current'))==='all'){
         const active=week.indexOf(p.weekday),horizontal=w.weekDirection==='row',length=horizontal?c.width:c.height;
         for(let pos=0;pos<7;pos++){
           const i=((+w.weekStart||0)+pos)%7,start=Math.floor(pos*length/7);
@@ -1217,8 +1227,8 @@
         scoreboard(c,w,scores,timestamp,timezone);const event=TurtleCelebrations.event(w,scores,elapsed);
         if(event)TurtleCelebrations.paint(c,w,event,Math.max(0,elapsed-(event.sceneStart||0)),{paintText,geometry:scoreboardGeometry,logo:(target,league,id,x,y,width,height)=>{const entry=teamLogo(league,id);if(!entry)return false;target.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,width,height,'contain'),x,y);return true;},drawWidget:(target,item,width,height,age,duration)=>{const cc=surface(width,height);draw(cc,{...config,_transparent:true,width,height,background:'#000000',backgroundImage:'',brightness:100,widgets:[item]},timestamp,weather,timezone,{},age,duration);target.drawImage(cc,0,0);}});
       }
-      else if(w.type==='video'){const frame=window.TurtleVideo?.frame(w.id);if(frame)b.drawImage(frame,0,0,w.w,w.h);else paintText(c,'VIDEO',{...w,font:'pixel',fontSize:0});}
-      else if(w.type==='image'){if(w.celebrationTeamLogo)paintText(c,'TEAM',{...w,font:'pixel',fontSize:0});else image(c,w.image,w.fit,w.opacity,elapsed,config.animationFPS||2,w);}
+      else if(w.type==='video'){const frame=window.TurtleVideo?.frame(w.id);if(frame)b.drawImage(frame,0,0,w.w,w.h);else missingContent(c,w);}
+      else if(w.type==='image'){if(w.celebrationTeamLogo)paintText(c,'TEAM',{...w,font:'pixel',fontSize:0});else if(images.has(w.image))image(c,w.image,w.fit,w.opacity,elapsed,config.animationFPS||2,w);else missingContent(c,w);}
       else if(w.type==='shape')TurtleLayers.shape(c,w);
       else if(w.type==='marquee')marquee(c,w,elapsed);
       else if(w.type==='tune'){

@@ -368,7 +368,8 @@ def footer(w,game,now,start,status):
             for row in (pages if key=='periods' else [data.get(key)]):
                 if row and row not in items:items.append(row)
         if items:meta=items[int(now.timestamp()//w.get('scoreboardPageSeconds',4))%len(items)]
+        elif w.get('missingInfo'):meta=w['missingInfo']
         return dict(start=start,matchup=matchup,meta=meta)
     if field!='auto':default=[field]
-    meta=next((data[k] for k in default if data.get(k)),meta)
+    meta=next((data[k] for k in default if data.get(k)),w.get('missingInfo') or meta)
     return dict(start=start,matchup=matchup,meta=meta)

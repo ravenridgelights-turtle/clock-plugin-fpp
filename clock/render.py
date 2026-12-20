@@ -975,11 +975,31 @@ def draw_travel(tile,w,value,elapsed):
     place(tile,w,art,geometry)
 
 
+def missing_content(tile,w,images):
+    mode=w.get('unavailable','default')
+    if mode=='hide':tile.paste((0,0,0,0),(0,0,*tile.size))
+    elif mode=='image':
+        # Always use the first frame. A failed stream must not start a decoder.
+        if images and w.get('fallbackImage'):
+            source=images.fitted(w['fallbackImage'],*tile.size,'contain',100)
+            if source is not None:tile.alpha_composite(source)
+    elif mode=='text':
+        paint_text(tile,w.get('fallbackText') or 'UNAVAILABLE',dict(w,textMotion='none'))
+    elif w['type']=='video':paint_text(tile,'VIDEO',dict(w,font='pixel',fontSize=0))
+    return tile
+
+
 def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None):
     w=dict(w,_elapsed=elapsed)
     tile = Image.new('RGBA', (w['w'], w['h']), rgb(w['background'])+(255,) if w.get('background') else (0, 0, 0, 0))
     d = ImageDraw.Draw(tile)
     kind = w['type']
+    if w.get('unavailable','default')!='default':
+        if kind=='scoreboard':
+            from .sports import scoreboard_game
+            if not scoreboard_game(w,scores,now.timestamp()):return missing_content(tile,w,images)
+        field='code' if kind=='icon' else WEATHER_FIELDS.get(kind)
+        if field and weather.get(field) is None:return missing_content(tile,w,images)
     if kind in ('weekday', 'weekdays') and w.get('weekdayMode', 'all' if kind == 'weekdays' else 'current') == 'all':
         horizontal=w.get('weekDirection')=='row'
         length=tile.width if horizontal else tile.height
@@ -1028,15 +1048,15 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
     elif kind == 'video':
         media=getattr(images,'media',None);source=media.frame(w) if media else None
         if source is not None:tile.alpha_composite(source)
-        else:paint_text(tile,'VIDEO',dict(w,font='pixel',fontSize=0))
+        else:return missing_content(tile,w,images)
     elif kind == 'image':
         if images and (w.get('pictureMotion','still')!='still' or any(w.get(k) for k in ('artWidth','artHeight','artNative','artX','artY','artAngle','trimTransparent','transparentBlack')) or w.get('artScale',100)!=100 or w.get('gifSpeed',100)!=100 or not w.get('gifLoop',True) or w.get('artAlign','center')!='center' or w.get('artVertical','middle')!='middle'):
             from .pictures import paint
-            paint(tile,w,images,elapsed,config['animationFPS'])
-            return tile
+            if paint(tile,w,images,elapsed,config['animationFPS']):return tile
+            return missing_content(tile,w,images)
         source = images.fitted(w['image'], tile.width, tile.height, w['fit'], w['opacity'],elapsed,config['animationFPS'],tuple(w.get(k,0) for k in ('cropLeft','cropTop','cropRight','cropBottom'))) if images else None
-        if source is not None:
-            tile.alpha_composite(source)
+        if source is None:return missing_content(tile,w,images)
+        tile.alpha_composite(source)
     elif kind == 'tune':
         station = (w['station']+' '+w['band']).strip()
         if w['tuneLayout'] == 'inline':

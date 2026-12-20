@@ -104,6 +104,7 @@ def paint(tile,w,images,elapsed,fps):
     art=images.fitted(ident,a,b,w['fit'],w['opacity'],time,fps,crop)
     if art is None:return
     place(tile,w,art,(a,b,x,y,angle,t))
+    return True
 
 
 def place(tile,w,art,geometry):

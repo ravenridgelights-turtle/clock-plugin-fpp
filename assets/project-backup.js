@@ -19,6 +19,7 @@
     const images=new Set(),videos=new Set();
     function visit(w){
       if(w.image)images.add(w.image);
+      if(w.fallbackImage)images.add(w.fallbackImage);
       if(w.type==='video'&&w.videoSource!=='url'&&w.videoFile&&!w.videoFile.startsWith('fpp:'))videos.add(w.videoFile);
       for(const part of w.celebrationCustom?.widgets||[])visit(part);
     }

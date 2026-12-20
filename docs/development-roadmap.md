@@ -2478,13 +2478,13 @@ Replace arbitrary fixed storage restrictions with capacity-aware management wher
 - [x] Remove arbitrary maximum video counts.
 - [x] Remove arbitrary total media quotas.
 - [ ] Replace unnecessary individual file limits.
-- [ ] Remove unnecessary media-related scene limits.
+- [x] Remove unnecessary media-related scene limits.
 - [x] Allow large media libraries.
-- [ ] Allow large numbers of saved scenes.
+- [x] Allow large numbers of saved scenes.
 - [ ] Allow large numbers of templates.
 - [x] Reuse media across scenes without duplicating files.
-- [ ] Investigate unnecessary widget-count restrictions.
-- [ ] Replace unnecessary restrictions with scalable resource management.
+- [x] Investigate unnecessary widget-count restrictions.
+- [x] Replace unnecessary restrictions with scalable resource management.
 - [x] Clearly explain remaining technical limits.
 
 Distinguish persistent storage from active rendering limits.
@@ -2581,7 +2581,7 @@ Do not change unrelated FPP storage configuration without permission.
 - [x] Test thousands of assets.
 - [x] Test low-storage conditions.
 - [x] Test interrupted uploads.
-- [ ] Test media reuse across many scenes.
+- [x] Test media reuse across many scenes.
 - [ ] Verify low-powered controller compatibility.
 
 The number of stored files should not determine CPU usage of the currently active scene.
@@ -2651,12 +2651,12 @@ Templates should be starting points rather than locked designs.
 - [x] Preserve birthday-only scenes.
 - [x] Preserve automatic sports scenes.
 - [x] Preserve permanent followed-team scenes.
-- [ ] Add optional fallback scenes.
-- [ ] Skip scenes when required data is unavailable if configured.
-- [ ] Warn about missing assets.
+- [x] Add optional fallback scenes.
+- [x] Skip scenes when required data is unavailable if configured.
+- [x] Warn about missing assets.
 - [x] Warn about unavailable fonts.
 - [x] Preview scenes without activating physical panels.
-- [ ] Support large numbers of saved scenes.
+- [x] Support large numbers of saved scenes.
 - [x] Avoid unnecessary background rendering.
 
 ## 66. Add a visual animation timeline
@@ -2777,8 +2777,8 @@ Build upon the existing clock/service.py preview action.
 
 - [x] Preserve lightweight local browser preview.
 - [x] Add optional accurate native preview.
-- [ ] Investigate cached native text masks.
-- [ ] Investigate cached native widget rasters.
+- [x] Investigate cached native text masks.
+- [x] Investigate cached native widget rasters.
 - [x] Debounce native requests.
 - [x] Discard outdated requests.
 - [x] Avoid continuous full-frame requests.
@@ -2838,7 +2838,7 @@ Simulation controls must never accidentally trigger real FPP sequences, playlist
 - [x] List missing fonts.
 - [x] List substituted fonts.
 - [x] List unsupported settings.
-- [ ] List incompatible settings.
+- [x] List incompatible settings.
 - [x] Allow font replacement before completing import.
 - [x] Validate media references.
 - [x] Preserve formatting.
@@ -2872,8 +2872,8 @@ The supplied configuration contains many properties that do not apply to certain
 
 Investigate a cleaner widget-specific schema.
 
-- [ ] Preserve saved configurations.
-- [ ] Preserve widget IDs.
+- [x] Preserve saved configurations.
+- [x] Preserve widget IDs.
 - [ ] Define common properties consistently.
 - [ ] Define widget-specific properties.
 - [ ] Centralize defaults.
@@ -2884,24 +2884,24 @@ Investigate a cleaner widget-specific schema.
 - [ ] Preserve forward-compatible settings appropriately.
 - [ ] Avoid unnecessary duplicate data.
 - [ ] Prevent controls from silently changing unrelated properties.
-- [ ] Preserve existing layer order.
-- [ ] Preserve existing scoreboard layouts.
-- [ ] Preserve explicitly selected legacy behavior.
+- [x] Preserve existing layer order.
+- [x] Preserve existing scoreboard layouts.
+- [x] Preserve explicitly selected legacy behavior.
 
 Do not unnecessarily break backward compatibility.
 
 ## 73. Improve missing-data handling
 
-- [ ] Configurable weather-unavailable messages.
-- [ ] Configurable sports-unavailable messages.
-- [ ] Configurable missing-image behavior.
+- [x] Configurable weather-unavailable messages.
+- [x] Configurable sports-unavailable messages.
+- [x] Configurable missing-image behavior.
 - [ ] Configurable missing-font behavior.
-- [ ] Configurable video error messages.
-- [ ] Configurable unavailable-statistic behavior.
-- [ ] Optional fallback text.
-- [ ] Optional fallback image.
-- [ ] Optional fallback scene.
-- [ ] Optional hide-widget behavior.
+- [x] Configurable video error messages.
+- [x] Configurable unavailable-statistic behavior.
+- [x] Optional fallback text.
+- [x] Optional fallback image.
+- [x] Optional fallback scene.
+- [x] Optional hide-widget behavior.
 - [ ] Distinguish stale data from unavailable data.
 - [ ] Preserve last valid data when configured.
 - [ ] Avoid repeatedly interrupting scene playback.
@@ -3259,7 +3259,7 @@ Preserve intended legacy behavior through explicit legacy-mode tests.
 
 - [x] Static images.
 - [x] Transparent PNGs.
-- [ ] Animated GIFs.
+- [x] Animated GIFs.
 - [x] Native dimensions.
 - [x] Contain.
 - [x] Cover.
@@ -3278,8 +3278,8 @@ Preserve intended legacy behavior through explicit legacy-mode tests.
 - [x] Clipping.
 - [x] Layer ordering.
 - [x] Scene transitions.
-- [ ] Paused playback.
-- [ ] Return from show playback.
+- [x] Paused playback.
+- [x] Return from show playback.
 
 ## 84. Sports scoreboard regression testing
 
@@ -3478,12 +3478,12 @@ Verify:
 - [ ] Upload progress.
 - [x] Hundreds of files.
 - [x] Thousands of files.
-- [ ] Large individual files.
+- [x] Large individual files.
 - [x] Storage capacity reporting.
 - [x] Storage usage reporting.
 - [x] Available-space reporting.
 - [x] External storage reporting.
-- [ ] Low-storage warnings.
+- [x] Low-storage warnings.
 - [x] Insufficient-space handling.
 - [x] Interrupted uploads.
 - [x] Failed uploads.
@@ -3496,7 +3496,7 @@ Verify:
 - [x] Large project import/export.
 - [ ] Bounded RAM during uploads.
 - [x] No unnecessary decoding of stored assets.
-- [ ] No increased scene-rendering load from unused stored files.
+- [x] No increased scene-rendering load from unused stored files.
 
 ## 90. Performance and long-duration testing
 

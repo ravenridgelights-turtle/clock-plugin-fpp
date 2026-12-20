@@ -1,6 +1,21 @@
 """Only one scene renders; durations count visible monotonic time."""
 
 
+def available(scene,config):
+    # Only consult snapshots already collected by the service. No file or
+    # network reads, polling or changes to score command subscriptions.
+    mode=scene.get('availability')
+    if mode=='weather':return config.get('_weather',{}).get('temp') is not None
+    if mode in ('game','live'):
+        from .sports import scoreboard_game
+        for w in scene['widgets']:
+            if w.get('hidden') or w['type']!='scoreboard':continue
+            game=scoreboard_game(w,config.get('_scores',{}),config.get('_wallTime'))
+            if game and not game.get('withdrawn') and (mode!='live' or game['state']=='in'):return True
+        return False
+    return True
+
+
 class ScenePlayer:
     def __init__(self):
         self.current=None;self.remaining=0;self.elapsed=0;self.last_at=None;self.signature=None
@@ -17,7 +32,10 @@ class ScenePlayer:
         active=bool(upcoming(config,config.get('_wallTime',time.time()))) if any(s.get('birthdayOnly') for s in config['scenes']) else False
         scenes=[s for s in config['scenes'] if not s.get('birthdayOnly') or active]
         if mode=='single':pool=[s for s in scenes if s['id']==config['singleScene'] and s['enabled']]
-        else:pool=[s for s in scenes if s['enabled'] and (not automatic or (phase and s[phase]))]
+        else:
+            eligible=[s for s in scenes if s['enabled'] and (not automatic or (phase and s[phase]))]
+            pool=[s for s in eligible if s.get('availability')!='fallback' and available(s,config)]
+            if not pool:pool=[s for s in eligible if s.get('availability')=='fallback']
         self.error=''
         if not pool:
             self.error=((solar or {}).get('error') or 'Waiting for FPP solar times.') if automatic and not phase else (

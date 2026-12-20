@@ -43,6 +43,7 @@
       style(w);
       for(const s of [...Object.values(w.textStyles||{}),...Object.values(w.scoreboardText||{})])style(s);
       if(w.image)images.add(w.image);
+      if(w.fallbackImage)images.add(w.fallbackImage);
       if(w.type==='video'&&w.videoSource==='file'&&w.videoFile)videos.add(w.videoFile);
       if(w.type==='video'&&w.videoSource==='url'&&w.videoUrl)streams++;
       if(w.trigger||w.scoreboardActions)commands++;
@@ -74,6 +75,7 @@
   }
   function remap(scenes,map){
     function update(w){
+      if(map.has(w.fallbackImage))w.fallbackImage=map.get(w.fallbackImage);
       if(map.has(w.image))w.image=map.get(w.image);
       for(const item of w.celebrationCustom?.widgets||[])update(item);
     }
@@ -163,7 +165,7 @@
       for(const [key,name] of available)select.append(new Option('Replace with '+name,key));
       label.append(select);area.append(label);choices.push([face,select]);
     }
-    const room=16-current.scenes.filter(s=>!s.autoGame).length;
+    const room=80-current.scenes.length;
     const widgets=320-current.scenes.reduce((sum,s)=>sum+s.widgets.length,0);
     $('merge').disabled=input.scenes.length>room||report.count>widgets;
     $('merge-note').textContent=$('merge').disabled?'Merge needs more room. This project has space for '+room+' scenes and '+widgets+' widgets.':
