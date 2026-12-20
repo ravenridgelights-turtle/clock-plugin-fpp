@@ -673,6 +673,14 @@ class Clock:
             return self.snapshot()
         if action == 'discover':
             return self.fpp.discover()
+        if action == 'fpp_location':
+            try:
+                lat,lon=self.fpp.solar_settings()
+            except (TypeError,ValueError,OSError,RuntimeError) as exc:
+                raise ValueError('Set Latitude and Longitude in FPP Settings or choose a city or map point.') from exc
+            return dict(latitude=lat,longitude=lon,label='FPP location',timezone=system_zone())
+        if action == 'location_zone':
+            return weather_api.timezone_at(request.get('latitude'),request.get('longitude'))
         if action == 'search':
             return weather_api.search(request.get('query', ''))
         if action == 'weather':

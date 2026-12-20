@@ -27,7 +27,8 @@ for width,height in ((128,64),(384,192)):
 print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
  try{
   const initial=structuredClone(cases[0].config);initial.width=128;initial.height=64;initial.widgets[0].w=128;initial.widgets[0].h=64;initial.widgets[0].scoreboardGame='fixture_nfl';initial.scenes[0].widgets=initial.widgets;
-  await call('stop');await call('save',{config:initial});await call('sports',{league:'nfl',config:initial});await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
+  await call('stop');await call('save',{config:initial});await call('sports',{league:'nfl',config:initial});await page.addInitScript(()=>localStorage.setItem('tc-stacked','true'));
+    await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
   const waiting=await page.evaluate(()=>{
     const w={scoreboardLeague:'ncaaf',scoreboardTeam:'59',scoreboardCard:'club',scoreboardOfflineText:'TRY LATER'};
     const team={name:'Georgia Tech',record:'7-5',recordAt:1797699600};

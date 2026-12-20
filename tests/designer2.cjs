@@ -13,7 +13,8 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
  async function ready(){await page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));await page.locator('#tc-preview-wrap').scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.TurtleRenderer&&window.TurtleCelebrations);}
  async function save(){const response=page.waitForResponse(r=>r.url().includes('clock-api.php')&&r.request().method()==='POST'&&r.request().postDataJSON()?.action==='save');await page.locator('#tc-save').click();const v=await(await response).json();assert.equal(v.ok,true,v.error);}
  try{
-  await context.request.post('http://127.0.0.1:9800/fixture/fpp',{data:{status:{status:0,status_name:'idle',current_sequence:''}}});await call('save',{config:fixture});await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
+  await context.request.post('http://127.0.0.1:9800/fixture/fpp',{data:{status:{status:0,status_name:'idle',current_sequence:''}}});await call('save',{config:fixture});await page.addInitScript(()=>localStorage.setItem('tc-stacked','true'));
+    await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
   await page.locator('#tc-add-widgets').evaluate(el=>el.open=true);
   await page.locator('#tc-layers [data-sort-id="clockface"] .tc-layer-select').click();
   const browserFonts=page.locator('.tc-font-browser').first();

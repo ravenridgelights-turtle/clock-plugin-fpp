@@ -27,6 +27,7 @@ const { execFileSync } = require('node:child_process');
       assert.equal(response.status(),200,'Core API must remain available: '+route);
       await response.json();
     }
+    await page.addInitScript(()=>localStorage.setItem('tc-stacked','true'));
     await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');
     await page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));
     await page.locator('#tc-add-widgets > summary').click();

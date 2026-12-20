@@ -1,0 +1,63 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process');
+(async()=>{
+  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+  const page=await browser.newPage({viewport:{width:1440,height:940}}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(7000);
+  const api='http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=clock-api.php&nopage=1';
+  const field=id=>page.locator('#tc-'+id),tab=(bar,id)=>field(bar+'-tabs').locator('[data-tab="'+id+'"]');
+  async function call(action,extra={}){const v=await (await page.request.post(api,{data:{action,...extra}})).json();assert(v.ok,v.error);return v.data;}
+  const config=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',[
+    'import json','from clock.config import default_config,validate,widget',
+    "print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels',brightness=100,widgets=[widget('scoreboard',0,0,128,64,id='board',scoreboardLeague='ncaaf',scoreboardLayout='adaptive'),widget('text',0,0,40,10,id='msg')]))))"
+  ].join('\n')],{encoding:'utf8'}));
+  let tiles=0,paused=false;
+  await page.route('https://tile.openstreetmap.org/**',route=>{tiles++;return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>'});});
+  await page.route('**/plugin.php?**',async route=>{
+    const req=route.request();
+    if(req.method()!=='POST')return route.continue();
+    const a=req.postDataJSON().action;
+    if(a==='location_zone')return route.fulfill({json:{ok:true,data:'America/Toronto'}});
+    if(paused&&(a==='get'||a==='live')){
+      const r=await route.fetch(),v=await r.json();
+      v.data.config.enabled=true;v.data.status.state='paused';return route.fulfill({json:v});
+    }
+    return route.continue();
+  });
+  try{
+    await call('stop');await call('save',{config});
+    await page.goto('http://127.0.0.1:9801/plugin.php?page=editor.php');
+    await tab('library','layers').waitFor();
+    assert.equal(await field('stacked').isChecked(),false);
+    await tab('library','add').click();assert(await field('palette').isVisible());assert(await field('layers').isHidden());
+    await page.keyboard.press('ArrowRight');assert(await field('layers').isVisible());
+    await page.locator('[data-sort-id="board"] .tc-layer-select').click();
+    assert(await page.locator('[data-prop="scoreboardLeague"]').isVisible());
+    await tab('property','parts').click();assert(await field('scoreboard-text').isVisible());
+    await tab('property','board').click();assert(await page.locator('[data-prop="scoreboardLayout"]').isVisible());
+    await tab('property','commands').click();assert(await page.locator('[data-prop="scoreboardActions"]').isVisible());
+    await tab('property','scores').click();assert(await field('edit-celebration').isVisible());
+    await tab('property','position').click();await page.locator('[data-prop="w"]').first().fill('500');await page.keyboard.press('Tab');
+    assert.equal(await page.locator('[data-prop="w"]').first().inputValue(),'128');
+    await field('timeline').locator('summary').click();assert.equal(await page.locator('.tc-ruler span').count(),5);
+    await field('performance').locator('summary').click();assert.match(await field('output-chart').innerText(),/Clock/);
+    await tab('data','media').click();assert(await field('media-search').isVisible());
+    await tab('data','weather').click();assert(await field('media-search').isHidden());
+    await field('location-fpp').click();await page.waitForFunction(()=>document.getElementById('tc-latitude').value==='33.99');
+    assert.equal(tiles,0);
+    await field('location-map').click();await field('map').click({position:{x:178,y:124}});
+    await field('apply-zone').waitFor();assert(tiles>0);await field('apply-zone').click();
+    assert.equal(await field('timezone').inputValue(),'America/Toronto');
+    await tab('data','clock').click();assert(await field('map').isHidden());
+    await page.setViewportSize({width:350,height:800});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.setViewportSize({width:1440,height:940});
+    paused=true;await page.reload();await field('draft').click();
+    await page.waitForFunction(()=>document.getElementById('tc-preview-caption').textContent.includes('Browser draft'));
+    assert(await field('output-preview').isDisabled());assert(await field('sim-apply').isDisabled());
+    await field('draft').click();assert.match(await field('preview-caption').innerText(),/paused/);
+    assert.deepEqual(errors,[]);
+    console.log('PASS default tabs, timeline scale, FPP and map location, show-safe browser draft');
+  }finally{if(errors.length)console.log(errors);await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

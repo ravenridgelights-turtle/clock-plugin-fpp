@@ -51,6 +51,9 @@
       if(!panel.open||dragging||!current())return;
       const duration=current().duration;
       rows.replaceChildren();
+      const scale=element('div','tc-time-row'),ticks=element('div','tc-ruler');
+      for(let i=0;i<=4;i++)ticks.append(element('span','',seconds(duration*i/4)+'s'));
+      scale.append(element('small','','Scene time'),ticks);rows.append(scale);
       for(const track of tracks(config().widgets,duration)){
         const {w,start,end}=track;
         const row=element('div','tc-time-row'),name=element('button','btn btn-sm btn-outline-secondary',w.name);
@@ -74,6 +77,7 @@
         }
         if(!inside){bar.hidden=true;name.title+=' · outside scene duration';}
         if(w.hidden)bar.style.opacity='.35';
+        const windowLabel=element('small');name.append(windowLabel);
         function set(a,b){
           const entry=(w.inTransition&&w.inTransition!=='none')?w.inSeconds??1:0;
           const exit=(w.outTransition&&w.outTransition!=='none')?w.outSeconds??1:0;
@@ -81,7 +85,8 @@
           const sum=Math.max(b-a,entry+exit,.1);
           bar.style.setProperty('--enter',100*entry/sum+'%');bar.style.setProperty('--leave',(100-100*exit/sum)+'%');
           label.textContent=seconds(a)+'–'+seconds(b)+' s';
-          bar.title=w.name+' · '+label.textContent+' · In '+entry+' s · Out '+exit+' s'+(w.locked?' · Locked':'');
+          windowLabel.textContent=w.hidden?'Hidden':!inside?'Outside scene':a===0&&b===duration?'Entire scene':label.textContent;
+          name.title=bar.title=w.name+' · Appears at '+seconds(a)+' s and ends at '+seconds(b)+' s'+(entry?' · Enters over '+entry+' s':'')+(exit?' · Leaves over '+exit+' s':'')+(w.locked?' · Locked':'');
         }
         track.update=set;set(start,end);
         lane.onclick=e=>{if(e.target===lane)seek(seconds(Math.max(0,Math.min(duration,e.offsetX/lane.clientWidth*duration))));};

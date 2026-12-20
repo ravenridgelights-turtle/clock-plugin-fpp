@@ -25,6 +25,7 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
   }
   try{
     await call('stop');await call('save',{config});
+    await page.addInitScript(()=>localStorage.setItem('tc-stacked','true'));
     await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
     assert.equal(await page.locator('#tc-add-widgets').evaluate(el=>el.open),false);
     assert.equal(await page.locator('#tc-library #tc-layers').count(),1);assert.equal(await page.locator('#tc-layer-count').textContent(),'40');

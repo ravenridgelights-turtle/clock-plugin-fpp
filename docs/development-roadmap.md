@@ -63,6 +63,10 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Repeat six-scene playback with the joined ticker build at 10 and 20 fps. Check pause, resume, all scene names and 540 frames over 12 panel sizes.
 - [x] [Check browser and output agreement for split ticker text using PHP](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50549231065).
 - [x] Publish verified 2.6.6 to main. Leave installation to the controller owner after the show.
+- [x] Review all four follow-up walkthroughs, including the commentary on the football board and the editor during a show.
+- [x] Validate location coordinates, city results and time zones with offline tests.
+- [ ] Check tabbed tools, map selection, timeline and a browser-only draft during a paused show in Chromium.
+- [ ] Check a one-second game clock, a quarter-by-team strip, a field marker and independent scoreboard labels.
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.

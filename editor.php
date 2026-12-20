@@ -8,6 +8,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   <div class="tc-toolbar">
     <div><strong class="fs-4">Panel designer</strong><div class="small text-body-secondary">Turtle Clock · FPP 10.5+ · <span id="tc-dimensions">Detecting panels…</span></div></div>
     <div class="tc-actions">
+      <label class="tc-check small"><input id="tc-stacked" type="checkbox" class="form-check-input"> Stacked controls</label>
       <span id="tc-unsaved" class="text-warning" hidden>Unsaved changes</span>
       <button type="button" id="tc-save" class="btn btn-primary">Save layout</button>
       <button type="button" id="tc-start" class="btn btn-success">Start clock</button>
@@ -70,7 +71,10 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <button id="tc-play-scenes" type="button" class="btn btn-outline-success">Play scenes</button>
       <label class="tc-check"><input id="tc-follow-scenes" type="checkbox" class="form-check-input"> Follow playback in preview</label>
     </div>
-    <details id="tc-live-scenes-settings" class="border rounded p-2 mt-3">
+    <p id="tc-scene-status" class="small text-body-secondary mt-2 mb-1"></p>
+    <p class="small text-body-secondary mb-0">Drag tab grips to set playback order. Play scene holds one scene; Play scenes honors durations and day/night settings. Click a tab to edit without switching the panels. Disabled scenes pause their countdown actions.</p>
+  </section>
+    <details id="tc-live-scenes-settings" class="border rounded p-3 mb-3">
       <summary class="fw-semibold">Live-game scenes</summary>
       <label class="tc-check mt-2"><input id="tc-live-scenes-enabled" type="checkbox" class="form-check-input"> Automatically manage today’s game scenes while the clock is on</label>
       <div id="tc-live-scenes-leagues" class="tc-actions mt-2" aria-label="Live-game scene leagues"></div>
@@ -79,9 +83,6 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <p id="tc-live-scenes-status" class="small text-body-secondary mt-2 mb-1" role="status"></p>
       <p class="small text-body-secondary mb-0">Scheduled games appear on their game day in the clock time zone, then switch to live tracking. Automatic scenes expire 24 hours after the final result. User-created or permanently kept scenes remain. Existing and dismissed games are skipped. Up to 64 automatic game scenes plus 16 user scenes; the widget/layout limits still apply. Scoring actions and streaming delay start off. Save settings, then use Play scenes to cycle.</p>
     </details>
-    <p id="tc-scene-status" class="small text-body-secondary mt-2 mb-1"></p>
-    <p class="small text-body-secondary mb-0">Drag tab grips to set playback order. Play scene holds one scene; Play scenes honors durations and day/night settings. Click a tab to edit without switching the panels. Disabled scenes pause their countdown actions.</p>
-  </section>
   <div class="tc-workspace" id="tc-workspace">
     <nav id="tc-jump" aria-label="Designer sections">
       <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="add-widgets">Add</button>
@@ -90,6 +91,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <button type="button" class="btn btn-sm btn-outline-secondary" data-jump="inspector">Edit</button>
     </nav>
     <aside class="tc-library tc-scroll-panel border rounded p-3" id="tc-library" aria-label="Add widgets and scene layers">
+      <div id="tc-library-tabs" class="tc-tabs"></div>
       <details id="tc-add-widgets">
         <summary class="fw-semibold">Add a widget</summary>
         <input type="search" class="form-control my-2" id="tc-widget-search" placeholder="Find a widget" aria-label="Find a widget">
@@ -124,6 +126,11 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       </section>
     </aside>
     <main class="tc-center">
+      <div id="tc-show-notice" class="border rounded p-2 mb-2 small" hidden>
+        <strong>Show in progress · panel output paused</strong>
+        <div>Try the layout in this browser with cached data. Missing media may be blank. Live feeds and video stay paused.</div>
+        <button id="tc-draft" type="button" class="btn btn-sm btn-outline-primary mt-1">Preview in browser</button>
+      </div>
       <div id="tc-preview-tools" class="tc-preview-tools">
         <button id="tc-replay-preview" type="button" class="btn btn-sm btn-outline-secondary">Replay scene preview</button>
         <label class="small">Preview time <input id="tc-preview-time" type="range" min="0" max="15" step="0.1" value="0" aria-label="Scene preview time"><span id="tc-preview-seconds">0.0 s</span></label>
@@ -165,12 +172,13 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
           <summary class="small fw-semibold">Animation timeline</summary>
           <button type="button" id="tc-time-toggle" class="btn btn-sm btn-outline-secondary">Pause</button>
           <span id="tc-time-value" class="small"></span>
-          <small>Drag a bar to move it or either end to resize it. A green group bar adjusts the timing of its members together. Click a track to seek.</small>
+          <small>Yellow shows the preview time. Each bar shows when a layer is visible. Drag a bar to move it, or drag an end to change its length. Green bars move a whole group.</small>
           <div id="tc-tracks"></div>
         </details>
       </div>
       <details id="tc-performance" class="small mt-2">
           <summary>Output performance</summary>
+          <div id="tc-output-chart" class="mt-2"></div>
           <p id="tc-performance-summary" class="mb-1 mt-2">Waiting for a performance sample.</p>
           <p class="text-body-secondary mb-1">Output counts updates accepted by FPP. The panel has its own scan rate. Gaps cover the last five seconds. At 20 fps a frame takes 50 ms, at 10 fps it takes 100 ms. Static or repeated pixels can leave longer gaps between updates.</p>
           <div class="tc-actions">
@@ -180,7 +188,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
           </div>
           <p class="small mb-1 mt-2" role="status" id="tc-measurement-status"></p>
           <small>Keep this section open and visible. Samples use the saved player settings and include scene names. They stay in this tab and work with Show preview off.</small>
-          <pre id="tc-performance-details" class="mt-2 mb-0" style="max-height:140px;overflow:auto;white-space:pre-wrap"></pre>
+          <details><summary>Technical details</summary><pre id="tc-performance-details" class="mt-2 mb-0" style="max-height:140px;overflow:auto;white-space:pre-wrap"></pre></details>
       </details>
       <div id="tc-preview-off" class="border rounded p-4 text-body-secondary" hidden>Preview is off. Preview rendering and requests are stopped. Your panel clock keeps running.</div>
       <div class="tc-actions mt-3">
@@ -235,7 +243,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       </details>
     </main>
     <aside class="tc-inspector tc-scroll-panel border rounded p-3" id="tc-inspector" aria-label="Widget settings">
-      <h2 class="h6 tc-inspector-title">Widget settings</h2><div id="tc-properties"><p class="text-body-secondary">Select a widget.</p></div>
+      <div class="tc-inspector-title"><h2 class="h6">Widget settings</h2><div id="tc-property-tabs" class="tc-tabs"></div></div><div id="tc-properties"><p class="text-body-secondary">Select a widget.</p></div>
     </aside>
   </div>
   <div id="tc-actual-wrap" class="border rounded p-3 mt-3" hidden>
@@ -260,6 +268,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <button id="tc-import-replace" class="btn btn-sm btn-primary" type="button">Replace layout</button>
     </div>
   </dialog>
+  <div class="tc-tabs mt-3" id="tc-data-tabs"></div>
   <details class="border rounded p-3 mt-3" id="tc-image-library">
     <summary class="fw-semibold">Media library · images, GIFs and video</summary>
     <div class="tc-media-toolbar mt-3">
@@ -296,11 +305,11 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
     <label class="mt-2">Keep free for FPP (MiB)<input type="number" min="32" max="1048576" id="tc-reserve" class="form-control"></label>
     <small>Save layout to change the reserve. Delete unused media only after saving your edits.</small>
   </details>
-  <details class="border rounded p-3 mt-3">
+  <details id="tc-data-sports" class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Sports ticker information</summary>
     <p class="small text-body-secondary mt-2 mb-0">Add a Scrolling ticker and choose ESPN scores. Choose NFL, college football, NBA, NHL or MLB. Pick favorites, individual live games, or Include live. Add Sports scoreboard for team logos, scores and optional scoring playback/streaming delay. Live scoreboard scenes check every 15 seconds; text tickers every 30 seconds. Finals stop frequent polling. Idle checks wait for upcoming starts. Fetch status appears in widget settings. ESPN is an independent data source; this plugin is not affiliated with ESPN.</p>
   </details>
-  <details class="border rounded p-3 mt-3">
+  <details id="tc-data-weather" class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Weather location</summary>
     <div class="tc-settings-grid mt-3">
       <label class="tc-check"><input id="tc-weather-enabled" type="checkbox" class="form-check-input"> Enable weather</label>
@@ -308,7 +317,24 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <label>City or postal code<input id="tc-city" class="form-control" placeholder="Jefferson, GA"></label>
       <div class="align-self-end"><button type="button" id="tc-search" class="btn btn-outline-secondary">Find location</button></div>
     </div>
-    <div id="tc-locations" class="mt-2"></div>
+    <div class="tc-actions mt-2">
+      <button id="tc-location-fpp" type="button" class="btn btn-outline-primary">Use FPP location</button>
+      <button id="tc-location-map" type="button" class="btn btn-outline-secondary" aria-expanded="false">Open world map</button>
+      <span class="small">Opening the map loads OpenStreetMap tiles. Choosing a point checks its time zone with Open-Meteo.</span>
+    </div>
+    <div id="tc-map-tools" hidden>
+      <div class="tc-actions my-2">
+        <button id="tc-map-plus" type="button" class="btn btn-sm btn-outline-secondary">Zoom in</button>
+        <button id="tc-map-minus" type="button" class="btn btn-sm btn-outline-secondary">Zoom out</button>
+        <button id="tc-map-pin" type="button" class="btn btn-sm btn-outline-secondary">Use map center</button>
+        <span class="small">Drag or use arrow keys to move. Click to place the pin.</span>
+      </div>
+      <div id="tc-map" role="group" tabindex="0" aria-label="Weather location map"><div id="tc-map-tiles"></div><i></i>
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+      </div>
+    </div>
+    <div id="tc-locations" class="mt-2" role="status"></div>
+    <div class="tc-actions mt-2"><span id="tc-zone-match" class="small"></span><button type="button" id="tc-apply-zone" class="btn btn-sm btn-outline-primary" hidden>Use for clock</button></div>
     <div class="tc-settings-grid mt-2">
       <label>Location name<input id="tc-location-label" class="form-control"></label>
       <label>Latitude<input id="tc-latitude" type="number" min="-90" max="90" step="any" class="form-control"></label>
@@ -317,7 +343,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
     <button type="button" id="tc-refresh-weather" class="btn btn-outline-secondary mt-2">Refresh saved weather location</button>
     <p class="small text-body-secondary mb-0 mt-2">Optional weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, under CC BY 4.0. Your chosen coordinates are sent only when weather is enabled; city searches send the search text. Updates run every ten minutes while the clock is on. Stale readings disappear after one hour.</p>
   </details>
-  <details class="border rounded p-3 mt-3">
+  <details id="tc-data-clock" class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Countdown trigger status and help</summary>
     <div id="tc-events" class="mt-2"></div>
     <p class="small text-body-secondary mt-2">Add a countdown widget, choose its date/time, select a sequence or playlist, and enable “Run at zero.” Saving arms it once. Clock time and target time use the selected time zone. Keep the clock on for the trigger to run. Targets missed while stopped or offline are not replayed. Triggers run on a one-second timer; use FPP’s scheduler for show-critical timing.</p>
@@ -344,4 +370,6 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/preview.js"></script>
 <script defer src="<?= $tcAsset ?>assets/layout-import.js"></script>
 <script defer src="<?= $tcAsset ?>assets/keyframes.js"></script>
+<script defer src="<?= $tcAsset ?>assets/location.js"></script>
+<script defer src="<?= $tcAsset ?>assets/designer-tabs.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>

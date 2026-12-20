@@ -2,6 +2,8 @@
 import json
 import urllib.parse
 import urllib.request
+import math
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 def get_json(url):
@@ -14,10 +16,35 @@ def search(text):
     text = str(text).strip()
     if not 2 <= len(text) <= 120:
         raise ValueError('Enter a city or postal code (2–120 characters).')
+    name, _, region = text.partition(',')
     data = get_json('https://geocoding-api.open-meteo.com/v1/search?' +
-                    urllib.parse.urlencode(dict(name=text, count=8, language='en', format='json')))
-    return [dict(label=', '.join(filter(None, [p.get('name'), p.get('admin1'), p.get('country')])),
-                 latitude=p['latitude'], longitude=p['longitude']) for p in data.get('results', [])]
+                    urllib.parse.urlencode(dict(name=name.strip(), count=30 if region else 8, language='en', format='json')))
+    places=[]
+    for p in data.get('results', []):
+        label=', '.join(filter(None, [p.get('name'), p.get('admin1'), p.get('country')]))
+        places.append(dict(label=label,latitude=p['latitude'],longitude=p['longitude'],timezone=valid_zone(p.get('timezone'))))
+    if region.strip():
+        places.sort(key=lambda item: region.strip().casefold() not in item['label'].casefold())
+    return places[:12]
+
+
+def valid_zone(name):
+    if isinstance(name,str) and 0<len(name)<=80:
+        try:
+            return ZoneInfo(name).key
+        except (ValueError, ZoneInfoNotFoundError):
+            pass
+    return ''
+
+
+def timezone_at(lat,lon):
+    for value,limit in ((lat,90),(lon,180)):
+        if type(value) not in (float,int) or not -limit<=value<=limit or not math.isfinite(value):
+            raise ValueError('Choose a valid point on the map.')
+    query=urllib.parse.urlencode(dict(latitude=lat,longitude=lon,timezone='auto',forecast_days=1,current='temperature_2m'))
+    name=valid_zone(get_json('https://api.open-meteo.com/v1/forecast?'+query).get('timezone'))
+    if not name:raise ValueError('Time zone not found. The clock zone is unchanged.')
+    return name
 
 
 def fetch(settings):

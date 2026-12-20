@@ -16,7 +16,8 @@ print(json.dumps(validate(c)))`],{cwd:root,encoding:'utf8'}));
   async function until(fn,timeout=25000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await new Promise(r=>setTimeout(r,200));}throw new Error('Live scenes did not update');}
   async function ready(){await page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));}
   try{
-    await call('stop');await call('save',{config:c});await page.goto('http://127.0.0.1:9801/plugin.php?page=editor.php');await ready();await page.locator('#tc-show-preview').check();
+    await call('stop');await call('save',{config:c});await page.addInitScript(()=>localStorage.setItem('tc-stacked','true'));
+    await page.goto('http://127.0.0.1:9801/plugin.php?page=editor.php');await ready();await page.locator('#tc-show-preview').check();
     await page.locator('#tc-add-widgets').evaluate(el=>el.open=true);
     await page.locator('[data-type="ticker"]').click();await page.locator('[data-prop="source"]').selectOption('espn');
     // Selecting ESPN loads scoreboard data without Start or Refresh.

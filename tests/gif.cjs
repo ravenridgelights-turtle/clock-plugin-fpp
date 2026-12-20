@@ -30,6 +30,7 @@ print(json.dumps(dict(photo=base64.b64encode(image.getvalue()).decode(),config=c
   try{
     await call('stop');await context.request.post('http://127.0.0.1:9800/fixture/fpp',{data:{status:{status:0,status_name:'idle',current_sequence:'',sequence_filename:''}}});
     await call('save',{config:fixture.config});
+    await page.addInitScript(()=>localStorage.setItem('tc-stacked','true'));
     await page.goto('http://127.0.0.1:9801/plugin.php?page=editor.php');
     await page.waitForSelector('#tc-scene-tabs [role="tab"]');
     await page.locator('#tc-add-widgets > summary').click();

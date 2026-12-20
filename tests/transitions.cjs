@@ -19,6 +19,7 @@ print(json.dumps(c))
 `],{cwd:root,encoding:'utf8'}));
   try{
     await call('stop');await call('save',{config:fixture});
+    await page.addInitScript(()=>localStorage.setItem('tc-stacked','true'));
     await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');
     await page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));
     await page.locator('#tc-layers [data-sort-id="title"] .tc-layer-select').click();

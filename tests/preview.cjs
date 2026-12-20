@@ -26,6 +26,7 @@ const {execFileSync}=require('node:child_process');
   try{
     await context.request.post('http://127.0.0.1:9800/fixture/fpp',{data:{status:{status:0,status_name:'idle',current_sequence:''}}});
     const before=(await call('save',{config:fixture})).config;
+    await page.addInitScript(()=>localStorage.setItem('tc-stacked','true'));
     await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');
     await page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));
     await input('preview-wrap').scrollIntoViewIfNeeded();
