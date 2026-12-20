@@ -429,11 +429,23 @@ class Clock:
                   '{second}' in w.get('textTemplate','').lower() or
                   (w['type'] in ('text','ticker') and '{second}' in w.get('text','').lower())
                   for w in view['widgets'] if not w.get('hidden'))
+        # Interpolation is local to visible boards, between feed observations.
+        from .sports import scoreboard_game
+        if not fast:
+            for w in view['widgets']:
+                if (w['type']!='scoreboard' or w.get('hidden') or w['scoreboardLeague']=='mlb'
+                    or not w.get('scoreboardTicks',w.get('scoreboardLayout')=='broadcast')):continue
+                game=scoreboard_game(w,scores,now)
+                if game and game['state']=='in' and game.get('clock') and not game.get('clockHeld'):
+                    offset=w.get('scoreboardDelay',0) if w.get('scoreboardStreaming') else 0
+                    if -1<=now-game.get('observedAt',0)-offset<17:
+                        fast=True
+                        break
         arrivals=tuple((w['id'],bool(goal and goal.timestamp()<=now)) for w,goal in goals)
         # Rotate only visible footer pages, without a new sports fetch or per-frame rebuild.
         pages=tuple(int(now//w.get('scoreboardPageSeconds',4)) for w in view['widgets']
                     if w['type']=='scoreboard' and w.get('scoreboardInfo')=='rotate' and not w.get('hidden')
-                    and w.get('scoreboardDetails') and w.get('scoreboardLayout') in ('adaptive','stadium')
+                    and w.get('scoreboardDetails') and w.get('scoreboardLayout') in ('adaptive','stadium','broadcast')
                     and w['h']>=40 and w.get('scoreboardText',{}).get('meta',{}).get('visible',True))
         return (ident,int(now) if fast else int(now)//60,arrivals,pages,json.dumps(weather,sort_keys=True),json.dumps(scores,sort_keys=True),json.dumps(self.logos.versions(),sort_keys=True) if scores else '')
 

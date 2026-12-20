@@ -224,3 +224,7 @@
 .tc-app #tc-map-tiles img{position:absolute;width:256px;height:256px;max-width:none;pointer-events:none}
 .tc-app #tc-map i{pointer-events:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:1rem;width:1rem;background:#e63946;box-shadow:0 0 0 2px #191f2b;border:2px solid white;border-radius:50%}
 .tc-app #tc-map a{position:absolute;right:0;bottom:0;color:#14355f;background:white;padding:.12rem .35rem;font-size:.78rem}
+
+.tc-app .tc-layer:has(.tc-layer-parts){display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+.tc-app .tc-layer-parts{grid-column:2/-1;margin-bottom:.2rem}
+.tc-app .tc-layer-parts button{display:block;width:100%;font-size:.82rem;text-align:left;white-space:normal;margin:.15rem 0}

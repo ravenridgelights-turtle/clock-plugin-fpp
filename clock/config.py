@@ -165,8 +165,19 @@ def typography(raw,style):
         raise ValueError('Minimum text height exceeds maximum height.')
 
 
+def section_motion(raw,style):
+    for key in ('partWidth','partHeight'):
+        if key in raw:style[key]=number(raw[key],0,2048,key,True)
+    if 'textMotion' in raw:
+        style['textMotion']=choice(raw['textMotion'],('none','scrollLeft','scrollRight','scrollUp','scrollDown','float','tilt','pop'),'Section motion')
+    if 'motionPeriod' in raw:style['motionPeriod']=number(raw['motionPeriod'],.5,60,'Section animation period')
+    if 'motionSpeed' in raw:style['motionSpeed']=number(raw['motionSpeed'],1,80,'Section scroll speed',True)
+
+
 def animated(w):
     if w.get("hidden"):return False
+    if any(s.get('visible',True) and s.get('textMotion','none')!='none'
+           for k in ('textStyles','scoreboardText') for s in w.get(k,{}).values()):return True
     return (w['type']=='image' and w.get('pictureMotion','still')!='still') or bool(w.get('layerAnimate')) or w['type'] in ('ticker','video') or (w['type'] == 'marquee' and w.get('marqueeStyle', 'chase') != 'solid') or (w.get('textMotion','none')!='none' and w['type'] not in ('image','line','rectangle','marquee','icon') and not (w['type']=='clock' and w.get('style')=='analog'))
 
 
@@ -288,6 +299,7 @@ def _validate_layout(raw, nested=False):
             remember_face(style,w['textStyles'][part])
             typography(style,w['textStyles'][part])
             type_effects(style,w['textStyles'][part],True)
+            section_motion(style,w['textStyles'][part])
         if w['type']=='clock':
             for key in ('clockShowDate','clockShowWeather','clockShowAmPm','clockLeadingZero'):w[key]=bool(v.get(key,False))
             w['clockDateFormat']=str(v.get('clockDateFormat','%a %b %d'))[:80]
@@ -452,12 +464,18 @@ def _validate_layout(raw, nested=False):
             if text==[]:text={}
             if not isinstance(text,dict):raise ValueError('Invalid scoreboard text styles.')
             w['scoreboardText']={}
-            for part in ('team','status','start','matchup','meta'):
+            for key in ('scoreboardTicks','scoreboardField','scoreboardTopClock'):
+                if key in v:w[key]=bool(v[key])
+            for part in ('team','status','start','matchup','meta','away','home','holder','ball','timeouts','down',
+                         'periods','awayPeriods','homePeriods','score','missing'):
+                if part not in ('team','status','start','matchup','meta') and part not in text:continue
                 style=text.get(part,{})
                 if not isinstance(style,dict):raise ValueError('Invalid scoreboard text section.')
                 w['scoreboardText'][part]=dict(font=normalize_font(style.get('font','pixel')),fontSize=number(style.get('fontSize',0),0,2048,'Scoreboard label height',True),color=color(style.get('color','#dce3ec')),align=choice(style.get('align','center'),('left','center','right'),'scoreboard label alignment'),visible=bool(style.get('visible',True)),fontRendering=choice(style.get('fontRendering','crisp'),('crisp','smooth'),'scoreboard label rendering'),text=str(style.get('text',''))[:200])
                 remember_face(style,w['scoreboardText'][part])
                 typography(style,w['scoreboardText'][part])
+                type_effects(style,w['scoreboardText'][part],True)
+                section_motion(style,w['scoreboardText'][part])
 
             w['scoreboardStreaming']=bool(v.get('scoreboardStreaming',False))
             w['scoreboardDelay']=number(v.get('scoreboardDelay',0),0,600,'Streaming delay (seconds)',True)

@@ -4,17 +4,19 @@ from datetime import datetime
 import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-MODES=('classic','adaptive','stadium','compact')
+MODES=('classic','adaptive','stadium','compact','broadcast')
 FIELDS=('auto','status','periods','possession','timeouts','down','counts','hits','shots','records',
         'venue','city','weather','local','venueStart','broadcast','matchup','message','rankings','attendance','lastPlay','lastScore','redZone',
-        'rebounds','assists','fieldGoals','period','clock','rotate')
+        'rebounds','assists','fieldGoals','period','clock','rotate','fouls','shootoutScore','bonus','shotClock','bases','pitcher',
+        'batter','penalty','penaltyClock','powerPlay','emptyNet')
 # These are display defaults only. No option schedules an additional fetch.
 DEFAULT_PAGES={'pre':['broadcast','weather','city','records','rankings'],
                'in':['down','periods','lastScore','shots','hits','rebounds','assists'],
                'post':['periods','lastScore','hits','shots','records','attendance']}
-TEAM_STATS=('rebounds','assists','fieldGoalsMade','fieldGoalsAttempted','shotsOnGoal','hits','errors')
+TEAM_STATS=('fouls','shootoutScore','rebounds','assists','fieldGoalsMade','fieldGoalsAttempted','shotsOnGoal','hits','errors')
 PLAY_FIELDS=('down','yard','downNumber','distance','yardLine','possession','homeTimeouts','awayTimeouts',
-             'balls','strikes','outs','lastPlay','redZone')
+             'balls','strikes','outs','lastPlay','redZone','clockRunning','bases','batter','pitcher',
+             'bonus','shotClock','powerPlay','penalty','penaltyClock','emptyNet')
 
 
 
@@ -117,6 +119,19 @@ def game_info(event,competition):
         value=integer(situation.get(key),limit)
         if value is not None:info['downNumber' if key=='down' else key]=value
     if type(situation.get('isRedZone')) is bool:info['redZone']=situation['isRedZone']
+    for source,key in ((situation,'clockRunning'),(obj(competition.get('status') or event.get('status')),'clockRunning'),
+                      (situation,'emptyNet'),(situation,'powerPlay'),(situation,'bonus')):
+        if type(source.get(key)) is bool:info[key]=source[key]
+    bases=[situation.get('on'+name) for name in ('First','Second','Third')]
+    if all(type(b) is bool for b in bases):info['bases']=''.join(str(i) if b else '-' for i,b in enumerate(bases,1))
+    for key in ('batter','pitcher'):
+        player=obj(situation.get(key));player=obj(player.get('athlete')) or player
+        name=short(player.get('shortName') or player.get('displayName'),48)
+        if name:info[key]=name
+    shot=integer(situation.get('shotClock'),60)
+    if shot is not None:info['shotClock']=shot
+    for key in ('penalty','penaltyClock'):
+        if text:=short(situation.get(key),48):info[key]=text
     play=obj(situation.get('lastPlay'))
     text=short(play.get('text'),120) or short(obj(play.get('type')).get('text'),60)
     if text:
@@ -213,6 +228,45 @@ def venue_weather(w,info,state):
     return ('FCST ' if state=='pre' else '')+('OUTSIDE ' if info.get('indoor') else '')+text
 
 
+def possession(w,game):
+    team=next((t for t in (game['away'],game['home']) if t['id'] and t['id']==game.get('info',{}).get('possession')),None)
+    if not team:return ''
+    def token(key,default):
+        part=w.get('scoreboardText',{}).get(key,{})
+        return (part.get('text') or '{value}').replace('{value}',default) if part.get('visible',True) else ''
+    return (token('holder',team['abbreviation'])+' '+token('ball','BALL')).strip()
+
+
+def ticking_game(w,g,at):
+    """Interpolate only the displayed clock. Never mutate event or action data."""
+    if (not g or g.get('state')!='in' or w['scoreboardLeague']=='mlb' or
+        not w.get('scoreboardTicks',w.get('scoreboardLayout')=='broadcast') or
+        not g.get('observedAt') or g.get('clockHeld') or g.get('info',{}).get('clockRunning') is False or
+        re.search(r'HALFTIME|INTERMISSION|END|DELAY|SUSPEND|POSTPON|CANCEL|TIME\s*OUT|BREAK|SHOOTOUT|STOPPED|FINAL',g.get('detail',''),re.I)):
+        return g
+    parts=re.fullmatch(r'([0-9]{1,2}):([0-5][0-9])',g.get('clock',''))
+    if not parts:return g
+    delay=w.get('scoreboardDelay',0) if w.get('scoreboardStreaming') else 0
+    age=int(at)-int(g['observedAt'])-delay
+    if age<=0:return g
+    # Cover a single normal polling interval. Freeze on loss of the feed.
+    seconds=max(0,int(parts[1])*60+int(parts[2])-min(age,15))
+    clock=f"{seconds//60}:{seconds%60:02d}"
+    return dict(g,clock=clock,detail=g.get('detail','').replace(g['clock'],clock),estimated=True)
+
+
+def field_position(game):
+    """Display the ball from the away goal line. Use only an identified side."""
+    info=game.get('info',{})
+    match=re.fullmatch(r'([A-Z0-9]{1,12})\s+([0-9]{1,2})',info.get('yard','').upper())
+    if info.get('yard')=='50':return 50
+    if not match or int(match[2])>50:return None
+    yard=int(match[2])
+    if match[1]==game['away']['abbreviation'].upper():return yard
+    if match[1]==game['home']['abbreviation'].upper():return 100-yard
+    return None
+
+
 def footer(w,game,now,start,status):
     a,b=game['away'],game['home']
     league=w['scoreboardLeague']
@@ -262,6 +316,13 @@ def footer(w,game,now,start,status):
             data['shots']=f"SOG {a['shotsOnGoal']}-{b['shotsOnGoal']}"
         pages=rows(w,game,league)
         if pages:data['periods']=pages[0]
+    if state=='in':
+        for key in ('penalty','penaltyClock','batter','pitcher','bases','shotClock'):
+            if key in info:data[key]={'bases':'BASES ','shotClock':'SHOT ','batter':'AT BAT ','pitcher':'P '}.get(key,'')+str(info[key])
+        for key,title in [('bonus','BONUS'),('emptyNet','EMPTY NET'),('powerPlay','POWER PLAY')]:
+            if info.get(key):data[key]=title
+    for key,title in [('fouls','FOULS'),('shootoutScore','SO')]:
+        if key in a and key in b:data[key]=f"{title} {a[key]}-{b[key]}"
     if w.get('scoreboardMessage'):data['message']=message(w,game,data)
     if state=='pre':
         default=['broadcast','weather','city','records']
@@ -271,7 +332,7 @@ def footer(w,game,now,start,status):
         if winner:start=winner['abbreviation']+' WINS'
         default=['periods','hits','shots','records']
     else:
-        start=data.get('possession') or data.get('counts') or league.upper()
+        start=possession(w,game) if data.get('possession') else data.get('counts') or league.upper()
         matchup=data.get('timeouts') or matchup
         default=['down','hits','shots','periods','city']
     field=w.get('scoreboardInfo','auto')

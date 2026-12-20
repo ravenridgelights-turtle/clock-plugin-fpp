@@ -79,7 +79,7 @@
           const name=child.querySelector('[data-prop]')?.dataset.prop||'';
           if(child.id==='tc-venue-options')last='board';
           else if(/^scoreboard(Card|Waiting|Offline|TeamLabel)/.test(name))last='waiting';
-          else if(/^scoreboard(Layout|Info|Names|Page|Message|Hide|Weather|Celsius|Clock|Field|Ribbon|Ticks|Live)/.test(name)||name==='accent')last='board';
+          else if(/^scoreboard(Layout|Info|Names|Page|Message|Hide|Weather|Celsius|Clock|Field|Ribbon|Ticks|Live|TopClock)/.test(name)||name==='accent')last='board';
           else if(/^scoreboard(League|Team|Game|Delay)/.test(name))last='content';
           add(last,child);
         }

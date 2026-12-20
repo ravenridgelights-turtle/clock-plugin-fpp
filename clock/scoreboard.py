@@ -3,12 +3,13 @@ from datetime import datetime
 from PIL import Image,ImageDraw
 from .sports import scoreboard_game
 from .config import zone
-from .game_info import footer,period_name
+from .game_info import footer,period_name,ticking_game,field_position
 
 PARTS=('team','status','start','matchup','meta')
 
 
 def text_style(w,part):
+    if part in ('away','home') and part not in w.get('scoreboardText',{}):part='team'
     return dict(font='pixel',fontSize=0,color='#dce3ec',align='center',visible=True,fontRendering='crisp') | w.get('scoreboardText',{}).get(part,{})
 
 
@@ -31,13 +32,16 @@ def geometry(w,width,height):
                 x=width*i//len(keys)+pad;right=width*(i+1)//len(keys)-pad
                 footer[key]=(x,y,max(1,right-x),hh)
             y+=hh+pad
+    ribbon=w.get('scoreboardLayout')=='broadcast' and w.get('scoreboardDetails',True) and height>=54 and width>=104
+    if ribbon:foot=1+4*pad+3*base
     body=height-foot;side=max(1,width*27//100);middle=width-2*side
     team_h=min(wanted('team'),max(1,body//3)) if styles['team']['visible'] and height>=24 else 0
     status_h=min(wanted('status'),max(1,body//3)) if styles['status']['visible'] and height>=32 else 0
-    return dict(pad=pad,body=body,side=side,footer=footer,teamH=team_h,statusH=status_h,
+    above=w.get('scoreboardTopClock',w.get('scoreboardLayout')=='broadcast')
+    return dict(pad=pad,body=body,side=side,footer=footer,teamH=team_h,statusH=status_h,ribbon=ribbon,
                 logo=max(1,min(side-2*pad,body-team_h-4*pad)),
-                score=(side+pad,3*pad,max(1,middle-2*pad),max(1,body-5*pad-status_h)),
-                status=(side+pad,body-pad-status_h,max(1,middle-2*pad),status_h))
+                score=(side+pad,3*pad+(status_h if above else 0),max(1,middle-2*pad),max(1,body-5*pad-status_h)),
+                status=(side+pad,pad if above else body-pad-status_h,max(1,middle-2*pad),status_h))
 
 
 def label_plan(text,w,part,width,height,fallback='',minimum_size=7):
@@ -53,7 +57,7 @@ def label_plan(text,w,part,width,height,fallback='',minimum_size=7):
             shortened=text
             while shortened and plain_measure(shortened+'..',text_font(style),size)[0]>width:shortened=shortened[:-1]
             text=(shortened+'..') if shortened else ''
-    return dict(text=text,style={**w,**style,'fontSize':max(1,size),'textSizing':'height','textDepth':0,'textMotion':'none','textEffect':'none'})
+    return dict(text=text,style={**w,**style,'fontSize':max(1,size),'textSizing':'height','textDepth':0,'textMotion':style.get('textMotion','none'),'textEffect':style.get('textEffect','none')})
 
 
 def team_rows(w,team,timezone):
@@ -71,12 +75,12 @@ def team_rows(w,team,timezone):
 def paint(tile,w,scores,now,timezone,logos=None):
     from .render import paint_text
     width,height=tile.size;g=geometry(w,width,height);d=ImageDraw.Draw(tile)
-    game=scoreboard_game(w,scores,now.timestamp())
+    game=ticking_game(w,scoreboard_game(w,scores,now.timestamp()),now.timestamp())
     def label(text,rect,part,fallback=''):
         x,y,ww,hh=rect
         if ww<1 or hh<1 or not text_style(w,part)['visible']:return
         text=text_style(w,part).get('text','').replace('{value}',text) or text
-        planned=label_plan(text,w,part,ww,hh,fallback,5 if not game or part=='start' else 7);target=Image.new('RGBA',(ww,hh))
+        planned=label_plan(text,w,part,ww,hh,fallback,5 if not game or part=='start' or g['ribbon'] else 7);target=Image.new('RGBA',(ww,hh))
         paint_text(target,planned['text'],planned['style']);tile.alpha_composite(target,(x,y))
     if not game:
         cached=scores.get('_teams',{}).get(w.get('scoreboardLeague'),{}).get(w.get('scoreboardTeam')) or {}
@@ -112,20 +116,27 @@ def paint(tile,w,scores,now,timezone,logos=None):
                 label(message,(left,top+3*row+gap+2*pad,avail,row),'status')
             return
         label(w.get('scoreboardLeague','nfl').upper(),(0,0,width,max(1,height//3)),'meta')
-        label('NO CURRENT GAME' if w.get('scoreboardLeague','nfl') in scores else 'ESPN UNAVAILABLE',(1,height//3,width-2,max(1,height//3)),'status')
+        label('NO CURRENT GAME' if w.get('scoreboardLeague','nfl') in scores else 'ESPN UNAVAILABLE',(1,height//3,width-2,max(1,height//3)),'missing' if 'missing' in w.get('scoreboardText',{}) else 'status')
         return
     pad,body,side=g['pad'],g['body'],g['side']
-    for team,x in ((game['away'],0),(game['home'],width-side)):
+    for key,x in (('away',0),('home',width-side)):
+        team=game[key]
         d.rectangle((x,0,x+side-1,body-1),fill='#141923')
         d.rectangle((x,0,x+side-1,pad-1),fill=w.get('accent','#ffcf4a') if team['id']==w.get('scoreboardTeam') else team.get('color','#303947'))
         logo=logos.fitted(w['scoreboardLeague'],team['id'],g['logo'],g['logo']) if logos and w.get('scoreboardLogos',True) else None
         if logo is not None:tile.alpha_composite(logo,(x+(side-g['logo'])//2,3*pad))
-        else:label(team['abbreviation'],(x+pad,3*pad,max(1,side-2*pad),max(1,body-g['teamH']-5*pad)),'team')
-        label(team['name'] if w.get('scoreboardNames')=='name' else team['abbreviation'],(x+pad,body-pad-g['teamH'],max(1,side-2*pad),g['teamH']),'team',team['abbreviation'])
+        else:label(team['abbreviation'],(x+pad,3*pad,max(1,side-2*pad),max(1,body-(0 if g['ribbon'] else g['teamH'])-5*pad)),key)
+        if g['ribbon'] and logo is None:continue
+        label(team['name'] if w.get('scoreboardNames')=='name' else team['abbreviation'],(x+pad,body-pad-g['teamH'],max(1,side-2*pad),g['teamH']),key,team['abbreviation'])
     x,y,ww,hh=g['score'];score=Image.new('RGBA',(ww,hh))
-    paint_text(score,'VS' if game['state']=='pre' else game['away']['score']+' - '+game['home']['score'],w)
+    score_style=w.get('scoreboardText',{}).get('score',{})
+    value='VS' if game['state']=='pre' else game['away']['score']+' - '+game['home']['score']
+    paint_text(score,(score_style.get('text') or '{value}').replace('{value}',value),{**w,**score_style})
     tile.alpha_composite(score,(x,y))
     label(display_status(game,w['scoreboardLeague']),g['status'],'status')
+    if g['ribbon'] and game['state']!='pre':
+        broadcast(tile,w,game,g,label,logos,now)
+        return
     if g['footer']:
         d.line((0,body,width-1,body),fill='#38404b')
         try:
@@ -133,7 +144,70 @@ def paint(tile,w,scores,now,timezone,logos=None):
             start=f"{date.month:02d}/{date.day:02d} {date.hour%12 or 12}:{date.minute:02d}"+('A' if date.hour<12 else 'P')
         except (ValueError,TypeError):start='START TBD'
         values=footer(w,game,now,start,display_status(game,w['scoreboardLeague']))
-        for part,rect in g['footer'].items():label(values[part],rect,part)
+        for part,rect in g['footer'].items():
+            key=part
+            if game['state']=='in' and w.get('scoreboardLayout')!='classic':
+                if part=='matchup' and values[part].startswith('TO '):key='timeouts'
+                if part=='meta' and values[part]==footer(dict(w,scoreboardInfo='down'),game,now,start,'')['meta'] and game.get('info',{}).get('down'):key='down'
+            label(values[part],rect,key if key in w.get('scoreboardText',{}) else part)
+
+
+def broadcast(tile,w,game,g,label,logos,now):
+    """Two team rows with period cells, independent of the total score above."""
+    from .game_info import possession
+    width,height=tile.size
+    league=w['scoreboardLeague'];info=game.get('info',{})
+    draw=ImageDraw.Draw(tile);pad=g['pad'];body=g['body'];unit=max(7,height*7//64)
+    step=unit+pad;top=body+1+pad;split=width*59//100
+    draw.rectangle((0,body,width-1,height-1),fill='#101c31')
+    draw.line((0,body,width-1,body),fill='#5c7993')
+    draw.line((split,body+1,split,height-1),fill='#47607c')
+    count={'nhl':3,'mlb':9}.get(league,4)
+    n=min(count,max(3,(split-unit-3*pad)//(2*unit)))
+    last=max(n,min(20,game.get('period',0) or len(game['away'].get('lines',[]))))
+    if league=='mlb':last=max(n,min(last+n//2,max(count,last)))
+    left=unit+3*pad
+    for r,key in enumerate(('periods','awayPeriods','homePeriods')):
+        y=top+r*step
+        team=game['away' if r==1 else 'home'] if r else None
+        if team:
+            draw.rectangle((0,y,left-2*pad-1,y+unit-1),fill=team.get('color') or '#303947')
+            logo=logos.fitted(league,team['id'],unit,unit) if logos and w.get('scoreboardLogos',True) else None
+            if logo:tile.alpha_composite(logo,(pad,y))
+            else:label(team['abbreviation'][:1],(pad,y,unit,unit),'team')
+        for j in range(n):
+            num=last-n+1+j
+            x=left+j*(split-left)//n;right=left+(j+1)*(split-left)//n
+            if num==game.get('period') and game['state']=='in':
+                draw.rectangle((x,y,right-1,y+unit-1),fill='#215477')
+            if not team:value=period_name(game,league,num)
+            else:
+                lines=team.get('lines',[])
+                value=str(lines[num-1]) if num<=len(lines) and lines[num-1] is not None else '-'
+            label(value,(x,y,right-x-pad,unit),key)
+    x=split+2*pad;span=width-x-pad
+    if game['state']=='post':
+        values=footer(w,game,now,'','FINAL')
+        label(values['start'],(x,top,span,unit),'start')
+        label(info.get('broadcast','') or league.upper(),(x,top+step,span,unit),'meta')
+        label(info.get('city',''),(x,top+2*step,span,unit),'matchup')
+        return
+    feature=w.get('scoreboardInfo','auto')
+    values=footer(w,game,now,'',display_status(game,league))
+    down=info.get('down') or (str(info['downNumber'])+' & '+str(info['distance']) if info.get('downNumber') and 'distance' in info else '')
+    label(possession(w,game) or (values['start'] if not info.get('possession') else ''),(x,top,span,unit),'start')
+    label(values['meta'] if feature!='auto' else down or info.get('yard') or (values['meta'] if not values['meta'].startswith(('P1 ','Q1 ','I1 ')) else ''),(x,top+step,span,unit),'down')
+    y=top+2*step
+    pos=field_position(game) if league in ('nfl','ncaaf') and w.get('scoreboardField',True) else None
+    if pos is None:
+        label(values['matchup'] if values['matchup'].startswith('TO ') else info.get('yard',''),(x,y,span,unit),'timeouts')
+    else:
+        draw.rectangle((x,y,x+span-1,y+unit-1),fill='#12614e')
+        for j in range(1,10):
+            px=x+j*(span-1)//10
+            draw.line((px,y,px,y+(unit-1 if j==5 else unit//3)),fill='#8dd6aa')
+        px=x+pos*(span-1)//100
+        draw.line((px,y,px,y+unit-1),fill='#ffda46',width=pad+1)
 
 
 def game_status(game):

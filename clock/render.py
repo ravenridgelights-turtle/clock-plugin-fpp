@@ -132,7 +132,7 @@ WEATHER_FIELDS={'temperature':'temp','humidity':'humidity','wind':'wind','weathe
 
 def part_style(w,part):
     result=dict(w,**w.get('textStyles',{}).get(part,{}));result['_partText']=w.get('textStyles',{}).get(part,{}).get('text','')
-    if part!='value':result['textMotion']='none'
+    if part!='value' and 'textMotion' not in w.get('textStyles',{}).get(part,{}):result['textMotion']='none'
     return result
 
 
@@ -337,6 +337,12 @@ def text_image(text, font, color, dark):
 def paint_text(im,text,w):
     if not w.get('visible',True):return
     if w.get('_partText'):text=w['_partText'].replace('{value}',text)
+    if w.get('partWidth') or w.get('partHeight'):
+        width=min(im.width,w.get('partWidth') or im.width);height=min(im.height,w.get('partHeight') or im.height)
+        inner=Image.new('RGBA',(width,height))
+        paint_text(inner,text,dict(w,partWidth=0,partHeight=0,_partText='',textOffsetX=0,textOffsetY=0))
+        im.alpha_composite(inner,((im.width-width)//2+w.get('textOffsetX',0),(im.height-height)//2+w.get('textOffsetY',0)))
+        return
     pad=min(w.get('textPadding',0),(min(im.size)-1)//2)
     dx,dy=w.get('textOffsetX',0),w.get('textOffsetY',0)
     if pad or dx or dy:

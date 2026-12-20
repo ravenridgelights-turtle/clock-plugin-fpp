@@ -309,3 +309,9 @@ The development roadmap now contains 1,049 checked entries and 439 open entries.
 Four walkthroughs requested separate scene and sports settings, tabs in both sidebars and the data area, easier timing and performance graphs, access to a preview during a show and a map with time zone lookup. The first pass keeps the original stacked view as a preference. A browser draft requests only the bundled glyph and emoji index if absent, then uses cached inputs. It leaves player pause, video and native preview policies intact. Location changes affect the editor until saved. Selecting a different clock zone is a separate action because it also affects countdowns.
 
 Two offline Python tests passed for fixed-host Open-Meteo lookups and input validation. Test the tabbed UI and old controls across the PHP bridge. No recordings, layouts or private data were added to the repository.
+
+### U · broadcast scoreboard and editable parts
+
+Broadcast uses a top clock, per-team period table and a separate play panel from 104 × 54. It uses the previous compact geometry below that size. Matchup, score, possession team, BALL caption, side labels, periods and active rows can be changed independently. A double-click on a board selects a part. The Layers list offers explicit text choices even for hidden cells. Optional estimates advance one second at a time for at most one 15-second polling interval and respect streaming delay. A repeated report holds the clock. There are no new sports requests.
+
+Five new tests check all leagues at six sizes in three game states, field direction, untouched source snapshots, repeated play clocks, possession changes, simulated optional stats, validated part geometry and scrolling. The initial editor run revealed a race awaiting the timeline and an ambiguous selector after adding Technical details. Updated both browser checks. Verify the new workflow before advancing main.

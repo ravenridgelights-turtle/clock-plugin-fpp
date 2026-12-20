@@ -355,8 +355,32 @@
     multi.classList.toggle('locked',items.some(w=>w.locked));
     Object.assign(multi.style,{left:100*rect.x/config.width+'%',top:100*rect.y/config.height+'%',width:100*rect.w/config.width+'%',height:100*rect.h/config.height+'%'});
   }
-  function editContent(id){
+  function editContent(id,event){
     select(id);
+    const w=current();
+    if(w?.type==='scoreboard'&&event){
+      const rect=event.currentTarget.getBoundingClientRect();
+      const x=(event.clientX-rect.left)*w.w/rect.width,y=(event.clientY-rect.top)*w.h/rect.height;
+      const {sports,timestamp}=comparison.inputs(live),game=TurtleRenderer.scoreboardGame(w,sports,timestamp/1000);
+      const g=TurtleRenderer.scoreboardGeometry(w,w.w,w.h);
+      let part='score';
+      if(!game)part=w.scoreboardTeam?y<w.h*.68?'team':y<w.h*.82?'meta':'status':'missing';
+      else if(y>=g.body&&g.ribbon&&game.state!=='pre'){
+        const row=Math.max(0,Math.min(2,Math.floor((y-g.body-g.pad-1)/(g.pad+Math.max(7,Math.floor(w.h*7/64))))));
+        if(x<w.w*.59)part=['periods','awayPeriods','homePeriods'][row];
+        else if(game.state==='post')part=['start','meta','matchup'][row];
+        else part=[game.info?.possession?(x<w.w*.79?'holder':'ball'):'start','down','timeouts'][row];
+      }else if(y>=g.body){
+        part=Object.keys(g.footer).find(k=>{const [l,t,a,b]=g.footer[k];return x>=l&&x<l+a&&y>=t&&y<t+b;})||'meta';
+        if(game.state==='in'&&w.scoreboardLayout!=='classic'){
+          if(part==='start'&&game.info?.possession)part=x<w.w*.25?'holder':'ball';
+          if(part==='matchup'&&game.info?.awayTimeouts!=null)part='timeouts';
+          if(part==='meta'&&game.info?.down&&['auto','down'].includes(w.scoreboardInfo))part='down';
+        }
+      }else if(x<g.side||x>=w.w-g.side)part=x<g.side?'away':'home';
+      else if(y>=g.status[1]&&y<g.status[1]+g.status[3])part='status';
+      return choosePart(w,part);
+    }
     const input=$('properties').querySelector('[data-prop="text"],[data-prop="textTemplate"],[data-prop="label"],[data-prop="birthdayGreeting"],[data-prop="countdownTitle"]');
     if(!input)return;
     designer?.reveal(input);
@@ -367,7 +391,7 @@
     const wrap=$('bounds'),ids=config.widgets.map(w=>w.id).join(','),all=selection();
     if(wrap.dataset.ids!==ids){wrap.replaceChildren();config.widgets.forEach(w=>{const box=element('div','tc-widget'),handle=element('span','tc-handle');box.dataset.id=w.id;box.setAttribute('role','button');box.tabIndex=0;handle.dataset.edge='se';box.append(handle);
       for(const edge of ['nw','n','ne','e','s','sw','w']){const h=element('span','tc-resize '+edge);h.dataset.edge=edge;box.append(h);}
-      box.addEventListener('dblclick',()=>editContent(w.id));box.addEventListener('pointerdown',pointerDown);box.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(w.id);}});wrap.append(box);});wrap.dataset.ids=ids;}
+      box.addEventListener('dblclick',e=>editContent(w.id,e));box.addEventListener('pointerdown',pointerDown);box.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(w.id);}});wrap.append(box);});wrap.dataset.ids=ids;}
     for(const box of wrap.children){const w=config.widgets.find(a=>a.id===box.dataset.id),frame=['marquee','rectangle'].includes(w.type);box.hidden=!!w.hidden;box.className='tc-widget'+(selected===w.id?' selected':all.includes(w)?' tc-member':'')+(w.locked?' locked':'')+(frame?' tc-frame':'');if(frame&&!box.querySelector('.tc-edge'))for(const side of ['top','bottom','left','right'])box.append(element('span','tc-edge '+side));if(!frame)box.querySelectorAll('.tc-edge').forEach(e=>e.remove());box.style.left=100*w.x/config.width+'%';box.style.top=100*w.y/config.height+'%';box.style.width=100*w.w/config.width+'%';box.style.height=100*w.h/config.height+'%';box.title=w.name+' · '+w.w+' × '+w.h;box.setAttribute('aria-label',box.title);}
     selectionBounds();wrap.classList.toggle('tc-grid',$('grid').checked);wrap.style.backgroundSize=(100/config.width)+'% '+(100/config.height)+'%';
   }
@@ -464,6 +488,15 @@
         const b=tool(switches,name+' '+w.name,icon,()=>{checkpoint();w[key]=!w[key];changed();bounds();layers();if(selected===w.id)properties();});
         b.setAttribute('aria-pressed',String(!!w[key]));b.dataset.toggle=key;
       }
+      if(w.type==='scoreboard'||sectionNames(w)){
+        const detail=element('details','tc-layer-parts small'),name=element('summary','','Text parts');
+        detail.open=expandedParts.has(w.id);detail.append(name);
+        detail.ontoggle=()=>{if(detail.isConnected){if(detail.open)expandedParts.add(w.id);else expandedParts.delete(w.id);}};
+        for(const [part,title] of Object.entries(w.type==='scoreboard'?scoreTextSections:sectionNames(w))){
+          tool(detail,'Edit '+title,title,()=>choosePart(w,part));
+        }
+        row.append(detail);
+      }
       list.append(row);window.TurtleSort(grip,row,list,'vertical',reorder);
     });
     filterLayers();
@@ -554,7 +587,7 @@
     if(key==='scoreboardMessage')input.maxLength=100;
     if(key==='text')input.maxLength=w.type==='ticker'?6000:w.type?500:200;
     input.dataset.prop=key;input.value=w[key]??'';
-    const limits={scoreboardPageSeconds:[2,60],wordSeconds:[.1,60],weekGap:[0,128],letterSpacing:[-8,64],wordSpacing:[0,128],textWidth:[25,300],artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
+    const limits={partWidth:[0,2048],partHeight:[0,2048],scoreboardPageSeconds:[2,60],wordSeconds:[.1,60],weekGap:[0,128],letterSpacing:[-8,64],wordSpacing:[0,128],textWidth:[25,300],artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
     if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=['wordSeconds','travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?.1:1;}
     if(key==='target'&&w.target){try{const p=window.TurtleRenderer.parts(window.TurtleRenderer.targetMillis(w.target,tz()),tz());input.value=p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0')+'T'+String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0')+':'+String(p.second).padStart(2,'0');}catch(_){}}
     if(key==='target')input.step=1;
@@ -902,19 +935,31 @@
       const details=element('details','mt-2');details.open=true;details.append(element('summary','','Live games · '+title));const games=element('div','tc-team-list');games.dataset.liveGames=league;details.append(games);box.append(details);
     }sportsFooter(box);
   }
-  const scoreTextSections={team:'Team labels',status:'Game status / clock',start:'Start date / time',matchup:'Matchup',meta:'League / game phase'},scoreTextSelection=new Map();
+  const scoreTextSections={team:'Team labels · both',away:'Away team',home:'Home team',score:'Score or VS',status:'Game status / clock',start:'Start time / possession row',holder:'Team with possession',ball:'BALL caption',matchup:'Matchup',timeouts:'Timeouts',down:'Down or information',meta:'League / game phase',periods:'Period headings',awayPeriods:'Away period scores',homePeriods:'Home period scores',missing:'No game / feed unavailable'},scoreTextSelection=new Map();
   function scoreboardTextControls(w,grid){
-    if(!w.scoreboardText||Array.isArray(w.scoreboardText))w.scoreboardText={};for(const part of Object.keys(scoreTextSections))w.scoreboardText[part]={font:'pixel',fontSize:0,color:'#dce3ec',align:'center',visible:true,fontRendering:'crisp',...(w.scoreboardText[part]||{})};
+    if(!w.scoreboardText||Array.isArray(w.scoreboardText))w.scoreboardText={};for(const part of ['team','status','start','matchup','meta'])w.scoreboardText[part]={font:'pixel',fontSize:0,color:'#dce3ec',align:'center',visible:true,fontRendering:'crisp',...(w.scoreboardText[part]||{})};
     const box=element('details','tc-wide border rounded p-2 mt-2');box.id='tc-scoreboard-text';box.open=true;box.append(element('summary','fw-semibold','Scoreboard labels and game clock'));grid.append(box);
     box.append(element('p','small text-body-secondary','The Score / VS controls above style the large score. Choose another section here to set its font, height, color, alignment or visibility.'));
     const pickLabel=element('label','tc-wide','Text section'),pick=element('select','form-select');pick.dataset.prop='scoreboardTextPart';for(const [key,title] of Object.entries(scoreTextSections)){const option=element('option','',title);option.value=key;pick.append(option);}const part=scoreTextSelection.get(w.id)||'team';pick.value=part;pickLabel.append(pick);box.append(pickLabel);pick.addEventListener('change',()=>{scoreTextSelection.set(w.id,pick.value);properties();});
-    const style=w.scoreboardText[part],fields=element('div','tc-prop-grid mt-2');box.append(fields);check(fields,style,'visible','Show '+scoreTextSections[part].toLowerCase());field(fields,style,'text','Custom section text ({value} = game data)','text',null,true);fontControls(fields,style,'font','Section font');field(fields,style,'fontSize','Section text height (0 = auto)','number',null,true);field(fields,style,'color','Section text color','color',null,true);field(fields,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
-    if(isOSFont(style.font))field(fields,style,'fontRendering','Section rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
+    const reset=element('button','btn btn-sm btn-outline-secondary mt-2','Reset this part');reset.type='button';
+    reset.onclick=()=>{checkpoint();delete w.scoreboardText[part];changed();properties();};
+    box.append(reset);
+    const base=part==='score'?w:['away','home'].includes(part)?w.scoreboardText.team:{};
+    const style=w.scoreboardText[part]||{font:base.font||'pixel',fontSize:base.fontSize||0,color:base.color||'#dce3ec',align:base.align||'center',fontRendering:base.fontRendering||'crisp',visible:base.visible!==false,text:part==='score'?'':base.text||''};
+    const fields=element('div','tc-prop-grid mt-2');box.append(fields);
+    const attach=()=>{w.scoreboardText[part]=style;};
+    fields.addEventListener('input',attach,true);fields.addEventListener('change',attach,true);
+    check(fields,style,'visible','Show '+scoreTextSections[part].toLowerCase());field(fields,style,'text','Custom section text ({value} = game data)','text',null,true);
+    if(['holder','ball'].includes(part)){
+      fields.append(element('small','tc-wide','Hide the team or BALL separately. Use Start time / possession row for the font and size of the combined row.'));return;
+    }
+    fontControls(fields,style,'font','Section font');field(fields,style,'fontSize','Section text height (0 = auto)','number',null,true);field(fields,style,'color','Section text color','color',null,true);field(fields,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
+    typographyControls(fields,style);sectionEffects(fields,w,style);partMotion(fields,style);
     box.append(element('p','small text-body-secondary','Auto keeps small-panel labels at least 7 pixels high. Long team names use abbreviations when needed; other long captions shorten. A chosen height stays fixed and clips if it exceeds the available space. Hidden footer sections free space for the others.'));
   }
   const gameRows={status:'Game status',period:'Quarter, period or inning',clock:'Game clock',periods:'Quarter, period or inning scores',
     possession:'Possession',timeouts:'Timeouts left',down:'Down and field position',redZone:'Red zone',lastPlay:'Last play',lastScore:'Last scoring play',
-    counts:'Balls, strikes, outs',hits:'Hits and errors',shots:'Shots on goal',rebounds:'Rebounds',assists:'Assists',fieldGoals:'Field goals made',
+    counts:'Balls, strikes, outs',hits:'Hits and errors',shots:'Shots on goal',rebounds:'Rebounds',assists:'Assists',fieldGoals:'Field goals made',fouls:'Team fouls',bonus:'Bonus',shotClock:'Shot clock',bases:'Occupied bases',batter:'Batter',pitcher:'Pitcher',powerPlay:'Power play',emptyNet:'Empty net',penalty:'Penalty',penaltyClock:'Penalty remaining',shootoutScore:'Shootout score',
     records:'Team records',rankings:'Rankings',venue:'Venue',city:'Game city',weather:'Game weather',local:'Venue time',venueStart:'Start at venue',broadcast:'Broadcast',
     attendance:'Attendance',matchup:'Matchup',message:'Custom message'};
   function rotatingRows(w,grid){
@@ -968,7 +1013,17 @@
     field(grid,w,'scoreboardTeamLabel','Waiting card team name (blank = ESPN)','text',null,true);field(grid,w,'scoreboardWaitingTitle','Waiting card title','text',null,true);field(grid,w,'scoreboardWaitingText','Waiting card message','text',null,true);
     const offline=field(grid,w,'scoreboardOfflineText','Schedule lookup failed','text',null,true);
     offline.placeholder='Schedule unavailable';offline.maxLength=100;
-    field(grid,w,'scoreboardLayout','Scoreboard layout','text',{adaptive:'Game day · changes with play',stadium:'Stadium · period breakdown',compact:'Compact · no footer',classic:'Classic · kickoff and matchup'},true).addEventListener('change',properties);
+    field(grid,w,'scoreboardLayout','Scoreboard layout','text',{adaptive:'Game day · changes with play',broadcast:'Broadcast · team rows & field',stadium:'Stadium · period breakdown',compact:'Compact · no footer',classic:'Classic · kickoff and matchup'},true).addEventListener('change',properties);
+    const onAir=w.scoreboardLayout==='broadcast';
+    check(grid,w,'scoreboardTopClock','Place status above score').checked=w.scoreboardTopClock??onAir;
+    if(league!=='mlb'){
+      check(grid,w,'scoreboardTicks','Estimate seconds between updates').checked=w.scoreboardTicks??onAir;
+      grid.append(element('small','tc-wide text-body-secondary','Estimates stop after 15 seconds or a repeated time. The next report corrects the clock. Scoring commands use reported events only.'));
+    }
+    if(onAir&&w.scoreboardDetails){
+      if(['nfl','ncaaf'].includes(league))check(grid,w,'scoreboardField','Show football field at reported yard line').checked=w.scoreboardField!==false;
+      grid.append(element('small','tc-wide text-body-secondary','Team rows need 104 × 54 or larger. Yellow marks the reported position from the away goal. Timeouts appear when the field is off or the spot is missing.'));
+    }
     if(w.scoreboardLayout!=='compact'&&w.scoreboardDetails){
       const times=element('details','tc-wide border rounded p-2 mt-2');
       times.id='tc-venue-options';times.append(element('summary','fw-semibold','Start time and venue clock'));
@@ -1125,9 +1180,31 @@
     };
     mode.addEventListener('change',()=>{refresh();changed();});refresh();
   }
+  function sectionNames(w){
+    return w.type==='clock'?{value:'Clock value',hour:'Hour',minute:'Minute',second:'Flip seconds',date:'Date caption',weather:'Weather caption',ampm:'AM / PM'}:w.type==='countdown'?{title:'Title',caption:'Days / units caption',value:'Number / badge',completed:'Completed message',icon:'Icon'}:w.type==='tune'?{label:'Tune To label',value:'Station / band'}:w.type==='birthday'?{title:'Birthday greeting',value:'Names / age',empty:'No upcoming birthdays'}:null;
+  }
+  const expandedParts=new Set();
+  function choosePart(w,part){
+    (w.type==='scoreboard'?scoreTextSelection:textSectionChoice).set(w.id,part);
+    stopFollowing();select(w.id);
+    const box=$(w.type==='scoreboard'?'scoreboard-text':'text-sections');
+    if(box){designer?.reveal(box);box.open=true;box.querySelector('select')?.focus();}
+  }
   function textSections(w,wrap){
-    const sections=w.type==='clock'?{value:'Clock value',hour:'Hour',minute:'Minute',second:'Flip seconds',date:'Date caption',weather:'Weather caption',ampm:'AM / PM'}:w.type==='countdown'?{title:'Title',caption:'Days / units caption',value:'Number / badge',completed:'Completed message',icon:'Icon'}:w.type==='tune'?{label:'Tune To label',value:'Station / band'}:w.type==='birthday'?{title:'Birthday greeting',value:'Names / age',empty:'No upcoming birthdays'}:null;if(!sections)return;
-    const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);let selectedPart=textSectionChoice.get(w.id)||Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font');field(grid,style,'fontSize','Section text height (0 = fit)','number');field(grid,style,'color','Section color','color');field(grid,style,'align','Section alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');typographyControls(grid,style);sectionEffects(grid,w,style);
+    const sections=sectionNames(w);if(!sections)return;
+    const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);let selectedPart=textSectionChoice.get(w.id)||Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font');field(grid,style,'fontSize','Section text height (0 = fit)','number');field(grid,style,'color','Section color','color');field(grid,style,'align','Section alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');typographyControls(grid,style);sectionEffects(grid,w,style);partMotion(grid,style);
+  }
+  function partMotion(grid,style){
+    const box=element('details','tc-wide border rounded p-2'),body=element('div','tc-prop-grid mt-2');
+    box.append(element('summary','fw-semibold','Section box and movement'),body);grid.append(box);
+    for(const [key,title] of [['partWidth','Box width'],['partHeight','Box height']]){
+      field(body,style,key,title+' (px, 0 = auto)','number').placeholder='0';
+    }
+    const menu=field(body,style,'textMotion','Movement','text',{'':'Use default',none:'Still',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',float:'Float',tilt:'Rock',pop:'Grow'},true);
+    menu.addEventListener('input',()=>{if(!menu.value)delete style.textMotion;});
+    field(body,style,'motionSpeed','Scroll speed (px/s)','number').placeholder='10';
+    field(body,style,'motionPeriod','Cycle (seconds)','number').placeholder='3';
+    body.append(element('small','tc-wide','Use text offsets to position this part. Each part stays inside its own cell.'));
   }
   function pictureControls(w,wrap){
     const box=element('details','mt-2 border rounded p-2'),grid=element('div','tc-prop-grid mt-2');

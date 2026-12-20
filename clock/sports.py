@@ -240,6 +240,13 @@ class Sports:
     def _remember(self,league,game,at,verified=False):
         entry=self._ensure(league);ident=game['id'];old=entry['history'].get(ident,{})
         value=copy.deepcopy(game);value['observedAt']=at
+        if (old.get('state')=='in' and value.get('state')=='in' and value.get('clock') and
+            value['clock']==old.get('clock') and value.get('period')==old.get('period') and
+            value.get('info',{}).get('clockRunning') is not True):
+            # A second snapshot at the same time usually means the clock stopped.
+            # A summary arriving immediately after the league feed is not a second tick.
+            value['clockSeenAt']=old.get('clockSeenAt',old.get('observedAt',at))
+            if at-value['clockSeenAt']>=3:value['clockHeld']=True
         # A stale league response must not reopen an officially completed game.
         if old.get('state')=='post' and entry['finalTimes'].get(ident,{}).get('verified') and value['state']!='post' and not verified:return
         if value['state']=='post':
