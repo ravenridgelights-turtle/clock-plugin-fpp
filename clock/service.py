@@ -109,11 +109,17 @@ class Clock:
                         performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='2.7.0')
 
     def current_weather(self):
-        if self.weather.get('settings') != self.config['weather']:
+        settings=self.config['weather']
+        # A retention change alone must not discard the last valid observation.
+        source=lambda s: {k:s.get(k) for k in ('enabled','latitude','longitude','units')}
+        cached=self.weather.get('settings')
+        if not isinstance(cached,dict) or source(cached)!=source(settings):
             return {}
-        if self.now() - self.weather.get('fetchedAt', 0) > 3600:
+        age=self.now()-self.weather.get('fetchedAt',0)
+        if age<0 or age>60*settings.get('maxAgeMinutes',60):
             return {}
-        return self.weather.get('value', {})
+        value=self.weather.get('value') or {}
+        return dict(value,stale=True) if value and age>900 else value
 
     def save_events(self):
         atomic_json(self.data/'events.json', self.events)
@@ -302,8 +308,9 @@ class Clock:
                         self.state['weatherError'] = ''
             except Exception as e:
                 with self.lock:
-                    self.next_weather = self.now()+120
-                    self.state['weatherError'] = 'Weather update unavailable. Last good data expires after one hour.'
+                    if generation == self.weather_generation:
+                        self.next_weather = self.now()+120
+                        self.state['weatherError'] = 'Weather update unavailable. Older readings are marked with ~ after 15 minutes.'
                 logging.warning('Weather update unavailable: %s', type(e).__name__)
             finally:
                 with self.lock:

@@ -7,12 +7,12 @@ from clock.render import render
 
 
 class Resolution(unittest.TestCase):
-    def resize(self,c,x,y):
+    def resize(self,c,x,y,mode='stretch'):
         code="""global.window={};require('./assets/resolution.js');
         const config=JSON.parse(require('fs').readFileSync(0)),width=Number(process.argv[1]),height=Number(process.argv[2]);
-        for(const scene of config.scenes)window.TurtleResolution.scale(scene.widgets,config.width,config.height,width,height);
+        for(const scene of config.scenes)window.TurtleResolution.scale(scene.widgets,config.width,config.height,width,height,process.argv[3]);
         delete config.widgets; console.log(JSON.stringify({...config,width,height}));"""
-        out=subprocess.check_output(['node','-e',code,str(x),str(y)],input=json.dumps(c),text=True)
+        out=subprocess.check_output(['node','-e',code,str(x),str(y),mode],input=json.dumps(c),text=True)
         result=validate(json.loads(out))
         self.assertEqual(render(result).size,(x,y))
         return result
@@ -34,6 +34,21 @@ class Resolution(unittest.TestCase):
         c=self.resize(c,64,32)
         c['widgets'][1]['x']=7
         self.assertEqual(self.resize(c,128,64)['widgets'][1]['x'],14)
+
+    @unittest.skipUnless(shutil.which('node'),'Use Node to exercise the browser scale function')
+    def test_fit_and_fixed_orientation(self):
+        original=validate(dict(default_config(),widgets=[
+            widget('clock',0,0,128,64,fontSize=12),
+            widget('text',27,5,99,57,textStyles={},fontSize=9),
+            widget('image',125,63,3,1)]))
+        fit=self.resize(original,64,128,'fit')
+        self.assertEqual([fit['widgets'][0][k] for k in ['x','y','w','h','fontSize']],[0,48,64,32,6])
+        for size in [(99,31),(32,32),(128,64)]:
+            fit=self.resize(fit,*size,'fit')
+        self.assertEqual(scene_widgets(fit),scene_widgets(original))
+        fixed=self.resize(original,64,128,'fixed')
+        self.assertEqual([fixed['widgets'][1][k] for k in ['x','y','w','h','fontSize']],[27,5,37,57,9])
+        self.assertEqual(scene_widgets(self.resize(fixed,128,64,'fixed')),scene_widgets(original))
 
     def test_reject_corrupt_basis(self):
         for record in [{'x':[2,4,0]},{'__proto__':[0,0,1]},{'x':[1,None,128]}]:

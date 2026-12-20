@@ -42,7 +42,7 @@ def dim(value, factor):
 
 def weather_value(weather, key, suffix=''):
     v = weather.get(key) if weather else None
-    return '--' + suffix if v is None else str(math.floor(float(v) + 0.5)) + suffix
+    return '--' + suffix if v is None else ('~' if weather.get('stale') else '') + str(math.floor(float(v) + 0.5)) + suffix
 
 
 def countdown(w, now, tz):
@@ -117,7 +117,7 @@ def content(w, now, weather, tz):
         if weather.get(key) is None and (w.get('hideMissing') or w.get('weatherFallback')):
             return '' if w.get('hideMissing') else w['weatherFallback']
         if kind=='weather':
-            return condition(weather.get('code'), weather.get('isDay', True))[0] if weather.get('code') is not None else 'NO WEATHER'
+            return ('~' if weather.get('stale') else '') + condition(weather.get('code'), weather.get('isDay', True))[0] if weather.get('code') is not None else 'NO WEATHER'
         celsius=weather.get('units')=='celsius'
         default={'humidity':'%','temperature':'°C' if celsius else '°F','wind':'KPH' if celsius else 'MPH'}
         return weather_value(weather,key,w.get(kind+'Unit',default[kind]))

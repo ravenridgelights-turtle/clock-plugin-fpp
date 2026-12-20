@@ -11,24 +11,38 @@
     artWidth:['x',1,1024],artHeight:['y',1,1024],artX:['x',-2048,2048],artY:['y',-2048,2048],
     artEndX:['x',-2048,2048],artEndY:['y',-2048,2048],artGap:['x',0,1024]
   };
-  function scale(widgets,oldWidth,oldHeight,width,height){
+  function viewport(width,height,designWidth,designHeight){
+    const ratio=Math.min(width/designWidth,height/designHeight);
+    const x=Math.max(1,Math.round(designWidth*ratio)),y=Math.max(1,Math.round(designHeight*ratio));
+    return {x,y,min:Math.min(x,y),left:Math.floor((width-x)/2),top:Math.floor((height-y)/2)};
+  }
+  function scale(widgets,oldWidth,oldHeight,width,height,mode='stretch'){
     if(oldWidth===width&&oldHeight===height)return;
-    const from={x:oldWidth,y:oldHeight,min:Math.min(oldWidth,oldHeight)};
-    const to={x:width,y:height,min:Math.min(width,height)};
     for(const w of widgets){
-      const saved=w.pixelOrigins||{},next={};
-      function value(section,field,axis,min,max,path=field){
+      const next={},fit=mode==='fit',fixed=mode==='fixed';
+      let saved=w.pixelOrigins||{};
+      // Switching modes starts from the current visible pixels, including any margins.
+      if(!!saved.fixed!==fixed||(!fit&&saved.design))saved={};
+      const design=saved.design;
+      const [,dw,dh]=design?.[0]===oldWidth&&design[1]>0?design:[0,oldWidth,oldHeight];
+      const from=viewport(oldWidth,oldHeight,dw,dh);
+      const to=fit?viewport(width,height,dw,dh):viewport(width,height,width,height);
+      if(fit&&width*dh!==height*dw)next.design=[width,dw,dh];
+      function value(section,field,axis,min,max,path=field,offset=null){
         const current=section[field];
         if(!Number.isFinite(current))return;
         const ref=saved[path];
-        const [basis,units]=ref&&ref[0]===current?[ref[1],ref[2]]:[current,from[axis]];
+        const [basis,units]=ref&&ref[0]===current?[ref[1],ref[2]]:
+          [current-(offset?from[offset]:0),fixed?1:from[axis]];
         if(!basis&&min>0)return; // zero means auto-fit
-        const scaled=Math.max(min,Math.min(max,Math.round(basis*to[axis]/units)));
+        const target=fixed?1:to[axis],pad=offset?to[offset]:0;
+        const scaled=Math.max(min,Math.min(max,pad+Math.round(basis*target/units)));
         section[field]=scaled;
-        if(basis*to[axis]!==scaled*units)next[path]=[scaled,basis,units];
+        if(basis*target!==(scaled-pad)*units)next[path]=[scaled,basis,units];
       }
-      value(w,'x','x',0,width-1);value(w,'y','y',0,height-1);
+      value(w,'x','x',0,width-1,'x','left');value(w,'y','y',0,height-1,'y','top');
       value(w,'w','x',1,width-w.x);value(w,'h','y',1,height-w.y);
+      if(fixed&&Object.keys(next).length)next.fixed=[1,1,1];
       function styles(section,prefix=''){
         for(const [field,[axis,min,max]] of Object.entries(dimensions)){
           // Only explicit pixel dimensions scale. Speeds, time and percentages are unchanged.

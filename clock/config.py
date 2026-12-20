@@ -215,6 +215,8 @@ def _validate_layout(raw, nested=False):
                         units=weather.get('units', 'fahrenheit'))
     for name in ('city','region'):
         if weather.get(name):c['weather'][name]=str(weather[name])[:80]
+    age=number(weather.get('maxAgeMinutes',60),15,60,'Weather retention',True)
+    if age!=60:c['weather']['maxAgeMinutes']=age
     if c['weather']['units'] not in ('fahrenheit', 'celsius'):
         raise ValueError('Choose Fahrenheit or Celsius.')
     for key, limit in [('latitude', 90), ('longitude', 180)]:

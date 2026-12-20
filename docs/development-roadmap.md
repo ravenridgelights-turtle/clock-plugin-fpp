@@ -2599,21 +2599,21 @@ Templates should be starting points rather than locked designs.
 - [x] Audit every holiday template.
 - [x] Audit every sports template.
 - [ ] Make every displayed text component editable.
-- [ ] Allow individual component positioning.
-- [ ] Allow independent dimensions.
-- [ ] Allow independent fonts.
-- [ ] Allow independent font sizes.
-- [ ] Allow independent colors.
-- [ ] Allow individual components to be hidden.
+- [x] Allow individual component positioning.
+- [x] Allow independent dimensions.
+- [x] Allow independent fonts.
+- [x] Allow independent font sizes.
+- [x] Allow independent colors.
+- [x] Allow individual components to be hidden.
 - [x] Allow adding components.
 - [x] Allow removing components.
-- [ ] Allow individual animations.
+- [x] Allow individual animations.
 - [x] Provide visual template previews.
 - [x] Organize templates into categories.
 - [x] Apply templates to new scenes.
 - [x] Merge templates into existing scenes.
 - [x] Replace scenes only with appropriate confirmation.
-- [ ] Preserve customization when changing related styles where feasible.
+- [x] Preserve customization when changing related styles where feasible.
 - [x] Avoid silently overwriting edits.
 
 ## 64. Add reusable custom widgets and templates
@@ -2715,7 +2715,7 @@ Several nested properties are not scaled.
 
 Previous isolated testing reported that scaling a layout down and back up changes its original coordinates.
 
-- [ ] Separate design resolution from output resolution.
+- [x] Separate design resolution from output resolution.
 - [x] Separate visual zoom from output resolution.
 - [x] Preserve original design coordinates.
 - [x] Prevent cumulative rounding errors.
@@ -2733,8 +2733,8 @@ Previous isolated testing reported that scaling a layout down and back up change
 - [x] Scale movement positions.
 - [x] Scale movement distances.
 - [x] Scale sports information components.
-- [ ] Preserve aspect ratios where requested.
-- [ ] Prevent unintended stretching when changing orientation.
+- [x] Preserve aspect ratios where requested.
+- [x] Prevent unintended stretching when changing orientation.
 
 Provide explicit scaling modes:
 
@@ -2902,8 +2902,8 @@ Do not unnecessarily break backward compatibility.
 - [x] Optional fallback image.
 - [x] Optional fallback scene.
 - [x] Optional hide-widget behavior.
-- [ ] Distinguish stale data from unavailable data.
-- [ ] Preserve last valid data when configured.
+- [x] Distinguish stale data from unavailable data.
+- [x] Preserve last valid data when configured.
 - [ ] Avoid repeatedly interrupting scene playback.
 - [x] Preserve team identity during temporary sports outages.
 - [x] Do not confuse unavailable schedules with offseason status.
@@ -3319,7 +3319,7 @@ Use representative recorded or simulated provider responses.
 - [x] Different venue and user timezones.
 - [x] Optional footer information.
 - [x] Rotating footer information.
-- [ ] Readability on 128×64 matrices.
+- [x] Readability on 128×64 matrices.
 - [x] Detailed layouts on larger matrices.
 - [x] Individual text customization.
 - [x] Streaming delay.
@@ -3428,7 +3428,7 @@ Verify:
 - [x] Layer panel accessible without scrolling through widgets.
 - [x] Front/back ordering labels.
 - [x] Drag-and-drop ordering.
-- [ ] Visible drop indicators.
+- [x] Visible drop indicators.
 - [x] Correct native compositing after reordering.
 - [x] Existing scene layer order preserved.
 - [x] Overlapping-widget selection.
@@ -3474,7 +3474,7 @@ Verify:
 - [x] Renaming.
 - [x] Replacement.
 - [x] Multi-file uploads.
-- [ ] Drag-and-drop uploads.
+- [x] Drag-and-drop uploads.
 - [x] Upload progress.
 - [x] Hundreds of files.
 - [x] Thousands of files.
@@ -3572,14 +3572,14 @@ Implement it in manageable, independently testable stages instead of one uncontr
 
 ### Phase 2 — Fully editable text and templates
 
-- [ ] Unify individual text styles.
+- [x] Unify individual text styles.
 - [ ] Fix ignored overrides.
 - [ ] Expose hardcoded displayed text.
 - [x] Implement consistent templates.
 - [ ] Add universal formatting.
-- [ ] Add individual component editing.
+- [x] Add individual component editing.
 - [x] Add multiline editing.
-- [ ] Verify existing widgets and templates.
+- [x] Verify existing widgets and templates.
 
 ### Phase 3 — xLights-style image and text movement
 

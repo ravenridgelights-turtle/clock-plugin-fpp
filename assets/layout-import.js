@@ -84,7 +84,7 @@
       scene.widgets.forEach(update);
     }
   }
-  function combine(current,incoming,mode,actions=false){
+  function combine(current,incoming,mode,actions=false,resize='stretch'){
     if(!actions||mode==='merge')for(const scene of incoming.scenes)for(const w of scene.widgets){
       w.trigger=false;
       if(w.type==='scoreboard')w.scoreboardActions=false;
@@ -112,7 +112,7 @@
       // Independent copies must not expire with a managed game from a different project.
       delete scene.autoGame;
       scene.id=unique();
-      TurtleResolution.scale(scene.widgets,incoming.width,incoming.height,out.width,out.height);
+      TurtleResolution.scale(scene.widgets,incoming.width,incoming.height,out.width,out.height,resize);
       for(const w of scene.widgets){
         w.id=unique();
         if(w.groupId){

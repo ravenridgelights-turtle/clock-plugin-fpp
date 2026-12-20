@@ -256,13 +256,14 @@
   }
   function scaleLayout(width,height){
     storeScene();
-    for(const scene of config.scenes)TurtleResolution.scale(scene.widgets,config.width,config.height,width,height);
+    for(const scene of config.scenes)TurtleResolution.scale(scene.widgets,config.width,config.height,width,height,$('resize-mode').value);
     config.width=width;config.height=height;bindScene();
   }
   function settings(){
     $('reserve').value=config.storageReserveMiB||128;
     for(const [id,key] of [['timezone','timezone'],['brightness','brightness'],['background','background'],['background-fit','backgroundFit'],['background-opacity','backgroundOpacity'],['animation-fps','animationFPS'],['return-delay','returnDelay'],['preload-seconds','preloadSeconds']])$(id).value=config[key];
     imageOptions($('background-image'),config.backgroundImage);$('pause').checked=config.pauseDuringPlayback;$('pause-background').checked=config.pauseBackgroundDuringShow;$('weather-enabled').checked=config.weather.enabled;$('units').value=config.weather.units;
+    $('weather-age').value=config.weather.maxAgeMinutes??60;
     $('latitude').value=config.weather.latitude??'';$('longitude').value=config.weather.longitude??'';$('location-label').value=config.weather.label;
     $('model').replaceChildren();for(const m of catalog.models){const o=element('option','',m.name+' · '+m.width+' × '+m.height+(m.panel?' · panels':''));o.value=m.name;$('model').append(o);}
     if(config.model&&!catalog.models.some(m=>m.name===config.model)){const o=element('option','',config.model+' (unavailable)');o.value=config.model;$('model').append(o);}
@@ -929,7 +930,7 @@
       storeScene();
       const source=JSON.stringify(config),first=decision.mode==='merge'?config.scenes.length:0;
       // Check scaled geometry, birthdays and combined limits before any writes.
-      const combined=project.combine(config,incoming,decision.mode,decision.actions);
+      const combined=project.combine(config,incoming,decision.mode,decision.actions,$('resize-mode').value);
       const draft=await api('validate',{config:combined}),map=new Map();
       for(const [index,im] of report.embedded.entries()){
         message('Importing image '+(index+1)+' of '+report.embedded.length+'…');
@@ -1775,7 +1776,7 @@
       return insertTemplate({name,duration:15,scene:mode==='new',visual});
     }
     if(config.scenes.reduce((n,s)=>n+(s===scene?0:s.widgets.length),0)+widgets.length>320)throw new Error('Use up to 320 widgets across all scenes.');
-    TurtleResolution.scale(widgets,128,64,config.width,config.height);
+    TurtleResolution.scale(widgets,128,64,config.width,config.height,$('resize-mode').value);
     checkpoint();config.widgets=widgets;extraLayers.clear();selected=widgets[0]?.id||'';changed();layers();properties();bounds();
   }
   function updateLive(data){
@@ -1825,7 +1826,7 @@
     const refs=[visual.backgroundImage,...visual.widgets.flatMap(w=>[w.image,w.fallbackImage,...(w.celebrationCustom?.widgets||[]).flatMap(a=>[a.image,a.fallbackImage])])].filter(Boolean);
     const missing=refs.some(id=>!live.images.some(im=>im.id===id))||visual.widgets.some(w=>w.videoFile&&!live.videos.some(v=>v.id===w.videoFile));
     if(missing&&!confirm('Some media is missing from the current menu. Insert the template with its original media references?'))return;
-    TurtleResolution.scale(visual.widgets,visual.width,visual.height,config.width,config.height);
+    TurtleResolution.scale(visual.widgets,visual.width,visual.height,config.width,config.height,$('resize-mode').value);
     const groupIds=new Map();
     for(const w of visual.widgets){
       w.id=newWidget(w.type).id;w.trigger=false;w.scoreboardActions=false;w.sequence='';w.scoreActions={};
@@ -1889,6 +1890,8 @@
     for(const [id,key] of [['weather-enabled','enabled'],['units','units'],['latitude','latitude'],['longitude','longitude'],['location-label','label']]){
       $(id).addEventListener('focus',checkpoint);$(id).addEventListener('input',()=>{if(['latitude','longitude'].includes(key)){delete config.weather.city;delete config.weather.region;}config.weather[key]=id==='weather-enabled'?$(id).checked:['latitude','longitude'].includes(id)?($(id).value===''?null:Number($(id).value)):$(id).value;changed();});
     }
+    $('weather-age').addEventListener('focus',checkpoint);
+    $('weather-age').onchange=e=>{config.weather.maxAgeMinutes=Math.max(15,Math.min(60,e.target.valueAsNumber||60));e.target.value=config.weather.maxAgeMinutes;changed();};
     TurtleLocation({$,api,element,config:()=>config,checkpoint,changed,settings});
     $('refresh-weather').addEventListener('click',()=>action(async()=>{await save();await api('weather');message('Weather refresh requested for the saved location.');}));
     $('preset').onchange=()=>{$('preset-example').hidden=true;};
@@ -1939,6 +1942,9 @@
     window.addEventListener('pageshow',e=>{if(e.persisted){disposed=false;observePreview();workspace=window.TurtleWorkspace(document.getElementById('turtle-clock'));action(previewToggle);poll();}});
   }
   async function init(){
+    const resize=$('resize-mode'),savedMode=localStorage.getItem('tc-resize-mode');
+    if(['stretch','fixed','fit'].includes(savedMode))resize.value=savedMode;
+    resize.onchange=()=>localStorage.setItem('tc-resize-mode',resize.value);
     $('add-widgets').open=localStorage.getItem('tc-add-widgets-open')==='true';workspace=window.TurtleWorkspace(document.getElementById('turtle-clock'));
     $('show-preview').checked=localStorage.getItem('tc-show-preview')!=='false';observePreview();
     try{const [initial,installedFonts]=await Promise.all([api('get'),api('font_catalog')]);fontCatalog=installedFonts;TurtleRenderer.fontVersions(fontCatalog);useConfig(initial.config);updateLive(initial);palette();wire();settings();sceneTabs();imageLibrary();layers();properties();await previewToggle();await detect();pollTimer=setTimeout(poll,8000);}

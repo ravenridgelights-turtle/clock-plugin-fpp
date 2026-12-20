@@ -102,7 +102,7 @@ for axis in ('layerFlipX','layerFlipY'):
  cases.append(('mirror '+axis,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,32,text='F P P',font='pixel', **{axis:True})]))))
 for kind in ('scoreboard','video','image','temperature','icon'):
  for mode in ('text','hide'):
-  cases.append(('unavailable '+kind+mode,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget(kind,0,0,128,32,unavailable=mode,background='#332211',fallbackText='OFFLINE',font='pixel')]))))
+  cases.append(('unavailable '+kind+mode,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget(kind,0,0,128,32,unavailable=mode,scoreboardGame='fixture-unavailable',background='#332211',fallbackText='OFFLINE',font='pixel')]))))
 for face in ('seven','sevenSolid','miniSeven','dots'):
  for size in (7,9,12,18):
   cases.append(('compact '+face+str(size),validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,32,text='08:21',font=face,fontSize=size,textSizing='height',textMetrics='natural')]))))

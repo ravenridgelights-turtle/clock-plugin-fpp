@@ -339,7 +339,7 @@
     }else if(w.countdownStyle==='badge'){const value=w.format==='days'&&data.days!==null?data.value+' '+(data.days===1?(w.singleDay||'DAY'):(w.manyDays||'DAYS')):data.value;row(value,top,available,TurtleClockWidgets.part(w,'value'));}
     else{const footer=data.unit&&w.textStyles?.caption?.visible!==false?Math.max(1,Math.floor(available/4)):0;row(data.value,top,Math.max(1,available-footer-(footer?1:0)),TurtleClockWidgets.part(w,'value'));if(footer)row(data.unit,c.height-padSize-footer,footer,TurtleClockWidgets.part(label,'caption'));}
   }
-  function value(w,key,suffix=''){return (w[key]==null?'--':Math.round(w[key]))+suffix;}
+  function value(w,key,suffix=''){return (w[key]==null?'--':(w.stale?'~':'')+Math.round(w[key]))+suffix;}
   const weatherFields={temperature:'temp',humidity:'humidity',wind:'wind',weather:'code'};
   const week=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
   const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -375,7 +375,7 @@
     if(Object.hasOwn(weatherFields,w.type)){
       const key=weatherFields[w.type],celsius=weather.units==='celsius';
       if(weather[key]==null&&(w.hideMissing||w.weatherFallback))return w.hideMissing?'':w.weatherFallback;
-      if(w.type==='weather')return weather.code==null?'NO WEATHER':condition(weather.code,weather.isDay??true)[0];
+      if(w.type==='weather')return weather.code==null?'NO WEATHER':(weather.stale?'~':'')+condition(weather.code,weather.isDay??true)[0];
       const units={temperature:celsius?'°C':'°F',humidity:'%',wind:celsius?'KPH':'MPH'};
       return value(weather,key,w[w.type+'Unit']||units[w.type]);
     }

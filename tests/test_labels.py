@@ -19,6 +19,24 @@ class LabelTests(unittest.TestCase):
         w=self.make(kind,**settings)['widgets'][0]
         return render.shown_content(w,self.now,weather or {},'UTC')
 
+    def test_cache_age_and_weather_marker(self):
+        settings=validate(dict(default_config(),weather=dict(enabled=True,latitude=30,longitude=-80,maxAgeMinutes=30)))['weather']
+        observation=dict(temp=45,code=0)
+        now=1000
+        obj=SimpleNamespace(config=dict(weather=settings),now=lambda:now,
+            weather=dict(settings=dict(settings,maxAgeMinutes=60),fetchedAt=100,value=observation))
+        self.assertEqual(Clock.current_weather(obj),observation)
+        now=1001
+        stale=Clock.current_weather(obj)
+        self.assertEqual(self.show('temperature',stale),'~45°F')
+        self.assertEqual(self.show('weather',stale),'~CLEAR')
+        self.assertNotIn('stale',observation)
+        now=1901
+        self.assertEqual(Clock.current_weather(obj),{})
+        now=105
+        settings['latitude']=31
+        self.assertEqual(Clock.current_weather(obj),{})
+
     def test_calendar_variables_and_literal_values(self):
         self.assertEqual(self.show('date',format='MON DD',monthShortNames='||||Mai',dateSeparator='*'),'Mai*04')
         self.assertEqual(self.show('date',format='DD/MM',dateSeparator='.'),'04.05')
