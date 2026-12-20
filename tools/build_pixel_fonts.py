@@ -18,6 +18,23 @@ FACES = [('bold', 7, 9, True), ('pixel8x8', 8, 8, False), ('pixel8x12', 8, 12, F
          ('pixel24x32bold', 24, 32, True), ('pixel12x16bold', 12, 16, True), ('pixel7x10bold',7,10,True), ('pixel12x15bold',12,15,True)]
 
 
+def build_mini(glyphs):
+    # All seven strokes fit on a 5 by 9 grid. Use the same alphabet and
+    # punctuation as Classic pixel, with one row of padding either side.
+    digits = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg']
+    cells = {}
+    for ch, rows in glyphs['pixel'].items():
+        blank = '0' * len(rows[0])
+        cells[ch] = [blank, *rows, blank]
+    mask = (' aaa ', 'f   b', 'f   b', 'f   b', ' ggg ', 'e   c', 'e   c', 'e   c', ' ddd ')
+    for ch, active in zip('0123456789-', [*digits, 'g']):
+        cells[ch] = [''.join('1' if k in active else '0' for k in row) for row in mask]
+    cells[':'] = list('001000100')
+    cells['.'] = list('000000001')
+    glyphs['miniSeven'] = cells
+    glyphs['metrics']['miniSeven'] = dict(w=5, h=9, uppercase=True)
+
+
 def main():
     path = ROOT/'assets/glyphs.json'
     glyphs = json.loads(path.read_text())
@@ -127,6 +144,7 @@ def main():
             if name == 'segments': draw.polygon(SEGMENTS[key], fill=1)
             else: draw.rectangle(solid[key], fill=1)
             glyphs[name][key] = [''.join('1' if mask.getpixel((x,y)) else '0' for x in range(10)) for y in range(18)]
+    build_mini(glyphs)
     path.write_text(json.dumps(glyphs, separators=(',', ':'))+'\n')
 
 

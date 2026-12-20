@@ -12,7 +12,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] [Measure scene changes at 10 and 20 fps](development-log.md#210--final-output-and-handoff-checks) with the original and moving GIF in simulated FPP. Verify show pause and delayed return.
 - [x] Verify overhangs, tracking and partial bitmap fallback in [89bff8d](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50416760037).
 - [x] Compare printable coverage with Fontconfig across 108 local face entries and check fallback in the native renderer.
-- [ ] Test the original problem OTF if available.
+- [x] Test the original problem OTF if available.
 - [x] Check [browser glyph substitution and font retry](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50448662518) over the PHP bridge.
 - [x] Verify [new outline masks and per-section effects](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50417378376) in both renderers.
 - [x] Check [calendar, weather, event labels and dynamic text](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50418034489) in both renderers.
@@ -330,14 +330,14 @@ Specifically review:
 
 ### Required fixes
 
-- [ ] Correct stretched, distorted and malformed characters.
+- [x] Correct stretched, distorted and malformed characters.
 - [x] Correct inconsistent font proportions.
-- [ ] Correct uneven character widths.
-- [ ] Correct excessive character spacing.
-- [ ] Correct inconsistent glyph height.
+- [x] Correct uneven character widths.
+- [x] Correct excessive character spacing.
+- [x] Correct inconsistent glyph height.
 - [x] Preserve natural uppercase and lowercase proportions.
 - [x] Preserve lowercase descenders.
-- [ ] Correct clipping of letters.
+- [x] Correct clipping of letters.
 - [x] Correct clipping of punctuation.
 - [x] Correct italic character overhangs.
 - [x] Correct baseline alignment.
@@ -349,12 +349,12 @@ Specifically review:
 - [x] Prevent changing temperatures from unexpectedly resizing.
 - [x] Prevent changing scores from unexpectedly resizing.
 - [x] Improve consistency between static and scrolling text.
-- [ ] Improve consistency between static and animated text.
-- [ ] Preserve mixed-case readability.
+- [x] Improve consistency between static and animated text.
+- [x] Preserve mixed-case readability.
 - [x] Preserve intentional leading and trailing spaces.
 - [x] Preserve intentional internal spaces.
 - [x] Improve Unicode handling.
-- [ ] Improve emoji rendering.
+- [x] Improve emoji rendering.
 - [x] Improve long ticker chunking.
 - [x] Prevent gaps between ticker chunks.
 - [x] Prevent missing characters in long tickers.
@@ -406,22 +406,22 @@ Every text-based widget should use this subsystem rather than implementing incom
 
 - [x] Preserve existing bitmap fonts.
 - [x] Preserve saved font IDs.
-- [ ] Improve bitmap font quality at small resolutions.
+- [x] Improve bitmap font quality at small resolutions.
 - [x] Add optional integer-only bitmap scaling.
 - [x] Improve selection of suitable native font grids.
 - [ ] Prevent missing strokes when downscaling.
-- [ ] Improve fractional scaling.
+- [x] Improve fractional scaling.
 - [ ] Preserve consistent stroke thickness.
-- [ ] Improve narrow characters.
-- [ ] Improve punctuation.
-- [ ] Improve bold bitmap fonts.
-- [ ] Improve seven-segment fonts.
-- [ ] Improve dot-matrix fonts.
-- [ ] Add additional LED-optimized fonts.
-- [ ] Add useful native bitmap font sizes.
+- [x] Improve narrow characters.
+- [x] Improve punctuation.
+- [x] Improve bold bitmap fonts.
+- [x] Improve seven-segment fonts.
+- [x] Improve dot-matrix fonts.
+- [x] Add additional LED-optimized fonts.
+- [x] Add useful native bitmap font sizes.
 - [x] Provide readable fonts for 32×32 matrices.
 - [x] Provide readable fonts for 64×32 matrices.
-- [ ] Preserve smooth outline fonts.
+- [x] Preserve smooth outline fonts.
 - [ ] Investigate xLights bitmap font designs.
 
 Do not silently change the selected font design simply because another font fits better.
@@ -443,11 +443,11 @@ The existing font catalog can accept installed fonts that Pillow opens successfu
 - [x] Validate glyph advance widths.
 - [x] Reject or flag invalid font measurements.
 - [x] Prevent extreme font dimensions.
-- [ ] Prevent excessive raster allocations.
+- [x] Prevent excessive raster allocations.
 - [x] Detect fonts producing invisible text.
-- [ ] Distinguish specialized fonts from generally usable fonts.
+- [x] Distinguish specialized fonts from generally usable fonts.
 - [x] Add reliable missing-character fallback.
-- [ ] Prevent malformed fonts from crashing the renderer.
+- [x] Prevent malformed fonts from crashing the renderer.
 - [x] Add regression tests for problematic fonts.
 
 ## 9. Improve font portability and font selection
@@ -456,10 +456,10 @@ Five widgets reportedly changed fonts during the supplied configuration import b
 
 - [x] Preserve font family metadata.
 - [x] Preserve font style metadata.
-- [ ] Improve font identification across installations.
-- [ ] Improve font identification across operating systems.
+- [x] Improve font identification across installations.
+- [x] Improve font identification across operating systems.
 - [x] Warn when saved fonts are unavailable.
-- [ ] Do not silently substitute fonts.
+- [x] Do not silently substitute fonts.
 - [x] Provide a missing-font replacement interface.
 - [x] Display the original font selection.
 - [x] Display the replacement font.
@@ -473,8 +473,8 @@ Five widgets reportedly changed fonts during the supplied configuration import b
 - [x] Support bold fonts.
 - [x] Support italic fonts.
 - [x] Support bold italic fonts.
-- [ ] Investigate user-uploaded TTF fonts.
-- [ ] Investigate user-uploaded OTF fonts.
+- [x] Investigate user-uploaded TTF fonts.
+- [x] Investigate user-uploaded OTF fonts.
 - [ ] Support portable fonts in project backups where licensing permits.
 - [x] Prevent temporary fallback fonts from appearing as final previews.
 - [x] Improve asynchronous font loading.
@@ -509,12 +509,12 @@ This causes text size to change when users adjust appearance settings.
 - [x] Provide independent shadow X offset.
 - [x] Provide independent shadow Y offset.
 - [x] Preserve existing 3D effects.
-- [ ] Correct 3D depth clipping.
+- [x] Correct 3D depth clipping.
 - [ ] Improve effects applied to emoji.
-- [ ] Improve mixed text effects.
+- [x] Improve mixed text effects.
 - [x] Display actual effective text height.
 - [x] Warn when effects consume excessive available space.
-- [ ] Prevent animation effects from repeatedly distorting text rasters.
+- [x] Prevent animation effects from repeatedly distorting text rasters.
 
 ## 11. Universal text formatting controls
 
@@ -540,13 +540,13 @@ Every widget displaying text should have consistent formatting controls.
 - [x] Multiline text.
 - [x] Word wrapping.
 - [x] Overflow clipping.
-- [ ] Overflow scrolling.
+- [x] Overflow scrolling.
 - [x] Automatic shrinking.
-- [ ] Text color.
-- [ ] Background color.
+- [x] Text color.
+- [x] Background color.
 - [x] Outline color and thickness.
 - [x] Shadow color and offsets.
-- [ ] Opacity.
+- [x] Opacity.
 - [x] Crisp rendering.
 - [x] Smooth rendering.
 - [x] Independent text animation.
@@ -582,19 +582,19 @@ Existing textStyles and scoreboardText overrides provide a foundation but are no
 
 ### Every applicable component should support
 
-- [ ] Custom content.
-- [ ] Automatic dynamic content.
-- [ ] Hide/show.
+- [x] Custom content.
+- [x] Automatic dynamic content.
+- [x] Hide/show.
 - [x] Independent font.
 - [x] Independent font style.
 - [x] Independent font size.
 - [x] Independent colors.
 - [x] Independent alignment.
-- [ ] Independent position.
-- [ ] Independent dimensions.
+- [x] Independent position.
+- [x] Independent dimensions.
 - [x] Independent spacing.
 - [x] Independent effects.
-- [ ] Independent movement.
+- [x] Independent movement.
 - [x] Inherit parent widget settings.
 - [x] Override parent widget settings.
 - [x] Reset to default.
@@ -654,7 +654,7 @@ Allow independent positioning, sizing and styling of individual clock components
 - [x] Horizontal weekday layout.
 - [x] Vertical weekday layout.
 - [x] Independent text sizing.
-- [ ] Independent component positioning.
+- [x] Independent component positioning.
 
 ## 15. Countdown and holiday customization
 
@@ -760,17 +760,17 @@ Create one consistent template engine shared across widgets and both rendering e
 - [x] Support custom separators.
 - [x] Support singular and plural labels.
 - [x] Support configurable fallback text.
-- [ ] Display resolved text in the editor.
-- [ ] Distinguish automatic text.
-- [ ] Distinguish custom text.
-- [ ] Distinguish hidden text.
+- [x] Display resolved text in the editor.
+- [x] Distinguish automatic text.
+- [x] Distinguish custom text.
+- [x] Distinguish hidden text.
 - [x] Validate variables safely.
 - [x] Warn about unsupported variables.
 - [x] Prevent arbitrary code execution.
 - [ ] Ensure identical behavior in Python and JavaScript.
-- [ ] Load emoji from nested text sections.
-- [ ] Load emoji from custom templates.
-- [ ] Load emoji from celebration messages.
+- [x] Load emoji from nested text sections.
+- [x] Load emoji from custom templates.
+- [x] Load emoji from celebration messages.
 
 Proposed examples:
 
@@ -2654,7 +2654,7 @@ Templates should be starting points rather than locked designs.
 - [ ] Add optional fallback scenes.
 - [ ] Skip scenes when required data is unavailable if configured.
 - [ ] Warn about missing assets.
-- [ ] Warn about unavailable fonts.
+- [x] Warn about unavailable fonts.
 - [x] Preview scenes without activating physical panels.
 - [ ] Support large numbers of saved scenes.
 - [x] Avoid unnecessary background rendering.
@@ -2761,11 +2761,11 @@ These implementations may produce different font metrics and pixel output.
 - [ ] Standardize image positioning.
 - [ ] Standardize animation timing.
 - [ ] Standardize effects.
-- [ ] Reuse shared glyph data.
-- [ ] Use consistent font files.
-- [ ] Correct asynchronous font loading.
+- [x] Reuse shared glyph data.
+- [x] Use consistent font files.
+- [x] Correct asynchronous font loading.
 - [ ] Load emoji from all editable fields.
-- [ ] Improve cache invalidation.
+- [x] Improve cache invalidation.
 - [x] Prevent stale preview responses.
 - [ ] Ensure identical scoreboard game-state selection.
 - [ ] Ensure identical scoreboard footer information.
@@ -2906,7 +2906,7 @@ Do not unnecessarily break backward compatibility.
 - [ ] Preserve last valid data when configured.
 - [ ] Avoid repeatedly interrupting scene playback.
 - [x] Preserve team identity during temporary sports outages.
-- [ ] Do not confuse unavailable schedules with offseason status.
+- [x] Do not confuse unavailable schedules with offseason status.
 
 ---
 
@@ -2945,7 +2945,7 @@ Preserve existing adaptive frame pacing, shared-buffer output, caching, scene pr
 - [x] Maintain layer ordering.
 - [x] Maintain alpha compositing.
 - [x] Keep animation timing independent of FPS.
-- [ ] Prevent excessive allocations from malformed fonts.
+- [x] Prevent excessive allocations from malformed fonts.
 - [ ] Keep runtime caches bounded.
 - [x] Preserve performance diagnostics.
 - [x] Avoid heavy dependencies.
@@ -3239,17 +3239,17 @@ Also test:
 - [x] Joined emoji sequences.
 - [x] Multiline text.
 - [x] Word wrapping.
-- [ ] Every sizing mode.
-- [ ] Every rendering mode.
-- [ ] Every alignment mode.
-- [ ] Dynamic clock changes.
-- [ ] Dynamic temperature changes.
-- [ ] Dynamic score changes.
+- [x] Every sizing mode.
+- [x] Every rendering mode.
+- [x] Every alignment mode.
+- [x] Dynamic clock changes.
+- [x] Dynamic temperature changes.
+- [x] Dynamic score changes.
 - [x] Missing glyphs.
 - [x] Missing fonts.
 - [x] Invalid font measurements.
 - [x] Font substitutions.
-- [ ] GFSPolyglot.otf regression.
+- [x] GFSPolyglot.otf regression.
 
 Verify natural glyph proportions rather than requiring every string to have identical visible ink height.
 
@@ -3563,10 +3563,10 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Fix content-dependent sizing.
 - [x] Fix natural font proportions.
 - [x] Fix baselines.
-- [ ] Fix clipping.
+- [x] Fix clipping.
 - [x] Fix invalid installed fonts.
 - [x] Fix outlines and shadows.
-- [ ] Fix ticker inconsistencies.
+- [x] Fix ticker inconsistencies.
 - [ ] Centralize measurement and rendering.
 - [x] Run regression tests.
 

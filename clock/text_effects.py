@@ -76,6 +76,14 @@ def border(alpha,radius,style):
 
 
 def paint(im,w,draw):
+    opacity=w.get('textOpacity',100)
+    if opacity<100:
+        if opacity>0:
+            layer=Image.new('RGBA',im.size)
+            paint(layer,dict(w,textOpacity=100),draw)
+            layer.putalpha(layer.getchannel('A').point(lambda a:(a*opacity+50)//100))
+            im.alpha_composite(layer)
+        return
     mode=w.get('textEffect','none');depth=w.get('textDepth',0);moving=w.get('textMotion','none')!='none'
     if mode=='none' and not depth and not moving:draw(im);return
     outline=mode in ('outline','both');shadow=mode in ('shadow','both')

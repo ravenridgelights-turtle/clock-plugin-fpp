@@ -67,7 +67,7 @@ for root in ROOTS:
    if style in entry['styles']:continue
    FONT_FILES[key]=str(path);entry['styles'][style]=key
   except (OSError,ValueError):continue
-FONTS=tuple(key for key,_ in BUILTINS)+PIXELS+tuple(FONT_FILES)
+FONTS=tuple(key for key,_ in BUILTINS)+PIXELS+('miniSeven',)+tuple(FONT_FILES)
 FONT_FILES.update({key+'Crisp':value for key,value in list(FONT_FILES.items())})
 
 
@@ -75,7 +75,7 @@ def catalog():
  built=[dict(id=key,name=name,source='Built-in pixel font',styles={'regular':key}) for key,name in BUILTINS if key!='seven']
  built[0]['styles'].update({key:key for key in PIXELS if 'bold' not in key})
  built[2]['styles'].update({key:key for key in PIXELS if 'bold' in key})
- built[-1]['styles']['beveled']='seven'
+ built[-1]['styles'].update(beveled='seven',mini='miniSeven')
  installed=[]
  for family in FAMILIES.values():
   revisions={}

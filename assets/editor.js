@@ -143,7 +143,7 @@
       if(fontsPending||!$('font-retry').hidden)return;
       const nextImages=[config.backgroundImage,...preview.widgets.flatMap(w=>[w.image||'',...(w.celebrationCustom?.widgets||[]).map(a=>a.image||'')])].join(',');
       if(imageKey!==nextImages){imageKey=nextImages;window.TurtleRenderer.loadImages(preview,live.images||[]).then(()=>{schedulePreview();draw();}).catch(e=>message(e.message,true));}
-      const nextEmoji=window.TurtleRenderer.parts(timestamp,tz()).month+'|'+JSON.stringify(preview.widgets.map(w=>[...TurtleRenderer.emojiFields(w),w.countdownIconMode,w.countdownPreset,w.countdownStyle]));
+      const nextEmoji=window.TurtleRenderer.parts(timestamp,tz()).month+'|'+JSON.stringify(preview.widgets.map(w=>[...TurtleRenderer.emojiFields(w,preview.birthdays||[]),w.countdownIconMode,w.countdownPreset,w.countdownStyle]));
       if(emojiKey!==nextEmoji){emojiKey=nextEmoji;window.TurtleRenderer.loadEmoji(preview,timestamp,tz()).then(draw).catch(e=>message(e.message,true));}
       const nextLogos=window.TurtleRenderer.sportsLogoKey(preview,sports,live.teamLogos||{});if(logoKey!==nextLogos){logoKey=nextLogos;window.TurtleRenderer.loadSportsLogos(preview,sports,live.teamLogos||{}).then(draw);}
       }
@@ -163,7 +163,9 @@
       }
       if(readout){
         const w=current(),warning=metrics.insets&&w&&metrics.insets>=w.h/3;
-        const value=metrics.height?'Preview line height '+metrics.height+' px'+(w?.fontSize?' · requested '+w.fontSize+' px':'')+
+        const grid=metrics.height&&w?.font?TurtleRenderer.fontForHeight(TurtleRenderer.textFont(w),metrics.height).replace(/^@/,'').replace(/Crisp$/,''):'';
+        const alternate=grid&&grid!==w.font?' · Small-size grid '+(grid==='miniSeven'?'Mini 5 × 9':fonts[grid]||grid):'';
+        const value=metrics.height?'Preview line height '+metrics.height+' px'+alternate+(w?.fontSize?' · requested '+w.fontSize+' px':'')+
           (warning?' · Effects need '+metrics.insets+' px. Enlarge the box or clip effects.':''):'';
         if(readout.textContent!==value){readout.textContent=value;readout.classList.toggle('text-warning',!!warning);}
       }
@@ -614,7 +616,7 @@
       w[key+'Family']=next.name;w[key+'Style']=Object.keys(next.styles).find(k=>next.styles[k]===id);
       changed();properties();
     }
-    const view={font:family.id,fontStyle:style},labels={regular:'Regular',bold:'Bold',italic:'Italic',boldItalic:'Bold italic',beveled:'Beveled'};
+    const view={font:family.id,fontStyle:style},labels={regular:'Regular',bold:'Bold',italic:'Italic',boldItalic:'Bold italic',beveled:'Beveled',mini:'Mini · 5 × 9'};
     const pick=field(grid,view,'font',title,'text',Object.fromEntries(items.map(f=>[f.id,f.name+' · '+(f.source==='Installed OS font'?'OS font':'pixel')])),true);pick.dataset.prop=key;
     pick.addEventListener('change',()=>{const next=items.find(f=>f.id===view.font);choose(next.styles[style]||next.styles.regular||Object.values(next.styles)[0]);});
     if(Object.keys(family.styles).length>1){const face=field(grid,view,'fontStyle',family.source==='Installed OS font'?'Font style':'Pixel design / native grid','text',Object.fromEntries(Object.keys(family.styles).map(k=>[k,labels[k]||fonts[k]||k])),true);face.dataset.fontFor=key;face.addEventListener('change',()=>{choose(family.styles[view.fontStyle]);});}
@@ -628,7 +630,7 @@
     if(key==='scoreboardMessage')input.maxLength=100;
     if(key==='text')input.maxLength=w.type==='ticker'?6000:w.type?500:200;
     input.dataset.prop=key;input.value=w[key]??'';
-    const limits={blackThreshold:[0,255],partWidth:[0,2048],partHeight:[0,2048],scoreboardPageSeconds:[2,60],wordSeconds:[.1,60],weekGap:[0,128],letterSpacing:[-8,64],wordSpacing:[0,128],textWidth:[25,300],artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
+    const limits={textOpacity:[0,100],blackThreshold:[0,255],partWidth:[0,2048],partHeight:[0,2048],scoreboardPageSeconds:[2,60],wordSeconds:[.1,60],weekGap:[0,128],letterSpacing:[-8,64],wordSpacing:[0,128],textWidth:[25,300],artWidth:[0,1024],artHeight:[0,1024],artX:[-2048,2048],artY:[-2048,2048],artEndX:[-2048,2048],artEndY:[-2048,2048],travelSpeed:[1,500],travelSeconds:[.1,3600],startHold:[0,300],endHold:[0,300],artGap:[0,1024],gifSpeed:[1,500],artScale:[1,400],artEndScale:[1,400],artAngle:[-360,360],artEndAngle:[-720,720],textOffsetX:[-2048,2048],textOffsetY:[-2048,2048],textPadding:[0,256],lineGap:[0,128],minFont:[1,512],maxFont:[0,2048],fontSize:[0,2048],x:[0,config.width-1],y:[0,config.height-1],w:[1,config.width],h:[1,config.height],speed:[1,40],gap:[4,256],opacity:[0,100],bulbSize:[1,16],bulbGap:[0,16],thickness:[1,8],outlineSize:[1,4],textDepth:[0,8],motionAmount:[1,8],motionPeriod:[.5,60],motionSpeed:[1,80],motionGap:[0,256],inSeconds:[0,120],outSeconds:[0,120],startDelay:[0,86400],displaySeconds:[0,86400],scoreboardDelay:[0,600],shadowX:[-8,8],shadowY:[-8,8],layerOpacity:[0,100],layerBrightness:[0,200],layerContrast:[-100,100],layerHue:[-180,180],layerSaturation:[0,200],layerScale:[1,400],layerScaleEnd:[1,400],layerRotate:[-360,360],layerRotateEnd:[-360,360],layerX:[-200,200],layerY:[-200,200],layerXEnd:[-200,200],layerYEnd:[-200,200],layerSeconds:[.5,120],chromaTolerance:[0,255],shapeThickness:[1,8],cropLeft:[0,99],cropRight:[0,99],cropTop:[0,99],cropBottom:[0,99],celebrationSeconds:[2,30],celebrationWinSeconds:[2,30],celebrationFontSize:[0,2048],celebrationSpeed:[1,80],videoStart:[0,86400],startChannel:[1,8388608],birthdayDays:[0,366]};
     if(type==='number'){input.min=(limits[key]||[1,2048])[0];input.max=(limits[key]||[1,2048])[1];input.step=['wordSeconds','travelSeconds','startHold','endHold','motionPeriod','inSeconds','outSeconds','startDelay','displaySeconds'].includes(key)?.1:1;}
     if(key==='target'&&w.target){try{const p=window.TurtleRenderer.parts(window.TurtleRenderer.targetMillis(w.target,tz()),tz());input.value=p.year+'-'+String(p.month).padStart(2,'0')+'-'+String(p.day).padStart(2,'0')+'T'+String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0')+':'+String(p.second).padStart(2,'0');}catch(_){}}
     if(key==='target')input.step=1;
@@ -1260,6 +1262,7 @@
         const input=field(inner,w,key,title,'number');input.placeholder=key==='textWidth'?'100':'0';
       }
     }
+    field(inner,w,'textOpacity','Text opacity (%)','number').placeholder='100';
     if(!isOSFont(w.font))check(inner,w,'integerScale','Whole-pixel multiples of the bitmap grid');
     if(spacingOnly)return;
     field(inner,w,'verticalAlign','Vertical alignment','text',{top:'Top',middle:'Center',bottom:'Bottom'},true).value=w.verticalAlign||'middle';
@@ -1321,7 +1324,7 @@
     for(const [key,title] of [['partWidth','Box width'],['partHeight','Box height']]){
       field(body,style,key,title+' (px, 0 = auto)','number').placeholder='0';
     }
-    const menu=field(body,style,'textMotion','Movement','text',{'':'Use default',none:'Still',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',float:'Float',tilt:'Rock',pop:'Grow'},true);
+    const menu=field(body,style,'textMotion','Movement','text',{'':'Use default',none:'Still',scrollOverflow:'Scroll only if too wide',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',float:'Float',tilt:'Rock',pop:'Grow'},true);
     menu.addEventListener('input',()=>{if(!menu.value)delete style.textMotion;});
     field(body,style,'motionSpeed','Scroll speed (px/s)','number').placeholder='10';
     field(body,style,'motionPeriod','Cycle (seconds)','number').placeholder='3';
@@ -1508,7 +1511,7 @@
     if(hasText){
       field(grid,w,'textDepth',w.type==='scoreboard'?'Score 3D depth (0 = flat)':'3D text depth (0 = flat)','number').addEventListener('change',properties);
       if(w.textDepth){field(grid,w,'depthColor','3D side color','color');field(grid,w,'depthDirection','3D direction','text',{downright:'Down / right',downleft:'Down / left',upright:'Up / right',upleft:'Up / left'},true);}
-      const motion=field(grid,w,'textMotion',w.type==='scoreboard'?'Score animation':'Text animation','text',{none:'None',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',pop:'3D pop / grow',float:'Float',tilt:'Tilt / rock',flipHorizontal:'3D horizontal flip',flipVertical:'3D vertical flip',spin:'Spin / rotate',trainToward:'Perspective train · toward audience',trainAway:'Perspective train · away from audience',approach:'Fly toward audience',recede:'Fly away from audience',...(w.type==='text'?{path:'Move a text block · choose path below'}:{})},true);
+      const motion=field(grid,w,'textMotion',w.type==='scoreboard'?'Score animation':'Text animation','text',{none:'None',scrollOverflow:'Scroll only if too wide',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',pop:'3D pop / grow',float:'Float',tilt:'Tilt / rock',flipHorizontal:'3D horizontal flip',flipVertical:'3D vertical flip',spin:'Spin / rotate',trainToward:'Perspective train · toward audience',trainAway:'Perspective train · away from audience',approach:'Fly toward audience',recede:'Fly away from audience',...(w.type==='text'?{path:'Move a text block · choose path below'}:{})},true);
       motion.addEventListener('change',()=>{if(w.textMotion==='path')w.pictureMotion??='left';properties();});
       if(w.textMotion?.startsWith('scroll')||w.textMotion?.startsWith('train')){field(grid,w,'motionSpeed','Scroll speed (pixels / second)','number');field(grid,w,'motionGap','Scroll gap (pixels)','number');if(w.textMotion.startsWith('train'))field(grid,w,'motionAmount','Perspective depth','number');}
       else if(w.type==='text'&&w.textMotion==='path')pictureControls(w,wrap);

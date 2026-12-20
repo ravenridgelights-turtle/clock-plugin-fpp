@@ -29,6 +29,13 @@ const {execFileSync}=require('node:child_process');
     await call('stop');await call('save',{config});
     await page.goto('http://127.0.0.1:9801/plugin.php?page=editor.php');
     await tab('library','layers').waitFor();
+    const emoji=await page.evaluate(()=>TurtleRenderer.emojiFields({
+      type:'birthday',birthdayPerson:'a',scoreboardWeatherFormat:'🌤️',scoreboardVenueFormat:'⌛',
+      scoreboardProfile:{name:'🏈'},celebrationLabels:{goal:'🏒'},textTemplate:'🎄',
+      textStyles:{value:{text:'🌟'}},scoreboardText:{home:{text:'🎁'}},
+      celebrationCustom:{widgets:[{text:'⚾'}]}
+    },[{id:'a',name:'🎂'},{id:'b',name:'❌'}]).filter(Boolean));
+    assert.deepEqual(emoji.sort(),['🌤️','⌛','🏈','🏒','🎄','🌟','🎁','⚾','🎂'].sort());
     assert.equal(await field('stacked').isChecked(),false);
     await tab('library','add').click();assert(await field('palette').isVisible());assert(await field('layers').isHidden());
     await page.keyboard.press('ArrowRight');assert(await field('layers').isVisible());

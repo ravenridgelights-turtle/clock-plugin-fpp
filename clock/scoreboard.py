@@ -47,7 +47,7 @@ def geometry(w,width,height):
 def label_plan(text,w,part,width,height,fallback='',minimum_size=7):
     from .render import plain_measure,text_font
     style=text_style(w,part);size=min(style['fontSize'] or height,height)
-    if not style['fontSize'] and style.get('textMotion') not in ('scrollLeft','scrollRight'):
+    if not style['fontSize'] and style.get('textMotion') not in ('scrollOverflow','scrollLeft','scrollRight'):
         minimum=min(minimum_size,height)
         while size>minimum and plain_measure(text,text_font(style),size)[0]>width:
             measured=plain_measure(text,text_font(style),size)[0]

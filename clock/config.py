@@ -154,7 +154,7 @@ def label_options(v,w):
 
 def typography(raw,style):
     # Store only chosen options. Old layouts need no extra bytes per field.
-    for key,lo,hi in (('textPadding',0,256),('textOffsetX',-2048,2048),('textOffsetY',-2048,2048),
+    for key,lo,hi in (('textOpacity',0,100),('textPadding',0,256),('textOffsetX',-2048,2048),('textOffsetY',-2048,2048),
                       ('letterSpacing',-8,64),('wordSpacing',0,128),('textWidth',25,300),
                       ('lineGap',0,128),('minFont',1,512),('maxFont',0,2048)):
         if key in raw:style[key]=number(raw[key],lo,hi,key,True)
@@ -169,7 +169,7 @@ def section_motion(raw,style):
     for key in ('partWidth','partHeight'):
         if key in raw:style[key]=number(raw[key],0,2048,key,True)
     if 'textMotion' in raw:
-        style['textMotion']=choice(raw['textMotion'],('none','scrollLeft','scrollRight','scrollUp','scrollDown','float','tilt','pop'),'Section motion')
+        style['textMotion']=choice(raw['textMotion'],('none','scrollOverflow','scrollLeft','scrollRight','scrollUp','scrollDown','float','tilt','pop'),'Section motion')
     if 'motionPeriod' in raw:style['motionPeriod']=number(raw['motionPeriod'],.5,60,'Section animation period')
     if 'motionSpeed' in raw:style['motionSpeed']=number(raw['motionSpeed'],1,80,'Section scroll speed',True)
 
@@ -306,7 +306,7 @@ def _validate_layout(raw, nested=False):
         if w['type']=='birthday':
             w['birthdayPerson']=str(v.get('birthdayPerson',''))[:80];w['birthdayDays']=number(v.get('birthdayDays',0),0,366,'Upcoming birthday days',True);w['birthdayAge']=bool(v.get('birthdayAge',True));w['birthdayGreeting']=str(v.get('birthdayGreeting','HAPPY BIRTHDAY'))[:100];w['birthdayEmpty']=str(v.get('birthdayEmpty',''))[:100]
         type_effects(v,w)
-        w['textMotion']=choice(v.get('textMotion','none'),('none','pop','float','tilt','scrollLeft','scrollRight','scrollUp','scrollDown','flipHorizontal','flipVertical','spin','trainToward','trainAway','approach','recede')+(('path',) if w['type']=='text' else ()),'Text motion')
+        w['textMotion']=choice(v.get('textMotion','none'),('none','pop','float','tilt','scrollOverflow','scrollLeft','scrollRight','scrollUp','scrollDown','flipHorizontal','flipVertical','spin','trainToward','trainAway','approach','recede')+(('path',) if w['type']=='text' else ()),'Text motion')
         w['motionPeriod']=number(v.get('motionPeriod',3),.5,60,'Text animation period')
         w['motionAmount']=number(v.get('motionAmount',3),1,8,'Text animation amount',True)
         w['motionSpeed']=number(v.get('motionSpeed',10),1,80,'Text scroll speed',True)

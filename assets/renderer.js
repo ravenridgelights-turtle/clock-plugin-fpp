@@ -169,12 +169,13 @@
     if(plain)result.push([plain,false]);return memo(emojiRunCache,t,result);
   }
   function hasEmoji(t){return !!emojiMeta&&emojiRuns(t).some(run=>run[1]);}
-  function emojiFields(w){
-    return [w.weekdayNames,w.weekdayShortNames,w.monthNames,w.monthShortNames,w.weatherFallback,w.locationLabel,w.temperatureUnit,w.windUnit,w.humidityUnit,w.birthdayFormat,w.singleDay,w.manyDays,w.singleCaption,w.manyCaption,w.hmsCaption,w.fullCaption,w.compactCaption,w.missingTarget,w.missingCaption,w.daySuffix,w.hourSuffix,w.dateSeparator,w.timeSeparator,w.clockDateFormat,w.text,w.label,w.station,w.band,w.doneText,w.countdownIcon,w.countdownTitle,w.textTemplate,w.birthdayGreeting,w.birthdayEmpty,w.scoreboardTeamLabel,w.scoreboardWaitingTitle,w.scoreboardWaitingText,w.scoreboardOfflineText,w.scoreboardMessage,...Object.values(w.celebrationLabels||{}),...[...Object.values(w.textStyles||{}),...Object.values(w.scoreboardText||{})].map(a=>a.text),...(w.celebrationCustom?.widgets||[]).flatMap(emojiFields)];
+  function emojiFields(w,birthdays=[]){
+    return [w.weekdayNames,w.weekdayShortNames,w.monthNames,w.monthShortNames,w.weatherFallback,w.locationLabel,w.temperatureUnit,w.windUnit,w.humidityUnit,w.birthdayFormat,w.singleDay,w.manyDays,w.singleCaption,w.manyCaption,w.hmsCaption,w.fullCaption,w.compactCaption,w.missingTarget,w.missingCaption,w.daySuffix,w.hourSuffix,w.dateSeparator,w.timeSeparator,w.clockDateFormat,w.text,w.label,w.station,w.band,w.doneText,w.countdownIcon,w.countdownTitle,w.textTemplate,w.birthdayGreeting,w.birthdayEmpty,w.scoreboardTeamLabel,w.scoreboardWaitingTitle,w.scoreboardWaitingText,w.scoreboardOfflineText,w.scoreboardMessage,w.scoreboardVenueFormat,w.scoreboardWeatherFormat,w.scoreboardProfile?.name,w.scoreboardProfile?.abbreviation,
+      ...(w.type==='birthday'?birthdays.filter(b=>!w.birthdayPerson||w.birthdayPerson===b.id).map(b=>b.name):[]),...Object.values(w.celebrationLabels||{}),...[...Object.values(w.textStyles||{}),...Object.values(w.scoreboardText||{})].map(a=>a.text),...(w.celebrationCustom?.widgets||[]).flatMap(child=>emojiFields(child,birthdays))];
   }
   async function loadEmoji(config,timestamp=Date.now(),timezone='UTC'){
     await load();const sheets=new Set();
-    for(const w of config.widgets)for(const value of emojiFields(w))for(const token of emojiTokens(value||'')){const def=emojiDefs.get(token);if(def)sheets.add(def[0]);}
+    for(const w of config.widgets)for(const value of emojiFields(w,config.birthdays||[]))for(const token of emojiTokens(value||'')){const def=emojiDefs.get(token);if(def)sheets.add(def[0]);}
     for(const w of config.widgets)if(w.type==='countdown'&&w.countdownStyle!=='plain')for(const token of emojiTokens(countdownIcon(w,parts(timestamp,timezone)))){const def=emojiDefs.get(token);if(def)sheets.add(def[0]);}
     await Promise.all([...sheets].map(index=>{if(!emojiLoads.has(index))emojiLoads.set(index,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>{emojiSheets.set(index,im);stripCache.clear();layoutCache.clear();resolve();};im.onerror=()=>reject(new Error('Could not load bundled emoji artwork. Refresh the page after updating.'));im.src=API+'file=assets/emoji/'+emojiMeta.sheets[index].file;}));return emojiLoads.get(index);}));
   }
@@ -195,6 +196,8 @@
   }
   function fontForHeight(font,height){
     if(font.startsWith('@'))return isOutline(font)?font:'@'+fontForHeight(font.slice(1),height);
+    if(['seven','sevenSolid','miniSeven'].includes(font)&&height<15)return height>=9?'miniSeven':height>=7?'pixel':'compact';
+    if(font==='dots'&&height<18)return height>=7?'pixel':'compact';
     if(font.endsWith('Crisp')&&height<8)return height>=7?'pixel':'compact';
     if(isOutline(font))return font;
     const m=glyphs.metrics?.[font]||{},cap=m.cap||m.h||7;if(height>=cap||['sans','mono','serif','seven','sevenSolid','dots'].includes(font))return font;
@@ -217,7 +220,7 @@
         if(span<=height)break;
         size=Math.max(1,Math.min(size-1,Math.floor(size*height/span)));
       }
-      return memo(outlineCache,key,{font:b.font,top:Math.floor((height-span)/2)+Math.ceil(m.actualBoundingBoxAscent),height},64);
+      return memo(outlineCache,key,{font:b.font,natural:true,top:Math.floor((height-span)/2)+Math.ceil(m.actualBoundingBoxAscent),height},64);
     }
     const key=JSON.stringify([t,font,height]);if(outlineCache.has(key))return outlineCache.get(key);
     const b=ctx(surface(1,1)),plain=emojiMeta?emojiRuns(t).filter(r=>!r[1]).map(r=>r[0]).join(''):t,sample=plain.trim()?plain:'H';let size=Math.max(1,height),m;
@@ -225,7 +228,18 @@
     for(let i=0;i<3;i++){const actual=measure(),wanted=Math.max(1,Math.min(2048,height*3,Math.round(size*height/actual)));if(wanted===size)break;size=wanted;}
     const actual=measure();return memo(outlineCache,key,{font:b.font,top:Math.ceil(m.actualBoundingBoxAscent),height:actual},64);
   }
-  function outlinePart(t,metrics){const b=ctx(surface(1,1));b.font=metrics.font;const m=b.measureText(t),left=-Math.max(0,Math.ceil(m.actualBoundingBoxLeft));return {left,width:Math.max(1,Math.ceil(Math.max(m.width,m.actualBoundingBoxRight))-left)};}
+  function outlinePart(t,metrics,b=ctx(surface(1,1))){
+    b.font=metrics.font;
+    let m=b.measureText(t);
+    if(metrics.natural)for(let i=0;i<3;i++){
+      const span=Math.ceil(m.actualBoundingBoxAscent)+Math.ceil(m.actualBoundingBoxDescent),size=parseInt(b.font,10);
+      if(span<=metrics.height||!(size>1))break;
+      b.font=b.font.replace(/^\d+px/,Math.max(1,Math.min(size-1,Math.floor(size*metrics.height/span)))+'px');
+      m=b.measureText(t);
+    }
+    const left=-Math.max(0,Math.ceil(m.actualBoundingBoxLeft));
+    return {font:b.font,left,width:Math.max(1,Math.ceil(Math.max(m.width,m.actualBoundingBoxRight))-left),advance:m.width};
+  }
   function plainMeasure(t,font,height,reference=''){
     t=t.normalize('NFC');
     font=fontForHeight(font,height);
@@ -447,6 +461,14 @@
     return result;
   }
   function textEffects(c,w,draw){
+    if((w.textOpacity??100)<100){
+      if(w.textOpacity>0){
+        const layer=surface(c.width,c.height),d=ctx(c);
+        textEffects(layer,{...w,textOpacity:100},draw);
+        d.save();d.globalAlpha=w.textOpacity/100;d.drawImage(layer,0,0);d.restore();
+      }
+      return;
+    }
     const mode=w.textEffect||'none',depth=w.textDepth||0,moving=w.textMotion&&w.textMotion!=='none';if(mode==='none'&&!depth&&!moving){draw(c);return;}
     const outline=['outline','both'].includes(mode),shadow=['shadow','both'].includes(mode),radius=outline?(w.outlineSize||1):0,dx=shadow?(w.shadowX??1):0,dy=shadow?(w.shadowY??1):0;
     const direction=w.depthDirection||'downright',ex=direction.endsWith('left')?-1:1,ey=direction.startsWith('up')?-1:1;
@@ -491,7 +513,13 @@
       paintText(inner,t,{...w,textPadding:0,textOffsetX:0,textOffsetY:0,_partText:''});
       ctx(c).drawImage(inner,pad+dx,pad+dy);return;
     }
-    const motion=w.textMotion||'none';if(['trainToward','trainAway'].includes(motion)){paintTrain(c,t,w);return;}if(motion.startsWith('scroll')){
+    let motion=w.textMotion||'none';
+    if(motion==='scrollOverflow'){
+      const size=textHeight(w,c.height,512);
+      motion=runWidth(t,w,textFont(w),size)>c.width?'scrollLeft':'none';
+      w={...w,textMotion:motion};
+    }
+    if(['trainToward','trainAway'].includes(motion)){paintTrain(c,t,w);return;}if(motion.startsWith('scroll')){
       const scroll={...w,textMotion:'none',speed:w.motionSpeed||10,gap:w.motionGap??24,direction:motion==='scrollRight'?'right':'left'};
       textEffects(c,scroll,target=>['scrollLeft','scrollRight'].includes(motion)?plainTicker(target,scroll,t,w._elapsed||0):verticalText(target,scroll,t,w._elapsed||0,motion==='scrollDown'));
     }else textEffects(c,w,target=>plainText(target,t,w));
@@ -716,7 +744,7 @@
   }
   function scoreLabelPlan(text,w,part,width,height,fallback='',minSize=7){
     const style=scoreTextStyle(w,part);let size=Math.min(style.fontSize||height,height);
-    if(!style.fontSize&&!['scrollLeft','scrollRight'].includes(style.textMotion)){const minimum=Math.min(minSize,height);while(size>minimum&&plainMeasure(text,textFont(style),size)[0]>width)size=Math.max(minimum,Math.min(size-1,Math.floor(size*width/plainMeasure(text,textFont(style),size)[0])));if(fallback&&plainMeasure(text,textFont(style),size)[0]>width)text=fallback;if(plainMeasure(text,textFont(style),size)[0]>width){let shortened=text;while(shortened&&plainMeasure(shortened+'..',textFont(style),size)[0]>width)shortened=Array.from(shortened).slice(0,-1).join('');text=shortened?shortened+'..':'';}}
+    if(!style.fontSize&&!['scrollOverflow','scrollLeft','scrollRight'].includes(style.textMotion)){const minimum=Math.min(minSize,height);while(size>minimum&&plainMeasure(text,textFont(style),size)[0]>width)size=Math.max(minimum,Math.min(size-1,Math.floor(size*width/plainMeasure(text,textFont(style),size)[0])));if(fallback&&plainMeasure(text,textFont(style),size)[0]>width)text=fallback;if(plainMeasure(text,textFont(style),size)[0]>width){let shortened=text;while(shortened&&plainMeasure(shortened+'..',textFont(style),size)[0]>width)shortened=Array.from(shortened).slice(0,-1).join('');text=shortened?shortened+'..':'';}}
     return {text,style:{...w,...style,fontSize:Math.max(1,size),textSizing:'height',textDepth:0,textMotion:style.textMotion||'none',textEffect:style.textEffect||'none'}};
   }
   const defaultPages={pre:['broadcast','weather','city','records','rankings'],
@@ -1030,10 +1058,9 @@
   function outlineStep(value,following,font,height,reference){
     [value,font]=safeText(value,font);
     const metrics=outlineMetrics(reference,font,height),scale=height/metrics.height;
-    const b=ctx(surface(1,1));b.font=metrics.font;
-    const m=b.measureText(value),left=-Math.max(0,Math.ceil(m.actualBoundingBoxLeft));
-    const width=Math.max(1,Math.floor((Math.ceil(Math.max(m.width,m.actualBoundingBoxRight))-left)*scale));
-    const advance=following?b.measureText(value+following).width-b.measureText(following).width:m.width;
+    const b=ctx(surface(1,1)),part=outlinePart(value,metrics,b),left=part.left;
+    const width=Math.max(1,Math.floor(part.width*scale));
+    const advance=following?b.measureText(value+following).width-b.measureText(following).width:part.advance;
     return {left:left*scale,step:advance*scale,width};
   }
   // Same continuous pen as the player, independent of the strip cache size.
@@ -1089,7 +1116,7 @@
     reference=reference||t;let units=Array.from(t).slice(0,1800);t=units.join('');
     if(units.length>1&&plainMeasure(t,w.font,height,reference)[0]>maxWidth){let lo=1,hi=units.length;while(lo<hi){const mid=Math.floor((lo+hi+1)/2);if(plainMeasure(units.slice(0,mid).join(''),w.font,height,reference)[0]<=maxWidth)lo=mid;else hi=mid-1;}t=units.slice(0,clip?lo+1:lo).join('');}
     if(isOutline(w.font)){
-      const metrics=outlineMetrics(reference,w.font,height),part=outlinePart(t,metrics),raw=surface(Math.min(part.width,Math.max(1,Math.floor(4194304/metrics.height))),metrics.height),d=ctx(raw);d.font=metrics.font;d.fillStyle=w.color;
+      const metrics=outlineMetrics(reference,w.font,height),part=outlinePart(t,metrics),raw=surface(Math.min(part.width,Math.max(1,Math.floor(4194304/metrics.height))),metrics.height),d=ctx(raw);d.font=part.font;d.fillStyle=w.color;
       let baseline=metrics.top;
       if(w.font.startsWith('@')){
         const m=d.measureText(t),above=Math.ceil(m.actualBoundingBoxAscent),below=Math.ceil(m.actualBoundingBoxDescent);

@@ -173,6 +173,9 @@ def font_for_height(font, height):
         base=font[1:]
         if base in FONT_FILES:return font
         return '@'+font_for_height(base,height)
+    if font in ('seven','sevenSolid','miniSeven') and height<15:
+        return 'miniSeven' if height>=9 else 'pixel' if height>=7 else 'compact'
+    if font=='dots' and height<18:return 'pixel' if height>=7 else 'compact'
     if font.endswith('Crisp') and height<8:return 'pixel' if height>=7 else 'compact'
     metrics = GLYPHS['metrics'].get(font, {})
     cap = metrics.get('cap', metrics.get('h', 7))
@@ -216,6 +219,12 @@ def natural_line(font,height):
 def natural_part(text,font,height):
     face,baseline = natural_line(font,height)
     left,top,right,bottom = face.getbbox(text,anchor='ls')
+    # A rare stacked accent can be taller than the reference alphabet.
+    # Only reduce that run when baseline adjustment alone cannot keep it.
+    for _ in range(3):
+        if bottom-top<=height or face.size<=1:break
+        face=ttf(font,max(1,min(face.size-1,face.size*height//(bottom-top))))
+        left,top,right,bottom=face.getbbox(text,anchor='ls')
     advance = face.getlength(text)
     if (not math.isfinite(advance) or max(abs(top),abs(bottom))>4*height
             or max(abs(left),abs(right),abs(advance))>4*height*max(1,len(text))):
@@ -350,6 +359,10 @@ def paint_text(im,text,w):
         paint_text(inner,text,dict(w,textPadding=0,textOffsetX=0,textOffsetY=0,_partText=''))
         im.alpha_composite(inner,(pad+dx,pad+dy));return
     motion=w.get('textMotion','none')
+    if motion=='scrollOverflow':
+        size=text_height(w,im.height,512)
+        motion='scrollLeft' if run_width(text,w,text_font(w),size)>im.width else 'none'
+        w=dict(w,textMotion=motion)
     if motion in ('trainToward','trainAway'):
         scroll=dict(w,textMotion='none',speed=w.get('motionSpeed',10),gap=w.get('motionGap',24),direction='left' if motion=='trainToward' else 'right')
         base=Image.new('RGBA',(im.width*2,im.height))
