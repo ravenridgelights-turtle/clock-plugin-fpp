@@ -347,3 +347,9 @@ Five new tests check all leagues at six sizes in three game states, field direct
 
 - [Y passed](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50579299738), including all ten starter previews, saved scene and layer operations, merge, create, rename, copy, delete and export/import. The preview uses cached data and may show a placeholder where the player lacks media.
 - The three offline cases in test_season.py cover season display, explicitly completed seasons and openers, dated previous results, expired finals, a new scheduled opponent and actual start time. Team history stays in the inspector. The phase card shows the year when supplied. Incomplete schedules never imply a completed season. Only explicitly marked openers or complete schedules qualify. These are conditional feed fields tested on fixtures, not a guarantee an ESPN response includes them. Scores older than 24 hours stay off automatic boards.
+
+## AB • Portable project media
+
+- [Z passed](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50579606091) with stadium readings and expanded venue parity checks.
+- The backup writer uses standard ustar records for project.json and each distinct referenced uploaded picture, GIF sheet or video. It streams to a chosen file where possible, with a browser-managed Blob fallback. The importer reads bounded slices and passes media through the existing validators. Favorites are optional on restore. Shared FPP videos, remote streams, system fonts and external playback targets remain references. No server archive extraction or arbitrary path access.
+- Node checked a synthetic 68-scene, 33 MiB archive with the system tar reader, restored preferences and references, and rejected invalid and truncated inputs. Eight storage tests passed including bounded video reads. Check browser restore before publishing.

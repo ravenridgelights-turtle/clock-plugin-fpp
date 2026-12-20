@@ -142,3 +142,14 @@ class MediaSpace(unittest.TestCase):
         self.assertEqual((report['mediaCount'],report['missingCount'],report['missing']),(0,1,['Missing image']))
         self.assertTrue(Path(report['mount']).is_mount())
         self.assertEqual(report['fppVideos']['path'],str(self.video.media))
+
+    def test_export_uploaded_video_in_bounded_chunks(self):
+        ident='9'*32
+        raw=b'panel'*60000
+        self.video.index[ident]=dict(name='Renamed clip',ext='.mp4',size=len(raw))
+        (self.video.root/(ident+'.mp4')).write_bytes(raw)
+        parts=[self.video.export_part(ident,offset) for offset in (0,262144)]
+        self.assertTrue(all(len(p['data'])<=350000 for p in parts))
+        self.assertEqual(b''.join(base64.b64decode(p['data']) for p in parts),raw)
+        for key,offset in [('fpp:clip.mp4',0),(ident,-1),(ident,False),(ident,len(raw)),('a'*32,0)]:
+            with self.assertRaises(ValueError):self.video.export_part(key,offset)

@@ -164,6 +164,18 @@ json.dump(results,sys.stdout)
     await page.locator('#tc-media-viewer img').waitFor({timeout:12000});
     await page.getByRole('button',{name:'Close preview',exact:true}).click();
     await until(async()=>await page.locator('#tc-media-viewer img').count()===0);
+    await page.getByRole('button',{name:'Use Library clip.mp4',exact:true}).click();
+    await page.evaluate(()=>{window.showSaveFilePicker=undefined;TurtleTeams.remember('ncaaf','favorites','59');});
+    const backup=page.waitForEvent('download');await page.locator('#tc-backup').click();
+    const archive=path.join(tmp,'Project.tar');await (await backup).saveAs(archive);
+    assert.match(execFileSync('tar',['tf',archive],{encoding:'utf8'}),/videos\/\w+\.mp4/);
+    await page.evaluate(()=>localStorage.removeItem('tc-ncaaf-favorites'));
+    await page.locator('#tc-import').setInputFiles(archive);
+    await page.locator('#tc-import-review').waitFor({state:'visible'});
+    await page.locator('#tc-import-favorites').check();
+    await page.locator('#tc-import-replace').click();
+    await until(async()=>await page.evaluate(()=>TurtleTeams.read('ncaaf','favorites').includes('59')),20000);
+    assert(await page.locator('#tc-unsaved').isVisible());
     await call('stop');assert.deepEqual(errors,[],'GIF browser errors');
     console.log('PASS: GIF file picker, panel-pixel preparation, filtered still-image crop/fit/alpha parity, large chunked upload, prepared local frames, native/browser timing and transparency parity, background and widget layering, 2/5 fps playback, lightweight status checks, preview off/no loads, animated export/import and reload.');
   }finally{await browser.close();fs.rmSync(tmp,{recursive:true,force:true});}

@@ -204,8 +204,9 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <button type="button" id="tc-undo" class="btn btn-outline-secondary" disabled>Undo</button>
         <button type="button" id="tc-redo" class="btn btn-outline-secondary" disabled>Redo</button>
         <button type="button" id="tc-output-preview" class="btn btn-outline-secondary">Check output preview</button>
+        <button type="button" id="tc-backup" title="Pack this layout and its uploaded pictures, GIFs and videos. FPP videos and installed fonts remain linked." class="btn btn-outline-secondary">Back up project</button>
         <button type="button" id="tc-export" class="btn btn-outline-secondary">Export layout</button>
-        <label class="btn btn-outline-secondary mb-0">Import layout<input id="tc-import" type="file" accept=".json,application/json" hidden></label>
+        <label class="btn btn-outline-secondary mb-0">Import layout<input id="tc-import" type="file" accept=".tar,.json,application/json,application/x-tar" hidden></label>
       </div>
 
       <details class="border rounded p-2 mt-2 small" id="tc-sim">
@@ -267,6 +268,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
     <h2 id="tc-import-title" class="h5">Review layout</h2>
     <p id="tc-import-summary" class="fw-semibold"></p>
     <div id="tc-import-issues"></div>
+    <label id="tc-import-favorites-wrap" hidden class="small mb-2"><input type="checkbox" id="tc-import-favorites"> Add favorite teams to this browser</label>
     <hr>
     <p class="small mb-2">Replace loads the project into the editor with the clock off. Save layout applies the change to the player. Undo restores your previous layout. Uploaded files stay in the media library.</p>
     <label id="tc-import-actions-wrap" class="small mb-2"><input type="checkbox" id="tc-import-keep-actions"> Keep enabled countdown and score commands when replacing</label>
@@ -377,6 +379,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/layout-tools.js"></script>
 <script defer src="<?= $tcAsset ?>assets/output-monitor.js"></script>
 <script defer src="<?= $tcAsset ?>assets/preview.js"></script>
+<script defer src="<?= $tcAsset ?>assets/project-backup.js"></script>
 <script defer src="<?= $tcAsset ?>assets/layout-import.js"></script>
 <script defer src="<?= $tcAsset ?>assets/keyframes.js"></script>
 <script defer src="<?= $tcAsset ?>assets/location.js"></script>

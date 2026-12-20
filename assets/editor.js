@@ -772,7 +772,7 @@
       }
       const result=await api('finish_video',{token});
       live.videos=result.files;
-      return {...result.files.find(v=>v.id===result.id),kind:'video',duplicate:result.duplicate};
+      return {id:result.id,...result.files.find(v=>v.id===result.id),kind:'video',duplicate:result.duplicate};
     }catch(error){await api('cancel_video',{token}).catch(()=>{});throw error;}
   }
   async function uploadFiles(files){
@@ -809,6 +809,24 @@
       if(done){imageLibrary();settings();properties();draw();schedulePreview();}
     }finally{input.value='';input.disabled=false;total.hidden=true;}
   }
+  function teamFavorites(source){
+    return Object.fromEntries(Object.keys(leagueNames).map(k=>{
+      const ids=source?source[k]:TurtleTeams.read(k,'favorites');
+      return [k,Array.isArray(ids)?[...new Set(ids.filter(id=>typeof id==='string'&&/^[0-9]{1,8}$/.test(id)))].slice(0,24):[]];
+    }));
+  }
+  async function backupProject(){
+    if(customSession)throw Error('Finish editing the celebration first.');
+    if(previewPaused())throw Error('Backups are paused during playback.');
+    storeScene();$('backup').disabled=true;
+    try{
+      const done=await TurtleBackup.save(clone(config),teamFavorites(),(name,args)=>{
+        if(previewPaused()||disposed)throw Error('Backup interrupted by show or page change.');
+        return api(name,args);
+      },(i,n)=>message('Packing file '+i+' of '+n+'…'));
+      if(done)message('Backup prepared. Keep it private. It includes your settings and uploaded media used in this project. Shared FPP videos, installed fonts and links still use their original sources.');
+    }finally{$('backup').disabled=false;}
+  }
   async function exportLayout(){
     storeScene();const exported=clone(config),ids=[...new Set(config.scenes.flatMap(s=>[s.backgroundImage,...s.widgets.flatMap(w=>[w.image||'',...(w.celebrationCustom?.widgets||[]).map(a=>a.image||'')])]).filter(Boolean))];
     exported.assets=[];for(const id of ids)exported.assets.push(await api('export_image',{id}));
@@ -822,14 +840,22 @@
     const project=window.TurtleImport;
     try{
       if(customSession)throw new Error('Finish editing the celebration first.');
-      if(file.size>32*1024*1024)throw new Error('Layout file is too large.');
-      const raw=JSON.parse(await file.text());
+      const archive=/\.tar$/i.test(file.name);
+      if(!archive&&file.size>32*1024*1024)throw new Error('Layout JSON exceeds 32 MiB. Use a project backup for large media.');
+      const bundle=archive?await TurtleBackup.read(file):null;
+      const raw=bundle?.raw??JSON.parse(await file.text());
       if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('Choose a layout JSON object.');
       const assets=raw.assets??[];
       if(!Array.isArray(assets)||assets.length>3200)throw new Error('Invalid image bundle.');
       delete raw.assets;raw.storageReserveMiB=config.storageReserveMiB;
       const conflicts=project.sync(raw),incoming=await api('validate',{config:raw});
-      const report=project.inspect(incoming,raw,assets,live,conflicts,newWidget('text'));
+      const used=TurtleBackup.references(incoming).videos;
+      const videos=(bundle?.videos||[]).filter(v=>used.has(v.id));
+      const media={...live,videos:[...(live.videos||[]),...videos]};
+      const report=project.inspect(incoming,raw,assets,media,conflicts,newWidget('text'));
+      report.clips=videos.length;
+      const favorites=teamFavorites(bundle?.favorites||{});
+      report.favorites=Object.values(favorites).some(ids=>ids.length);
       const decision=await project.review(incoming,config,report,fontCatalog);
       if(!decision)return;
       storeScene();
@@ -839,15 +865,28 @@
       const draft=await api('validate',{config:combined}),map=new Map();
       for(const [index,im] of report.embedded.entries()){
         message('Importing image '+(index+1)+' of '+report.embedded.length+'…');
-        const uploaded=im.animation?await uploadBytes(Uint8Array.from(atob(im.data),ch=>ch.charCodeAt(0)),im.name,im.animation,im.rendering||'smooth'):await api('upload_image',{data:im.data,name:im.name,rendering:im.rendering||'smooth'});
+        const bytes=im.data instanceof Blob?new Uint8Array(await im.data.arrayBuffer()):null;
+        const uploaded=im.animation?await uploadBytes(bytes||Uint8Array.from(atob(im.data),ch=>ch.charCodeAt(0)),im.name,im.animation,im.rendering||'smooth'):await api('upload_image',{data:bytes?encodeBytes(bytes):im.data,name:im.name,rendering:im.rendering||'smooth'});
         map.set(im.id,uploaded.id);
         live.images=[...(live.images||[]).filter(i=>i.id!==uploaded.id),uploaded];
+      }
+      for(const [i,clip] of videos.entries()){
+        if(previewPaused())throw Error('Video restore is paused during playback.');
+        const name=clip.name.toLowerCase().endsWith(clip.ext)?clip.name:clip.name+clip.ext;
+        const result=await uploadClip(new File([clip.file],name),n=>message('Restoring video '+(i+1)+' of '+videos.length+' · '+Math.round(n)+'%'));
+        if(result.id!==clip.id)throw Error('The restored video does not match the backup.');
       }
       project.remap(draft.scenes.slice(first),map);project.sync(draft);
       const next=await api('validate',{config:draft});
       storeScene();
       if(customSession||JSON.stringify(config)!==source)throw new Error('The open layout changed during import. Your edits are intact. Review the import again.');
       checkpoint();useConfig(next);selected='';changed();settings();sceneTabs();imageLibrary();layers();properties();bounds();
+      if(decision.favorites){
+        for(const [league,ids] of Object.entries(favorites)){
+          const old=TurtleTeams.read(league,'favorites');
+          for(const id of ids.filter(k=>!old.includes(k)).slice(0,Math.max(0,24-old.length)).reverse())TurtleTeams.remember(league,'favorites',id);
+        }
+      }
       message('Layout imported · '+incoming.scenes.length+' scenes '+(first?'merged':'loaded')+' and '+map.size+' images. Review the result and save to apply it.');
     }finally{input.disabled=false;}
   }
@@ -1739,6 +1778,7 @@
         return r.height>0&&r.bottom>0&&r.top<innerHeight;
       }});
     $('copy-performance').addEventListener('click',()=>action(copyPerformance));$('replay-preview').addEventListener('click',replayPreview);$('preview-time').addEventListener('input',()=>{comparison.cancel(true);stopFollowing();previewHold=+$('preview-time').value;draw();});
+    $('backup').onclick=()=>action(backupProject);
     $('export').addEventListener('click',()=>action(exportLayout));
     $('import').addEventListener('change',()=>action(importLayout));
     $('upload').addEventListener('change',e=>action(()=>uploadFiles(Array.from(e.target.files))));

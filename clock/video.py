@@ -68,6 +68,21 @@ class Video:
         else:raise ValueError('Choose an uploaded or FPP video.')
         if not p.is_file() or p.is_symlink() or p.suffix.lower() not in EXTS:raise ValueError('That video is unavailable.')
         return str(p)
+    def export_part(self,ident,offset):
+        # Only locally uploaded media. A shared FPP path or URL is never read here.
+        if not isinstance(ident,str) or not re.fullmatch('[a-f0-9]{32}',ident):
+            raise ValueError('Select an uploaded video.')
+        with self.lock:
+            path=Path(self.path(ident))
+            item=self.index[ident]
+            size=path.stat().st_size
+            if not 0<size<=MAX_UPLOAD or type(offset)!=int or not 0<=offset<size:
+                raise ValueError('Invalid video backup range.')
+            with path.open('rb') as source:
+                source.seek(offset)
+                data=source.read(min(262144,size-offset))
+            return dict(size=size,name=item['name'],ext=item['ext'],data=base64.b64encode(data).decode())
+
     def begin(self,name,size):
         name=str(name)[:150];size=number(size,1,MAX_UPLOAD,'Video upload size',True);ext=Path(name).suffix.lower()
         if ext not in EXTS:raise ValueError('Choose an MP4, WebM, MKV, MOV, AVI, M4V or TS video.')

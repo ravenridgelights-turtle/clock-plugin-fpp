@@ -2850,13 +2850,13 @@ Simulation controls must never accidentally trigger real FPP sequences, playlist
 - [x] Preserve followed-team settings.
 - [x] Preserve custom scoreboard templates.
 - [x] Preserve season-display preferences.
-- [ ] Preserve favorite teams.
+- [x] Preserve favorite teams.
 - [x] Investigate top-level versus selected-scene widget conflicts.
 - [x] Prevent stale widgets from overwriting edits.
 - [x] Support merge imports.
 - [x] Support replacement imports with confirmation.
 - [ ] Provide complete project backups.
-- [ ] Include supported local media.
+- [x] Include supported local media.
 - [ ] Include portable fonts where permitted.
 - [x] Provide clear migration behavior.
 
@@ -3493,7 +3493,7 @@ Verify:
 - [ ] Storage refresh after deletion.
 - [ ] Storage refresh after upload.
 - [x] Media reuse.
-- [ ] Large project import/export.
+- [x] Large project import/export.
 - [ ] Bounded RAM during uploads.
 - [x] No unnecessary decoding of stored assets.
 - [ ] No increased scene-rendering load from unused stored files.
@@ -3664,7 +3664,7 @@ Implement it in manageable, independently testable stages instead of one uncontr
 - [x] Improve native preview.
 - [x] Add missing-font warnings.
 - [x] Improve import/export.
-- [ ] Improve backups.
+- [x] Improve backups.
 - [x] Add simulation controls.
 
 ### Phase 9 — Advanced designer functionality

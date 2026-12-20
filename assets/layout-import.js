@@ -17,7 +17,8 @@
     let count=0,commands=0,streams=0;
     for(const item of assets){
       if(!item||typeof item.id!=='string'||!/^[a-f0-9]{32}$/.test(item.id)||supplied.has(item.id)||
-         typeof item.data!=='string'||!item.data.length||item.data.length>(item.animation?1733336:470000))
+         !(item.data instanceof Blob?item.data.size>0&&item.data.size<=(item.animation?1300000:350000):
+           typeof item.data==='string'&&item.data.length>0&&item.data.length<=(item.animation?1733336:470000)))
         throw Error('The layout contains an invalid, duplicate or oversized image.');
       supplied.set(item.id,item);
     }
@@ -143,6 +144,9 @@
     area.replaceChildren();
     $('summary').textContent=input.width+' × '+input.height+' · '+input.scenes.length+' scenes · '+report.count+
       ' widgets · '+report.images+' images ('+report.embedded.length+' bundled) · '+report.videos+' video files · '+input.birthdays.length+' birthdays';
+    $('favorites-wrap').hidden=!report.favorites;
+    $('favorites').checked=false;
+    if(report.clips)line(report.clips+' local video files bundled. Installed fonts and shared FPP videos still use player files.');
     if(report.streams)line(report.streams+' video links may contact external services during preview or playback. Only load a project you trust.');
     if(report.unused)line(report.unused+' unused embedded images will be skipped.');
     if(report.conflicts.length)line('The selected scene differs from the top-level copy. Using the saved scene for '+report.conflicts.join(', ')+'.');
@@ -174,7 +178,7 @@
         area.replaceChildren();
         if(!['merge','replace'].includes(mode)){resolve(null);return;}
         for(const [face,select] of choices)replaceFont(face,select.value);
-        resolve({mode,actions});
+        resolve({mode,actions,favorites:$('favorites').checked});
       },{once:true});
       dialog.showModal();
     });
