@@ -35,7 +35,11 @@
       for(const details of center.querySelectorAll('#tc-sim[open],#tc-timeline[open],#tc-performance[open]')){
         chrome-=Math.max(0,details.offsetHeight-details.querySelector('summary').offsetHeight);
       }
-      const width=Math.max(16,Math.min(available,Math.max(16,height-chrome-2)*canvas.width/canvas.height));
+      // Near the bottom of the page, a partly visible editor may have less
+      // height than its own toolbars. Do not squeeze the handles together.
+      const aspect=canvas.width/canvas.height;
+      const minimum=Math.min(320,Math.max(16,fullHeight-chrome-2)*aspect);
+      const width=Math.max(16,Math.min(available,Math.max(minimum,(height-chrome-2)*aspect)));
       set('--tc-stage-limit',Math.floor(width)+'px');
     }
     const observer=window.ResizeObserver?new ResizeObserver(refresh):null;

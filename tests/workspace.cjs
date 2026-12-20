@@ -45,6 +45,12 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
       await page.locator('[data-prop="countdownTitle"]').fill('MERRY CHRISTMAS');assert.ok(Math.abs(body-await page.evaluate(()=>scrollY))<2,'Editing deep settings keeps preview on screen');
       await page.locator('#tc-inspector').evaluate(el=>{el.scrollTop=el.scrollHeight;});
     }
+    // Scroll until the editor is only partly visible. The handles must
+    // stay distinct while its toolbars occupy the visible area.
+    await page.locator('#tc-workspace').evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-innerHeight+260));
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert((await page.locator('#tc-canvas').boundingBox()).width>=180,'Partial viewport keeps usable editing area');
+    await align();
     // Selecting another layer starts its settings at the top, with names intact.
     await page.locator('#tc-library').evaluate(el=>{el.scrollTop=el.scrollHeight;});
     await page.locator('#tc-layers [data-sort-id="layer_39"] .tc-layer-select').click();

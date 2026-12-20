@@ -44,12 +44,16 @@ const { execFileSync } = require('node:child_process');
     const selected=page.locator('.tc-widget[data-id="clock"]');
     // Selecting a widget can change the inspector and move the workspace.
     // Center the actual target before sending raw viewport coordinates.
-    await selected.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    await page.locator('#tc-workspace').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+    await page.waitForFunction(()=>document.getElementById('tc-canvas').getBoundingClientRect().width>=320);
     await selected.hover();
     const before=await selected.boundingBox();
     await page.mouse.move(before.x+before.width/2,before.y+before.height/2);
     await page.mouse.down();await page.mouse.move(before.x+before.width/2+20,before.y+before.height/2+12,{steps:5});await page.mouse.up();
-    assert.ok(Number(await page.locator('[data-prop="x"]').inputValue())>21);
+    assert.ok(Number(await page.locator('[data-prop="x"]').inputValue())>21,
+      JSON.stringify({before,after:await selected.boundingBox(),errors,hit:await selected.evaluate(el=>{
+        const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.className;
+      })}));
     await selected.locator('.tc-handle').scrollIntoViewIfNeeded();
     const h=await selected.locator('.tc-handle').boundingBox();
     const oldWidth=Number(await page.locator('[data-prop="w"]').inputValue());

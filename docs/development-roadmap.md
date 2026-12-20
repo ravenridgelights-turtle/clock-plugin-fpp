@@ -2768,8 +2768,8 @@ These implementations may produce different font metrics and pixel output.
 - [x] Improve cache invalidation.
 - [x] Prevent stale preview responses.
 - [x] Ensure identical scoreboard game-state selection.
-- [ ] Ensure identical scoreboard footer information.
-- [ ] Ensure identical offseason behavior.
+- [x] Ensure identical scoreboard footer information.
+- [x] Ensure identical offseason behavior.
 
 ## 69. Add accurate native preview mode
 
