@@ -503,10 +503,11 @@ def _validate_layout(raw, nested=False):
             if text==[]:text={}
             if not isinstance(text,dict):raise ValueError('Invalid scoreboard text styles.')
             w['scoreboardText']={}
-            for key in ('scoreboardTicks','scoreboardField','scoreboardTopClock'):
+            for key in ('scoreboardTicks','scoreboardField','scoreboardTopClock','scoreboardClock','scoreboardWinner',
+                        'scoreboardTimeouts','scoreboardPossession','scoreboardDown','scoreboardYard','scoreboardPeriods','scoreboardLivePeriods'):
                 if key in v:w[key]=bool(v[key])
             for part in ('team','status','start','matchup','meta','away','home','holder','ball','timeouts','down',
-                         'periods','awayPeriods','homePeriods','score','missing'):
+                         'periods','awayPeriods','homePeriods','score','missing','yard','awayTimeouts','homeTimeouts','winner'):
                 if part not in ('team','status','start','matchup','meta') and part not in text:continue
                 style=text.get(part,{})
                 if not isinstance(style,dict):raise ValueError('Invalid scoreboard text section.')

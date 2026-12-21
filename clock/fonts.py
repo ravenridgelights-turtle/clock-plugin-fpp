@@ -67,7 +67,7 @@ for root in ROOTS:
    if style in entry['styles']:continue
    FONT_FILES[key]=str(path);entry['styles'][style]=key
   except (OSError,ValueError):continue
-FONTS=tuple(key for key,_ in BUILTINS)+PIXELS+('miniSeven',)+tuple(FONT_FILES)
+FONTS={key for key,_ in BUILTINS} | set(PIXELS) | {'miniSeven'} | set(FONT_FILES)
 FONT_FILES.update({key+'Crisp':value for key,value in list(FONT_FILES.items())})
 
 
@@ -77,7 +77,7 @@ def catalog():
  built[2]['styles'].update({key:key for key in PIXELS if 'bold' in key})
  built[-1]['styles'].update(beveled='seven',mini='miniSeven')
  installed=[]
- for family in FAMILIES.values():
+ for family in list(FAMILIES.values()):
   revisions={}
   for name in family['styles'].values():
    try:
@@ -89,7 +89,7 @@ def catalog():
 
 
 def normalize(key,family='',style='regular'):
- if key in FONTS:return key
+ if isinstance(key,str) and key in FONTS:return key
  if isinstance(key,str) and re.fullmatch(r'os_[a-f0-9]{12}',key):
   entry=next((f for f in FAMILIES.values() if f['id']==family or f['name']==family),None)
   return entry['styles'].get(style if isinstance(style,str) else 'regular',entry['styles'].get('regular',next(iter(entry['styles'].values())))) if entry else 'sans'

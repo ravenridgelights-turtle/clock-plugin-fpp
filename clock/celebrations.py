@@ -86,7 +86,7 @@ def paint(tile,w,event,age,logos=None,images=None,config=None,now=None):
     """One readable headline; all moving art stays below its reserved band."""
     from .render import paint_text,paint_widget
     from .scoreboard import geometry
-    g=geometry(w,*tile.size);full=w.get('celebrationArea','center')=='full';x=0 if full else g['side'];y=0;width=tile.width if full else tile.width-2*g['side'];height=tile.height if full else g['body'];width=max(1,width);height=max(1,height)
+    g=geometry(w,*tile.size,w.get('_game'));full=w.get('celebrationArea','center')=='full';x=0 if full else g['side'];y=0;width=tile.width if full else tile.width-2*g['side'];height=tile.height if full else g['body'];width=max(1,width);height=max(1,height)
     area=Image.new('RGBA',(width,height),'#081425');kind=event['kind'];team=event['team'];duration=event.get('duration',7);palette=w.get('celebrationPalette') or [team.get('color','#ffcf4a'),'#ffffff','#42a5ff','#ff3b4e'];title=w.get('celebrationLabels',{}).get(kind) or TITLES.get(kind,'SCORE!')
     def primitives(surface):
         d=ImageDraw.Draw(surface);u=lambda a:round(a*surface.width/128);v=lambda a:round(a*surface.height/64)

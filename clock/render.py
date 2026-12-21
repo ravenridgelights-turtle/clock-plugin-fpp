@@ -275,7 +275,7 @@ def text_font(w):
 
 def snap_height(w,height):
     font=w.get('font','pixel')
-    if not w.get('integerScale') or font in FONT_FILES:return height
+    if (w.get('textSizing')=='height' and w.get('fontSize')) or not w.get('integerScale') or font in FONT_FILES:return height
     font=font_for_height(text_font(w),height)
     step=bitmap_metrics(font)[1]
     # A five-pixel grid is the smallest. Never expand past the available box.
@@ -548,7 +548,9 @@ def _paint_text(im, text, w):
         if measured<=width: break
         size=max(w.get('minFont',1),min(size-1,int(size*width/measured)))
     size=snap_height(w,size)
-    base=plain_raster(text,font,size,w['color'],w.get('dimColor','#17283d'),width,clip=w.get('textSizing','fit')!='fit')
+    # Keep the alignment origin when a fixed line extends beyond its crop.
+    limit=max(width,min(16384,262144//size)) if w.get('textSizing')=='height' and w.get('fontSize') else width
+    base=plain_raster(text,font,size,w['color'],w.get('dimColor','#17283d'),limit,clip=w.get('textSizing','fit')!='fit')
     bw,bh=base.size
     x = 0 if w.get('align') == 'left' else width-bw if w.get('align') == 'right' else (width-bw)//2
     im.alpha_composite(base, (x, (height-bh)//2))
@@ -1075,7 +1077,8 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
         event=scores.get('_celebrations',{}).get(w['id'])
         if event:
             from .celebrations import paint as celebrate
-            celebrate(tile,w,event,max(0,elapsed-event.get('sceneStart',0)),logos,images,config,now)
+            from .sports import scoreboard_game
+            celebrate(tile,dict(w,_game=scoreboard_game(w,scores,now.timestamp())),event,max(0,elapsed-event.get('sceneStart',0)),logos,images,config,now)
     elif kind == 'video':
         media=getattr(images,'media',None);source=media.frame(w) if media else None
         if source is not None:tile.alpha_composite(source)

@@ -43,6 +43,8 @@ class Clock:
         self.data.mkdir(parents=True, exist_ok=True)
         self.run.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
+        from .user_fonts import UserFonts
+        self.user_fonts=UserFonts(self.data)
         self.config = validate(read_json(self.data/'layout.json', default_config()))
         self.images = Images(self.data/'images',self.run/'uploads')
         self.video=Video(self.data/'videos',self.data.parent.parent/'videos',monotonic);self.images.media=self.video;self.video_preview_check=0
@@ -476,6 +478,15 @@ class Clock:
                     if w['type']=='scoreboard' and w.get('scoreboardInfo') in ('rotate','scoringSummary') and not w.get('hidden')
                     and w.get('scoreboardDetails') and w.get('scoreboardLayout') in ('adaptive','stadium','broadcast')
                     and w['h']>=40 and w.get('scoreboardText',{}).get('meta',{}).get('visible',True))
+        for w in view['widgets']:
+            if (w['type']!='scoreboard' or w.get('hidden') or w.get('scoreboardLayout')!='adaptive'
+                    or not w.get('scoreboardDetails') or w.get('scoreboardInfo')!='auto'):continue
+            game=scoreboard_game(w,scores,now)
+            from .scoreboard import game_strip,period_window
+            if game_strip(w,game,w['w'],w['h'])=='table':
+                unit=max(7,w['h']*7//64)
+                left=max(w['w']*27//100*3//4,3*unit+max(1,w['h']//64))
+                pages+=(period_window(game,w['scoreboardLeague'],w['w']-left,unit,now).start,)
         return (ident,int(now) if fast else int(now)//60,arrivals,pages,json.dumps(weather,sort_keys=True),json.dumps(scores,sort_keys=True),json.dumps(self.logos.versions(),sort_keys=True) if scores else '')
 
     def output_frame(self, now, force=False, refresh=True):
@@ -734,6 +745,8 @@ class Clock:
             return self.snapshot()
         if action == 'countdown_preset':
             return countdown_api.preset_values(request.get('preset',''),self.now(),request.get('timezone',self.config['timezone']))
+        if action == 'font_upload':
+            return self.user_fonts.upload(request,self.config['storageReserveMiB'],lambda:self.background_blocked or self.state['state']=='paused')
         if action == 'font_catalog':
             from .fonts import catalog
             return catalog()

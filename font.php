@@ -10,7 +10,12 @@ try {
     $response = json_decode(fgets($socket, 8192), true);
     fclose($socket);
     $path = !empty($response['ok']) ? realpath($response['data']['path'] ?? '') : false;
-    if (!$path || (!str_starts_with($path, '/usr/share/fonts/') && !str_starts_with($path, '/usr/local/share/fonts/')) || !is_file($path)) { throw new RuntimeException('Font unavailable.'); }
+    $tcRoot = (getenv('TURTLE_CLOCK_DATA') ?: rtrim($settings['mediaDirectory'] ?? '', '/') . '/plugindata/clock-plugin-fpp') . '/fonts';
+    $private = $path && !is_link($tcRoot) && dirname($path) === realpath($tcRoot)
+        && preg_match('/^[a-f0-9]{64}[.](ttf|otf)$/D', basename($path))
+        && $key === 'os_' . substr(basename($path), 0, 12);
+    header('X-Content-Type-Options: nosniff');
+    if (!$path || (!$private && !str_starts_with($path, '/usr/share/fonts/') && !str_starts_with($path, '/usr/local/share/fonts/')) || !is_file($path)) { throw new RuntimeException('Font unavailable.'); }
     header('Content-Type: ' . (str_ends_with(strtolower($path), '.otf') ? 'font/otf' : 'font/ttf'));
     $coverage = $response['data']['coverage'] ?? '';
     if (preg_match('/^[a-f0-9.]{1,3500}$/D', $coverage)) {

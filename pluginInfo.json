@@ -12,6 +12,7 @@
   "dependencies": {
     "packages": [
       "python3-pil",
+      "opentype-sanitizer",
       "fonts-dejavu-core",
       "fonts-dejavu-extra",
       "fonts-liberation2",
