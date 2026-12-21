@@ -1,5 +1,11 @@
 # Changes
 
+## 2.9.0
+
+- Select individual text regions on the panel. Open Text studio to compare seven weekdays, set fixed heights, adjust spacing, match selected scenes, upload validated outline fonts and export a still pixel SVG.
+- Keep fixed text aligned inside a crop and optionally resize it with the layer. Group controls by selection and tuck long tips away.
+- Add live football and final period displays to Game day with per-stat choices, team timeouts, a possession marker, winner and additional overtime columns.
+
 ## 2.8.0
 
 - Share widget defaults, limits and raster rules. Preserve widget dimensions when moving, extension data on round trips and individual text styles on output.

@@ -14,6 +14,30 @@
        align:label?'center':w.align,fontRendering:w.fontRendering,visible:true,text:''};
     return w[sectionKey][part]??={...base,text:base.text||''};
   }
+  // Freeze only the current crop. Paths carry numeric pixel runs, never labels or font data.
+  function svg(canvas,region){
+    const [x,y,width,height]=region||[0,0,canvas.width,canvas.height];
+    const pixels=canvas.getContext('2d').getImageData(x,y,width,height);
+    const rgb=new Uint8Array(pixels.data.buffer),paths=new Map();
+    let runs=0;
+    for(let row=0;row<height;row++){
+      for(let col=0;col<width;){
+        const start=col,i=(row*width+col)*4;
+        while(++col<width){
+          const j=(row*width+col)*4;
+          if(rgb[i]!==rgb[j]||rgb[i+1]!==rgb[j+1]||rgb[i+2]!==rgb[j+2]||rgb[i+3]!==rgb[j+3])break;
+        }
+        if(!rgb[i+3])continue;
+        if(++runs>60000)throw Error('Reduce the box size or use crisp edges for SVG export.');
+        const color=Array.from(rgb.subarray(i,i+4),v=>v.toString(16).padStart(2,'0')).join('');
+        if(!paths.has(color))paths.set(color,[]);
+        paths.get(color).push('M'+start+' '+row+'h'+(col-start)+'v1H'+start+'Z');
+      }
+    }
+    if(!paths.size)throw Error('There are no visible pixels to export.');
+    const shapes=Array.from(paths,([rgba,list])=>'<path fill="#'+rgba.slice(0,6)+'" fill-opacity="'+(parseInt(rgba.slice(6),16)/255)+'" d="'+list.join('')+'"/>');
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" shape-rendering="crispEdges">'+shapes.join('')+'</svg>';
+  }
   function open({w,config,part,element:el,fonts,upload,inputs,tz,canLoad,commit}){
     const R=TurtleRenderer,draft=structuredClone(w),style=section(draft,part),board=w.type==='scoreboard';
     const modal=el('dialog','tc-studio'),title=el('h2','',w.name+(part?' / '+document.getElementById('tc-context-part').textContent:''));
@@ -22,7 +46,7 @@
     const canvas=el('canvas'),readout=el('div','tc-studio-readout'),error=el('span','tc-studio-error'),footer=el('footer');
     error.setAttribute('role','alert');readout.setAttribute('aria-live','polite');
     canvas.setAttribute('aria-label','Selected widget at panel resolution');
-    const stage=el('div','tc-studio-stage');stage.append(canvas);left.append(stage,readout);
+    const stage=el('div','tc-studio-stage');canvas.style.backgroundColor=config.background||'#000';stage.append(canvas);left.append(stage,readout);
     header.append(el('small','','TEXT STUDIO'),title);
     body.append(left,controls);footer.append(error);modal.append(header,body,footer);
     function button(box,text,click,name=text){
@@ -42,7 +66,6 @@
       const row=el('label','tc-check'),input=el('input','form-check-input');input.type='checkbox';input.checked=value;
       row.append(input,document.createTextNode(text));box.append(row);input.onchange=()=>{change?.(input.checked);refresh();};return input;
     }
-    const numbers=new Map();
     function step(box,title,obj,key,fallback=0,min=null,max=null){
       const group=el('div','tc-step'),label=el('span','',title),input=el('input','form-control');
       input.type='number';input.value=obj[key]??fallback;input.dataset.studio=key;input.setAttribute('aria-label',title);
@@ -62,7 +85,7 @@
           update();input.onchange();
         },(delta>0?'Increase ':'Decrease ')+title);
       }
-      numbers.set(key,input);box.append(group);return input;
+      box.append(group);return input;
     }
     let actual=style.fontSize||draft.h,version=0,uploading=false;
     function fixed(value){
@@ -114,7 +137,8 @@
     if(w.type!=='ticker'){step(grid,'Line gap',style,'lineGap');step(grid,'Padding',style,'textPadding');}
     menu(details,'Outline font edges',{crisp:'Crisp',smooth:'Smooth'},'rendering',style.fontRendering||'crisp',v=>style.fontRendering=v);
     const file=el('input');file.type='file';file.hidden=true;file.accept='.ttf,.otf';controls.append(file);
-    const importButton=button(controls,'＋ Upload font',()=>file.click(),'Upload TTF or OTF font');
+    const actions=rows();
+    const importButton=button(actions,'＋ Upload font',()=>file.click(),'Upload TTF or OTF font');
     file.onchange=async()=>{
       if(!file.files[0])return;
       uploading=importButton.disabled=apply.disabled=true;error.textContent='Checking font…';
@@ -127,6 +151,17 @@
     };
     const help=el('details');help.append(el('summary','','How sizing works'),el('p','','Change text height to lock the line in pixels. A smaller box clips the edges. Fit follows the box. Native uses the original bitmap grid. A cell of 0 uses the full section. Uploaded fonts stay on this player, even if you cancel. Use fonts you have permission to install.'));
     left.append(help);
+    let crop;
+    const exportBtn=button(actions,'Export pixel SVG',()=>{
+      try{
+        const data=svg(canvas,crop),link=el('a');
+        link.download='Turtle-Clock-'+(part||w.type)+'.svg';
+        link.href=URL.createObjectURL(new Blob([data],{type:'image/svg+xml'}));link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+      }catch(e){error.textContent=e.message;}
+    });
+    help.append(el('p','','Exports this frame as pixel paths with the box dimensions. Live values become a still snapshot.'));
+    exportBtn.disabled=true;
     const match=el('details','tc-match'),targets=[];
     const isDay=weekday(w);
     const compatible=other=>isDay?weekday(other):other.type===w.type&&(!['weekday','weekdays'].includes(w.type)||!weekday(other));
@@ -175,7 +210,7 @@
       left.insertBefore(fit,help);
     }
     function refresh(){
-      const mine=++version;
+      const mine=++version;exportBtn.disabled=true;
       requestAnimationFrame(async()=>{
         if(mine!==version||!modal.open||uploading)return;
         error.textContent='';apply.textContent=chosen().length?'Apply to '+(chosen().length+1)+' layers':'Apply';
@@ -188,8 +223,23 @@
           await R.load();await Promise.all([R.loadFonts(preview),R.loadEmoji(preview,timestamp,tz)]);
           if(!modal.open||mine!==version||!canLoad())return;
           const metrics={id:item.id,cells:new Map()};
+          preview._transparent=true;
           R.draw(canvas,preview,timestamp,weather,tz,sports,1,null,metrics);
           const cell=metrics.cells.get(item.id)?.find(c=>c.part===part);
+          crop=cell?.rect;
+          if(crop){
+            // Outline the selected cell on a separate preview layer. Keep the SVG clean.
+            const [x,y,a,b]=crop;
+            const masked=el('canvas');masked.width=item.w;masked.height=item.h;
+            const ink=masked.getContext('2d');
+            ink.drawImage(canvas,0,0);ink.fillStyle='#030b17a0';ink.fillRect(0,0,item.w,item.h);
+            ink.clearRect(x,y,a,b);ink.drawImage(canvas,x,y,a,b,x,y,a,b);
+            ink.strokeStyle='#4fbcff';ink.strokeRect(x-.5,y-.5,a+1,b+1);
+            masked.style.backgroundColor=canvas.style.backgroundColor;
+            masked.setAttribute('aria-label',title.textContent);
+            stage.replaceChildren(masked);
+          }else if(!canvas.isConnected)stage.replaceChildren(canvas);
+          exportBtn.disabled=!!part&&!cell;
           actual=part?style.fontSize||cell?.rect[3]||7:metrics.height||style.fontSize||item.h;
           const mode=(style.textSizing||w.textSizing)==='height'?'Fixed':sizing.selectedOptions[0].text;
           readout.textContent=item.w+' × '+item.h+' px  ·  '+(part&&!cell?'Section outside this frame':mode+' · '+actual+' px');
@@ -216,8 +266,8 @@
       }
       try{
         commit(()=>{
-          if(part)Object.assign(section(w,part),style);
-          else Object.assign(w,draft);
+          const selected=section(w,part);
+          copyKeys(selected,style,[...typeKeys,'color','align','textPadding',...(part?['text','partWidth','partHeight','textOffsetX','textOffsetY']:['w','h','text'])]);
           for(const {other} of others){
             const target=section(other,part);
             copyKeys(target,style,typeKeys);
@@ -230,8 +280,8 @@
       }catch(e){error.textContent=e.message;}
     });
     apply.classList.add('tc-primary');
-    document.getElementById('turtle-clock').append(modal);
+    (document.fullscreenElement||document.getElementById('turtle-clock')).append(modal);
     modal.onclose=()=>{version++;modal.remove();};modal.showModal();refresh();
   }
-  window.TurtleStudio={open};
+  window.TurtleStudio={open,svg};
 })();

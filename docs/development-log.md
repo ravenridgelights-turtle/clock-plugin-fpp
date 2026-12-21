@@ -445,3 +445,9 @@ Five new tests check all leagues at six sizes in three game states, field direct
 - The release candidate's local Python suite ran 388 tests with 386 passing and two PHP checks skipped on this host. Six local Node suites passed, including the 68-scene backup. Use the Actions run on the exact release commit for the complete result.
 - The player now records the most recent switch gap, pause length, idle time and frames accepted during pause. A simulated remote sequence held a scene, returned after the configured ten idle seconds and recorded zero paused frames. A negative control reports unexpected sends. Hidden nested seconds do not force a rebuild. Visible nested seconds update each second.
 - **Resume on the physical PocketBeagle** using [the after-show checks](performance.md#checking-stutter-on-a-controller). The three open boxes require physical evidence. Record firmware, board, storage, continuous-motion 10/20 fps readings, visible scene switches, takeover and delayed return. Automated results do not certify scanout or storage behavior on that board.
+
+## AR • 2.9.0 designer and game stats
+
+- Reviewed the four panel recordings. Tested the private nine-scene layout locally across 450 frames with missing-font fallbacks. No project data or uploaded media belong in this repository.
+- The [browser and player checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/50711558356) exercised multi-scene matching, saved sizes, cancel, countdown hit areas, font sanitation and scoring controls. The release suite adds undo, proportional drag, fixed crop alignment, SVG runs and inspector focus checks.
+- Inspected 128 × 64 football examples with zero timeouts, possession, down and distance, a missing period, OT and OT2. The simulated feed cannot confirm physical panel legibility or frame pacing. Continue the three hardware checks in [performance](performance.md#checking-stutter-on-a-controller) after the show.

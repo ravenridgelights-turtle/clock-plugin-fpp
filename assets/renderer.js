@@ -808,7 +808,7 @@
     const strip=gameStrip(w,g,width,height);
     if(ribbon||strip==='table')foot=1+4*pad+3*base;
     if(strip==='drive')foot=1+3*pad+2*base;
-    if(strip==='result')foot=0;
+    if(strip==='result')foot=w.scoreboardWinner!==false&&(g.away.winner||g.home.winner)&&styles.status.visible&&scoreTextStyle(w,'winner').visible?1+2*pad+base:0;
     if(strip)for(const k in footer)delete footer[k];
     const above=w.scoreboardTopClock??(w.scoreboardLayout==='broadcast');
     const body=height-foot,side=Math.max(1,Math.floor(width*27/100)),middle=width-2*side,teamH=styles.team.visible&&height>=24?Math.min(wanted('team'),Math.max(1,Math.floor(body/3))):0,statusH=styles.status.visible&&height>=32?Math.min(wanted('status'),Math.max(1,Math.floor(body/3))):0;
@@ -1062,10 +1062,11 @@
   }
   function paintStrip(c,w,g,layout,label,timestamp){
     const {pad,body,side,strip}=layout;
-    if(strip==='result')return;
+    if(body>=c.height)return;
     const {width,height}=c,b=ctx(c),unit=Math.max(7,Math.floor(height*7/64)),top=body+1+pad,step=unit+pad,info=g.info||{};
     const rect=(x,y,a,h,color)=>{b.fillStyle=color;b.fillRect(x,y,a,h);};
     rect(0,body,width,height-body,'#101c31');rect(0,body,width,1,'#53667d');
+    if(strip==='result'){label(scoreboardStatus(g,w.scoreboardLeague),[pad,top,width-2*pad,unit],'meta');return;}
     if(strip==='drive'){
       for(const [key,x] of [['away',0],['home',width-side]]){
         const team=g[key];
@@ -1164,8 +1165,8 @@
     for(const [t,x,key] of [[g.away,0,'away'],[g.home,width-side,'home']]){
       b.fillStyle='#141923';b.fillRect(x,0,side,body);b.fillStyle=t.id===w.scoreboardTeam?w.accent||'#ffcf4a':t.color||'#303947';b.fillRect(x,0,side,padding);
       const entry=teamLogo(w.scoreboardLeague,t.id);if(w.scoreboardLogos!==false&&entry)b.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,layout.logo,layout.logo,'contain'),x+Math.floor((side-layout.logo)/2),3*padding);
-      else label(t.abbreviation,[x+padding,3*padding,Math.max(1,side-2*padding),Math.max(1,body-(layout.ribbon?0:layout.teamH)-5*padding)],key);
-      if(layout.ribbon&&(!entry||w.scoreboardLogos===false))continue;
+      else label(t.abbreviation,[x+padding,3*padding,Math.max(1,side-2*padding),Math.max(1,body-(layout.ribbon||layout.strip?0:layout.teamH)-5*padding)],key);
+      if((layout.ribbon||layout.strip)&&(!entry||w.scoreboardLogos===false))continue;
       label(w.scoreboardNames==='name'?t.name:t.abbreviation,[x+padding,body-padding-layout.teamH,Math.max(1,side-2*padding),layout.teamH],key,t.abbreviation);
     }
     const [x,y,ww,hh]=layout.score,score=surface(ww,hh),scoreStyle=w.scoreboardText?.score||{};
@@ -1173,7 +1174,7 @@
     paintText(score,sectionText(w,g,scoreStyle.text,value),{...w,...scoreStyle});b.drawImage(score,x,y);
     w._cells?.push({part:'score',rect:layout.score,text:value});
     let status=scoreboardStatus(g,w.scoreboardLeague),key='status';
-    if(layout.strip&&g.state==='post'&&w.scoreboardWinner!==false&&scoreTextStyle(w,'status').visible){
+    if(layout.strip&&g.state==='post'&&w.scoreboardWinner!==false&&scoreTextStyle(w,'status').visible&&scoreTextStyle(w,'winner').visible){
       const winner=[g.away,g.home].find(t=>t.winner);
       if(winner){status=winner.abbreviation+' WINS';key='winner';}
     }

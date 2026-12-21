@@ -207,6 +207,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
               <label>Grid step (px) <input type="number" class="form-control" min="1" max="128" id="tc-snap-step" value="1"></label>
               <label><input type="checkbox" id="tc-snap-objects"> Snap to panel and layers</label>
               <label><input type="checkbox" id="tc-ratio"> Keep proportions</label>
+              <label><input type="checkbox" id="tc-scale-text"> Scale fixed text with box height</label>
               <label><input type="checkbox" id="tc-around-center"> Resize from center</label>
               <label><input type="checkbox" id="tc-outlines" checked> Widget boundaries</label>
               <label><input type="checkbox" id="tc-guides" checked> Alignment guides</label>

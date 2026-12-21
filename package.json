@@ -1,7 +1,7 @@
 {
   "name": "turtle-clock-fpp-tests",
   "private": true,
-  "version": "2.8.0",
+  "version": "2.9.0",
   "scripts": {
     "test": "node tests/run.cjs"
   },

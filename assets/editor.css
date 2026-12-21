@@ -328,7 +328,9 @@
 .tc-app .tc-studio canvas{display:block;width:100%;max-height:15rem;object-fit:contain;image-rendering:pixelated}
 .tc-app .tc-studio-readout{font-variant-numeric:tabular-nums;text-align:center}
 .tc-app .tc-days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem}
-.tc-app .tc-days canvas{border-radius:.3rem}
+.tc-app .tc-days canvas{border-radius:.3rem;background:#000}
+.tc-app.tc-tabbed #tc-property-tabs:not(:empty){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.75rem),1fr));gap:.15rem}
+.tc-app.tc-tabbed #tc-property-tabs button{min-width:0;font-size:.8rem;line-height:1.15;padding:.45rem .2rem;white-space:normal}
 .tc-app .tc-studio details{padding:.7rem .85rem;border:1px solid var(--tc-line);border-radius:.7rem;min-width:0}
 .tc-app .tc-studio summary{font-weight:600;cursor:pointer}
 .tc-app .tc-studio details[open]>*+*{display:block;margin-top:.75rem}

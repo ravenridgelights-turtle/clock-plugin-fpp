@@ -7,6 +7,18 @@ from clock.render import (natural_part,bitmap_letters,font_for_height,text_heigh
 
 
 class TextRuns(unittest.TestCase):
+    def test_fixed_text_keeps_height_and_alignment_when_clipped(self):
+        settings=dict(font='pixel',integerScale=True,textSizing='height',fontSize=10,
+                      color='#ffffff',textMetrics='natural')
+        self.assertEqual(text_height(settings,8),10)
+        for align,x in [('left',0),('center',40),('right',80)]:
+            wide=Image.new('RGBA',(100,10))
+            small=Image.new('RGBA',(20,10))
+            for target in (wide,small):
+                paint_text(target,'FRI SUN',dict(settings,align=align))
+            self.assertTrue(small.getbbox())
+            self.assertEqual(small.tobytes(),wide.crop((x,0,x+20,10)).tobytes())
+
     def test_overhangs_kerning_and_whitespace(self):
         for name in ('sansItalic','serifItalic','monoItalic'):
             for height in (8,14,24,36):

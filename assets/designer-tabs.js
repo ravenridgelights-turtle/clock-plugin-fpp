@@ -122,7 +122,7 @@
         }
       }
       const choices=Object.fromEntries(Object.entries(labels).filter(([k])=>groups.has(k)));
-      tabs(right,'Widget controls',choices,k=>{show(k);for(const node of groups.get(k))if(node.tagName==='DETAILS')node.open=true;});
+      tabs(right,'Widget controls',choices,k=>{show(k);for(const node of groups.get(k))if(node.tagName==='DETAILS'&&!node.classList.contains('tc-inline-help'))node.open=true;});
       right.hidden=legacy.checked;
       show(memory.get(widget),same);
     }

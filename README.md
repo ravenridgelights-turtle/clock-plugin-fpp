@@ -2,6 +2,15 @@
 
 A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
 
+## Version 2.9.0
+
+Save a **Project backup** before updating. Update in Plugin Manager after the show, then reload the designer. Keep your original font files separately.
+
+- **Match weekdays**. Click the weekday in the preview and open **Text studio**. Expand **Match across scenes**, select the layers, then click **Fit all 7 days at one height**. Check the seven samples. **Apply** changes the selected layers in one undo step. **Save layout** sends the change to the player. Repeat to copy future edits. Color, position and box size are optional. Locked targets are skipped.
+- **Set a size**. Enter a text height in pixels to keep it fixed. A smaller box clips the line. Choose **Fit inside box** for automatic sizing or enable **Move and resize → Scale fixed text with box height** for proportional dragging. Click a countdown title, number, caption or icon to select that part. Use **Text parts** for transformed layers.
+- **Upload font** accepts individual TTF and OTF files up to 4 MiB each, with 24 faces per controller. The player needs the OpenType Sanitizer package and saves validated fonts locally even if you cancel the edit. Use only fonts licensed for display and delivery to your editor browsers. Upload them again on a replacement player. **Export pixel SVG** saves the displayed frame or section as scalable pixel paths. Keep the widget for live values and editable text.
+- **Game stats** opens settings for the selected board. Choose **Use automatic game stats** for Game day with the footer on and automatic information. At 96 × 48 or larger, choose live football possession, timeouts, down and field position or a period table. Final scores can include the winner and a period table. Missing periods show a dash. Additional columns page every four seconds. A custom footer stays in place until you choose **Restore automatic stats**.
+
 ## Version 2.8.0
 
 Save a **Project backup** before updating. Update through Plugin Manager when the show is idle and reload the designer.

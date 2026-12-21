@@ -107,7 +107,7 @@
     });
     dialog.oncancel=e=>{e.preventDefault();close();};
     document.addEventListener('keydown',e=>{
-      if(!focused)return;
+      if(!focused||e.target.closest?.('.tc-studio'))return;
       if(e.key==='Escape'){e.preventDefault();close();}
       if(e.key.startsWith('Arrow'))e.preventDefault();
     },true);

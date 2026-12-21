@@ -67,6 +67,10 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Validate location coordinates, city results and time zones with offline tests.
 - [x] Check tabbed tools, map selection, timeline and a browser-only draft during a paused show in Chromium.
 - [x] Check a one-second game clock, a quarter-by-team strip, a field marker and independent scoreboard labels.
+- [x] Add direct section selection, focused Text studio controls, seven-day sizing and one-step matching across selected scenes.
+- [x] Sanitize custom TTF and OTF faces, load them from player storage and preserve the editable widget when exporting pixel paths.
+- [x] Add sport-specific Game day settings, team timeouts, possession, field position, final winner and paged period scores.
+- [x] Exercise the private layout and inspect simulated 128 × 64 live and overtime frames. See [2.9 verification](development-log.md#ar--290-designer-and-game-stats).
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.
