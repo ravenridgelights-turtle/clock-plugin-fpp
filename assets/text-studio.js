@@ -38,7 +38,7 @@
     const shapes=Array.from(paths,([rgba,list])=>'<path fill="#'+rgba.slice(0,6)+'" fill-opacity="'+(parseInt(rgba.slice(6),16)/255)+'" d="'+list.join('')+'"/>');
     return '<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" shape-rendering="crispEdges">'+shapes.join('')+'</svg>';
   }
-  function open({w,config,part,element:el,fonts,upload,inputs,tz,canLoad,commit}){
+  function open({w,config,part,hit,element:el,faceNames,fonts,upload,inputs,tz,canLoad,commit}){
     const R=TurtleRenderer,draft=structuredClone(w),style=section(draft,part),board=w.type==='scoreboard';
     const modal=el('dialog','tc-studio'),title=el('h2','',w.name+(part?' / '+document.getElementById('tc-context-part').textContent:''));
     modal.id='tc-studio';title.id='tc-studio-title';modal.setAttribute('aria-labelledby',title.id);
@@ -113,7 +113,11 @@
       family.replaceChildren();
       for(const f of fonts){
         const group=el('optgroup');group.label=f.name;
-        for(const [face,id] of Object.entries(f.styles))group.append(new Option(f.name+(face==='regular'?'':' · '+face),id));
+        for(const [face,id] of Object.entries(f.styles)){
+          const name=f.source==='Built-in pixel font'?faceNames[id]||({mini:'Seven segment · 5 × 9'}[face])||f.name:
+            f.name+(face==='regular'?'':' · '+(face==='boldItalic'?'Bold italic':face[0].toUpperCase()+face.slice(1)));
+          group.append(new Option(name,id));
+        }
         family.append(group);
       }
       family.value=style.font;
@@ -135,7 +139,7 @@
     const details=el('details');details.append(el('summary','','Spacing & rendering'));controls.append(details);
     const grid=el('div','tc-studio-grid');details.append(grid);step(grid,'Word space',style,'wordSpacing',0);step(grid,'Letter width %',style,'textWidth',100);
     if(w.type!=='ticker'){step(grid,'Line gap',style,'lineGap');step(grid,'Padding',style,'textPadding');}
-    menu(details,'Outline font edges',{crisp:'Crisp',smooth:'Smooth'},'rendering',style.fontRendering||'crisp',v=>style.fontRendering=v);
+    const edges=menu(details,'Outline font edges',{crisp:'Crisp',smooth:'Smooth'},'rendering',style.fontRendering||'crisp',v=>style.fontRendering=v);
     const file=el('input');file.type='file';file.hidden=true;file.accept='.ttf,.otf';controls.append(file);
     const actions=rows();
     const importButton=button(actions,'＋ Upload font',()=>file.click(),'Upload TTF or OTF font');
@@ -211,6 +215,7 @@
     }
     function refresh(){
       const mine=++version;exportBtn.disabled=true;
+      edges.parentElement.hidden=fonts.some(f=>f.source==='Built-in pixel font'&&Object.values(f.styles).includes(style.font));
       requestAnimationFrame(async()=>{
         if(mine!==version||!modal.open||uploading)return;
         error.textContent='';apply.textContent=chosen().length?'Apply to '+(chosen().length+1)+' layers':'Apply';
@@ -222,10 +227,12 @@
           if(!canLoad()){readout.textContent='Preview paused during playback.';return;}
           await R.load();await Promise.all([R.loadFonts(preview),R.loadEmoji(preview,timestamp,tz)]);
           if(!modal.open||mine!==version||!canLoad())return;
-          const metrics={id:item.id,cells:new Map()};
+          const metrics={id:item.id,part,cells:new Map()};
           preview._transparent=true;
           R.draw(canvas,preview,timestamp,weather,tz,sports,1,null,metrics);
-          const cell=metrics.cells.get(item.id)?.find(c=>c.part===part);
+          const cells=(metrics.cells.get(item.id)||[]).filter(c=>c.part===part);
+          const distance=cell=>Math.abs(cell.rect[0]-hit.rect[0])+Math.abs(cell.rect[1]-hit.rect[1]);
+          const cell=hit?cells.sort((a,b)=>distance(a)-distance(b))[0]:cells[0];
           crop=cell?.rect;
           if(crop){
             // Outline the selected cell on a separate preview layer. Keep the SVG clean.
@@ -240,9 +247,11 @@
             stage.replaceChildren(masked);
           }else if(!canvas.isConnected)stage.replaceChildren(canvas);
           exportBtn.disabled=!!part&&!cell;
-          actual=part?style.fontSize||cell?.rect[3]||7:metrics.height||style.fontSize||item.h;
-          const mode=(style.textSizing||w.textSizing)==='height'?'Fixed':sizing.selectedOptions[0].text;
-          readout.textContent=item.w+' × '+item.h+' px  ·  '+(part&&!cell?'Section outside this frame':mode+' · '+actual+' px');
+          actual=cell?.height||metrics.height||style.fontSize||cell?.rect[3]||item.h;
+          const mode=sizing.value==='height'?'Fixed':sizing.selectedOptions[0].text;
+          const [boxWidth,boxHeight]=crop?crop.slice(2):[item.w,item.h];
+          readout.textContent=boxWidth+' × '+boxHeight+' px  ·  '+(part&&!cell?'Section outside this frame':mode+' · '+actual+' px');
+          if(part&&cell&&sizing.value==='height'&&style.fontSize>actual)error.textContent='This section limits text to '+actual+' px.';
           if(days.isConnected){
             days.replaceChildren();
             for(let i=0;i<7;i++){

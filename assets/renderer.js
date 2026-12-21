@@ -556,6 +556,12 @@
   }
   function paintText(c,t,w){
     if(w.visible===false)return;
+    // Studio measures the selected line independently of the other labels on a card.
+    if(w._metrics?.part){
+      const {_metrics:meter,_section:key}=w;
+      const selected=key===meter.part;
+      w={...w,_metrics:selected?meter:null};
+    }
     if(w._partText)t=w._textContext?templateText(w,w._partText,...w._textContext,t):expand(w._partText,{value:t});
     if(w.partWidth||w.partHeight){
       const inner=surface(Math.min(c.width,w.partWidth||c.width),Math.min(c.height,w.partHeight||c.height));
@@ -1133,7 +1139,15 @@
         b.drawImage(badge,x,y);x+=hh+1;ww-=hh+1;
       }
       const planned=scoreLabelPlan(sectionText(w,g,style.text,text),w,part,ww,hh,style.text?'':fallback,g&&!layout.ribbon&&!layout.strip&&part!=='start'?7:5),target=surface(ww,hh);
-      w._cells?.push({part,rect,text:planned.text});
+      if(w._cells){
+        const cell={part,rect,text:planned.text};
+        w._cells.push(cell);
+        if(w._metrics?.part===part){
+          // Period labels share one style. Measure each cell at its own available width.
+          planned.style._section=part;
+          planned.style._metrics=cell;
+        }
+      }
       paintText(target,planned.text,planned.style);b.drawImage(target,x,y);
     }
     if(!g){
@@ -1164,14 +1178,16 @@
     const {pad:padding,body,side}=layout;
     for(const [t,x,key] of [[g.away,0,'away'],[g.home,width-side,'home']]){
       b.fillStyle='#141923';b.fillRect(x,0,side,body);b.fillStyle=t.id===w.scoreboardTeam?w.accent||'#ffcf4a':t.color||'#303947';b.fillRect(x,0,side,padding);
-      const entry=teamLogo(w.scoreboardLeague,t.id);if(w.scoreboardLogos!==false&&entry)b.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,layout.logo,layout.logo,'contain'),x+Math.floor((side-layout.logo)/2),3*padding);
+      const entry=teamLogo(w.scoreboardLeague,t.id);
+      if(w.scoreboardLogos!==false&&entry)w._cells?.push({part:'logo',rect:[x+Math.floor((side-layout.logo)/2),3*padding,layout.logo,layout.logo]});
+      if(w.scoreboardLogos!==false&&entry)b.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,layout.logo,layout.logo,'contain'),x+Math.floor((side-layout.logo)/2),3*padding);
       else label(t.abbreviation,[x+padding,3*padding,Math.max(1,side-2*padding),Math.max(1,body-(layout.ribbon||layout.strip?0:layout.teamH)-5*padding)],key);
       if((layout.ribbon||layout.strip)&&(!entry||w.scoreboardLogos===false))continue;
       label(w.scoreboardNames==='name'?t.name:t.abbreviation,[x+padding,body-padding-layout.teamH,Math.max(1,side-2*padding),layout.teamH],key,t.abbreviation);
     }
     const [x,y,ww,hh]=layout.score,score=surface(ww,hh),scoreStyle=w.scoreboardText?.score||{};
     const value=g.state==='pre'?(w.scoreboardVs??'VS'):g.away.score+(w.scoreboardSeparator??' - ')+g.home.score;
-    paintText(score,sectionText(w,g,scoreStyle.text,value),{...w,...scoreStyle});b.drawImage(score,x,y);
+    paintText(score,sectionText(w,g,scoreStyle.text,value),{...w,...scoreStyle,_section:'score'});b.drawImage(score,x,y);
     w._cells?.push({part:'score',rect:layout.score,text:value});
     let status=scoreboardStatus(g,w.scoreboardLeague),key='status';
     if(layout.strip&&g.state==='post'&&w.scoreboardWinner!==false&&scoreTextStyle(w,'status').visible&&scoreTextStyle(w,'winner').visible){

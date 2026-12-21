@@ -86,6 +86,8 @@ const fs=require('node:fs');
     await $('property-tabs').locator('[data-tab=type]').click();assert.equal(await $('highlight').isVisible(),false);
     await $('property-tabs').locator('[data-tab=parts]').click();await $('highlight').waitFor();
     await $('studio-open').click();
+    await studio('fontSize').fill('6');
+    await page.waitForFunction(()=>document.querySelector('.tc-studio-readout').innerText.endsWith('Fixed · 6 px'));
     await studio('text').fill('LIGHTS');await $('studio').locator('.tc-primary').click();
     assert.equal((await save()).widgets[1].textStyles.title.text,'LIGHTS');
     await page.locator('[data-scene="c"]').click();await pick('board',.52,.3);
@@ -94,6 +96,16 @@ const fs=require('node:fs');
     await $('game-stats').getByLabel('Table of quarters').last().uncheck();
     const board=(await save()).widgets[0];
     assert.equal(board.scoreboardTimeouts,false);assert.equal(board.scoreboardPeriods,false);
+    const periodCells=await page.evaluate(board=>{
+      const canvas=document.createElement('canvas'),metrics={id:board.id,cells:new Map(),part:'periods'};
+      const w={...board,scoreboardGame:'end',scoreboardPeriods:true,scoreboardLogos:false};
+      const away={id:'1',abbreviation:'ATL',score:'10',lines:[7,3,0,0]};
+      const home={id:'2',abbreviation:'CLE',score:'14',lines:[0,7,7,0],winner:true};
+      const g={id:'end',date:new Date().toISOString(),state:'post',detail:'Final',period:4,away,home,info:{}};
+      TurtleRenderer.draw(canvas,{width:128,height:64,widgets:[w],brightness:100,background:'#000'},Date.now(),{},'UTC',{nfl:[g]},1,null,metrics);
+      return metrics.cells.get(w.id).filter(c=>c.part==='periods').map(c=>[c.text,c.height]);
+    },board);
+    assert.deepEqual(periodCells,[['Q1',7],['Q2',7],['Q3',7],['Q4',7]]);
     assert.deepEqual(errors,[]);
     console.log('PASS Text studio cross-scene matching, cancel, countdown click targets and adaptive game controls');
   }finally{await browser.close();}

@@ -24,7 +24,14 @@
   function sceneCurrent(){return config?.scenes.find(s=>s.id===config.selectedScene);}
   function storeScene(){const scene=sceneCurrent();if(scene)for(const key of sceneFields)scene[key]=config[key];}
   function bindScene(){extraLayers.clear();const scene=sceneCurrent();if(scene)for(const key of sceneFields)config[key]=scene[key];}
-  function useConfig(next){config=next;bindScene();comparison?.edited();if(!config.widgets.some(w=>w.id===selected))selected='';}
+  function useConfig(next){
+    const previous=config?.selectedScene,part=selectedPart(current());
+    config=next;bindScene();comparison?.edited();
+    const w=current();
+    if(!w)selected='';
+    if(part&&w&&w.type===focusPart.widget.type&&previous===config.selectedScene)focusPart.widget=w;
+    else focusPart=null;
+  }
   function changed(){stopFollowing();storeScene();comparison?.edited();timeline?.refresh();dirty=true;$('unsaved').hidden=false;updateDimensions();schedulePreview();draw();}
   function checkpoint(){if(!config)return;stopFollowing();storeScene();undo.push(clone(config));if(undo.length>40)undo.shift();redo=[];historyButtons();}
   function historyButtons(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;}
@@ -418,6 +425,12 @@
     const w=current();
     if(w.type==='clock'&&hit.part==='value'&&!w.textStyles?.value){focusPart=null;designer.reveal($('props-typography'));contextBar();return;}
     if(['possession','stats'].includes(hit.part))return showStats(w);
+    if(hit.part==='logo'){
+      const input=$('properties').querySelector('[data-prop="scoreboardLogos"]');
+      focusPart={widget:w,part:'logo',hit};
+      if(input){designer.reveal(input);input.focus({preventScroll:true});input.scrollIntoView({block:'nearest'});}
+      contextBar();return;
+    }
     choosePart(w,hit.part,hit);
   }
   function editContent(id,event){
@@ -437,7 +450,7 @@
     bar.hidden=!one;highlight.hidden=true;
     if(!one){set(title,w?'Multiple layers':'Widget settings');return;}
     const board=w.type==='scoreboard',labelsForPart=board?scoreTextSections:sectionNames(w);
-    const name=part==='stats'?'Game stats':labelsForPart?.[part]||labels[w.type];
+    const name=part==='stats'?'Game stats':part==='logo'?'Team logos':labelsForPart?.[part]||labels[w.type];
     set(title,(part?w.name+' / ':'')+(part?name:w.name||name));
     set($('context-layer'),w.name);set($('context-part'),name);
     const list=cells.get(w.id),hit=focusPart?.hit;
@@ -464,7 +477,7 @@
     const w=current(),part=selectedPart(w);
     if(!w)return;
     storeScene();stopFollowing();
-    TurtleStudio.open({w,config,part,labels:labels,element,fonts:fontCatalog,upload:uploadFont,
+    TurtleStudio.open({w,config,part,hit:part&&focusPart?.hit,element,faceNames:fonts,fonts:fontCatalog,upload:uploadFont,
       inputs:comparison.inputs(live),tz:tz(),canLoad:()=>!previewPaused()&&!document.hidden&&!disposed,
       commit(fn){
         if(current()!==w)throw Error('Select the widget again before applying.');
