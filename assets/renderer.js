@@ -510,6 +510,14 @@
     for(let i=0;i<alpha.length;i++)if(!visited[i]&&alpha[i]<128)result[i]=0;
     return result;
   }
+  function effectInsets(w){
+    const mode=w.textEffect||'none',depth=w.textDepth||0;
+    const outline=['outline','both'].includes(mode),shadow=['shadow','both'].includes(mode),radius=outline?(w.outlineSize||1):0,dx=shadow?(w.shadowX??1):0,dy=shadow?(w.shadowY??1):0;
+    const direction=w.depthDirection||'downright',ex=direction.endsWith('left')?-1:1,ey=direction.startsWith('up')?-1:1;
+    let left=Math.max(radius,-dx,-ex*depth),right=Math.max(radius,dx,ex*depth),top=Math.max(radius,-dy,-ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0),bottom=Math.max(radius,dy,ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0);
+    if(w.effectFit==='clip')left=right=top=bottom=0;
+    return {left,right,top,bottom,outline,shadow,radius,dx,dy,ex,ey};
+  }
   function textEffects(c,w,draw){
     if((w.textOpacity??100)<100){
       if(w.textOpacity>0){
@@ -520,10 +528,7 @@
       return;
     }
     const mode=w.textEffect||'none',depth=w.textDepth||0,moving=w.textMotion&&w.textMotion!=='none';if(mode==='none'&&!depth&&!moving){draw(c);return;}
-    const outline=['outline','both'].includes(mode),shadow=['shadow','both'].includes(mode),radius=outline?(w.outlineSize||1):0,dx=shadow?(w.shadowX??1):0,dy=shadow?(w.shadowY??1):0;
-    const direction=w.depthDirection||'downright',ex=direction.endsWith('left')?-1:1,ey=direction.startsWith('up')?-1:1;
-    let left=Math.max(radius,-dx,-ex*depth),right=Math.max(radius,dx,ex*depth),top=Math.max(radius,-dy,-ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0),bottom=Math.max(radius,dy,ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0);
-    if(w.effectFit==='clip')left=right=top=bottom=0;
+    const {left,right,top,bottom,outline,shadow,radius,dx,dy,ex,ey}=effectInsets(w);
     if(w._metrics)w._metrics.insets=top+bottom;
     if(c.width<=left+right||c.height<=top+bottom){draw(c);return;}
     const body=surface(c.width-left-right,c.height-top-bottom);draw(body);
@@ -1413,5 +1418,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
+  window.TurtleRenderer={load,effectInsets,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
 })();

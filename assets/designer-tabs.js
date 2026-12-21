@@ -97,7 +97,7 @@
         let last='content';
         for(const child of grid.children){
           const name=child.querySelector('[data-prop]')?.dataset.prop||'';
-          if(child.id==='tc-venue-options')last='board';
+          if(['tc-venue-options','tc-game-stats'].includes(child.id))last='board';
           else if(/^scoreboard(Card|Stat$|Waiting|Offline|TeamLabel)/.test(name))last='waiting';
           else if(/^scoreboard(Layout|Info|Names|Page|Message|Hide|Weather|Celsius|Clock|Field|Ribbon|Ticks|Live|TopClock)/.test(name)||name==='accent')last='board';
           else if(/^scoreboard(League|Team|Game|Delay)/.test(name))last='content';
@@ -110,9 +110,9 @@
         }
       }
       if(!legacy.checked){
-        for(const note of wrap.querySelectorAll('p.small.text-body-secondary')){
-          if(note.textContent.length<140||note.children.length||note.closest('.tc-sports,[role="alert"],[data-score-actions]')||note.id)continue;
-          const help=element('details','tc-inline-help'),summary=element('summary','small','Tips');
+        for(const note of wrap.querySelectorAll('p.small.text-body-secondary,small.tc-wide')){
+          if(note.textContent.length<86||note.children.length||note.closest('[role="alert"],[data-score-actions]')||note.id)continue;
+          const help=element('details','tc-inline-help tc-wide'),summary=element('summary','small','Tips');
           summary.title=note.textContent;
           note.replaceWith(help);help.append(summary,note);
           for(const list of groups.values()){

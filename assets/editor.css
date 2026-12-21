@@ -283,3 +283,71 @@
   .tc-app .tc-tabs button[aria-selected=true]{border:2px solid Highlight}
   .tc-app :is(#tc-preview,.tc-thumb,.tc-example){forced-color-adjust:none}
 }
+
+/* Keep the preview and its selected layer together. */
+.tc-app{--tc-tint:color-mix(in srgb,var(--bs-body-color,#edf2ff) 5%,transparent);--tc-ink:var(--bs-primary-text-emphasis,#6fb5ff);--tc-line:var(--bs-border-color,#41516a);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.tc-app :is(.tc-library,.tc-inspector,.tc-preview-wrap,.tc-toolbar){border-radius:1rem!important}
+.tc-app :is(.tc-library,.tc-inspector,.tc-preview-wrap){box-shadow:0 5px 16px #0000000d}
+.tc-app :is(.form-control,.form-select,.btn){border-radius:.55rem}
+.tc-app :is(.tc-tabs,.tc-preview-tools){gap:.35rem}
+.tc-app .tc-tabs{background:var(--tc-tint);padding:.25rem;border-radius:.75rem}
+.tc-app .tc-tabs:empty{display:none}
+.tc-app .tc-tabs button:not([aria-selected=true]){background:transparent;border-color:transparent;font-weight:500}
+.tc-app .tc-tabs button:hover{box-shadow:inset 0 0 0 1px var(--tc-line)}
+.tc-app .tc-tabs button[aria-selected=true]{box-shadow:0 1px 4px #0002}
+.tc-app .tc-inspector-title h2{overflow-wrap:anywhere;line-height:1.4;font-weight:650}
+.tc-app .tc-inspector-title h2:before{content:"";display:inline-block;height:.67em;width:.67em;background:#37c9ae;border-radius:50%;margin-right:.5em}
+.tc-app #tc-properties .tc-group{border:0;padding:.15rem}
+.tc-app #tc-properties .tc-prop-grid{gap:.75rem}
+.tc-app #tc-properties .tc-inline-help{background:transparent;border:none;padding:0;margin:0}
+.tc-app .tc-inline-help summary{color:var(--tc-ink);cursor:pointer}
+.tc-app .tc-game-stats{display:grid;gap:.55rem;background:var(--tc-tint);border-radius:.85rem;padding:.9rem;scroll-margin-top:12rem}
+.tc-app .tc-game-stats small,.tc-app #tc-context small,.tc-app .tc-studio header small{font-size:.7rem;font-weight:650;letter-spacing:.07em;color:var(--tc-ink)}
+.tc-app #tc-highlight{position:absolute;pointer-events:none;outline:2px solid #40e2c3;box-shadow:0 0 0 3px #05181088;z-index:99}
+.tc-app #tc-context{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-top:.9rem;padding:.65rem .85rem;background:var(--bs-body-bg,#161b23);border:1px solid var(--tc-line);border-radius:.85rem}
+.tc-app #tc-context>div{display:grid;gap:.1rem;flex:1 1 8rem;min-width:0}
+.tc-app #tc-context :is(small,strong){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-app #tc-context strong{font-size:.92rem}
+.tc-app :is(#tc-context,.tc-studio) .btn{color:inherit;background:var(--tc-tint);border:1px solid var(--tc-line);padding:.4rem .7rem;font-weight:550}
+.tc-app :is(#tc-context,.tc-studio) .btn:hover{border-color:#429cf0}
+.tc-app #tc-context #tc-studio-open,.tc-app .tc-studio .tc-primary{background:#1963c7;color:#fff;border-color:transparent}
+.tc-app dialog.tc-studio{border:1px solid var(--tc-line);width:min(54rem,95vw);max-height:92dvh;padding:0;color:var(--bs-body-color,#ecf1fc);background:var(--bs-body-bg,#141b26);border-radius:1.15rem;box-shadow:0 32px 100px #0006;overscroll-behavior:contain}
+.tc-app .tc-studio::backdrop{background:#050915b8;backdrop-filter:blur(4px)}
+.tc-app .tc-studio :is(header,footer){position:sticky;z-index:1;display:flex;align-items:center;gap:.75rem;padding:1rem 1.35rem;background:inherit;color:inherit;width:100%;height:auto}
+.tc-app .tc-studio header{top:0;border-bottom:1px solid var(--tc-line)}
+.tc-app .tc-studio header small{white-space:nowrap}
+.tc-app .tc-studio header h2{font-size:1.05rem;line-height:1.4;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;margin:0 auto 0 0}
+.tc-app .tc-studio footer{bottom:0;border-top:1px solid var(--tc-line)}
+.tc-app .tc-studio-error{color:var(--bs-danger-text-emphasis,#ff9b92);font-size:.8rem;margin-right:auto}
+.tc-app .tc-studio-body{display:grid;grid-template-columns:1.12fr 1fr;align-items:start}
+.tc-app .tc-studio-body>div{padding:1.25rem;min-width:0;display:grid;gap:.9rem;font-size:.87rem}
+.tc-app .tc-studio-controls{background:var(--tc-tint)}
+.tc-app .tc-studio-body label{min-width:0;font-weight:500}
+.tc-app .tc-studio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.tc-app .tc-studio-stage{background-color:#070e18;background-image:radial-gradient(#869ab225 1px,transparent 1px);background-size:10px 10px;display:grid;place-items:center;border-radius:.9rem;min-height:11rem;padding:1.5rem;grid-template-columns:minmax(0,1fr)}
+.tc-app .tc-studio canvas{display:block;width:100%;max-height:15rem;object-fit:contain;image-rendering:pixelated}
+.tc-app .tc-studio-readout{font-variant-numeric:tabular-nums;text-align:center}
+.tc-app .tc-days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem}
+.tc-app .tc-days canvas{border-radius:.3rem}
+.tc-app .tc-studio details{padding:.7rem .85rem;border:1px solid var(--tc-line);border-radius:.7rem;min-width:0}
+.tc-app .tc-studio summary{font-weight:600;cursor:pointer}
+.tc-app .tc-studio details[open]>*+*{display:block;margin-top:.75rem}
+.tc-app .tc-studio details[open]>.tc-check{display:flex}
+.tc-app .tc-studio details[open]>.tc-studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr))}
+.tc-app .tc-match-list{max-height:10rem;overflow:auto;display:grid;overflow-wrap:anywhere}
+.tc-app .tc-match-list label{margin:.45rem 0}
+.tc-app .tc-step{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.15rem}
+.tc-app .tc-step span{grid-column:1/-1;margin-bottom:.2rem}
+.tc-app .tc-step input{appearance:textfield;min-width:0;text-align:center;padding:.25rem}
+.tc-app .tc-step input::-webkit-inner-spin-button{appearance:none}
+.tc-app .tc-step .btn{font-size:1rem;padding:.35rem .55rem}
+.tc-app .tc-studio :is(select,textarea,input:not([type=checkbox])){width:100%;font-size:.9rem}
+.tc-app .tc-studio input[type=color]{height:2.3rem}
+@media(max-width:720px){
+ .tc-app .tc-studio-body{grid-template-columns:minmax(0,1fr)}
+ .tc-app .tc-studio-stage{min-height:5rem;padding:.9rem}
+ .tc-app .tc-studio canvas{max-height:8rem}
+ .tc-app .tc-studio header small{display:none}
+ .tc-app .tc-studio-body>div{padding:.9rem}
+ .tc-app .tc-studio :is(header,footer){padding:.75rem}
+}

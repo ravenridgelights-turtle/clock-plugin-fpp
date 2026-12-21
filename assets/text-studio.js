@@ -1,0 +1,237 @@
+/* Work on a detached widget. The editor commits all matching layers in one undo step. */
+(()=>{
+  'use strict';
+  const weekday=w=>['weekday','weekdays'].includes(w.type)&&w.weekdayMode!=='all';
+  const typeKeys=['font','fontFamily','fontStyle','fontMissing','fontRendering','fontSize','textSizing','textMetrics','integerScale','letterSpacing','wordSpacing','textWidth','lineGap'];
+  const copyKeys=(to,from,keys)=>{for(const k of keys)if(from[k]===undefined)delete to[k];else to[k]=from[k];};
+  function section(w,part){
+    if(!part)return w;
+    const board=w.type==='scoreboard',sectionKey=board?'scoreboardText':'textStyles';
+    if(!w[sectionKey]||Array.isArray(w[sectionKey]))w[sectionKey]={};
+    const label=w.type==='countdown'&&['title','caption','completed'].includes(part);
+    const base=board&&part!=='score'?TurtleRenderer.scoreTextStyle(w,part):
+      {font:label?w.countdownLabelFont||'pixel':w.font,fontSize:label?0:w.fontSize,color:label&&part!=='completed'?w.accent:w.color,
+       align:label?'center':w.align,fontRendering:w.fontRendering,visible:true,text:''};
+    return w[sectionKey][part]??={...base,text:base.text||''};
+  }
+  function open({w,config,part,element:el,fonts,upload,inputs,tz,canLoad,commit}){
+    const R=TurtleRenderer,draft=structuredClone(w),style=section(draft,part),board=w.type==='scoreboard';
+    const modal=el('dialog','tc-studio'),title=el('h2','',w.name+(part?' / '+document.getElementById('tc-context-part').textContent:''));
+    modal.id='tc-studio';title.id='tc-studio-title';modal.setAttribute('aria-labelledby',title.id);
+    const header=el('header'),body=el('div','tc-studio-body'),controls=el('div','tc-studio-controls'),left=el('div','tc-studio-preview');
+    const canvas=el('canvas'),readout=el('div','tc-studio-readout'),error=el('span','tc-studio-error'),footer=el('footer');
+    error.setAttribute('role','alert');readout.setAttribute('aria-live','polite');
+    canvas.setAttribute('aria-label','Selected widget at panel resolution');
+    const stage=el('div','tc-studio-stage');stage.append(canvas);left.append(stage,readout);
+    header.append(el('small','','TEXT STUDIO'),title);
+    body.append(left,controls);footer.append(error);modal.append(header,body,footer);
+    function button(box,text,click,name=text){
+      const b=el('button','btn btn-sm',text);b.type='button';b.setAttribute('aria-label',name);b.title=name;b.onclick=click;box.append(b);return b;
+    }
+    button(header,'×',()=>modal.close(),'Close text studio');
+    function field(box,label,node,key){
+      const row=el('label','',label);node.dataset.studio=key;node.setAttribute('aria-label',label);row.append(node);box.append(row);return node;
+    }
+    function menu(box,title,items,key,value,change){
+      const select=field(box,title,el('select','form-select'),key);
+      for(const [id,text] of Object.entries(items))select.append(new Option(text,id));
+      select.value=value;select.onchange=()=>{change(select.value);refresh();};return select;
+    }
+    const rows=()=>{const group=el('div','tc-studio-grid');controls.append(group);return group;};
+    function check(box,text,value,change){
+      const row=el('label','tc-check'),input=el('input','form-check-input');input.type='checkbox';input.checked=value;
+      row.append(input,document.createTextNode(text));box.append(row);input.onchange=()=>{change?.(input.checked);refresh();};return input;
+    }
+    const numbers=new Map();
+    function step(box,title,obj,key,fallback=0,min=null,max=null){
+      const group=el('div','tc-step'),label=el('span','',title),input=el('input','form-control');
+      input.type='number';input.value=obj[key]??fallback;input.dataset.studio=key;input.setAttribute('aria-label',title);
+      const limits=()=>{const {low,high}=TurtleWidgetLibrary.bounds(key,draft,config);input.min=min??low;input.max=max??high;};
+      limits();input.onfocus=limits;
+      const update=()=>{
+        if(input.value==='')return;
+        limits();obj[key]=Math.min(+input.max,Math.max(+input.min,Math.round(+input.value)));
+        if(key==='fontSize')fixed(obj[key]);refresh();
+      };
+      input.oninput=update;input.onchange=()=>{input.value=obj[key]??fallback;};
+      group.append(label);
+      for(const delta of [-1,1]){
+        if(delta>0)group.append(input);
+        button(group,delta>0?'+':'−',()=>{
+          input.value=(key==='fontSize'&&!obj[key]?actual:obj[key]??fallback)+delta;
+          update();input.onchange();
+        },(delta>0?'Increase ':'Decrease ')+title);
+      }
+      numbers.set(key,input);box.append(group);return input;
+    }
+    let actual=style.fontSize||draft.h,version=0,uploading=false;
+    function fixed(value){
+      style.textSizing=value?'height':'fit';sizing.value=style.textSizing;style.integerScale=false;
+      if(value)style.textMetrics='natural';
+      height.value=value;style.fontSize=value;
+    }
+    const sizing=menu(controls,'Sizing',{fit:'Fit inside box',height:'Fixed height',native:'Native grid'},'textSizing',style.textSizing||w.textSizing||'fit',v=>{
+      style.textSizing=v;
+      if(v==='height')fixed(style.fontSize||actual);
+      if(v==='fit'){style.fontSize=0;height.value=0;}
+    });
+    const sizes=rows(),height=step(sizes,'Text height',style,'fontSize',0,0,w.type==='ticker'?512:2048);
+    step(sizes,'Letter spacing',style,'letterSpacing',w.letterSpacing||0);
+    const row=rows();
+    if(part){
+      step(row,'Cell width',style,'partWidth');step(row,'Cell height',style,'partHeight');
+      const shift=rows();step(shift,'Shift X',style,'textOffsetX');step(shift,'Shift Y',style,'textOffsetY');
+    }else{
+      step(row,'Box width',draft,'w');step(row,'Box height',draft,'h');
+      if(w.locked)for(const node of row.querySelectorAll('button,input'))node.disabled=true;
+    }
+    const family=field(controls,'Typeface',el('select','form-select'),'font');
+    function fillFonts(){
+      family.replaceChildren();
+      for(const f of fonts){
+        const group=el('optgroup');group.label=f.name;
+        for(const [face,id] of Object.entries(f.styles))group.append(new Option(f.name+(face==='regular'?'':' · '+face),id));
+        family.append(group);
+      }
+      family.value=style.font;
+    }
+    function choose(id){
+      const f=fonts.find(f=>Object.values(f.styles).includes(id));if(!f)return;
+      style.font=id;style.fontFamily=f.name;style.fontStyle=Object.keys(f.styles).find(k=>f.styles[k]===id);
+      delete style.fontMissing;style.textMetrics='natural';family.value=id;
+    }
+    fillFonts();family.onchange=()=>{choose(family.value);refresh();};
+    const options=rows();
+    menu(options,'Align',{left:'Left',center:'Center',right:'Right'},'align',style.align||'center',v=>style.align=v);
+    const color=field(options,'Color',el('input','form-control'),'color');color.type='color';color.value=style.color||'#ffffff';color.oninput=()=>{style.color=color.value;refresh();};
+    if(part||w.type==='text'||w.type==='ticker'&&w.source!=='espn'){
+      const input=field(controls,part?'Override · {value} keeps live data':'Text',el('textarea','form-control'),'text');
+      input.value=style.text||'';input.placeholder=part?'{value}':'';input.maxLength=part?200:w.type==='ticker'?6000:500;
+      input.oninput=()=>{style.text=input.value;refresh();};
+    }
+    const details=el('details');details.append(el('summary','','Spacing & rendering'));controls.append(details);
+    const grid=el('div','tc-studio-grid');details.append(grid);step(grid,'Word space',style,'wordSpacing',0);step(grid,'Letter width %',style,'textWidth',100);
+    if(w.type!=='ticker'){step(grid,'Line gap',style,'lineGap');step(grid,'Padding',style,'textPadding');}
+    menu(details,'Outline font edges',{crisp:'Crisp',smooth:'Smooth'},'rendering',style.fontRendering||'crisp',v=>style.fontRendering=v);
+    const file=el('input');file.type='file';file.hidden=true;file.accept='.ttf,.otf';controls.append(file);
+    const importButton=button(controls,'＋ Upload font',()=>file.click(),'Upload TTF or OTF font');
+    file.onchange=async()=>{
+      if(!file.files[0])return;
+      uploading=importButton.disabled=apply.disabled=true;error.textContent='Checking font…';
+      try{
+        const result=await upload(file.files[0]);
+        if(!modal.open)return;
+        fonts=result.catalog;fillFonts();choose(result.font);refresh();
+      }catch(e){error.textContent=e.message;}
+      finally{file.value='';uploading=importButton.disabled=apply.disabled=false;}
+    };
+    const help=el('details');help.append(el('summary','','How sizing works'),el('p','','Change text height to lock the line in pixels. A smaller box clips the edges. Fit follows the box. Native uses the original bitmap grid. A cell of 0 uses the full section. Uploaded fonts stay on this player, even if you cancel. Use fonts you have permission to install.'));
+    left.append(help);
+    const match=el('details','tc-match'),targets=[];
+    const isDay=weekday(w);
+    const compatible=other=>isDay?weekday(other):other.type===w.type&&(!['weekday','weekdays'].includes(w.type)||!weekday(other));
+    for(const scene of config.scenes)for(const other of scene.widgets){
+      if(other===w||other.locked||!compatible(other))continue;
+      if(part&&!board&&other.type==='countdown'&&other.countdownStyle==='plain'&&part!=='value')continue;
+      targets.push({other,name:scene.name+' / '+other.name+' · '+other.w+' × '+other.h});
+    }
+    const chosen=()=>targets.filter(t=>t.input.checked);
+    let boxes,positions,colors;
+    if(targets.length){
+      const list=el('div','tc-match-list');
+      match.append(el('summary','','Match across scenes · '+targets.length),el('small','','Copy typeface, sizing and spacing'));
+      const all=check(match,'All matching layers',false,v=>targets.forEach(t=>t.input.checked=v));
+      for(const t of targets)t.input=check(list,t.name,false,()=>{
+        all.checked=chosen().length===targets.length;all.indeterminate=chosen().length>0&&!all.checked;
+      });
+      match.append(list);
+      colors=check(match,'Also match color',false);
+      if(!part){
+        boxes=check(match,'Also match box size',false);
+        positions=check(match,'Also match position',false);
+      }
+      left.append(match);
+    }
+    const days=el('div','tc-days');
+    const label=(item,i)=>R.calendarName(item,'weekday',i,item.weekdayFormat==='short',true);
+    function space(item){
+      const {left,right,top,bottom}=R.effectInsets(item),pad=2*(item.textPadding||0);
+      return [item.w-left-right-pad,item.h-top-bottom-pad];
+    }
+    function matches(item,n){
+      const [width,h]=space(item);
+      return n<=h&&Array.from({length:7},(_,i)=>label(item,i)).every(t=>R.runWidth(t,item,R.textFont(item),n)<=width);
+    }
+    if(isDay&&!w.textTemplate){
+      left.insertBefore(days,help);
+      const fit=button(left,'Fit all 7 days at one height',()=>{
+        const items=[draft,...chosen().map(({other})=>({...other,...Object.fromEntries(typeKeys.map(k=>[k,draft[k]])),...(boxes?.checked?{w:draft.w,h:draft.h}:{})}))];
+        let n=Math.min(...items.map(v=>space(v)[1]));
+        for(const item of items){item.integerScale=false;item.textMetrics='natural';}
+        while(n>0&&!items.every(item=>matches(item,n)))n--;
+        if(!n){error.textContent='Enlarge the smallest box first.';return;}
+        fixed(n);refresh();
+      });
+      left.insertBefore(fit,help);
+    }
+    function refresh(){
+      const mine=++version;
+      requestAnimationFrame(async()=>{
+        if(mine!==version||!modal.open||uploading)return;
+        error.textContent='';apply.textContent=chosen().length?'Apply to '+(chosen().length+1)+' layers':'Apply';
+        const {timestamp,weather,sports}=inputs;
+        const item={...draft,x:0,y:0,hidden:false,layerAnimate:false,layerRotate:0,layerX:0,layerY:0,layerScale:100,
+          layerFlipX:false,layerFlipY:false,inTransition:'none',outTransition:'none',startDelay:0,displaySeconds:0};
+        const preview={width:item.w,height:item.h,widgets:[item],background:config.background||'#000000',brightness:100,birthdays:config.birthdays};
+        try{
+          if(!canLoad()){readout.textContent='Preview paused during playback.';return;}
+          await R.load();await Promise.all([R.loadFonts(preview),R.loadEmoji(preview,timestamp,tz)]);
+          if(!modal.open||mine!==version||!canLoad())return;
+          const metrics={id:item.id,cells:new Map()};
+          R.draw(canvas,preview,timestamp,weather,tz,sports,1,null,metrics);
+          const cell=metrics.cells.get(item.id)?.find(c=>c.part===part);
+          actual=part?style.fontSize||cell?.rect[3]||7:metrics.height||style.fontSize||item.h;
+          const mode=(style.textSizing||w.textSizing)==='height'?'Fixed':sizing.selectedOptions[0].text;
+          readout.textContent=item.w+' × '+item.h+' px  ·  '+(part&&!cell?'Section outside this frame':mode+' · '+actual+' px');
+          if(days.isConnected){
+            days.replaceChildren();
+            for(let i=0;i<7;i++){
+              const tile=el('canvas');tile.title=label(item,i);
+              R.draw(tile,{...preview,widgets:[{...item,type:'text',text:tile.title}]},timestamp,weather,tz);
+              days.append(tile);
+            }
+            if(sizing.value==='height'&&!matches(item,actual))error.textContent='Some weekdays may clip. Try Fit all 7 days.';
+          }
+        }catch(e){error.textContent=e.message;}
+      });
+    }
+    button(footer,'Cancel',()=>modal.close());
+    const apply=button(footer,'Apply',()=>{
+      const others=chosen();
+      for(const {other} of others){
+        if((boxes?.checked?draft.w:other.w)+(positions?.checked?draft.x:other.x)>config.width||
+           (boxes?.checked?draft.h:other.h)+(positions?.checked?draft.y:other.y)>config.height){
+          error.textContent='A matching box would leave the panel. Match position too or reduce its size.';return;
+        }
+      }
+      try{
+        commit(()=>{
+          if(part)Object.assign(section(w,part),style);
+          else Object.assign(w,draft);
+          for(const {other} of others){
+            const target=section(other,part);
+            copyKeys(target,style,typeKeys);
+            if(colors.checked)target.color=style.color;
+            if(boxes?.checked)copyKeys(other,draft,['w','h']);
+            if(positions?.checked)copyKeys(other,draft,['x','y']);
+          }
+        });
+        modal.close();
+      }catch(e){error.textContent=e.message;}
+    });
+    apply.classList.add('tc-primary');
+    document.getElementById('turtle-clock').append(modal);
+    modal.onclose=()=>{version++;modal.remove();};modal.showModal();refresh();
+  }
+  window.TurtleStudio={open};
+})();

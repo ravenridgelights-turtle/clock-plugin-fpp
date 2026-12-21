@@ -188,7 +188,14 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
           <div id="tc-guide-x" class="tc-guide" hidden></div><div id="tc-guide-y" class="tc-guide" hidden></div>
           <div id="tc-multi" class="selected" hidden></div>
           <div id="tc-bounds" class="tc-bounds"></div>
+          <div id="tc-highlight" aria-hidden="true" hidden></div>
         </div></div>
+        <div id="tc-context" hidden>
+          <div><small id="tc-context-layer"></small><strong id="tc-context-part"></strong></div>
+          <button id="tc-box-edit" class="btn btn-sm" type="button"></button>
+          <button id="tc-studio-open" class="btn btn-sm" type="button">Text studio</button>
+          <button id="tc-show-stats" class="btn btn-sm" type="button">Game stats</button>
+        </div>
         <button type="button" id="tc-font-retry" class="btn btn-sm btn-outline-warning mt-1" hidden>Preview paused while a font is unavailable. Retry fonts</button>
         <div id="tc-font-substitution" class="small text-warning mt-1" hidden></div>
         <p id="tc-preview-caption" class="small text-body-secondary mb-0 mt-3">Live preview · drag a widget to move it; drag its corner to resize.</p>
@@ -283,7 +290,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       </details>
     </main>
     <aside class="tc-inspector tc-scroll-panel border rounded p-3" id="tc-inspector" aria-label="Widget settings">
-      <div class="tc-inspector-title"><h2 class="h6">Widget settings</h2><div id="tc-property-tabs" class="tc-tabs"></div></div><div id="tc-properties"><p class="text-body-secondary">Select a widget.</p></div>
+      <div class="tc-inspector-title"><h2 class="h6" id="tc-editing">Widget settings</h2><div id="tc-property-tabs" class="tc-tabs"></div></div><div id="tc-properties"><p class="text-body-secondary">Select a widget.</p></div>
     </aside>
   </div>
   <div id="tc-actual-wrap" class="border rounded p-3 mt-3" hidden>
@@ -416,4 +423,5 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <script defer src="<?= $tcAsset ?>assets/location.js"></script>
 <script defer src="<?= $tcAsset ?>assets/widget-library.js"></script>
 <script defer src="<?= $tcAsset ?>assets/designer-tabs.js"></script>
+<script defer src="<?= $tcAsset ?>assets/text-studio.js"></script>
 <script defer src="<?= $tcAsset ?>assets/editor.js"></script>
