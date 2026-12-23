@@ -43,8 +43,9 @@ The real FPP tests run in disposable upstream development containers on x86-64 a
 - [x] Verify the same real display and playback behavior on the exact published nightly source in a disposable test installation.
 - [x] Confirm actual virtual output pixels and auto-created Virtual Matrix discovery on both builds.
 - [ ] Confirm physical P5 and HDMI framebuffer output and real-time performance on supported SBC hardware after updating; not covered by the Docker tests.
-- [ ] Submit to FPP via the [official submission process](https://falconchristmas.github.io/fpp-data/submit_new_plugin/), using a contact email to generate the encrypted submission token and honestly completing the compatibility attestations.
-- [ ] Choose **Messaging, Signage & Countdown** in the GitHub issue and wait for automated and maintainer review.
+- [x] Submitted to FPP via the [official submission process](https://falconchristmas.github.io/fpp-data/submit_new_plugin/), using a contact email to generate the encrypted submission token and honestly completing the compatibility attestations.
+- [x] Selected **Messaging, Signage & Countdown** — [public submission #340](https://github.com/FalconChristmas/fpp-data/issues/340). The browser encrypted the contact email; no plaintext contact address or tracking parameters were included.
+- [ ] Automated check and maintainer review; follow the submission for feedback.
 - [ ] Once listed, verify ShellGlow appears in a refreshed FPP Plugin Manager catalog and installs/updates under the existing plugin ID.
 
 Use repository URL `https://github.com/ravenridgelights-turtle/clock-plugin-fpp` and plugin metadata URL `https://raw.githubusercontent.com/ravenridgelights-turtle/clock-plugin-fpp/main/pluginInfo.json`. The catalog is maintained by FalconChristmas; the plugin itself cannot add its own entry to everyone else's controller. The existing URL install remains available while approval is pending.
