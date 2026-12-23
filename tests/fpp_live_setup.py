@@ -16,8 +16,8 @@ config.mkdir(parents=True, exist_ok=True)
 (media / 'sequences').mkdir(exist_ok=True)
 (media / 'logs').mkdir(exist_ok=True)
 w, h, n = 128, 64, 128 * 64 * 3
-# The X11 output does not auto-create overlay definitions. Supply an exact
-# channel-range match, just as an FPP user would in Pixel Overlay Models.
+# The HTTP Virtual Display renders a layout map, not a matrix model.
+# Supply a matching RGB Pixel Overlay Model, as users do for custom matrices.
 (config / 'model-overlays.json').write_text(json.dumps({
     'autoCreate': True,
     'models': [{'Name': 'CI Matrix', 'Type': 'Channel', 'StartChannel': 1,
@@ -25,9 +25,11 @@ w, h, n = 128, 64, 128 * 64 * 3
                 'StringCount': h, 'StrandsPerString': 1,
                 'Orientation': 'H', 'StartCorner': 'TL'}]}))
 (config / 'co-other.json').write_text(json.dumps({'channelOutputs': [{
-    'enabled': 1, 'type': 'X11Matrix', 'description': 'CI Matrix output',
-    'title': 'ShellGlow CI Matrix', 'startChannel': 1, 'channelCount': n,
-    'width': w, 'height': h, 'scale': 2}]}))
+    'enabled': 1, 'type': 'HTTPVirtualDisplay', 'description': 'CI Matrix output',
+    'startChannel': 1, 'channelCount': n,
+    'port': 32328, 'updateInterval': 25}]}))
+(config / 'virtualdisplaymap').write_text(f'{w},{h}\n' + ''.join(
+    f'{x},{h-1-y},{(y*w+x)*3},3,RGB\n' for y in range(h) for x in range(w)))
 # Uncompressed FSEQ v1.0: a short solid blue sequence. No real show files.
 frames = 160
 header = struct.pack('<4sHBBHIIBBHHBBH', b'PSEQ', 28, 0, 1, 28, n, frames,

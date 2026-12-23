@@ -1,6 +1,6 @@
-"""Drive a real FPP HTTP API and inspect the actual X11 matrix output.
+"""Drive a real FPP HTTP API and inspect the actual HTTP Virtual Display output.
 
-The FPP daemon, Apache, output driver and X server are real, not mocks.
+The FPP daemon, Apache, output driver are real, not mocks.
 This is intentionally separate from unittest discovery and guarded so it
 cannot write to a customer's display or start one of their sequences.
 """
@@ -11,10 +11,9 @@ import socket
 import subprocess
 import tempfile
 import time
-import urllib.request
+import http.client
+import threading
 
-from PIL import Image
-from Xlib import X, display
 from clock.config import default_config
 from clock.fpp import FPP, playback_busy
 
@@ -23,9 +22,10 @@ if os.environ.get('SHELLGLOW_TEST_CONTAINER') != '1' or not Path('/.dockerenv').
 
 W, H = 128, 64
 MODEL = 'CI Matrix'
-TITLE = 'ShellGlow CI Matrix'
 fpp = FPP()
-xserver = None
+pixels = {}
+stream_error = None
+ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/"
 
 
 def wait_for(label, predicate, seconds=35):
@@ -43,24 +43,38 @@ def wait_for(label, predicate, seconds=35):
     raise AssertionError(f'{label} timed out; last={latest!r}')
 
 
-def window():
-    for win in xserver.screen().root.query_tree().children:
-        if win.get_wm_name() == TITLE:
-            return win
-
-
-def screenshot():
-    win = window()
-    if win is None:
-        return None
-    img = win.get_image(0, 0, W * 2, H * 2, X.ZPixmap, 0xffffffff)
-    return Image.frombytes('RGB', (W * 2, H * 2), img.data, 'raw', 'BGRX')
+def stream_pixels():
+    # FPP's SSE uses RGB666 and compact base-64 coordinates. HTTPConnection
+    # decodes chunk framing, so only actual matrix pixel updates are inspected.
+    global stream_error
+    try:
+        connection = http.client.HTTPConnection('127.0.0.1', 32328, timeout=120)
+        connection.request('GET', '/')
+        response = connection.getresponse()
+        assert response.status == 200
+        for line in response:
+            if not line.startswith(b'data: '):
+                continue
+            for group in line[6:].strip().decode().split('|'):
+                if ':' not in group:
+                    continue
+                rgb, locs = group.split(':', 1)
+                if len(rgb) != 3:
+                    continue
+                color = tuple(ALPHABET.index(c) for c in rgb)
+                for loc in locs.split(';'):
+                    if len(loc) == 4:
+                        pixels[loc] = color
+    except Exception as exc:
+        stream_error = repr(exc)
 
 
 def color_on_screen(rgb):
-    img = screenshot()
-    return img is not None and all(img.getpixel((x,y)) == rgb
-                                  for x,y in ((8,8),(128,64),(246,118)))
+    if stream_error:
+        raise RuntimeError(stream_error)
+    color = tuple(c >> 2 for c in rgb)
+    snapshot = pixels.copy()
+    return len(snapshot) >= W * H and all(c == color for c in snapshot.values())
 
 
 def rpc(sockpath, action, **params):
@@ -75,15 +89,13 @@ def rpc(sockpath, action, **params):
 
 
 def main():
-    global xserver
     wait_for('FPP idle API ready', lambda: not playback_busy(fpp.status()), 60)
-    xserver = display.Display(os.environ['DISPLAY'])
-    wait_for('real X11 virtual display window exists', window)
+    threading.Thread(target=stream_pixels, daemon=True).start()
     found = fpp.discover()
     model = next(m for m in found['models'] if m['name'] == MODEL)
-    assert model['available'] and model['kind'] == 'virtual', found
+    assert model['available'] and model['kind'] == 'overlay', found
     assert (model['width'], model['height']) == (W, H), found
-    print('PASS: actual FPP virtual matrix discovery and dimensions', flush=True)
+    print('PASS: actual FPP RGB overlay discovery and dimensions', flush=True)
 
     with tempfile.TemporaryDirectory(prefix='shellglow-ci-') as tmp:
         root = Path(tmp)
@@ -104,7 +116,7 @@ def main():
                      animationFPS=10)
             rpc(sock,'save',config=c)
             rpc(sock,'start')
-            wait_for('ShellGlow red pixels visibly rendered by FPP X11 output',
+            wait_for('ShellGlow red pixels visibly rendered by FPP HTTP Virtual Display',
                      lambda: color_on_screen((255,0,0)))
             c['background'] = '#00ff00'
             c['enabled'] = True
@@ -136,9 +148,7 @@ def main():
             log = logs / 'plugin-clock-plugin-fpp.log'
             if log.exists():
                 print(log.read_text()[-12000:])
-            img = screenshot()
-            if img is not None:
-                img.save('/tmp/shellglow-last-output.png')
+            print('Virtual Display pixels observed:', len(pixels), 'stream error:', stream_error)
 
 
 if __name__ == '__main__':

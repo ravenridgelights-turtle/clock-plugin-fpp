@@ -31,4 +31,4 @@ Reviewed against FPP 10.6 source: [overlay HTTP API](https://github.com/FalconCh
 
 Use repository URL `https://github.com/ravenridgelights-turtle/clock-plugin-fpp` and plugin metadata URL `https://raw.githubusercontent.com/ravenridgelights-turtle/clock-plugin-fpp/main/pluginInfo.json`. The catalog is maintained by FalconChristmas; the plugin itself cannot add its own entry to everyone else's controller. The existing URL install remains available while approval is pending.
 
-OpenStreetMap tiles are optional and may be blocked by FPP's browser content security policy. City search, manual coordinates and FPP coordinates remain available; no global browser security policy is weakened during installation.
+The optional world map loads tiles on demand. The install hook uses FPP’s supported content-policy helper, adding only the OpenStreetMap tile origin to connect-src. City search, manual coordinates and FPP coordinates remain available if the helper is missing or the tile provider is unreachable. Uninstall removes the entry if this plugin added it; it leaves pre-existing entries alone.

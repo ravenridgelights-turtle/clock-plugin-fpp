@@ -16,7 +16,7 @@ const {execFileSync}=require('node:child_process');
   let startNhl,releaseNhl,finishNhl;
   const firstNhl=new Promise(resolve=>startNhl=resolve),holdNhl=new Promise(resolve=>releaseNhl=resolve);
   const sentNhl=new Promise(resolve=>finishNhl=resolve),requests={nhl:0,mlb:0};
-  await page.route('https://tile.openstreetmap.org/**',route=>{tiles++;return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>'});});
+  await page.route('https://tile.openstreetmap.org/**',route=>{tiles++;return route.fulfill({contentType:'image/svg+xml',headers:{'access-control-allow-origin':'*'},body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>'});});
   await page.route('**/plugin.php?**',async route=>{
     const req=route.request();
     if(!req.url().includes('page=clock-api.php'))return route.continue();

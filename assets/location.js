@@ -56,6 +56,18 @@
       const place=await api('fpp_location');return ()=>{zoom=10;select(place);};
     });
     const size=()=>256*2**zoom;
+    function removeTile(img){img.tileAbort?.abort();if(img.tileURL)URL.revokeObjectURL(img.tileURL);img.remove();}
+    async function loadTile(img,z,x,y){
+      const controller=new AbortController();img.tileAbort=controller;
+      try{
+        const r=await fetch('https://tile.openstreetmap.org/'+z+'/'+x+'/'+y+'.png',
+          {signal:controller.signal,referrerPolicy:'origin',credentials:'omit'});
+        if(!r.ok)throw Error('Tile unavailable');
+        const blob=await r.blob();
+        if(controller.signal.aborted||!img.isConnected)return;
+        img.tileURL=URL.createObjectURL(blob);img.src=img.tileURL;
+      }catch(e){if(!controller.signal.aborted&&img.isConnected)match.textContent='Some map tiles are unavailable. Use the city search or FPP settings.';}
+    }
     function paint(){
       if(frame.hidden||document.hidden||!root.clientWidth)return;
       const width=root.clientWidth,height=root.clientHeight,n=2**zoom;
@@ -68,12 +80,12 @@
           if(!img){
             img=new Image();img.alt='';img.draggable=false;img.dataset.key=key;img.referrerPolicy='origin';
             img.onerror=()=>{if(img.isConnected)match.textContent='Some map tiles are unavailable. Use the city search or FPP settings.';};
-            img.src='https://tile.openstreetmap.org/'+zoom+'/'+((x%n+n)%n)+'/'+y+'.png';tiles.append(img);
+            tiles.append(img);void loadTile(img,zoom,(x%n+n)%n,y);
           }
           existing.delete(key);img.style.left=Math.round(x*256-x0)+'px';img.style.top=Math.round(y*256-y0)+'px';
         }
       }
-      for(const img of existing.values())img.remove();
+      for(const img of existing.values())removeTile(img);
       $('map-plus').disabled=zoom===18;$('map-minus').disabled=zoom===1;
     }
     function move(dx,dy){
@@ -105,7 +117,7 @@
     $('map-plus').onclick=()=>{zoom=Math.min(18,zoom+1);paint();};
     $('map-minus').onclick=()=>{zoom=Math.max(1,zoom-1);paint();};
     function close(){
-      frame.hidden=true;tiles.replaceChildren();$('location-map').setAttribute('aria-expanded','false');$('location-map').textContent='Open world map';
+      frame.hidden=true;for(const img of Array.from(tiles.children))removeTile(img);$('location-map').setAttribute('aria-expanded','false');$('location-map').textContent='Open world map';
     }
     $('location-map').onclick=()=>{
       if(!frame.hidden){close();return;}

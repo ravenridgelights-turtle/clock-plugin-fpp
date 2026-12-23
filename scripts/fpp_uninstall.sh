@@ -11,7 +11,11 @@ rm -f /etc/systemd/system/clock-plugin-fpp.service
 systemctl daemon-reload
 rm -rf /run/clock-plugin-fpp
 if [ "${FPP_PLUGIN_REINSTALL:-0}" != '1' ]; then
-    rm -rf "$clock_media/plugindata/clock-plugin-fpp"
+    clock_data="$clock_media/plugindata/clock-plugin-fpp"
+    if [ -f "$clock_data/map-csp-added" ] && [ -x "$FPPDIR/scripts/ManageApacheContentPolicy.sh" ]; then
+        (cd "$clock_data"; "$FPPDIR/scripts/ManageApacheContentPolicy.sh" remove connect-src https://tile.openstreetmap.org) || true
+    fi
+    rm -rf "$clock_data"
 fi
 rm -f "$clock_logs/plugin-clock-plugin-fpp.log"
 echo 'ShellGlow removed.'
