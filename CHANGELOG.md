@@ -1,5 +1,12 @@
 # Changes
 
+## 3.0.0
+
+- Rebrand Turtle Clock as ShellGlow with the Raven Ridge turtle and LED panel icon. Preserve plugin identity and user data.
+- Discover physical panel, virtual matrix, framebuffer and RGB pixel-overlay targets through read-only FPP APIs. Validate compatible geometry and pixel format before rendering.
+- Prepare public catalog metadata and document official submission and hardware testing steps.
+
+
 ## 2.9.0
 
 - Select individual text regions on the panel. Open Text studio to compare seven weekdays, set fixed heights, adjust spacing, match selected scenes, upload validated outline fonts and export a still pixel SVG.

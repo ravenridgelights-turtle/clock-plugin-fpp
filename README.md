@@ -1,6 +1,14 @@
-# Turtle Clock for FPP
+# ShellGlow for FPP
 
-A panel clock and drag-and-drop widget designer for **Falcon Player 10.5 and later**, built with PocketBeagle v2 in mind. Inspired by a bank wall clock: large blue digits, a highlighted weekday strip, date, temperature and a weather icon.
+<img src="icon.png" width="180" alt="ShellGlow">
+
+A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
+
+## Version 3.0.0
+
+- **ShellGlow** is the new display name. Update the same plugin in place; its GitHub repository, plugin ID, service, storage, and project formats are unchanged.
+- **Display model → Refresh** detects enabled panel outputs, virtual matrices and available framebuffer/RGB overlays. The runtime overlay determines the design dimensions. Choose the model in the dropdown. The designer does not edit FPP output configurations.
+- Compatible displays are 8–2048 pixels per side, up to 262,144 total pixels; three-channel RGB overlays only. Unsupported or missing saved targets are reported rather than silently replaced. See [display setup and catalog readiness](docs/shellglow-3.0.md).
 
 ## Version 2.9.0
 
@@ -204,9 +212,9 @@ Paste this into **Content Setup → Plugin Manager**:
 https://raw.githubusercontent.com/ravenridgelights-turtle/clock-plugin-fpp/main/pluginInfo.json
 ```
 
-If FPP will not accept an unlisted URL, set **User Interface Level → Developer** in FPP Settings, then return to Plugin Manager. Install **Turtle Clock** and follow any restart prompt FPP presents. The repository must be public for an unauthenticated URL install. This plugin is not submitted to or automatically listed in FPP's public catalog.
+If FPP will not accept an unlisted URL, set **User Interface Level → Developer** in FPP Settings, then return to Plugin Manager. Install **ShellGlow** and follow any restart prompt FPP presents. The repository must be public for an unauthenticated URL install. This plugin is not submitted to or automatically listed in FPP's public catalog.
 
-Open **Status/Control → Turtle Clock**. Installation starts the small control service; **the panel clock and weather both start off**.
+Open **Status/Control → ShellGlow**. Installation starts the small control service; **the panel clock and weather both start off**.
 
 ## First use
 

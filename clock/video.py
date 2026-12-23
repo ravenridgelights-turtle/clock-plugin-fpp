@@ -146,7 +146,7 @@ class Video:
     def remove(self,ident,config):
         if any(w.get('videoFile')==ident for s in config['scenes'] for w in s['widgets']):raise ValueError('Remove this video from saved scenes before deleting it.')
         with self.lock:
-            if ident not in self.index:raise ValueError('Only clips uploaded to Turtle Clock can be deleted here.')
+            if ident not in self.index:raise ValueError('Only clips uploaded to ShellGlow can be deleted here.')
             path=self.path(ident)
             updated=dict(self.index);updated.pop(ident)
             atomic_json(self.root/'index.json',updated);self.index=updated

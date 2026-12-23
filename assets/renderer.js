@@ -1,4 +1,4 @@
-/* Turtle Clock browser preview. Capped browser-only animation; no frame uploads, video or WebGL. */
+/* ShellGlow browser preview. Capped browser-only animation; no frame uploads, video or WebGL. */
 (() => {
   'use strict';
   const API='plugin.php?plugin=clock-plugin-fpp&nopage=1&v='+encodeURIComponent(document.getElementById('turtle-clock')?.dataset.version||'1.7.1')+'&';

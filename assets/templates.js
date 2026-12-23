@@ -23,7 +23,7 @@
       if(Array.isArray(stored))designs=stored.filter(d=>d&&typeof d.name==='string'&&Array.isArray(d.visual?.widgets));
     }catch(_){}
     async function checked(d){
-      if(!d||d.format!=='turtle-design-1'||!d.visual||!Array.isArray(d.visual.widgets)||!d.scene&&(!d.visual.widgets.length||d.visual.widgets.length>40))throw new Error('Choose a Turtle Clock visual template.');
+      if(!d||d.format!=='turtle-design-1'||!d.visual||!Array.isArray(d.visual.widgets)||!d.scene&&(!d.visual.widgets.length||d.visual.widgets.length>40))throw new Error('Choose a ShellGlow visual template.');
       const {width,height,widgets,brightness,background,backgroundImage,backgroundFit,backgroundOpacity}=d.visual;
       const safe=widgets.map(w=>({...w,trigger:false,sequence:'',scoreboardActions:false,scoreActions:{}}));
       const request={width,height,widgets:safe,enabled:false};

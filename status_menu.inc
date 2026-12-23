@@ -1,4 +1,4 @@
-<li><a href="plugin.php?_menu=status&amp;plugin=clock-plugin-fpp&amp;page=editor.php">Turtle Clock</a></li>
+<li><a href="plugin.php?_menu=status&amp;plugin=clock-plugin-fpp&amp;page=editor.php">ShellGlow</a></li>
 <?php
 if (basename($_SERVER['SCRIPT_NAME'] ?? '') === 'index.php') {
     $tcVersion = trim(file_get_contents(__DIR__ . '/VERSION'));

@@ -599,7 +599,7 @@ def validate(raw):
     if not isinstance(raw,dict): raise ValueError('The layout must be a JSON object.')
     version=raw.get('version',1)
     if type(version)!=int or version not in (1,2):
-        raise ValueError('Unsupported layout version. Keep the original file and update Turtle Clock before importing.')
+        raise ValueError('Unsupported layout version. Keep the original file and update ShellGlow before importing.')
     source=raw.get('scenes')
     if source is None:
         source=[dict(id='scene_1',name='Scene 1',**{k:raw[k] for k in SCENE_FIELDS if k in raw})]

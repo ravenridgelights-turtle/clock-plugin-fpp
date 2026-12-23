@@ -20,7 +20,7 @@ def directory(value):
 
 plugin, data, logs = sys.argv[1:]
 print('''[Unit]
-Description=Turtle Clock panel widgets for FPP
+Description=ShellGlow panel widgets for FPP
 After=network.target
 
 [Service]

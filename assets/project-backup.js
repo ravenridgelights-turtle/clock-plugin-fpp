@@ -114,7 +114,7 @@
   async function read(file){
     const parts=new Map();
     let offset=0,end=false;
-    const invalid=()=>{throw Error('Incomplete or unsupported Turtle Clock project archive.');};
+    const invalid=()=>{throw Error('Incomplete or unsupported ShellGlow project archive.');};
     while(offset+512<=file.size){
       const h=new Uint8Array(await file.slice(offset,offset+512).arrayBuffer());offset+=512;
       if(!h.some(Boolean)){

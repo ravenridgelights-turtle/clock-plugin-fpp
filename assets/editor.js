@@ -274,7 +274,7 @@
     imageOptions($('background-image'),config.backgroundImage);$('pause').checked=config.pauseDuringPlayback;$('pause-background').checked=config.pauseBackgroundDuringShow;$('weather-enabled').checked=config.weather.enabled;$('units').value=config.weather.units;
     $('weather-age').value=config.weather.maxAgeMinutes??60;
     $('latitude').value=config.weather.latitude??'';$('longitude').value=config.weather.longitude??'';$('location-label').value=config.weather.label;
-    $('model').replaceChildren();for(const m of catalog.models){const o=element('option','',m.name+' · '+m.width+' × '+m.height+(m.panel?' · panels':''));o.value=m.name;$('model').append(o);}
+    $('model').replaceChildren();for(const m of catalog.models){const kind={panel:'LED panels',virtual:'Virtual matrix',framebuffer:'Framebuffer',overlay:'Pixel overlay'}[m.kind]||(m.panel?'LED panels':'Pixel overlay');const o=element('option','',m.name+' · '+m.width+' × '+m.height+' · '+kind+(m.available===false?' (unsupported)':''));o.value=m.name;o.disabled=m.available===false;o.title=m.reason||'';$('model').append(o);}
     if(config.model&&!catalog.models.some(m=>m.name===config.model)){const o=element('option','',config.model+' (unavailable)');o.value=config.model;$('model').append(o);}
     $('model').value=config.model;updateDimensions();
     $('day-night').checked=config.dayNight.enabled;$('solar-settings').hidden=!config.dayNight.enabled;
@@ -283,11 +283,12 @@
   }
   async function detect(){
     catalog=await api('discover');
-    const warnings=catalog.warnings||[];
-    if(!catalog.models.length)warnings.push('No overlay models found. In FPP Pixel Overlay Models, enable “Create Overlays Automatically From Outputs,” save, and restart FPP if requested.');
+    const warnings=[...(catalog.warnings||[])],available=catalog.models.filter(m=>m.available!==false);
+    if(!available.length)warnings.push('No overlay models found. In FPP Pixel Overlay Models, enable “Create Overlays Automatically From Outputs,” save, and restart FPP if requested.');
+    if(config.model&&!available.some(m=>m.name===config.model))warnings.push('Saved model '+config.model+' is unavailable or unsupported. Choose a compatible display; your scenes are unchanged.');
     $('detect-warning').textContent=warnings.join(' ');$('detect-warning').hidden=!warnings.length;
-    if(!config.model&&catalog.models.length){const m=catalog.models.find(x=>x.panel)||catalog.models.find(x=>x.name==='LED Panels')||catalog.models[0];config.model=m.name;scaleLayout(m.width,m.height);changed();}
-    else {const m=catalog.models.find(x=>x.name===config.model);if(m&&(m.width!==config.width||m.height!==config.height)){checkpoint();scaleLayout(m.width,m.height);changed();}}
+    if(!config.model&&available.length){const m=available.find(x=>x.panel)||available.find(x=>x.kind==='virtual')||available.find(x=>x.name==='LED Panels')||available[0];config.model=m.name;scaleLayout(m.width,m.height);changed();}
+    else {const m=available.find(x=>x.name===config.model);if(m&&(m.width!==config.width||m.height!==config.height)){checkpoint();scaleLayout(m.width,m.height);changed();}}
     settings();sceneTabs();layers();properties();draw();
   }
   function newWidget(type,x=0,y=0){
@@ -2049,7 +2050,7 @@
     for(const period of ['day','night'])for(const [suffix,key] of [['start','Start'],['time','Time'],['offset','Offset']]){const input=$(period+'-'+suffix);input.addEventListener('focus',checkpoint);input.addEventListener('input',()=>{config.dayNight[period+key]=suffix==='offset'?Number(input.value):input.value;changed();if(suffix==='start')$(period+'-time-wrap').hidden=input.value!=='time';});}
     $('refresh-solar').addEventListener('click',()=>action(async()=>{await save();updateLive(await api('solar'));message('FPP solar time refresh requested. Times will appear shortly.');clearTimeout(pollTimer);pollTimer=setTimeout(poll,1200);}));
     $('detect').addEventListener('click',()=>action(detect));$('show-preview').addEventListener('change',()=>action(previewToggle));$('grid').addEventListener('change',bounds);
-    $('model').addEventListener('change',()=>{checkpoint();const m=catalog.models.find(x=>x.name===$('model').value);if(m){config.model=m.name;scaleLayout(m.width,m.height);changed();properties();bounds();}});
+    $('model').addEventListener('change',()=>{checkpoint();const m=catalog.models.find(x=>x.name===$('model').value&&x.available!==false);if(m){config.model=m.name;scaleLayout(m.width,m.height);changed();properties();bounds();}});
     for(const [id,key,checkbox] of [['timezone','timezone'],['brightness','brightness'],['background','background'],['pause','pauseDuringPlayback',true],['pause-background','pauseBackgroundDuringShow',true],['background-image','backgroundImage'],['background-fit','backgroundFit'],['background-opacity','backgroundOpacity'],['animation-fps','animationFPS'],['return-delay','returnDelay'],['preload-seconds','preloadSeconds']]){
       $(id).addEventListener('focus',checkpoint);$(id).addEventListener('input',()=>{config[key]=checkbox?$(id).checked:['brightness','background-opacity','animation-fps','return-delay','preload-seconds'].includes(id)?Number($(id).value):$(id).value;changed();if(id==='timezone')properties();});
     }

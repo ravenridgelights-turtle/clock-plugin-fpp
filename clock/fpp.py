@@ -74,13 +74,12 @@ class FPP:
 
     def http_frame(self,name,data):
         path=self.model_path(name)+'/data?fmt=rgb&autoEnable=true&stopEffect=false'
-        # This is the same published route Apache proxies to fppd. Reuse a
-        # loopback connection when shm permissions/format prevent mapping;
-        # never probe another host or use it for scoring commands.
+        # Reuse the documented public API connection when mmap is unavailable.
+        # Never connect to fppd's internal HTTP port or bypass FPP's proxy.
         if self.local_output and self.now()>=self.output_retry:
             try:
-                if self.output_connection is None:self.output_connection=http.client.HTTPConnection('127.0.0.1',32322,timeout=.5)
-                self.output_connection.request('PUT',path[len('/api'):],body=data,headers={'Content-Type':'application/octet-stream','Accept':'application/json'})
+                if self.output_connection is None:self.output_connection=http.client.HTTPConnection('127.0.0.1',80,timeout=.5)
+                self.output_connection.request('PUT',path,body=data,headers={'Content-Type':'application/octet-stream','Accept':'application/json'})
                 response=self.output_connection.getresponse();body=response.read(65536)
                 if response.status!=200 or not response.isclosed():raise ValueError('FPP frame handoff failed.')
                 result=json.loads(body)
@@ -143,44 +142,65 @@ class FPP:
         from .remote import payload,client
         return client(self,w.get('host','')).request('/api/command',payload(w),'POST')
 
-    def panel_outputs(self):
-        # FPP 10.5's Panels tab saves channeloutputs.json. "co-other" is the
-        # separate Other Outputs tab and may not exist on a panel-only player.
-        # The first route resolves FPP's channelOutputsJSON setting; the second
-        # is the public config-file API for the same file, never a disk read.
-        last_missing = None
-        for path in ('/api/channel/output/channelOutputsJSON', '/api/configfile/channeloutputs.json'):
+    def output_config(self, routes):
+        """Read only public FPP configuration APIs. Missing optional files are normal."""
+        for path in routes:
             try:
                 data = self.request(path)
             except urllib.error.HTTPError as e:
                 if e.code != 404:
                     raise
-                last_missing = e
+                continue
+            if isinstance(data, dict) and str(data.get('status', '')).startswith('Invalid file '):
                 continue
             if not isinstance(data, dict) or not isinstance(data.get('channelOutputs'), list):
-                raise RuntimeError('FPP returned an invalid panel output configuration.')
+                raise RuntimeError('FPP returned invalid output configuration.')
             return data
-        raise last_missing
+        return {'channelOutputs': []}
+
+    def panel_outputs(self):
+        return self.output_config(('/api/channel/output/channelOutputsJSON',))
+
+    def virtual_outputs(self):
+        return self.output_config(('/api/channel/output/co-other',))
 
     def discover(self):
-        models = self.models()
-        warnings = []
-        panels = []
-        try:
-            outputs = self.panel_outputs()
-            panels = panel_matrices(outputs)
-        except Exception as e:
-            warnings.append('Panel settings could not be read: ' + str(e))
+        # Runtime overlays, not guessed output names, are the only writable targets.
+        models = [m for m in self.models() if isinstance(m, dict) and
+                  isinstance(m.get('Name'), str) and m['Name']]
+        warnings, panels, virtual = [], [], []
+        for label, getter, parser, dest in (
+                ('Panel', self.panel_outputs, panel_matrices, panels),
+                ('Other Outputs', self.virtual_outputs,
+                 lambda data: virtual_matrices(data, models, warnings), virtual)):
+            try:
+                dest.extend(parser(getter()))
+            except (OSError, ValueError, TypeError, RuntimeError) as e:
+                warnings.append(label + ' settings could not be read: ' + str(e))
         result = []
         for m in models:
             width, height = geometry(m)
-            if width < 1 or height < 1:
-                continue
+            panel = next((p for p in panels if channel_match(p, m)), None)
+            vm = next((v for v in virtual if channel_match(v, m) or
+                       (m.get('Type') in ('FB','Sub') and m['Name'] == v.get('framebuffer'))), None)
+            kind = ('panel' if panel else 'framebuffer' if m.get('Type') == 'FB' else
+                    'virtual' if vm else 'overlay')
+            issue = model_issue(m)
             result.append(dict(name=m['Name'], width=width, height=height,
                                active=m.get('isActive', 0), effect=m.get('effectName', ''),
-                               panel=next((p for p in panels if p['startChannel'] == m.get('StartChannel')
-                                           and p['channelCount'] == m.get('ChannelCount')), None)))
-        sequences = self.request('/api/sequence')
+                               panel=panel, virtual=vm, kind=kind,
+                               available=not issue, reason=issue))
+        for output in panels + virtual:
+            matches = [m for m in result if m['available'] and
+                       (m['panel'] is output or m['virtual'] is output)]
+            output['models'] = [m['name'] for m in matches]
+            if not matches:
+                warnings.append(output['name'] + ': no compatible runtime overlay. '
+                                'Enable automatic overlays or create a matching RGB Pixel Overlay Model in FPP.')
+        try:
+            sequences = self.request('/api/sequence')
+        except Exception:
+            sequences = []
         try:
             playlists = self.request('/api/playlists')
             if isinstance(playlists, dict):
@@ -188,40 +208,114 @@ class FPP:
             playlists = [p if isinstance(p, str) else p.get('name', '') for p in playlists]
         except Exception:
             playlists = []
-        return dict(models=result, panels=panels, sequences=sequences, playlists=playlists, warnings=warnings)
+        return dict(models=result, panels=panels, virtualMatrices=virtual,
+                    sequences=sequences, playlists=playlists, warnings=warnings)
 
 
 def geometry(m):
-    if m.get('width') and m.get('height'):
-        return int(m['width']), int(m['height'])
-    # Runtime models normally include width/height; handle configured matrices too.
-    count = int(m.get('ChannelCount', 0)) // max(1, int(m.get('ChannelCountPerNode', 3)))
-    strings = int(m.get('StringCount', 0))
-    strands = int(m.get('StrandsPerString', 1))
-    if strings and strands and count % (strings * strands) == 0:
-        dims = (count // (strings * strands), strings * strands)
-        return dims if str(m.get('Orientation', 'H')).upper() in ('H', 'HORIZONTAL') else dims[::-1]
+    try:
+        if 'width' in m and 'height' in m:
+            return int(m['width']), int(m['height'])
+        if m.get('Type') == 'FB':
+            scale = max(1, int(m.get('PixelSize', 1)))
+            return int(m['Width']) // scale, int(m['Height']) // scale
+        # Fallback for older FPP definitions without runtime dimensions.
+        node = int(m.get('ChannelCountPerNode', 3))
+        count = int(m.get('ChannelCount', 0)) // max(1, node)
+        rows = int(m.get('StringCount', 0)) * max(1, int(m.get('StrandsPerString', 1)))
+        if rows > 0 and count > 0 and count % rows == 0:
+            dims = (count // rows, rows)
+            return dims if str(m.get('Orientation', 'H')).upper() in ('H', 'HORIZONTAL') else dims[::-1]
+    except (ValueError, TypeError, KeyError, OverflowError):
+        pass
     return 0, 0
+
+
+def model_issue(m):
+    """Same limits in discovery and at runtime (also protects imported layouts)."""
+    w, h = geometry(m)
+    if not (8 <= w <= 2048 and 8 <= h <= 2048 and w*h <= 262144):
+        return 'Requires an 8–2048 px canvas, at most 262144 pixels.'
+    try:
+        if m.get('Type') != 'FB' and int(m.get('ChannelCountPerNode', 3)) != 3:
+            return 'Requires a three-channel RGB overlay.'
+    except (ValueError, TypeError):
+        return 'Invalid RGB overlay format.'
+    return ''
+
+
+def channel_match(output, model):
+    if model.get('Type') == 'FB' or output.get('startChannel') is None:
+        return False
+    try:
+        return (int(output['startChannel']) == int(model['StartChannel']) and
+                int(output['channelCount']) == int(model['ChannelCount']) and
+                int(output['channelCount']) > 0)
+    except (ValueError, TypeError, KeyError):
+        return False
+
+
+def enabled_output(p):
+    return isinstance(p, dict) and str(p.get('enabled', 0)).lower() in ('1', 'true')
+
+
+def dimensions(value):
+    w, h = str(value).lower().split('x')
+    return int(w), int(h)
 
 
 def panel_matrices(data):
     result = []
     for p in data.get('channelOutputs', []):
-        if p.get('type') not in ('LEDPanelMatrix', 'RGBMatrix', 'BBBMatrix') or not p.get('enabled', 0):
+        if not enabled_output(p) or p.get('type') not in ('LEDPanelMatrix', 'RGBMatrix', 'BBBMatrix'):
             continue
-        size = str(p.get('ledPanelsSize', p.get('LEDPanelsSize', '64x32'))).split('x')
-        pw, ph = int(p.get('panelWidth', size[0])), int(p.get('panelHeight', size[1]))
-        layout = str(p.get('ledPanelsLayout', '1x1')).split('x')
-        width, height = pw * int(layout[0]), ph * int(layout[1])
-        if p.get('panels'):
-            width = max(int(a.get('xOffset', int(a.get('col', 0)) * pw)) +
-                        (ph if str(a.get('orientation', 'N')).upper() in ('E', 'W') else pw) for a in p['panels'])
-            height = max(int(a.get('yOffset', int(a.get('row', 0)) * ph)) +
-                         (pw if str(a.get('orientation', 'N')).upper() in ('E', 'W') else ph) for a in p['panels'])
-        result.append(dict(name=p.get('LEDPanelMatrixName') or p.get('description') or 'LED Panels',
-                           width=width, height=height, startChannel=p.get('startChannel', 1),
-                           channelCount=p.get('channelCount', width * height * 3),
-                           panelWidth=pw, panelHeight=ph))
+        try:
+            sw, sh = dimensions(p.get('ledPanelsSize', p.get('LEDPanelsSize', '64x32')))
+            pw, ph = int(p.get('panelWidth', sw)), int(p.get('panelHeight', sh))
+            cols, rows = dimensions(p.get('ledPanelsLayout', '1x1'))
+            width, height = pw * cols, ph * rows
+            if p.get('panels'):
+                edges = []
+                for a in p['panels']:
+                    rotated = str(a.get('orientation', 'N')).upper() in ('L','R','E','W')
+                    edges.append((int(a.get('xOffset', int(a.get('col', 0))*pw)) + (ph if rotated else pw),
+                                  int(a.get('yOffset', int(a.get('row', 0))*ph)) + (pw if rotated else ph)))
+                width, height = max(x for x,y in edges), max(y for x,y in edges)
+            if min(pw, ph, width, height) < 1:
+                continue
+            result.append(dict(name=p.get('description') or p.get('LEDPanelMatrixName') or 'LED Panels',
+                               width=width, height=height, startChannel=int(p.get('startChannel', 1)),
+                               channelCount=int(p.get('channelCount', width * height * 3)),
+                               panelWidth=pw, panelHeight=ph))
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            # A malformed output must not hide other configured/runtime models.
+            continue
+    return result
+
+
+def virtual_matrices(data, models, warnings):
+    result = []
+    for p in data.get('channelOutputs', []):
+        if not enabled_output(p) or p.get('type') not in ('FBMatrix', 'X11Matrix', 'VirtualMatrix'):
+            continue
+        name = p.get('description') or ('X11Matrix' if p.get('type') == 'X11Matrix' else 'VirtualMatrix')
+        try:
+            framebuffer = str(p.get('modelName') or '')
+            if not framebuffer and p.get('device') and p.get('type') != 'X11Matrix':
+                framebuffer = 'FB - ' + str(p['device']).removeprefix('/dev/')
+            linked = next((m for m in models if m['Name'] == framebuffer and m.get('Type') in ('FB','Sub')), None)
+            if linked:
+                w, h = geometry(linked)
+            else:
+                scale = max(1, int(p.get('pixelSize', 1))) if p.get('type') != 'X11Matrix' else 1
+                w, h = int(p.get('width', 0)) // scale, int(p.get('height', 0)) // scale
+            count = w*h*3 if w > 0 and h > 0 else int(p.get('channelCount', 0))
+            result.append(dict(name=name, width=w, height=h,
+                               startChannel=int(p['startChannel']) if 'startChannel' in p else None,
+                               channelCount=count, framebuffer=framebuffer,
+                               type=p['type']))
+        except (ValueError, TypeError, KeyError, OverflowError):
+            warnings.append(str(name) + ': virtual matrix configuration could not be read.')
     return result
 
 

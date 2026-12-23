@@ -101,9 +101,9 @@ class SharedOutputTests(unittest.TestCase):
         server=ThreadingHTTPServer(('127.0.0.1',0),Handler);thread=threading.Thread(target=server.serve_forever);thread.start();real_connection=http.client.HTTPConnection;fpp=FPP();frame=Image.new('RGB',(4,2),'red')
         try:
             with patch.object(fpp,'request',return_value={'Status':'OK'}) as public,patch('clock.frame_output.SharedFrame',side_effect=PermissionError('FPP buffer is read-only')),patch('clock.fpp.http.client.HTTPConnection',side_effect=lambda *a,**kw:real_connection('127.0.0.1',server.server_port,timeout=.5)):
-                self.assertTrue(fpp.frame('LED Panels',frame));self.assertTrue(fpp.frame('LED Panels',frame));self.assertEqual(fpp.transport,'fpp-http');self.assertEqual(len(ports),1);self.assertTrue(all(path.startswith('/overlays/model/LED%20Panels/data?') and data==frame.tobytes() for path,data in requests));self.assertEqual(public.call_count,1)
+                self.assertTrue(fpp.frame('LED Panels',frame));self.assertTrue(fpp.frame('LED Panels',frame));self.assertEqual(fpp.transport,'fpp-http');self.assertEqual(len(ports),1);self.assertTrue(all(path.startswith('/api/overlays/model/LED%20Panels/data?') and data==frame.tobytes() for path,data in requests));self.assertEqual(public.call_count,1)
                 fail[0]=True;self.assertTrue(fpp.frame('LED Panels',frame));self.assertEqual(fpp.transport,'http');self.assertIn('/data?',public.call_args.args[0]);self.assertIsNone(fpp.output_connection)
-                self.assertTrue(fpp.frame('LED Panels',frame));self.assertEqual(len(requests),3,'Do not retry a failed native transport every frame')
+                self.assertTrue(fpp.frame('LED Panels',frame));self.assertEqual(len(requests),3,'Do not retry a failed persistent transport every frame')
         finally:fpp.close_frame_writer();server.shutdown();server.server_close();thread.join(1)
     def test_waiting_for_fpp_does_not_redraw_or_shift_the_frame_schedule(self):
         with tempfile.TemporaryDirectory() as tmp:

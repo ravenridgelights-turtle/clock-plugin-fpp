@@ -174,7 +174,13 @@ class ClockBehavior(unittest.TestCase):
 
     def test_resizing_panels_requires_saved_dimensions(self):
         self.fpp.overlay['width'] = 64
-        with self.assertRaisesRegex(RuntimeError, 'Panel size changed'):
+        with self.assertRaisesRegex(RuntimeError, 'Display size changed'):
+            self.clock.tick()
+        self.assertEqual(self.fpp.frames, [])
+
+    def test_unsupported_rgbw_model_never_receives_rgb_frames(self):
+        self.fpp.overlay['ChannelCountPerNode'] = 4
+        with self.assertRaisesRegex(RuntimeError, 'three-channel RGB'):
             self.clock.tick()
         self.assertEqual(self.fpp.frames, [])
 

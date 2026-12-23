@@ -6,7 +6,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
 <link rel="stylesheet" href="<?= $tcAsset ?>assets/editor.css">
 <div id="turtle-clock" class="tc-app" data-version="<?= htmlspecialchars($tcVersion, ENT_QUOTES) ?>">
   <div class="tc-toolbar">
-    <div><strong class="fs-4">Panel designer</strong><div class="small text-body-secondary">Turtle Clock · FPP 10.5+ · <span id="tc-dimensions">Detecting panels…</span></div></div>
+    <div class="d-flex align-items-center gap-2"><img src="<?= $tcAsset ?>icon.png" alt="" width="48" height="48" style="border-radius:9px"><div><strong class="fs-4">ShellGlow</strong><div class="small text-body-secondary">Signage designer · <span id="tc-dimensions">Detecting displays…</span></div></div></div>
     <div class="tc-actions">
       <label class="tc-check small"><input id="tc-stacked" type="checkbox" class="form-check-input"> Stacked controls</label>
       <span id="tc-unsaved" class="text-warning" hidden>Unsaved changes</span>
@@ -17,9 +17,9 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   </div>
   <div id="tc-message" role="status" class="alert alert-secondary py-2">Loading clock service…</div>
   <details class="tc-settings border rounded p-3 mb-3" open>
-    <summary class="fw-semibold">Panel and clock settings</summary>
+    <summary class="fw-semibold">Display and clock settings</summary>
     <div class="tc-settings-grid mt-3">
-      <div><label for="tc-model">Overlay model</label> <button type="button" id="tc-detect" title="Refresh panel detection" aria-label="Refresh panel detection" class="btn btn-link btn-sm py-0">Refresh</button>
+      <div><label for="tc-model">Display model</label> <button type="button" id="tc-detect" title="Refresh display detection" aria-label="Refresh display detection" class="btn btn-link btn-sm py-0">Refresh</button>
         <select id="tc-model" class="form-select mt-1"></select></div>
       <label title="Applies on model change or import">Resize widgets on model change or import<select id="tc-resize-mode" class="form-select"><option value="stretch">Stretch to panel</option><option value="fit">Fit proportionally · center</option><option value="fixed">Keep pixels · clamp to panel</option></select></label>
       <label>Time zone<input id="tc-timezone" class="form-control" placeholder="system or America/New_York"></label>
@@ -47,7 +47,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
       <p class="small mt-2 mb-1">Play scenes cycles enabled Day scenes during the day and enabled Night scenes at night. A scene may join both. Solar times use FPP’s Latitude/Longitude, system time zone and scheduler calculation.</p>
       <p id="tc-solar-status" class="small text-body-secondary"></p><button id="tc-refresh-solar" type="button" class="btn btn-outline-secondary">Refresh FPP solar times</button>
     </div>
-    <p class="small text-body-secondary mb-0 mt-2">Panel dimensions and names come from FPP. Wiring, rotations and hardware brightness stay in FPP’s Panels tab. Clock brightness can only dim that setting.</p>
+    <p class="small text-body-secondary mb-0 mt-2">Display names and dimensions come from FPP. Configure physical panels and virtual matrices in FPP, then refresh here. ShellGlow does not change output settings.</p>
     <p id="tc-detect-warning" class="small text-warning mb-0 mt-2" hidden></p>
   </details>
   <details class="border rounded p-3 mb-3" id="tc-birthday-calendar"><summary class="fw-semibold">Birthday calendar</summary><p class="small text-body-secondary">Birthdays repeat every year in the clock time zone. Add a Birthday widget, or mark a scene Show only on birthdays. Birth year is optional.</p><div id="tc-birthdays"></div></details>
@@ -356,7 +356,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   </details>
   <details id="tc-data-sports" class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Sports ticker information</summary>
-    <p class="small text-body-secondary mt-2 mb-0">Add a Scrolling ticker and choose ESPN scores. Choose NFL, college football, NBA, NHL or MLB. Pick favorites, individual live games, or Include live. Add Sports scoreboard for team logos, scores and optional scoring playback/streaming delay. Live scoreboard scenes check every 15 seconds; text tickers every 30 seconds. Finals stop frequent polling. Idle checks wait for upcoming starts. Fetch status appears in widget settings. Use only with permission for automated feed access and display of team logos. Review the <a href="https://disneytermsofuse.com/english/" target="_blank" rel="noopener noreferrer">provider terms</a> before enabling. Turtle Clock is independent of ESPN.</p>
+    <p class="small text-body-secondary mt-2 mb-0">Add a Scrolling ticker and choose ESPN scores. Choose NFL, college football, NBA, NHL or MLB. Pick favorites, individual live games, or Include live. Add Sports scoreboard for team logos, scores and optional scoring playback/streaming delay. Live scoreboard scenes check every 15 seconds; text tickers every 30 seconds. Finals stop frequent polling. Idle checks wait for upcoming starts. Fetch status appears in widget settings. Use only with permission for automated feed access and display of team logos. Review the <a href="https://disneytermsofuse.com/english/" target="_blank" rel="noopener noreferrer">provider terms</a> before enabling. ShellGlow is independent of ESPN.</p>
   </details>
   <details id="tc-data-weather" class="border rounded p-3 mt-3">
     <summary class="fw-semibold">Weather location</summary>

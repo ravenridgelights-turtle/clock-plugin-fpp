@@ -1,8 +1,9 @@
 #!/bin/bash
-set -euo pipefail
+set -eo pipefail
 PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FPPDIR="${FPPDIR:-/opt/fpp}"
-. "$FPPDIR/scripts/common"
+. "${FPPDIR:-/opt/fpp}/scripts/common"
+set -u
 clock_media="${MEDIADIR:-$(dirname "$(dirname "$PLUGIN_DIR")")}"
 clock_logs="${LOGDIR:-$clock_media/logs}"
 clock_data="$clock_media/plugindata/clock-plugin-fpp"
@@ -20,4 +21,4 @@ systemd-analyze verify --man=no /etc/systemd/system/clock-plugin-fpp.service
 systemctl daemon-reload
 systemctl enable clock-plugin-fpp.service
 systemctl restart clock-plugin-fpp.service
-echo 'Turtle Clock installed. Open Status/Control > Turtle Clock. The clock starts off until you save a layout and press Start clock.'
+echo 'ShellGlow installed. Open Status/Control > ShellGlow. The clock starts off until you save a layout and press Start clock.'

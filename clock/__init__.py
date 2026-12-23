@@ -1,1 +1,1 @@
-"""Turtle Clock for Falcon Player."""
+"""ShellGlow for Falcon Player."""

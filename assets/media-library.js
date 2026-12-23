@@ -235,7 +235,7 @@
         const percent=s.total?Math.round(s.used/s.total*100):0;
         const title=element('strong','',percent+'% used · '+bytes(s.free)+' free of '+bytes(s.total));
         const meter=element('progress','w-100');meter.max=s.total||1;meter.value=s.used;meter.setAttribute('aria-label','FPP filesystem used');
-        wrap.replaceChildren(title,meter,element('div','small','Turtle Clock '+bytes(s.pluginBytes)+' · '+Object.keys(s.counts).map(k=>s.counts[k]+' '+k+' ('+bytes(s.sizes[k])+')').join(' · ')),
+        wrap.replaceChildren(title,meter,element('div','small','ShellGlow '+bytes(s.pluginBytes)+' · '+Object.keys(s.counts).map(k=>s.counts[k]+' '+k+' ('+bytes(s.sizes[k])+')').join(' · ')),
           element('div','small text-body-secondary',s.path+' · '+bytes(s.reserve)+' reserved · '+bytes(s.available)+' before upload overhead'));
         wrap.append(element('div','small','Plugin media files '+s.mediaCount+' · Thumbnails '+bytes(s.thumbnailBytes)+' · Cached data '+bytes(s.cacheBytes)+' · Local font files '+bytes(s.fontBytes)),
           element('div','small text-body-secondary','Storage volume '+s.mount));

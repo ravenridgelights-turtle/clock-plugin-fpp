@@ -18,7 +18,7 @@ from . import preview as preview_data
 
 from .config import (number, animated, atomic_json, default_config, event_signature, read_json,
                      system_zone, target_date, validate, zone, scene_layout, scene_widgets, LEAGUES)
-from .fpp import FPP, geometry, playback_busy
+from .fpp import FPP, geometry, model_issue, playback_busy
 from .images import Images
 from .video import Video
 from .sports import Sports
@@ -109,7 +109,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='2.9.0')
+                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.0')
 
     def current_weather(self):
         settings=self.config['weather']
@@ -401,10 +401,15 @@ class Clock:
                 if self.async_player:self.set_state('starting','Waiting for FPP overlay details.');return
                 raise RuntimeError('Overlay model not found. Enable auto-created overlay models in FPP, then refresh the editor.')
             self.model_cache=model
+            issue = model_issue(model)
+            if issue:
+                self.update_scene(False)
+                self.release_owned()
+                raise RuntimeError(issue)
             if geometry(model) != (self.config['width'], self.config['height']):
                 self.update_scene(False)
                 self.release_owned()
-                raise RuntimeError('Panel size changed. Refresh panel detection and save the resized layout.')
+                raise RuntimeError('Display size changed. Refresh model detection and save the resized layout.')
             if model.get('effectRunning') or (model.get('isActive', 0) and self.owned != name):
                 self.update_scene(False)
                 self.owned = ''
