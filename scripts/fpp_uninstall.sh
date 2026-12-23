@@ -13,7 +13,7 @@ rm -rf /run/clock-plugin-fpp
 if [ "${FPP_PLUGIN_REINSTALL:-0}" != '1' ]; then
     clock_data="$clock_media/plugindata/clock-plugin-fpp"
     if [ -f "$clock_data/map-csp-added" ] && [ -x "$FPPDIR/scripts/ManageApacheContentPolicy.sh" ]; then
-        (cd "$clock_data"; "$FPPDIR/scripts/ManageApacheContentPolicy.sh" remove connect-src https://tile.openstreetmap.org) || true
+        (clock_policy_tmp="$(mktemp -d)"; trap 'rm -rf -- "$clock_policy_tmp"' EXIT; cd "$clock_policy_tmp"; "$FPPDIR/scripts/ManageApacheContentPolicy.sh" remove connect-src https://tile.openstreetmap.org) || true
     fi
     rm -rf "$clock_data"
 fi

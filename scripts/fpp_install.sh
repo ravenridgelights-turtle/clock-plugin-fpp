@@ -18,7 +18,7 @@ install -d -m 0775 -o fpp -g fpp "$clock_logs"
 if [ -x "$FPPDIR/scripts/ManageApacheContentPolicy.sh" ] && command -v jq >/dev/null; then
     clock_policy="$clock_media/config/csp_allowed_domains.json"
     if ! jq -e '(.["connect-src"] // []) | index("https://tile.openstreetmap.org") != null' "$clock_policy" >/dev/null 2>&1; then
-        if (cd "$clock_data"; "$FPPDIR/scripts/ManageApacheContentPolicy.sh" add connect-src https://tile.openstreetmap.org); then
+        if (clock_policy_tmp="$(mktemp -d)"; trap 'rm -rf -- "$clock_policy_tmp"' EXIT; cd "$clock_policy_tmp"; "$FPPDIR/scripts/ManageApacheContentPolicy.sh" add connect-src https://tile.openstreetmap.org); then
             touch "$clock_data/map-csp-added"
         else
             echo 'ShellGlow: optional map permission could not be added; use city search.' >&2

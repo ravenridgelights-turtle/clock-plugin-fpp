@@ -212,7 +212,7 @@ Paste this into **Content Setup → Plugin Manager**:
 https://raw.githubusercontent.com/ravenridgelights-turtle/clock-plugin-fpp/main/pluginInfo.json
 ```
 
-If FPP will not accept an unlisted URL, set **User Interface Level → Developer** in FPP Settings, then return to Plugin Manager. Install **ShellGlow** and follow any restart prompt FPP presents. The repository must be public for an unauthenticated URL install. This plugin is not submitted to or automatically listed in FPP's public catalog.
+If FPP will not accept an unlisted URL, set **User Interface Level → Developer** in FPP Settings, then return to Plugin Manager. Install **ShellGlow** and follow any restart prompt FPP presents. The repository must be public for an unauthenticated URL install. Public catalog inclusion requires FPP maintainer approval; until listed, use the URL above. See the [catalog readiness checklist and compatibility evidence](docs/shellglow-3.0.md).
 
 Open **Status/Control → ShellGlow**. Installation starts the small control service; **the panel clock and weather both start off**.
 

@@ -13,7 +13,24 @@ ShellGlow is the same plugin previously called Turtle Clock. Back up your projec
 
 Discovery reads FPP's documented overlay list and channel output APIs. It uses runtime geometry, including rotation, gaps, configured virtual resolution and framebuffer pixel size. It does not create, alter or restart the FPP output configuration. Saved targets are not silently replaced. Supported canvas sizes are 8–2048 pixels on each side, at most 262,144 pixels overall, using RGB. A larger canvas is more demanding; FPS is adaptive. RGBW and mono overlays are not supported by this release. Only one selected display is driven at a time.
 
-Reviewed against FPP 10.6 source: [overlay HTTP API](https://github.com/FalconChristmas/fpp/blob/10.6/src/overlays/PixelOverlay.cpp), [framebuffer matrix](https://github.com/FalconChristmas/fpp/blob/10.6/src/channeloutput/FBMatrix.cpp), [X11 matrix](https://github.com/FalconChristmas/fpp/blob/10.6/src/channeloutput/X11Matrix.cpp), [Beagle panel output](https://github.com/FalconChristmas/fpp/blob/10.6/src/channeloutput/BBBMatrix.cpp), [Pi panel output](https://github.com/FalconChristmas/fpp/blob/10.6/src/channeloutput/RGBMatrix.cpp) and the [channel output API](https://github.com/FalconChristmas/fpp/blob/10.6/www/api/controllers/channel.php). Fixture tests verify identification, scaling, availability and playback safety; physical and virtual output behavior must be validated on actual FPP installations.
+Reviewed against FPP 10.6 source: [overlay HTTP API](https://github.com/FalconChristmas/fpp/blob/10.6/src/overlays/PixelOverlay.cpp), [framebuffer matrix](https://github.com/FalconChristmas/fpp/blob/10.6/src/channeloutput/FBMatrix.cpp), [X11 matrix](https://github.com/FalconChristmas/fpp/blob/10.6/src/channeloutput/X11Matrix.cpp), [Beagle panel output](https://github.com/FalconChristmas/fpp/blob/10.6/src/channeloutput/BBBMatrix.cpp), [Pi panel output](https://github.com/FalconChristmas/fpp/blob/10.6/src/channeloutput/RGBMatrix.cpp) and the [channel output API](https://github.com/FalconChristmas/fpp/blob/10.6/www/api/controllers/channel.php). Fixture tests verify identification, scaling, availability and playback safety. The real FPP compatibility run below additionally verifies an auto-created Virtual Matrix RGB channel overlay and a separately observed 128 × 64 HTTP Virtual Display.
+
+## Compatibility evidence (December 23, 2026)
+
+| Test | Result |
+| --- | --- |
+| FPP 10.6 release, commit `6a811b4b2b7a7020a2950c38e21004eb0e656daf` | Pass |
+| Published December 23 FPP nightly, commit `21d62ffeada67fc00f906b596d7f2f2543b381ff`, rebuilt from exact source | Pass |
+| Real FPP's auto-created FBMatrix overlay and framebuffer model discovery, 128 × 64 | Pass on both |
+| All 8,192 output pixels checked via FPP's actual HTTP Virtual Display stream | Pass on both |
+| Red-to-green saved layout change; real blue FSEQ playback takes priority; automatic return and stop | Pass on both |
+| Real systemd install, start, restart, reinstall, uninstall and preservation of original configuration, sequences and uploaded assets | Pass in isolated Linux fixture |
+| Optional map permission addition, preservation on reinstall, removal on uninstall and pre-existing allowance retained | Pass in isolated install fixture |
+| Physical P5 / HDMI framebuffer scanout and SBC load on the final build | Not independently tested; hardware confirmation pending |
+
+[Real FPP compatibility logs](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/51416299989) · [Full unit, PHP, browser and install lifecycle checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/runs/51415119935).
+
+The real FPP tests run in disposable upstream development containers on x86-64 and start the ShellGlow daemon as the `fpp` user. The published nightly source is checked out and compiled, rather than assuming the moving Docker latest tag matches that nightly. A physical framebuffer is not present in the containers; this tests the real FPP virtual matrix's channel overlay and actual output via its software display, not HDMI output or the panel hardware driver. GitHub CI is not a supported end-user FPP hardware platform. The separate install tests exercise actual systemd on a fixture with the FPP directory layout and guarded core files. The optional map CSP helper is emulated in that install test. The earlier X11 output test encountered a core X11 driver initialization failure and was not used to claim physical output support.
 
 ## Public Plugin Manager catalog checklist
 
@@ -22,10 +39,11 @@ Reviewed against FPP 10.6 source: [overlay HTTP API](https://github.com/FalconCh
 - [x] Check metadata against the official schema and correct static checker blockers.
 - [x] Use the documented web API for HTTP frame fallback instead of the internal daemon port.
 - [x] Add automated physical/virtual discovery and unsupported-model tests.
-- [ ] Confirm update, display, show-priority pause/resume and uninstall/reinstall behavior on the latest stable FPP release.
-- [ ] Repeat the installation and display checks on the latest FPP nightly on a spare device or test installation.
-- [ ] Test actual virtual display output (framebuffer or X11) and at least one physical matrix. Report the FPP versions and devices tested.
-- [ ] Author submits through the [official submission form](https://falconchristmas.github.io/fpp-data/submit_new_plugin/), using a contact email to generate the encrypted submission token and honestly completing the compatibility attestations.
+- [x] Verify display, saved-layout update and show-priority pause/resume in the latest stable FPP release; lifecycle checked separately in the systemd fixture.
+- [x] Verify the same real display and playback behavior on the exact published nightly source in a disposable test installation.
+- [x] Confirm actual virtual output pixels and auto-created Virtual Matrix discovery on both builds.
+- [ ] Confirm physical P5 and HDMI framebuffer output and real-time performance on supported SBC hardware after updating; not covered by the Docker tests.
+- [ ] Submit to FPP via the [official submission process](https://falconchristmas.github.io/fpp-data/submit_new_plugin/), using a contact email to generate the encrypted submission token and honestly completing the compatibility attestations.
 - [ ] Choose **Messaging, Signage & Countdown** in the GitHub issue and wait for automated and maintainer review.
 - [ ] Once listed, verify ShellGlow appears in a refreshed FPP Plugin Manager catalog and installs/updates under the existing plugin ID.
 
