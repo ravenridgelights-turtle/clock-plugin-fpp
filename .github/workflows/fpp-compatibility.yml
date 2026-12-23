@@ -12,24 +12,44 @@ permissions:
   contents: read
 jobs:
   fpp:
-    name: FPP ${{ matrix.image }} virtual output
+    name: FPP ${{ matrix.image }} ${{ matrix.source }} virtual output
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        image: ['10.6', 'latest']
+        include:
+          - image: '10.6'
+            source: ''
+          - image: 'latest'
+            source: '21d62ffeada67fc00f906b596d7f2f2543b381ff'
     steps:
       - uses: actions/checkout@v4
       - name: Build disposable FPP development image
         env:
           FPP_IMAGE: falconchristmas/fpp:${{ matrix.image }}
+          FPP_SOURCE: ${{ matrix.source }}
         run: |
           cat > "$RUNNER_TEMP/Dockerfile" <<EOF
           FROM ${FPP_IMAGE}
           RUN apt-get update && apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core fonts-dejavu-extra fonts-liberation2 libatomic1 opentype-sanitizer && rm -rf /var/lib/apt/lists/*
           EOF
           docker build --pull -t shellglow-fpp-ci -f "$RUNNER_TEMP/Dockerfile" "$RUNNER_TEMP"
+          if [ -n "$FPP_SOURCE" ]; then
+            # The development image tracks master, not necessarily the published
+            # nightly. Build the exact nightly source against image dependencies.
+            docker run --name shellglow-nightly-build -e FPP_SOURCE --entrypoint /bin/bash shellglow-fpp-ci -ec '
+              cd /opt/fpp
+              if ! git cat-file -e "$FPP_SOURCE^{commit}"; then
+                git fetch --depth 1 origin "$FPP_SOURCE"
+              fi
+              git checkout --detach "$FPP_SOURCE"
+              test "$(git rev-parse HEAD)" = "$FPP_SOURCE"
+              make -C src -j2
+            '
+            docker commit shellglow-nightly-build shellglow-fpp-ci
+            docker rm -v shellglow-nightly-build
+          fi
           docker image inspect shellglow-fpp-ci --format '{{json .RepoDigests}} {{json .Config.Labels}}'
       - name: Start real FPP with private software matrix
         run: |
@@ -55,4 +75,4 @@ jobs:
           docker exec shellglow-fpp sh -c 'git -C /opt/fpp rev-parse HEAD; git -C /opt/fpp describe --tags --always; tail -100 /home/fpp/media/logs/fppd.log' || true
       - name: Remove disposable test FPP
         if: always()
-        run: docker rm -f -v shellglow-fpp || true
+        run: docker rm -f -v shellglow-fpp shellglow-nightly-build || true

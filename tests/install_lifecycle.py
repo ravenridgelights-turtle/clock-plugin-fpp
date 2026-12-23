@@ -72,6 +72,34 @@ def main():
         scripts = fixture/'core/scripts'
         scripts.mkdir(parents=True)
         (scripts/'common').write_text('MEDIADIR='+shlex.quote(str(media))+'\nLOGDIR="${MEDIADIR}/logs"\n')
+        # Emulate only the supported CSP helper, not Apache's global settings.
+        # The real service lifecycle continues to use systemd.
+        policy_helper = scripts/'ManageApacheContentPolicy.sh'
+        policy_helper.write_text("""#!/bin/bash
+. "$(dirname "$0")/common"
+exec /usr/bin/python3 - "$MEDIADIR/config/csp_allowed_domains.json" "$@" <<'PYCODE'
+import json, sys
+from pathlib import Path
+path, action, directive, origin = sys.argv[1:]
+p=Path(path)
+d=json.loads(p.read_text())
+values=d.setdefault(directive, [])
+if action=='add' and origin not in values:
+    values.append(origin)
+elif action=='remove' and origin in values:
+    values.remove(origin)
+p.write_text(json.dumps(d))
+PYCODE
+""")
+        policy_helper.chmod(0o755)
+        policy = media/'config/csp_allowed_domains.json'
+        policy.parent.mkdir(parents=True, exist_ok=True)
+        original_policy = {'connect-src': ['https://example.invalid'], 'img-src': ['blob:']}
+        policy.write_text(json.dumps(original_policy))
+        origin = 'https://tile.openstreetmap.org'
+        marker = media/'plugindata/clock-plugin-fpp/map-csp-added'
+        def policy_values():
+            return json.loads(policy.read_text())
         env = dict(os.environ, FPPDIR=str(scripts.parent))
         sentinels = {'sequences/keep.fseq': b'original sequence fixture',
                      'config/channeloutputs.json': b'{"original-panels":true}',
@@ -89,6 +117,7 @@ def main():
         try:
             hook('fpp_install.sh')
             initial = ready()
+            assert marker.exists() and origin in policy_values()['connect-src']
             assert not initial['config']['enabled']
             assert initial['status']['state'] == 'stopped'
             stream = io.BytesIO()
@@ -109,6 +138,7 @@ def main():
             ready()
             hook('fpp_uninstall.sh', FPP_PLUGIN_REINSTALL='1')
             assert (media/'plugindata/clock-plugin-fpp/layout.json').exists()
+            assert marker.exists() and origin in policy_values()['connect-src']
             intact()
             hook('fpp_install.sh')
             restored = ready()
@@ -121,7 +151,16 @@ def main():
             assert not (media/'plugindata/clock-plugin-fpp').exists()
             assert not Path('/etc/systemd/system/clock-plugin-fpp.service').exists()
             intact()
+            assert policy_values() == original_policy
             hook('fpp_uninstall.sh')  # removal is idempotent
+            # An allowance made by another plugin/admin must survive.
+            shared_policy = dict(original_policy, **{'connect-src': original_policy['connect-src']+[origin]})
+            policy.write_text(json.dumps(shared_policy))
+            hook('fpp_install.sh')
+            ready()
+            assert not marker.exists()
+            hook('fpp_uninstall.sh')
+            assert policy_values() == shared_policy
             print('PASS: real systemd install/start/hooks/reinstall/uninstall; local images, core sequences and output settings preserved.')
         finally:
             hook('fpp_uninstall.sh')
