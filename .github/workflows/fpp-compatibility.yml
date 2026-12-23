@@ -1,0 +1,66 @@
+name: Real FPP compatibility
+on:
+  workflow_dispatch:
+  push:
+    branches: ['work/fpp-catalog-check']
+    paths:
+      - '.github/workflows/fpp-compatibility.yml'
+      - 'tests/fpp_live_*'
+      - 'clock/**'
+      - 'pluginInfo.json'
+permissions:
+  contents: read
+jobs:
+  fpp:
+    name: FPP ${{ matrix.image }} virtual output
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['10.6', 'latest']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build disposable FPP development image
+        env:
+          FPP_IMAGE: falconchristmas/fpp:${{ matrix.image }}
+        run: |
+          cat > "$RUNNER_TEMP/Dockerfile" <<EOF
+          FROM ${FPP_IMAGE}
+          RUN apt-get update && apt-get install -y --no-install-recommends xvfb x11-utils python3-xlib python3-pil fonts-dejavu-core fonts-dejavu-extra fonts-liberation2 libatomic1 opentype-sanitizer && rm -rf /var/lib/apt/lists/*
+          EOF
+          docker build --pull -t shellglow-fpp-ci -f "$RUNNER_TEMP/Dockerfile" "$RUNNER_TEMP"
+          docker image inspect "$FPP_IMAGE" --format '{{json .RepoDigests}} {{json .Config.Labels}}'
+      - name: Start real FPP with private software matrix
+        run: |
+          docker run -d --name shellglow-fpp --network bridge \
+            -e SHELLGLOW_TEST_CONTAINER=1 -e DISPLAY=:99 \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/shellglow,readonly" \
+            --entrypoint /bin/bash shellglow-fpp-ci -ec '
+              test -e /.dockerenv
+              cd /opt/fpp
+              git rev-parse HEAD
+              git describe --tags --always
+              test -f /opt/fpp/src/libfpp-co-X11Matrix.so
+              Xvfb :99 -screen 0 1024x768x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
+              for i in $(seq 1 40); do
+                if xdpyinfo >/dev/null 2>&1; then break; fi
+                sleep .25
+              done
+              xdpyinfo >/dev/null
+              /usr/bin/python3 /shellglow/tests/fpp_live_setup.py
+              chown -R fpp:fpp /home/fpp/media
+              export DISPLAY=:99
+              exec /opt/fpp/Docker/runDocker.sh
+            '
+      - name: Verify actual matrix pixels and show priority
+        run: |
+          docker exec -w /shellglow -e PYTHONPATH=/shellglow -e PYTHONDONTWRITEBYTECODE=1 shellglow-fpp /usr/bin/python3 tests/fpp_live_smoke.py
+      - name: Report build and daemon diagnostics
+        if: always()
+        run: |
+          docker logs --tail 300 shellglow-fpp || true
+          docker exec shellglow-fpp sh -c 'git -C /opt/fpp rev-parse HEAD; git -C /opt/fpp describe --tags --always; tail -100 /home/fpp/media/logs/fppd.log' || true
+      - name: Remove disposable test FPP
+        if: always()
+        run: docker rm -f -v shellglow-fpp || true
