@@ -17,7 +17,9 @@ config.mkdir(parents=True, exist_ok=True)
 (media / 'logs').mkdir(exist_ok=True)
 w, h, n = 128, 64, 128 * 64 * 3
 # The HTTP Virtual Display renders a layout map, not a matrix model.
-# Supply a matching RGB Pixel Overlay Model, as users do for custom matrices.
+# FBMatrix creates its own channel overlay; Virtual Display independently
+# observes those real output channels. The stock development image has no
+# physical framebuffer backend, so do not claim that HDMI scanout is tested.
 (config / 'model-overlays.json').write_text(json.dumps({
     'autoCreate': True,
     'models': [{'Name': 'CI Matrix', 'Type': 'Channel', 'StartChannel': 1,

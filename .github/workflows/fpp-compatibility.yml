@@ -32,7 +32,7 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/Dockerfile" <<EOF
           FROM ${FPP_IMAGE}
-          RUN apt-get update && apt-get install -y --no-install-recommends xvfb x11-utils python3-xlib python3-pil fonts-dejavu-core fonts-dejavu-extra fonts-liberation2 libatomic1 opentype-sanitizer && rm -rf /var/lib/apt/lists/*
+          RUN apt-get update && apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core fonts-dejavu-extra fonts-liberation2 libatomic1 opentype-sanitizer && rm -rf /var/lib/apt/lists/*
           EOF
           docker build --pull -t shellglow-fpp-ci -f "$RUNNER_TEMP/Dockerfile" "$RUNNER_TEMP"
           if [ -n "$FPP_SOURCE" ]; then
@@ -54,19 +54,13 @@ jobs:
       - name: Start real FPP with private software matrix
         run: |
           docker run -d --name shellglow-fpp --network bridge \
-            -e SHELLGLOW_TEST_CONTAINER=1 -e DISPLAY=:99 \
+            -e SHELLGLOW_TEST_CONTAINER=1 \
             --mount "type=bind,source=$GITHUB_WORKSPACE,target=/shellglow,readonly" \
             --entrypoint /bin/bash shellglow-fpp-ci -ec '
               test -e /.dockerenv
               cd /opt/fpp
               git rev-parse HEAD
               git describe --tags --always
-              Xvfb :99 -screen 0 1024x768x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
-              for i in $(seq 1 40); do
-                if xdpyinfo >/dev/null 2>&1; then break; fi
-                sleep .25
-              done
-              xdpyinfo >/dev/null
               /usr/bin/python3 /shellglow/tests/fpp_live_setup.py
               chown -R fpp:fpp /home/fpp/media
               exec /opt/fpp/Docker/runDocker.sh
