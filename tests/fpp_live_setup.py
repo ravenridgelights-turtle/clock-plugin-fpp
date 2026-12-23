@@ -23,11 +23,16 @@ w, h, n = 128, 64, 128 * 64 * 3
     'models': [{'Name': 'CI Matrix', 'Type': 'Channel', 'StartChannel': 1,
                 'ChannelCount': n, 'ChannelCountPerNode': 3,
                 'StringCount': h, 'StrandsPerString': 1,
-                'Orientation': 'H', 'StartCorner': 'TL'}]}))
+                'Orientation': 'H', 'StartCorner': 'TL'},
+               {'Name': 'CI Framebuffer', 'Type': 'FB', 'Device': 'X11',
+                'Width': w, 'Height': h, 'PixelSize': 1}]}))
 (config / 'co-other.json').write_text(json.dumps({'channelOutputs': [{
     'enabled': 1, 'type': 'HTTPVirtualDisplay', 'description': 'CI Matrix output',
     'startChannel': 1, 'channelCount': n,
-    'port': 32328, 'updateInterval': 25}]}))
+    'port': 32328, 'updateInterval': 25},
+    {'enabled': 1, 'type': 'FBMatrix', 'description': 'CI Virtual Matrix',
+     'modelName': 'CI Framebuffer', 'startChannel': 1, 'channelCount': n,
+     'invert': 0, 'flipHorizontal': 0}]}))
 (config / 'virtualdisplaymap').write_text(f'{w},{h}\n' + ''.join(
     f'{x},{h-1-y},{(y*w+x)*3},3,RGB\n' for y in range(h) for x in range(w)))
 # Uncompressed FSEQ v1.0: a short solid blue sequence. No real show files.
