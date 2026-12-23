@@ -30,7 +30,7 @@ jobs:
           RUN apt-get update && apt-get install -y --no-install-recommends xvfb x11-utils python3-xlib python3-pil fonts-dejavu-core fonts-dejavu-extra fonts-liberation2 libatomic1 opentype-sanitizer && rm -rf /var/lib/apt/lists/*
           EOF
           docker build --pull -t shellglow-fpp-ci -f "$RUNNER_TEMP/Dockerfile" "$RUNNER_TEMP"
-          docker image inspect "$FPP_IMAGE" --format '{{json .RepoDigests}} {{json .Config.Labels}}'
+          docker image inspect shellglow-fpp-ci --format '{{json .RepoDigests}} {{json .Config.Labels}}'
       - name: Start real FPP with private software matrix
         run: |
           docker run -d --name shellglow-fpp --network bridge \
@@ -41,7 +41,6 @@ jobs:
               cd /opt/fpp
               git rev-parse HEAD
               git describe --tags --always
-              test -f /opt/fpp/src/libfpp-co-X11Matrix.so
               Xvfb :99 -screen 0 1024x768x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
               for i in $(seq 1 40); do
                 if xdpyinfo >/dev/null 2>&1; then break; fi

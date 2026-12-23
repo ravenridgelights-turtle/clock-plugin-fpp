@@ -25,7 +25,7 @@ W, H = 128, 64
 MODEL = 'CI Matrix'
 TITLE = 'ShellGlow CI Matrix'
 fpp = FPP()
-xserver = display.Display(os.environ['DISPLAY'])
+xserver = None
 
 
 def wait_for(label, predicate, seconds=35):
@@ -75,7 +75,9 @@ def rpc(sockpath, action, **params):
 
 
 def main():
+    global xserver
     wait_for('FPP idle API ready', lambda: not playback_busy(fpp.status()), 60)
+    xserver = display.Display(os.environ['DISPLAY'])
     wait_for('real X11 virtual display window exists', window)
     found = fpp.discover()
     model = next(m for m in found['models'] if m['name'] == MODEL)
