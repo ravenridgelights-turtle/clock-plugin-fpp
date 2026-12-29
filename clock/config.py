@@ -337,6 +337,12 @@ def _validate_layout(raw, nested=False):
         if w['type']=='clock':
             for key in ('clockShowDate','clockShowWeather','clockShowAmPm','clockLeadingZero'):w[key]=bool(v.get(key,False))
             w['clockDateFormat']=str(v.get('clockDateFormat','%a %b %d'))[:80]
+            w['clockAmPmPosition']=choice(v.get('clockAmPmPosition','inline'),
+                ('inline','left','right','topLeft','topRight','bottomLeft','bottomRight','free'),'AM / PM position')
+            for key in ('clockAmPmX','clockAmPmY'):
+                w[key]=field_number(key,v.get(key,0),'AM / PM coordinate')
+            for key in ('clockDatePosition','clockWeatherPosition'):
+                w[key]=choice(v.get(key,'bottom'),('top','bottom','left','right'),'clock caption position')
         if w['type']=='birthday':
             w['birthdayPerson']=str(v.get('birthdayPerson',''))[:80];w['birthdayDays']=field_number('birthdayDays',v.get('birthdayDays', 0),'Upcoming birthday days');w['birthdayAge']=bool(v.get('birthdayAge',True));w['birthdayGreeting']=str(v.get('birthdayGreeting','HAPPY BIRTHDAY'))[:100];w['birthdayEmpty']=str(v.get('birthdayEmpty',''))[:100]
         type_effects(v,w)

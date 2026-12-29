@@ -11,7 +11,7 @@
   },
   "segments": {"minimum": 15, "mini": 9},
   "dotMinimum": 18,
-  "crispMinimum": 8,
+  "crispMinimum": 10,
   "pixelMinimum": 7,
   "crispAlpha": 112,
   "naturalAlpha": 96

@@ -219,7 +219,7 @@
     return Array.from(t.normalize('NFC'),ch=>punctuation[ch]??(glyphSet[ch]?ch:ch.normalize('NFD').replace(/\p{M}/gu,''))).join('');
   }
   function fontForHeight(font,height){
-    if(font.startsWith('@'))return isOutline(font)?font:'@'+fontForHeight(font.slice(1),height);
+    if(font.startsWith('@'))return '@'+fontForHeight(font.slice(1),height);
     const small=height>=rules.pixelMinimum?'pixel':'compact';
     if(['seven','sevenSolid','miniSeven'].includes(font)&&height<rules.segments.minimum)return height>=rules.segments.mini?'miniSeven':small;
     if(font==='dots'&&height<rules.dotMinimum)return small;
@@ -1366,14 +1366,14 @@
     if(!glyphs)return;
     const p=parts(timestamp,timezone);canvas.width=config.width;canvas.height=config.height;const d=ctx(canvas);if(!config._transparent){d.fillStyle=config.background;d.fillRect(0,0,canvas.width,canvas.height);}
     if(config.backgroundImage)image(canvas,config.backgroundImage,config.backgroundFit,config.backgroundOpacity,elapsed,config.animationFPS||2);
-    for(const sourceWidget of config.widgets){
+    for(const sourceWidget of TurtleClockWidgets.displayLayers(config)){
       if(sourceWidget.hidden)continue;
       const w={...sourceWidget,_elapsed:elapsed};
       if(w.textStyles)w._textContext=[p,weather,timestamp,timezone];
       // Collect the actual line height on the selected text layer's existing render pass.
       if(metrics&&w.id===metrics.id)w._metrics=metrics;
       if(metrics?.cells&&['clock','countdown','scoreboard','birthday','tune'].includes(w.type)){
-        w._cells=[];metrics.cells.set(w.id,w._cells);
+        w._cells=w._period?metrics.cells.get(w.id):[];metrics.cells.set(w.id,w._cells);
       }
       if(window.TurtleEffects.timing(w,elapsed,sceneDuration)[1]<=0)continue;const c=surface(w.w,w.h),b=ctx(c);if(w.background){b.fillStyle=w.background;b.fillRect(0,0,c.width,c.height);}
       const dependency=w.type==='icon'?'code':weatherFields[w.type];
@@ -1435,5 +1435,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,effectInsets,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
+  window.TurtleRenderer={load,effectInsets,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,templateText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
 })();

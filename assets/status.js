@@ -9,7 +9,7 @@
     const api='plugin.php?plugin=clock-plugin-fpp&page=clock-api.php&nopage=1';
     const box=document.createElement('section');box.id='tc-status';box.hidden=true;box.setAttribute('aria-label','ShellGlow');
     const title=document.createElement('strong'),titleText=document.createElement('span'),icon=document.createElement('img'),detail=document.createElement('span'),link=document.createElement('a'),stop=document.createElement('button');
-    icon.src='plugin.php?plugin=clock-plugin-fpp&file=icon.png&nopage=1&v=3.0.0';icon.alt='';icon.width=28;icon.height=28;titleText.textContent='ShellGlow';title.append(icon,titleText);link.textContent='Panel designer';link.href='plugin.php?_menu=status&plugin=clock-plugin-fpp&page=editor.php';stop.type='button';stop.textContent='Stop clock';box.append(title,detail,link,stop);anchor.insertAdjacentElement('beforebegin',box);
+    icon.src='plugin.php?plugin=clock-plugin-fpp&file=icon.png&nopage=1&v=3.0.1';icon.alt='';icon.width=28;icon.height=28;titleText.textContent='ShellGlow';title.append(icon,titleText);link.textContent='Panel designer';link.href='plugin.php?_menu=status&plugin=clock-plugin-fpp&page=editor.php';stop.type='button';stop.textContent='Stop clock';box.append(title,detail,link,stop);anchor.insertAdjacentElement('beforebegin',box);
     let timer,request,disposed=false;
     async function read(){
       clearTimeout(timer);if(document.hidden||disposed||request)return;

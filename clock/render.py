@@ -70,7 +70,7 @@ def calendar_date(w,now):
             weekday=key in 'aA'
             return calendar_name(w,'weekday' if weekday else 'month',now.weekday() if weekday else now.month-1,key.islower())
         return now.strftime(m[0])
-    return re.sub('%([aAbB%a-zA-Z])',replace,w.get('clockDateFormat') or '%a %b %d')
+    return re.sub('%([aAbBdmyYHIMSp%])',replace,w.get('clockDateFormat') or '%a %b %d')
 
 
 def expand(template,tokens):
@@ -173,7 +173,6 @@ def font_for_height(font, height):
     if font.startswith('@'):
         # Keep the baseline mode when a smaller native bitmap grid fits better.
         base=font[1:]
-        if base in FONT_FILES:return font
         return '@'+font_for_height(base,height)
     small='pixel' if height>=RULES['pixelMinimum'] else 'compact'
     if font in ('seven','sevenSolid','miniSeven') and height<RULES['segments']['minimum']:
@@ -1144,7 +1143,8 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
         group=None
     base_tiles={};base_pixels=0;max_base_pixels=min(1048576,size[0]*size[1]*8)
     old_bases=(previous or {}).get('baseTiles',{})
-    for original in config['widgets']:
+    from .clock_faces import display_layers
+    for original in display_layers(config):
         if original.get('hidden'):continue
         w=original
         stage=widget_effects.timing(w,scene_time,scene_duration)[0]

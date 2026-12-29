@@ -88,6 +88,47 @@ def rpc(sockpath, action, **params):
         return res['data']
 
 
+def verify_clock_output():
+    """Sample real RGB666 updates after FPP has consumed each independent RGB frame."""
+    from collections import Counter
+    from clock.config import validate, widget
+    from clock.fonts import catalog
+    from clock.render import render
+    from PIL import Image
+
+    faces=sorted({font for family in catalog() for font in family['styles'].values()})
+    positions=('inline','topRight','bottomLeft','free')
+    try:
+        for index,font in enumerate(faces):
+            width,height=((64,32),(96,48),(128,64),(128,32))[index%4]
+            position=positions[(index//4)%4]
+            show_date=height>=48
+            a=widget('clock',2,1,width-4,height*2//3-1,clockShowAmPm=True,
+                     clockShowDate=show_date,clockShowWeather=show_date,
+                     clockAmPmPosition=position,clockAmPmX=width-17,clockAmPmY=1,
+                     font=font,color='#ffff00',textEffect='both',textDepth=1,
+                     textStyles={'ampm':dict(color='#00ff00',partWidth=16 if position=='free' else 0,
+                                              partHeight=8 if position=='free' else 0),
+                                 'date':dict(color='#00ffff'),'weather':dict(color='#ff00ff')})
+            b=widget('ticker',2,height*2//3,width-4,height//3,font=font,
+                     text='TEST 89.3  ABC  1234567890',color='#ff0000',speed=30,gap=12)
+            c=validate(dict(default_config(),width=width,height=height,timezone='UTC',
+                            brightness=100,widgets=[a,b]))
+            # Native-resolution viewports. No resampling or output configuration changes.
+            panel=Image.new('RGB',(W,H))
+            stamp=1798560420+(index%2)*43200
+            panel.paste(render(c,stamp,{'temp':43},animation_time=width/30),(0,0))
+            expected=Counter(tuple(v>>2 for v in px) for px in panel.getdata())
+            for rgb in [(63,63,0),(0,63,0),(63,0,0)]+([(0,63,63),(63,0,63)] if show_date else []):
+                assert expected[rgb]>0,(font,position,width,rgb,expected)
+            wait_for('matrix accepts '+font,lambda: fpp.frame_ready() and fpp.frame(MODEL,panel))
+            wait_for(f'{width}x{height} {font} {position} clock and ticker RGB666 counts',
+                     lambda: Counter(pixels.copy().values())==expected,8)
+    finally:
+        fpp.release(MODEL)
+    print('PASS: clock and ticker via real FPP for',len(faces),'installed faces',flush=True)
+
+
 def main():
     wait_for('FPP idle API ready', lambda: not playback_busy(fpp.status()), 60)
     threading.Thread(target=stream_pixels, daemon=True).start()
@@ -141,6 +182,7 @@ def main():
             rpc(sock,'stop')
             wait_for('ShellGlow releases its model when stopped',
                      lambda: not fpp.model(MODEL).get('isActive'))
+            verify_clock_output()
             print('PASS: real FPP virtual output, saved layout update, sequence priority and return',flush=True)
         finally:
             proc.terminate()

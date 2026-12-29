@@ -8,6 +8,8 @@
       0,
       255
     ],
+    "clockAmPmX": [0, 2048],
+    "clockAmPmY": [0, 2048],
     "partWidth": [
       0,
       2048
@@ -406,6 +408,11 @@
       "clockShowWeather": false,
       "clockShowAmPm": false,
       "clockLeadingZero": false,
+      "clockAmPmPosition": "inline",
+      "clockAmPmX": 0,
+      "clockAmPmY": 0,
+      "clockDatePosition": "bottom",
+      "clockWeatherPosition": "bottom",
       "clockDateFormat": "%a %b %d"
     },
     "date": {
