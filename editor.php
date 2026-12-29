@@ -8,7 +8,8 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
   <div class="tc-toolbar">
     <div class="d-flex align-items-center gap-2"><img src="<?= $tcAsset ?>icon.png" alt="" width="48" height="48" style="border-radius:9px"><div><strong class="fs-4">ShellGlow</strong><div class="small text-body-secondary">Signage designer · <span id="tc-dimensions">Detecting displays…</span></div></div></div>
     <div class="tc-actions">
-      <label class="tc-check small"><input id="tc-stacked" type="checkbox" class="form-check-input"> Stacked controls</label>
+      <label class="tc-check small" title="Show the widget list, layers and all settings together. Uncheck to use tabs."><input id="tc-stacked" type="checkbox" class="form-check-input" aria-describedby="tc-view-mode"> Show all controls</label>
+      <small id="tc-view-mode" role="status"></small>
       <span id="tc-unsaved" class="text-warning" hidden>Unsaved changes</span>
       <button type="button" id="tc-save" class="btn btn-primary">Save layout</button>
       <button type="button" id="tc-start" class="btn btn-success">Start clock</button>
@@ -188,6 +189,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
           <div id="tc-guide-x" class="tc-guide" hidden></div><div id="tc-guide-y" class="tc-guide" hidden></div>
           <div id="tc-multi" class="selected" hidden></div>
           <div id="tc-bounds" class="tc-bounds"></div>
+          <div id="tc-periods"></div>
           <div id="tc-highlight" aria-hidden="true" hidden></div>
         </div></div>
         <div id="tc-context" hidden>

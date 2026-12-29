@@ -353,3 +353,19 @@
  .tc-app .tc-studio-body>div{padding:.9rem}
  .tc-app .tc-studio :is(header,footer){padding:.75rem}
 }
+
+/* A period can move independently beyond the original clock bounds. */
+.tc-app #tc-periods{position:absolute;inset:0;pointer-events:none}
+.tc-app button.tc-period{position:absolute;pointer-events:auto;touch-action:none;cursor:move;background:transparent;border:none;box-shadow:none;border-radius:0;margin:0;padding:0;min-width:0;min-height:0;z-index:102}
+.tc-app .tc-period:is(:hover,:focus-visible,.selected){outline:2px solid #40e2c3;outline-offset:1px}
+.tc-app .tc-period.selected .tc-period-size{position:absolute;right:-5px;bottom:-5px;width:10px;height:10px;background:#40e2c3;border:1px solid #123;cursor:nwse-resize}
+.tc-app .tc-clock-parts [hidden]{display:none!important}
+.tc-app .tc-clock-parts{display:grid;gap:.7rem}
+.tc-app .tc-clock-parts>.tc-prop-grid{padding-bottom:.6rem;border-bottom:1px solid var(--bs-border-color,#73859555)}
+.tc-app .tc-part-row{display:flex;justify-content:space-between;align-items:center;gap:.4rem;flex-wrap:wrap}
+.tc-app .tc-date-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:end}
+.tc-app .tc-date-info{width:1.8rem;height:1.8rem;align-self:end;margin-bottom:.2rem;border:1px solid currentColor;color:inherit;background:transparent;border-radius:50%;font:italic bold 1rem Georgia,serif}
+.tc-app .tc-date-info[aria-expanded=true]{background:#135fb4;color:white}
+.tc-app .tc-date-legend{grid-column:1/-1;line-height:1.65;font-size:.84rem;padding:.55rem;border-left:3px solid #3896ec;background:#378ee414}
+.tc-app .tc-date-legend strong{display:block;font-size:1rem;margin-bottom:.25rem}
+.tc-app #tc-view-mode{opacity:.85}

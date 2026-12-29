@@ -180,7 +180,7 @@
       if(emojiKey!==nextEmoji){emojiKey=nextEmoji;window.TurtleRenderer.loadEmoji(preview,timestamp,tz()).then(draw).catch(e=>message(e.message,true));}
       const nextLogos=window.TurtleRenderer.sportsLogoKey(preview,sports,live.teamLogos||{});if(logoKey!==nextLogos){logoKey=nextLogos;window.TurtleRenderer.loadSportsLogos(preview,sports,live.teamLogos||{}).then(draw);}
       }
-      const timing=previewTiming(),readout=$('text-measurement'),resolved=$('resolved-text'),metrics={id:selected,cells:new Map()};
+      const timing=previewTiming(),readout=$('text-measurement'),resolved=$('resolved-text'),metrics={id:selected,part:current()?.type==='clock'?selectedPart(current()):'',cells:new Map()};
       TurtleRenderer.substitutions.clear();
       window.TurtleRenderer.draw($('canvas'),preview,timestamp,weather,tz(),sports,timing.elapsed,timing.duration,metrics);cells=metrics.cells;bounds();
       const warning=$('font-substitution');
@@ -195,12 +195,14 @@
         if(resolved.textContent!==shown)resolved.textContent=shown;
       }
       if(readout){
-        const w=current(),warning=metrics.insets&&w&&metrics.insets>=w.h/3;
+        const main=current(),w=metrics.part?{...main,...main?.textStyles?.[metrics.part]}:main;
+        const warning=metrics.insets&&w&&metrics.insets>=w.h/3;
+        const small=metrics.height<5,clipped=metrics.clipped;
         const grid=metrics.height&&w?.font?TurtleRenderer.fontForHeight(TurtleRenderer.textFont(w),metrics.height).replace(/^@/,'').replace(/Crisp$/,''):'';
         const alternate=grid&&grid!==w.font?' · Small-size grid '+(grid==='miniSeven'?'Mini 5 × 9':fonts[grid]||grid):'';
         const value=metrics.height?'Preview line height '+metrics.height+' px'+alternate+(w?.fontSize?' · requested '+w.fontSize+' px':'')+
-          (warning?' · Effects need '+metrics.insets+' px. Enlarge the box or clip effects.':''):'';
-        if(readout.textContent!==value){readout.textContent=value;readout.classList.toggle('text-warning',!!warning);}
+          (small?' · Below 5 px. Enlarge the box or shorten the text.':clipped?' · Text is clipped. Use Fit inside box.':warning?' · Effects need '+metrics.insets+' px. Enlarge the box or clip effects.':''):'';
+        if(readout.textContent!==value){readout.textContent=value;readout.classList.toggle('text-warning',!!(warning||small||clipped));}
       }
       timeline?.head();
       $('preview-time').max=sceneCurrent()?.duration||15;$('preview-time').value=Math.min(+$('preview-time').max,timing.elapsed);$('preview-seconds').textContent=timing.elapsed.toFixed(1)+' s';
@@ -407,7 +409,7 @@
         w.layerX||w.layerY||(w.layerScale||100)!==100)return;
     const r=box.getBoundingClientRect(),x=(event.clientX-r.left)*w.w/r.width,y=(event.clientY-r.top)*w.h/r.height;
     const list=cells.get(id);
-    let hit=list.findLast(({rect:[l,t,a,b]})=>x>=l&&x<l+a&&y>=t&&y<t+b);
+    let hit=list.findLast(({free,rect:[l,t,a,b]})=>!free&&x>=l&&x<l+a&&y>=t&&y<t+b);
     if(hit)return hit;
     if(list.layout){
       const {side,body}=list.layout;
@@ -456,12 +458,12 @@
     set($('context-layer'),w.name);set($('context-part'),name);
     const list=cells.get(w.id),hit=focusPart?.hit;
     const cell=part==='stats'&&list?.layout&&list.layout.body<w.h?{rect:[0,list.layout.body,w.w,w.h-list.layout.body]}:list?.filter(item=>item.part===part).sort((a,b)=>hit?Math.abs(a.rect[0]-hit.rect[0])+Math.abs(a.rect[1]-hit.rect[1])-Math.abs(b.rect[0]-hit.rect[0])-Math.abs(b.rect[1]-hit.rect[1]):0)[0];
-    if(cell&&!w.layerAnimate&&!w.layerRotate&&!w.layerFlipX&&!w.layerFlipY&&!w.layerX&&!w.layerY&&(w.layerScale||100)===100){
+    if(cell&&!cell.free&&!w.layerAnimate&&!w.layerRotate&&!w.layerFlipX&&!w.layerFlipY&&!w.layerX&&!w.layerY&&(w.layerScale||100)===100){
       const [x,y,a,b]=cell.rect;
       Object.assign(highlight.style,{left:100*(w.x+x)/config.width+'%',top:100*(w.y+y)/config.height+'%',width:100*a/config.width+'%',height:100*b/config.height+'%'});
       highlight.hidden=false;
     }
-    set($('box-edit'),w.w+' × '+w.h+' px');
+    set($('box-edit'),cell&&part==='ampm'?cell.rect.slice(2).join(' × ')+' px':w.w+' × '+w.h+' px');
     const studio=$('studio-open');
     studio.hidden=['stats','icon','logo'].includes(part)||['video','image','marquee','rectangle','line','icon','shape'].includes(w.type)||w.type==='clock'&&w.style==='analog'&&!part;
     $('show-stats').hidden=!board;
@@ -470,6 +472,7 @@
     set(studio,(fixed?style.fontSize+' px · ':'')+'Text studio');
   }
   $('box-edit').onclick=()=>{
+    if(selectedPart(current())==='ampm'){choosePart(current(),'ampm');$('text-sections')?.querySelector('[data-prop=partWidth]')?.focus();return;}
     const input=$('properties').querySelector('[data-prop="w"]');
     if(input){focusPart=null;contextBar();designer.reveal(input);input.focus();input.select();}
   };
@@ -483,7 +486,8 @@
       commit(fn){
         if(current()!==w)throw Error('Select the widget again before applying.');
         checkpoint();fn();changed();layers();properties();bounds();
-        if(part)choosePart(w,part);
+        if(part&&(w.type!=='clock'||sectionNames(w)?.[part]))choosePart(w,part);
+        else if(part){focusPart=null;contextBar();}
       }});
   };
   function bounds(){
@@ -496,7 +500,7 @@
       const spin=box.querySelector('.tc-rotate');
       spin.hidden=selected!==w.id||!!w.locked||all.length!==1||!!(w.layerAnimate&&w.layerKeys?.length)||w.w/config.width<.12||w.h/config.height<.12;
       box.className='tc-widget'+(selected===w.id?' selected':all.includes(w)?' tc-member':'')+(w.locked?' locked':'')+(frame?' tc-frame':'');if(frame&&!box.querySelector('.tc-edge'))for(const side of ['top','bottom','left','right'])box.append(element('span','tc-edge '+side));if(!frame)box.querySelectorAll('.tc-edge').forEach(e=>e.remove());box.style.left=100*w.x/config.width+'%';box.style.top=100*w.y/config.height+'%';box.style.width=100*w.w/config.width+'%';box.style.height=100*w.h/config.height+'%';box.title=w.name+' · '+w.w+' × '+w.h;box.setAttribute('aria-label',box.title);}
-    contextBar();selectionBounds();wrap.classList.toggle('tc-grid',$('grid').checked);wrap.style.backgroundSize=(100/config.width)+'% '+(100/config.height)+'%';
+    periodHandles();contextBar();selectionBounds();wrap.classList.toggle('tc-grid',$('grid').checked);wrap.style.backgroundSize=(100/config.width)+'% '+(100/config.height)+'%';
   }
   function select(id,retain=false){if(!retain)extraLayers.clear();const changedWidget=selected!==id;if(changedWidget)focusPart=null;selected=id;bounds();layers();properties();if(changedWidget)$('inspector').scrollTop=0;const row=$('layers').querySelector('[data-sort-id="'+id+'"]');if(row){const pane=$('layers').scrollHeight>$('layers').clientHeight+1?$('layers'):$('library'),r=row.getBoundingClientRect(),p=pane.getBoundingClientRect();if(r.bottom>p.bottom-8)pane.scrollTop+=r.bottom-p.bottom+8;else if(r.top<p.top+8)pane.scrollTop-=p.top+8-r.top;}}
   function pointerDown(e){
@@ -1506,18 +1510,156 @@
     };
     mode.addEventListener('change',()=>{refresh();changed();});refresh();
   }
+  const clockLabels={ampm:'AM / PM',date:'Date caption',weather:'Weather caption'};
+  function clockPosition(grid,w,part){
+    const period=part==='ampm',key=period?'clockAmPmPosition':part==='date'?'clockDatePosition':'clockWeatherPosition';
+    const opts=period?TurtleClockWidgets.periodPositions:TurtleClockWidgets.captionPositions;
+    const select=field(grid,w,key,clockLabels[part]+' position','text',opts,true);
+    select.value=w[key]||(period?'inline':'bottom');
+    if(period){
+      select.addEventListener('change',()=>{properties();bounds();});
+      if(w[key]==='free'){
+        const [a,b]=TurtleClockWidgets.periodSize(w,config.width,config.height);
+        for(const [axis,limit] of [['X',config.width-a],['Y',config.height-b]]){
+          const k='clockAmPm'+axis,input=field(grid,w,k,'Panel '+axis,'number');
+          input.value=Math.min(w[k]||0,limit);input.max=limit;
+          input.addEventListener('input',()=>{if(w[k]>limit){w[k]=limit;changed();}});
+        }
+      }
+      grid.append(element('small','tc-wide','Drag AM / PM on the panel to place it anywhere. Choose After the digits to reattach it.'));
+    }
+  }
+  function clockControls(grid,w){
+    const box=element('div','tc-clock-parts tc-wide');
+    grid.append(box);
+    for(const [part,key] of [['ampm','clockShowAmPm'],['date','clockShowDate'],['weather','clockShowWeather']]){
+      const group=element('div','tc-prop-grid'),head=element('div','tc-wide tc-part-row');
+      box.append(group);group.append(head);
+      const label=clockLabels[part];
+      const toggle=check(head,w,key,'Show '+(part==='ampm'?label:label.toLowerCase()));
+      toggle.addEventListener('change',()=>{
+        if(toggle.checked&&w.textStyles?.[part])w.textStyles[part].visible=true;
+        if(!toggle.checked&&selectedPart(w)===part)focusPart=null;
+        if(toggle.checked)expandedParts.add(w.id);
+        changed();properties();layers();bounds();
+      });
+      if(w[key]){
+        if(part==='ampm'&&!TurtleClockWidgets.hasPeriod(w)&&w.textStyles?.ampm?.visible!==false){
+          group.append(element('small','tc-wide text-warning','The clock template already includes {ampm}. Remove that token for a separate AM / PM.'));
+        }else{
+          tool(head,'Edit '+label+' settings','Edit',()=>choosePart(w,part));
+          clockPosition(group,w,part);
+        }
+      }
+      if(part==='date'){
+        const wrap=element('div','tc-wide tc-date-controls');group.append(wrap);
+        const input=field(wrap,w,'clockDateFormat','Date format');input.maxLength=80;
+        TurtleClockWidgets.dateHelp(element,input,TurtleRenderer.parts(comparison.inputs(live).timestamp,tz()),w);
+      }
+    }
+    check(box,w,'clockLeadingZero','Leading zero on hour');
+  }
+  // Keep one handle per period across draws so pointer capture survives drag and resize.
+  function periodHandles(){
+    const root=$('periods'),seen=new Set();
+    for(const w of config.widgets){
+      if(w.type!=='clock'||w.hidden||w.locked||!TurtleClockWidgets.hasPeriod(w))continue;
+      const cell=cells.get(w.id)?.find(item=>item.part==='ampm');
+      if(!cell||(!cell.free&&(w.layerAnimate||w.layerRotate||w.layerFlipX||w.layerFlipY||w.layerX||w.layerY||(w.layerScale||100)!==100)))continue;
+      const rect=cell.rect,[x,y,a,b]=rect;
+      let button=Array.from(root.children).find(item=>item.dataset.clock===w.id);
+      if(!button){
+        button=element('button','tc-period');button.type='button';button.dataset.clock=w.id;
+        button.title='Edit AM / PM or drag to move it';button.setAttribute('aria-label',button.title);
+        button.append(element('span','tc-period-size'));root.append(button);
+        button.addEventListener('pointerdown',dragPeriod);
+        button.onclick=e=>{if(!e.detail)choosePart(button.widget,'ampm',button.cell);};
+      }
+      seen.add(button);button.widget=w;button.cell=cell;
+      button.classList.toggle('selected',selected===w.id&&selectedPart(w)==='ampm');
+      Object.assign(button.style,{left:100*((cell.free?0:w.x)+x)/config.width+'%',top:100*((cell.free?0:w.y)+y)/config.height+'%',
+        width:100*a/config.width+'%',height:100*b/config.height+'%'});
+    }
+    for(const node of [...root.children])if(!seen.has(node))node.remove();
+  }
+  function dragPeriod(e){
+    if(e.button!==0)return;
+    const button=e.currentTarget,w=button.widget,cell=button.cell,[cx,cy,a,b]=cell.rect;
+    if(w.locked)return;
+    e.preventDefault();stopFollowing();
+    const resizing=e.target!==button,rect=$('stage').getBoundingClientRect();
+    const x=(cell.free?0:w.x)+cx,y=(cell.free?0:w.y)+cy;
+    let moving=false;
+    button.setPointerCapture(e.pointerId);
+    function move(ev){
+      const dx=Math.round((ev.clientX-e.clientX)*config.width/rect.width),dy=Math.round((ev.clientY-e.clientY)*config.height/rect.height);
+      if(!moving&&!dx&&!dy)return;
+      if(!moving){
+        checkpoint();moving=true;extraLayers.clear();selected=w.id;focusPart={widget:w,part:'ampm'};
+        if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};
+        const style=w.textStyles.ampm??=clockSection(w);
+        Object.assign(style,{partWidth:a,partHeight:b});
+        Object.assign(w,{clockAmPmPosition:'free',clockAmPmX:x,clockAmPmY:y});
+      }
+      if(resizing)Object.assign(w.textStyles.ampm,{partWidth:Math.max(1,Math.min(config.width-x,a+dx)),partHeight:Math.max(1,Math.min(config.height-y,b+dy))});
+      else Object.assign(w,{clockAmPmX:Math.max(0,Math.min(config.width-a,x+dx)),clockAmPmY:Math.max(0,Math.min(config.height-b,y+dy))});
+      changed();bounds();
+    }
+    function end(){
+      button.removeEventListener('pointermove',move);
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])button.removeEventListener(type,end);
+      choosePart(w,'ampm',button.cell);
+    }
+    button.addEventListener('pointermove',move);
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,end);
+  }
+  function clockSection(w){
+    return {font:w.font,fontSize:0,color:w.color,align:'center',fontRendering:w.fontRendering||'crisp',visible:true,text:'',textSizing:'fit'};
+  }
+  function clockSectionControls(grid,w,key){
+    const override=w.textStyles[key],style=override||clockSection(w);
+    const actions=element('div','tc-part-row tc-wide');grid.append(actions);
+    tool(actions,'Open '+clockLabels[key]+' in Text studio','Text studio',()=>{focusPart={widget:w,part:key};contextBar();$('studio-open').click();});
+    tool(actions,'Reset '+clockLabels[key]+' style','Reset style',()=>{checkpoint();delete w.textStyles[key];changed();properties();});
+    clockPosition(grid,w,key);
+    const body=element('div','tc-prop-grid tc-wide');grid.append(body);
+    // Previewing a part must not create an override or mark a project dirty.
+    const activate=e=>{
+      if(!w.textStyles[key]&&e.target.closest('input,textarea,select,button')){
+        if(e.type==='click'&&!e.target.closest('button'))return;
+        w.textStyles[key]=style;
+      }
+    };
+    for(const type of ['input','change','click'])body.addEventListener(type,activate,true);
+    field(body,style,'fontSize','Text height (0 = fit)','number');
+    field(body,style,'color','Color','color');
+    if(key==='ampm'){
+      field(body,style,'partWidth','Width (0 = auto)','number').placeholder='0';
+      field(body,style,'partHeight','Height (0 = auto)','number').placeholder='0';
+    }
+    fontControls(body,style,'font','Font family');
+    field(body,style,'textSizing','Sizing','text',{fit:'Fit inside box',height:'Fixed height',native:'Native grid'},true).value=style.textSizing||'fit';
+    field(body,style,'align','Alignment','text',{left:'Left',center:'Center',right:'Right'},true);
+    field(body,style,'text','Custom text · {value} keeps live data','text',null,true);
+    typographyControls(body,style);sectionEffects(body,w,style);partMotion(body,style,key==='ampm');
+  }
   function sectionNames(w){
     if(w.type==='clock'){
       const split=['flip','stacked','diagonal','words'].includes(w.style);
       const fields=w.style==='analog'?{}:split?{hour:'Hour',minute:'Minute',second:'Seconds'}:
         {value:'Clock value',hour:'Hour',minute:'Minute',second:'Seconds',separator:'Time separator'};
-      return {...fields,date:'Date caption',weather:'Weather caption',ampm:'AM / PM'};
+      if(!w.seconds)delete fields.second;
+      if(w.clockShowAmPm)fields.ampm=clockLabels.ampm;
+      if(w.clockShowDate)fields.date=clockLabels.date;
+      if(w.clockShowWeather)fields.weather=clockLabels.weather;
+      return Object.keys(fields).length?fields:null;
     }
     return w.type==='countdown'?{title:'Title',caption:'Days / units caption',value:'Number / badge',completed:'Completed message',icon:'Icon'}:w.type==='tune'?(w.tuneLayout==='inline'?{value:'Station line'}:{label:'Tune To label',value:'Station / band',band:'Radio band'}):w.type==='birthday'?{title:'Birthday greeting',value:'Names / age',empty:'No upcoming birthdays'}:null;
   }
   const expandedParts=new Set();
   function choosePart(w,part,hit=null){
     focusPart={widget:w,part,hit};
+    if(w.type==='clock')expandedParts.add(w.id);
     (w.type==='scoreboard'?scoreTextSelection:textSectionChoice).set(w.id,part);
     stopFollowing();select(w.id);
     const box=$(w.type==='scoreboard'?'scoreboard-text':'text-sections');
@@ -1525,25 +1667,29 @@
       designer?.reveal(box);box.open=true;
       const pick=box.querySelector('select');
       pick?.focus({preventScroll:true});$('inspector').scrollTop=0;
-      if(!hit)pick?.scrollIntoView({block:'nearest'});
+      if(!hit||w.type==='clock')pick?.scrollIntoView({block:'nearest'});
     }
     contextBar();
   }
   function textSections(w,wrap){
     const sections=sectionNames(w);if(!sections)return;
     const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);
-    if(w.type==='clock')grid.append(element('small','tc-wide','Turn captions and seconds on in Clock settings. A custom clock template takes priority over separate digits. Separate digits use individual styles instead of the combined clock value.'));
-    grid.append(element('small','tc-wide','Combine {value} with {time}, {date}, {weekday}, {temp}, {location} or {weather}. Station text also supports {label}, {station} and {band}.'));
-    const choice=textSectionChoice.get(w.id),selectedPart=Object.hasOwn(sections,choice)?choice:Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);focusPart={widget:w,part:view.part};properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(w.type==='countdown'&&selectedPart==='icon'){
+    if(w.type==='clock'&&!Object.hasOwn(clockLabels,focusPart?.part))grid.append(element('small','tc-wide','Enable captions in Content. A custom template takes priority over separate digits.'));
+    if(w.type!=='clock')grid.append(element('small','tc-wide','Combine {value} with {time}, {date}, {weekday}, {temp}, {location} or {weather}. Station text also supports {label}, {station} and {band}.'));
+    const choice=textSectionChoice.get(w.id),selectedPart=Object.hasOwn(sections,choice)?choice:Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);focusPart={widget:w,part:view.part};properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};
+    if(w.type==='clock'&&Object.hasOwn(clockLabels,selectedPart)){
+      clockSectionControls(grid,w,selectedPart);return;
+    }
+    const enabled=Object.hasOwn(w.textStyles,selectedPart),label=element('label','tc-check tc-wide'),input=element('input','form-check-input');input.type='checkbox';input.checked=enabled;input.dataset.partOverride=selectedPart;label.append(input,document.createTextNode('Customize this section'));grid.append(label);input.addEventListener('change',()=>{checkpoint();if(input.checked)w.textStyles[selectedPart]={font:w.font,fontSize:0,color:w.color,align:w.align||'center',fontRendering:w.fontRendering||'crisp',visible:true,text:''};else delete w.textStyles[selectedPart];changed();properties();});if(w.type==='countdown'&&selectedPart==='icon'){
       field(grid,w,'countdownIconMode','Picture','text',{event:'Event',month:'Month',custom:'Custom emoji',none:'None'},true).addEventListener('change',properties);
       if(w.countdownIconMode==='custom')field(grid,w,'countdownIcon','Emoji','text',null,true).maxLength=32;
     }
     if(!enabled)return;const style=w.textStyles[selectedPart];fontControls(grid,style,'font','Section font family');field(grid,style,'fontSize','Section text height (px, 0 = fit)','number');field(grid,style,'color','Section text color','color');field(grid,style,'align','Section text alignment','text',{left:'Left',center:'Center',right:'Right'},true);field(grid,style,'text','Custom text / {value} (blank = automatic)','text',null,true);check(grid,style,'visible','Show section');typographyControls(grid,style);sectionEffects(grid,w,style);partMotion(grid,style);
   }
-  function partMotion(grid,style){
+  function partMotion(grid,style,skipSize=false){
     const box=element('details','tc-wide border rounded p-2'),body=element('div','tc-prop-grid mt-2');
     box.append(element('summary','fw-semibold','Section box and movement'),body);grid.append(box);
-    for(const [key,title] of [['partWidth','Box width'],['partHeight','Box height']]){
+    if(!skipSize)for(const [key,title] of [['partWidth','Box width'],['partHeight','Box height']]){
       field(body,style,key,title+' (px, 0 = auto)','number').placeholder='0';
     }
     const menu=field(body,style,'textMotion','Movement','text',{'':'Use default',none:'Still',scrollOverflow:'Scroll only if too wide',scrollLeft:'Scroll left',scrollRight:'Scroll right',scrollUp:'Scroll up',scrollDown:'Scroll down',float:'Float',tilt:'Rock',pop:'Grow'},true);
@@ -1760,14 +1906,14 @@
       field(grid,w,'textMetrics','Letter proportions','text',{legacy:'Legacy · stretch ink to height',natural:'Natural · fixed baseline'},true).value=w.textMetrics||'legacy';
       field(grid,w,'effectFit','Space for outline, shadow and depth','text',{inside:'Fit letters and effects inside',clip:'Keep letter size · clip effects'},true).value=w.effectFit||'inside';
       const fontNote=element('p','small text-body-secondary tc-wide','Natural keeps the same baseline for capitals, lowercase and punctuation. Fit can shrink wide lines. Native uses the pixel grid or an OS font line height.');fontNote.id='tc-font-sizing-help';grid.append(fontNote);
-      if(w.type==='text'||w.type==='ticker'){
+      if(w.type==='text'||w.type==='ticker'||w.type==='clock'){
         const measurement=element('div','small tc-wide fw-semibold');measurement.id='tc-text-measurement';grid.append(measurement);
       }
       typographyControls(grid,w,w.type==='ticker');
       field(grid,w,'align',w.type==='scoreboard'?'Score / VS alignment':'Text alignment','text',{left:'Left',center:'Center',right:'Right'},true);
     }
     if(!['video','image','marquee'].includes(w.type))field(grid,w,'color',allDays?'Today’s weekday color':w.type==='scoreboard'?'Score / VS color':w.type==='countdown'?'Number / time color':w.type==='tune'?'Station / frequency color':w.type==='icon'?'Cloud / weather color':['line','rectangle'].includes(w.type)?'Border / line color':w.type==='clock'&&w.style==='analog'?'Clock hands color':'Text color','color');
-    if(w.type==='clock'){check(grid,w,'clockShowDate','Show date caption');check(grid,w,'clockShowWeather','Show weather caption');check(grid,w,'clockShowAmPm','Show AM / PM');check(grid,w,'clockLeadingZero','Leading zero on hour');field(grid,w,'clockDateFormat','Date format (%a %b %d)','text',null,true);}
+    if(w.type==='clock')clockControls(grid,w);
     if(w.type==='birthday'){field(grid,w,'birthdayPerson','Person','text',Object.fromEntries([['','Everyone in calendar'],...(config.birthdays||[]).map(p=>[p.id,p.name])]),true);field(grid,w,'birthdayDays','Show upcoming birthdays (days; 0 = today)','number',null,true);field(grid,w,'birthdayGreeting','Greeting','text',null,true);field(grid,w,'birthdayEmpty','Text when no birthday (blank = hidden)','text',null,true);check(grid,w,'birthdayAge','Show age when birth year is set');}
     if(w.type==='shape'){field(grid,w,'shape','Shape','text',{circle:'Circle',square:'Square',triangle:'Triangle',diamond:'Diamond',star:'Star',heart:'Heart',tree:'Tree',snowflake:'Snowflake',hexagon:'Hexagon'},true);check(grid,w,'shapeFilled','Filled shape');field(grid,w,'shapeThickness','Outline thickness','number');}
     if(w.type==='scoreboard')scoreboardTextControls(w,grid);
@@ -1852,7 +1998,7 @@
       for(const [title,fn,disabled] of [['Add color',()=>w.palette.push('#ffffff'),w.palette.length>=6],['Remove last color',()=>w.palette.pop(),w.palette.length<=1]]){const b=element('button','btn btn-sm btn-outline-secondary me-1',title);b.type='button';b.disabled=disabled;b.addEventListener('click',()=>{checkpoint();fn();changed();properties();});colors.append(b);}
     }
     if(w.type==='text'){field(grid,w,'text','Text / template','text',null,true);emojiHelp(wrap);}
-    if(w.type==='clock'){field(grid,w,'style','Clock style','text',{digital:'Digital (chosen font)',flip:'Flip cards',analog:'Analog dial',stacked:'Stacked hour / minute',diagonal:'Diagonal split',words:'Word clock',dots:'Dot digits',ring:'Seconds ring'},true).addEventListener('change',properties);if(w.style!=='analog')check(wrap,w,'hour24','24-hour clock');check(wrap,w,'seconds','Show seconds (one frame per second)');}
+    if(w.type==='clock'){field(grid,w,'style','Clock style','text',{digital:'Digital (chosen font)',flip:'Flip cards',analog:'Analog dial',stacked:'Stacked hour / minute',diagonal:'Diagonal split',words:'Word clock',dots:'Dot digits',ring:'Seconds ring'},true).addEventListener('change',properties);if(w.style!=='analog')check(wrap,w,'hour24','24-hour clock');check(wrap,w,'seconds','Show seconds (one frame per second)',true).addEventListener('change',layers);}
     if(w.type==='date')field(grid,w,'format','Date format','text',{'MM/DD':'12/25','DD/MM':'25/12','YYYY-MM-DD':'2026-12-25','MON DD':'DEC 25'},true);
     if(w.type==='countdown'){
       const oldPreset=w.countdownPreset||'custom';

@@ -12,6 +12,7 @@
     const base=board&&part!=='score'?TurtleRenderer.scoreTextStyle(w,part):
       {font:label?w.countdownLabelFont||'pixel':w.font,fontSize:label?0:w.fontSize,color:label&&part!=='completed'?w.accent:w.color,
        align:label?'center':w.align,fontRendering:w.fontRendering,visible:true,text:''};
+    if(w.type==='clock'&&['ampm','weather','date'].includes(part))Object.assign(base,{fontSize:0,align:'center',textSizing:'fit'});
     return w[sectionKey][part]??={...base,text:base.text||''};
   }
   // Freeze only the current crop. Paths carry numeric pixel runs, never labels or font data.
@@ -92,6 +93,42 @@
       style.textSizing=value?'height':'fit';sizing.value=style.textSizing;style.integerScale=false;
       if(value)style.textMetrics='natural';
       height.value=value;style.fontSize=value;
+    }
+    if(w.type==='clock'){
+      const {captionPositions,periodPositions}=TurtleClockWidgets;
+      for(const [id,key,name,pos] of [['ampm','clockShowAmPm','AM / PM','clockAmPmPosition'],
+          ['date','clockShowDate','date caption','clockDatePosition'],['weather','clockShowWeather','weather caption','clockWeatherPosition']]){
+        if(part&&part!==id)continue;
+        const group=el('div','tc-clock-parts');
+        controls.append(group);
+        const toggle=check(group,'Show '+name,!!draft[key],v=>{
+          draft[key]=v;
+          if(v&&draft.textStyles?.[id])draft.textStyles[id].visible=true;
+          options.hidden=!v;
+        });
+        toggle.dataset.studio=key;
+        const options=el('div','tc-clock-parts');options.hidden=!draft[key];group.append(options);
+        const period=id==='ampm';
+        const select=menu(options,name+' position',period?periodPositions:captionPositions,pos,draft[pos]||(period?'inline':'bottom'),v=>{
+          draft[pos]=v;
+          if(period)coords.hidden=v!=='free';
+        });
+        const coords=el('div','tc-studio-grid');
+        if(period){
+          options.append(coords);coords.hidden=select.value!=='free';
+          step(coords,'Panel X',draft,'clockAmPmX',0,0,config.width-1);
+          step(coords,'Panel Y',draft,'clockAmPmY',0,0,config.height-1);
+          options.append(el('small','','Drag AM / PM in the main preview to move it. Select it there for its own font and size.'));
+        }
+        if(id==='date'){
+          const wrap=el('div','tc-date-controls');options.append(wrap);
+          const input=field(wrap,'Date format',el('input','form-control'),'clockDateFormat');
+          input.maxLength=80;input.value=draft.clockDateFormat??'%a %b %d';
+          input.oninput=()=>{draft.clockDateFormat=input.value;refresh();};
+          TurtleClockWidgets.dateHelp(el,input,R.parts(inputs.timestamp,tz),draft);
+        }
+      }
+      if(!part)check(controls,'Leading zero on hour',!!draft.clockLeadingZero,v=>draft.clockLeadingZero=v).dataset.studio='clockLeadingZero';
     }
     const sizing=menu(controls,'Sizing',{fit:'Fit inside box',height:'Fixed height',native:'Native grid'},'textSizing',style.textSizing||w.textSizing||'fit',v=>{
       style.textSizing=v;
@@ -222,7 +259,9 @@
         const {timestamp,weather,sports}=inputs;
         const item={...draft,x:0,y:0,hidden:false,layerAnimate:false,layerRotate:0,layerX:0,layerY:0,layerScale:100,
           layerFlipX:false,layerFlipY:false,inTransition:'none',outTransition:'none',startDelay:0,displaySeconds:0};
-        const preview={width:item.w,height:item.h,widgets:[item],background:config.background||'#000000',brightness:100,birthdays:config.birthdays};
+        const detached=item.type==='clock'&&item.clockShowAmPm&&item.clockAmPmPosition==='free';
+        if(detached)Object.assign(item,{x:draft.x,y:draft.y});
+        const preview={width:detached?config.width:item.w,height:detached?config.height:item.h,widgets:[item],background:config.background||'#000000',brightness:100,birthdays:config.birthdays};
         try{
           if(!canLoad()){readout.textContent='Preview paused during playback.';return;}
           await R.load();await Promise.all([R.loadFonts(preview),R.loadEmoji(preview,timestamp,tz)]);
@@ -234,12 +273,13 @@
           const distance=cell=>Math.abs(cell.rect[0]-hit.rect[0])+Math.abs(cell.rect[1]-hit.rect[1]);
           const cell=hit?cells.sort((a,b)=>distance(a)-distance(b))[0]:cells[0];
           crop=cell?.rect;
+          if(crop&&detached&&!cell.free)crop=[crop[0]+item.x,crop[1]+item.y,...crop.slice(2)];
           if(crop){
             // Outline the selected cell on a separate preview layer. Keep the SVG clean.
             const [x,y,a,b]=crop;
-            const masked=el('canvas');masked.width=item.w;masked.height=item.h;
+            const masked=el('canvas');masked.width=preview.width;masked.height=preview.height;
             const ink=masked.getContext('2d');
-            ink.drawImage(canvas,0,0);ink.fillStyle='#030b17a0';ink.fillRect(0,0,item.w,item.h);
+            ink.drawImage(canvas,0,0);ink.fillStyle='#030b17a0';ink.fillRect(0,0,preview.width,preview.height);
             ink.clearRect(x,y,a,b);ink.drawImage(canvas,x,y,a,b,x,y,a,b);
             ink.strokeStyle='#4fbcff';ink.strokeRect(x-.5,y-.5,a+1,b+1);
             masked.style.backgroundColor=canvas.style.backgroundColor;
@@ -251,7 +291,9 @@
           const mode=sizing.value==='height'?'Fixed':sizing.selectedOptions[0].text;
           const [boxWidth,boxHeight]=crop?crop.slice(2):[item.w,item.h];
           readout.textContent=boxWidth+' × '+boxHeight+' px  ·  '+(part&&!cell?'Section outside this frame':mode+' · '+actual+' px');
-          if(part&&cell&&sizing.value==='height'&&style.fontSize>actual)error.textContent='This section limits text to '+actual+' px.';
+          if(metrics.clipped||actual>boxHeight)error.textContent='Text is clipped. Use Fit inside box or enlarge the box.';
+          else if(actual<5)error.textContent='Below 5 px. Enlarge the box or shorten the text.';
+          else if(part&&cell&&sizing.value==='height'&&style.fontSize>actual)error.textContent='This section limits text to '+actual+' px.';
           if(days.isConnected){
             days.replaceChildren();
             for(let i=0;i<7;i++){
@@ -275,6 +317,12 @@
       }
       try{
         commit(()=>{
+          if(w.type==='clock'){
+            copyKeys(w,draft,TurtleClockWidgets.clockKeys);
+            for(const [key,flag] of [['ampm','clockShowAmPm'],['date','clockShowDate'],['weather','clockShowWeather']]){
+              if(w[flag]&&w.textStyles?.[key]&&draft.textStyles?.[key]?.visible)w.textStyles[key].visible=true;
+            }
+          }
           const selected=section(w,part);
           copyKeys(selected,style,[...typeKeys,'color','align','textPadding',...(part?['text','partWidth','partHeight','textOffsetX','textOffsetY']:['w','h','text'])]);
           for(const {other} of others){

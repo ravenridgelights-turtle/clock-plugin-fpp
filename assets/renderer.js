@@ -641,7 +641,7 @@
       if(!fit||size<=floor||measured<=c.width)break;
       size=snapHeight(w,Math.max(floor,Math.min(size-1,Math.floor(size*c.width/measured))));
     }
-    if(w._metrics)w._metrics.height=size;
+    if(w._metrics){w._metrics.height=size;if(size>c.height||elapsed===null&&plan.width>c.width)w._metrics.clipped=true;}
     const {font,items,width}=plan,period=width+(w.gap??24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
     let x=elapsed===null?(w.align==='left'?0:w.align==='right'?c.width-width:Math.floor((c.width-width)/2)):(w.direction==='right'?offset-period:-offset);
     const y=Math.floor((c.height-size)/2),b=ctx(c);
@@ -695,7 +695,7 @@
   function plainText(c,t,w){
     if(t.includes('\n')||w.wrapText||w.verticalAlign&&w.verticalAlign!=='middle'){
       const {lines,size,used}=linePlan(t,w,c.width,c.height);
-      if(w._metrics)w._metrics.height=size;
+      if(w._metrics){w._metrics.height=size;if(used>c.height)w._metrics.clipped=true;}
       let y=w.verticalAlign==='top'?0:w.verticalAlign==='bottom'?c.height-used:Math.floor((c.height-used)/2);
       for(const line of lines){
         if(y>=c.height)break;
@@ -713,7 +713,10 @@
     const font=textFont(w);let size=textHeight(w,c.height);
     while(size>(w.minFont||1)&&(w.textSizing||'fit')==='fit'){const measured=Math.max(plainMeasure(t,font,size)[0],plainMeasure(sizeReference(t,w),font,size)[0]);if(measured<=c.width)break;size=Math.max(w.minFont||1,Math.min(size-1,Math.floor(size*c.width/measured)));}
     size=snapHeight(w,size);
-    if(w._metrics)w._metrics.height=size;
+    if(w._metrics){
+      w._metrics.height=size;
+      if(size>c.height||((w.textSizing||'fit')!=='fit'||size===(w.minFont||1))&&plainMeasure(t,font,size)[0]>c.width)w._metrics.clipped=true;
+    }
     const limit=w.textSizing==='height'&&w.fontSize?Math.max(c.width,Math.min(16384,Math.floor(262144/size))):c.width;
     const base=plainRaster(t,{...w,font},size,limit,'',(w.textSizing||'fit')!=='fit'),x=w.align==='left'?0:w.align==='right'?c.width-base.width:Math.floor((c.width-base.width)/2);ctx(c).drawImage(base,x,Math.floor((c.height-base.height)/2));
   }

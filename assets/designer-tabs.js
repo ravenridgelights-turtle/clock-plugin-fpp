@@ -139,6 +139,7 @@
     },true);
     function mode(){
       app.classList.toggle('tc-tabbed',!legacy.checked);
+      $('view-mode').textContent=legacy.checked?'Tabs off · scroll through all settings':'Tabbed view';
       right.hidden=below.hidden=legacy.checked;library(side);data(resource);show(active,true);
     }
     legacy.checked=localStorage.getItem('tc-stacked')==='true';
