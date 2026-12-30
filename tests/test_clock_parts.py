@@ -107,6 +107,17 @@ class ClockParts(unittest.TestCase):
         self.assertTrue(animated(w))
         self.assertFalse(animated(dict(w,clockShowAmPm=False)))
 
+    def test_only_weak_natural_heights_use_the_substitute_grid(self):
+        from unittest.mock import patch
+        from clock.render import small_grid_header
+        with patch('clock.render.weak_line',side_effect=lambda face,h:h in ((11,13) if face.endswith('Crisp') else (5,))):
+            self.assertEqual(small_grid_header('sans'),'11,13;5')
+            self.assertEqual(font_for_height('@sansCrisp',11),'@pixel')
+            self.assertEqual(font_for_height('@sansCrisp',12),'@sansCrisp')
+            self.assertEqual(font_for_height('sansCrisp',11),'sansCrisp')
+            self.assertEqual(font_for_height('@sans',5),'@compact')
+            self.assertEqual(font_for_height('@sans',10),'@sans')
+
     def test_five_pixel_value_beats_unused_placeholder(self):
         for alignment in ('top','middle','bottom'):
             w=widget('temperature',0,0,15,5,textMetrics='natural',verticalAlign=alignment)

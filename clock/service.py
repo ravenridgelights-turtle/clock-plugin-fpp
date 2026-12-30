@@ -759,7 +759,8 @@ class Clock:
             from .fonts import file_for
             from .font_coverage import header
             name=request.get('font','')
-            return dict(path=file_for(name),coverage=header(name))
+            from .render import small_grid_header
+            return dict(path=file_for(name),coverage=header(name),smallGrid=small_grid_header(name))
         if action == 'fpp_peers':
             from .remote import peers
             return peers(self.fpp)

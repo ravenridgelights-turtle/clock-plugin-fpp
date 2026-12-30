@@ -24,6 +24,9 @@ const assert=require('node:assert/strict');
   }
   const original=(await call('get')).config;
   try{
+    const response=await page.request.get(api.replace('clock-api.php','font.php')+'&font=serif');
+    assert.equal(response.status(),200);
+    assert.match(response.headers()['x-turtle-small-grid'],/^[0-9,]*;[0-9,]*$/);
     await call('stop');await call('save',{config});
     await page.goto('http://127.0.0.1:9801/plugin.php?page=editor.php');
     await $('canvas').scrollIntoViewIfNeeded();

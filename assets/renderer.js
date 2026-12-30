@@ -111,7 +111,7 @@
     for(let i=0;i<target.data.length;i+=4)for(let k=0;k<3;k++)target.data[i+k]=target.data[i+3]?Math.min(255,Math.floor(target.data[i+k]*255/target.data[i+3])):0;
     b.putImageData(target,Math.max(0,dx),Math.max(0,dy));return memo(imageRasters,key,result,16);
   }
-  const coverage=new Map(),revisions=new Map(),substitutions=new Set();
+  const weakHeights=new Map(),coverage=new Map(),revisions=new Map(),substitutions=new Set();
   function fontVersions(catalog){
     for(const family of catalog)for(const [name,rev] of Object.entries(family.revisions||{}))revisions.set(name,rev);
   }
@@ -154,6 +154,11 @@
     const font=new FontFace('TC-'+name,await r.arrayBuffer());
     await font.load();
     document.fonts.add(font);coverage.set(name,decodeCoverage(r.headers.get('X-Turtle-Glyphs')));
+    // Follow the player's own raster probe when choosing a tiny fallback grid.
+    const grid=r.headers.get('X-Turtle-Small-Grid')||';';
+    if(/^[0-9,]{0,48};[0-9,]{0,48}$/.test(grid)){
+      grid.split(';').forEach((list,i)=>weakHeights.set(i?name:name+'Crisp',new Set(list.split(',').filter(Boolean).map(Number))));
+    }
     stripCache.clear();layoutCache.clear();outlineCache.clear();spacedRows.clear();unitTiles.clear();richLayouts.clear();
   }
   async function loadFonts(config){
@@ -220,7 +225,11 @@
     return Array.from(t.normalize('NFC'),ch=>punctuation[ch]??(glyphSet[ch]?ch:ch.normalize('NFD').replace(/\p{M}/gu,''))).join('');
   }
   function fontForHeight(font,height){
-    if(font.startsWith('@'))return '@'+fontForHeight(font.slice(1),height);
+    if(font.startsWith('@')){
+      const face=fontForHeight(font.slice(1),height);
+      if(weakHeights.get(face)?.has(height))return height>=rules.pixelMinimum?'@pixel':'@compact';
+      return '@'+face;
+    }
     const small=height>=rules.pixelMinimum?'pixel':'compact';
     if(['seven','sevenSolid','miniSeven'].includes(font)&&height<rules.segments.minimum)return height>=rules.segments.mini?'miniSeven':small;
     if(font==='dots'&&height<rules.dotMinimum)return small;

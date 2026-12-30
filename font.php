@@ -21,6 +21,10 @@ try {
     if (preg_match('/^[a-f0-9.]{1,3500}$/D', $coverage)) {
         header('X-Turtle-Glyphs: ' . $coverage);
     }
+    $grid = $response['data']['smallGrid'] ?? '';
+    if (preg_match('/^[0-9,]{0,48};[0-9,]{0,48}$/D', $grid)) {
+        header('X-Turtle-Small-Grid: ' . $grid);
+    }
     header('Cache-Control: private, max-age=86400');
     if (ob_get_level()) { ob_clean(); }
     readfile($path);

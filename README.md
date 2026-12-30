@@ -4,6 +4,12 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.1
+
+- Select a clock, open **Content** and check **Show AM / PM**. The marker follows the digits by default. Click it on the panel or under **Layers** for its own size, font and color. Drag the marker or its resize handle for free placement anywhere on the panel. Choose **Inline** to put it back. Uncheck it to hide it without losing its settings. A custom template containing `{ampm}` already supplies the marker. Remove that token to use the movable one.
+- Put the date and temperature above, below or on either side of the clock in **Content** or **Text studio**. Use the date format info button for examples. **Show all controls** opens the inspector sections together.
+- Leave at least five pixels for plain lettering. Give thin fonts, effects and longer labels more space. Automatic fitting preserves strokes where possible. Very small or indistinct characters may use a pixel font. Manual cropping and fixed sizes can still cut off text.
+
 ## Version 3.0.0
 
 - **ShellGlow** is the new display name. Update the same plugin in place; its GitHub repository, plugin ID, service, storage, and project formats are unchanged.

@@ -1,5 +1,12 @@
 # Changes
 
+## 3.0.1
+
+- Give AM/PM an editable clock part with inline, side, corner and free panel positions. Preserve its own styling and placement through saving, reloading, resizing and toggling.
+- Fit date and temperature separately on all four edges. Add date format help, direct selection and clearer inspector controls.
+- Keep automatic effects from consuming tiny lettering. Detect missing or indistinguishable clock characters at small sizes and share fallback decisions with the browser and ticker.
+- Add font and ticker audits, editor interaction tests and real FPP Virtual Display checks for clock parts, scrolling and sequence takeover.
+
 ## 3.0.0
 
 - Rebrand Turtle Clock as ShellGlow with the Raven Ridge turtle and LED panel icon. Preserve plugin identity and user data.

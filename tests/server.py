@@ -174,7 +174,9 @@ class WebHandler(Base):
             font=Path(font_path).name if font_path and not q.get('font','').endswith('Crisp') else None
             if font:
                 from clock.font_coverage import header
-                return self.send(Path(font_path).read_bytes(),'font/ttf',headers={'X-Turtle-Glyphs':header(q['font'])})
+                from clock.render import small_grid_header
+                return self.send(Path(font_path).read_bytes(),'font/ttf',headers={
+                    'X-Turtle-Glyphs':header(q['font']),'X-Turtle-Small-Grid':small_grid_header(q['font'])})
         if q.get('file') == 'icon.png': return self.send((ROOT/'icon.png').read_bytes(), 'image/png')
         file = q.get('file')
         if file and file.startswith('assets/') and '..' not in file:

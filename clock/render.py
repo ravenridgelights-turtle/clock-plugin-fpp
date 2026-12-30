@@ -173,7 +173,11 @@ def font_for_height(font, height):
     if font.startswith('@'):
         # Keep the baseline mode when a smaller native bitmap grid fits better.
         base=font[1:]
-        return '@'+font_for_height(base,height)
+        face=font_for_height(base,height)
+        # Thin outlines can erase a colon or turn different digits into the same pixels.
+        if face in FONT_FILES and weak_at_height(face,height):
+            return '@pixel' if height>=RULES['pixelMinimum'] else '@compact'
+        return '@'+face
     small='pixel' if height>=RULES['pixelMinimum'] else 'compact'
     if font in ('seven','sevenSolid','miniSeven') and height<RULES['segments']['minimum']:
         return 'miniSeven' if height>=RULES['segments']['mini'] else small
@@ -234,6 +238,42 @@ def natural_part(text,font,height):
     # A face's hinted accent or descender can project one pixel beyond the reference.
     if bottom-top<=height:baseline=max(-top,min(height-bottom,baseline))
     return face,baseline,min(0,left),max(1,math.ceil(max(advance,right)-min(0,left)))
+
+
+_NATURAL_THRESHOLD=bytes(255 if i>=RULES['naturalAlpha'] else 0 for i in range(256))
+
+
+def probe_sizes(font):
+    if font.endswith('Crisp'):return range(RULES['crispMinimum'],RULES['naturalProbeMax']+1)
+    return range(5,RULES['smoothProbeMax']+1)
+
+
+def weak_at_height(font,height):
+    return height in probe_sizes(font) and weak_line(font,height)
+
+
+@lru_cache(maxsize=1536)
+def weak_line(font,height):
+    """Probe only the requested tiny grid, once. Do no extra work for large type."""
+    crisp=font.endswith('Crisp')
+    masks=set()
+    for ch in '0123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ':
+        face,baseline,left,width=natural_part(ch,font,height)
+        if width>height*4:return True
+        glyph=Image.new('L',(width,height))
+        ImageDraw.Draw(glyph).text((-left,baseline),ch,anchor='ls',font=face,fill=255)
+        ink=glyph.tobytes()
+        if crisp:ink=ink.translate(_NATURAL_THRESHOLD)
+        # Some faces intentionally draw O like zero. Compare within each alphabet.
+        if ch=='A':masks.clear()
+        if not any(ink) or ink in masks:return True
+        masks.add(ink)
+    return False
+
+
+def small_grid_header(name):
+    return ';'.join(','.join(str(h) for h in probe_sizes(face) if weak_line(face,h))
+                    for face in (name+'Crisp',name))
 
 
 @lru_cache(maxsize=64)
@@ -729,7 +769,7 @@ def plain_raster(text, font, height, color, dark, max_width, reference='',clip=F
         base=Image.new('RGBA',(min(max_width,width),height))
         ImageDraw.Draw(base).text((-left,baseline),text,anchor='ls',font=face,fill=rgb(color))
         if font.endswith('Crisp'):
-            base.putalpha(base.getchannel('A').point(lambda a:255 if a>=96 else 0))
+            base.putalpha(base.getchannel('A').point(lambda a:255 if a>=RULES['naturalAlpha'] else 0))
         return base
     if font in FONT_FILES:
         f,box,_,_=outline_metrics(reference,font,height)

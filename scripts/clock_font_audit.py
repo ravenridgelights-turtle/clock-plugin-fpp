@@ -65,19 +65,43 @@ def check_ticker(face):
     return face,failures
 
 
+def check_digits(face):
+    """Check that a lit string doesn't hide a missing colon or an indistinguishable digit."""
+    failures=[]
+    for mode in ('crisp','smooth'):
+        for metrics in ('legacy','natural'):
+            style=widget('clock',0,0,124,31,font=face,fontRendering=mode,textMetrics=metrics)
+            font=r.text_font(style)
+            for h in (*range(5,33),40,48,56,64):
+                samples={}
+                for ch in '0123456789:APM':
+                    glyph=r.plain_raster(ch,font,h,'#ffffff','#000000',512)
+                    ink=glyph.getchannel('R' if face in ('seven','sevenSolid') else 'A')
+                    if not ink.getbbox():failures.append((mode,metrics,h,ch,'missing'))
+                    key=(ink.size,ink.tobytes())
+                    if key in samples:failures.append((mode,metrics,h,ch,samples[key]))
+                    samples[key]=ch
+    return face,failures
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--workers',type=int,default=2)
-    parser.add_argument('--ticker',action='store_true',help='Check ticker strips, AM/PM and scrolling viewports')
+    audit=parser.add_mutually_exclusive_group()
+    audit.add_argument('--digits',action='store_true',help='Compare clock characters in both metrics and rendering modes')
+    audit.add_argument('--ticker',action='store_true',help='Check ticker strips, AM/PM and scrolling viewports')
     args=parser.parse_args()
     faces=sorted({key for family in catalog() for key in family['styles'].values()})
     start=time.monotonic()
     failures=[]
+    test=check_digits if args.digits else check_ticker if args.ticker else check
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        for i,(name,empty) in enumerate(pool.map(check_ticker if args.ticker else check,faces),1):
+        for i,(name,empty) in enumerate(pool.map(test,faces),1):
             if empty:failures.append((name,empty))
             print(f'{i}/{len(faces)} {name} {len(empty)} failures, {time.monotonic()-start:.1f}s',flush=True)
-    if args.ticker:
+    if args.digits:
+        print(f'{len(faces)*4*32*14} character checks')
+    elif args.ticker:
         print(f'{len(faces)*512} strip sizes, {len(faces)*60} AM/PM pairs and {len(faces)*90} moving frames')
     else:
         print(f'{len(faces)*2048} raster checks and {len(faces)*512} ticker size checks')
