@@ -528,7 +528,10 @@
       return;
     }
     const mode=w.textEffect||'none',depth=w.textDepth||0,moving=w.textMotion&&w.textMotion!=='none';if(mode==='none'&&!depth&&!moving){draw(c);return;}
-    const {left,right,top,bottom,outline,shadow,radius,dx,dy,ex,ey}=effectInsets(w);
+    let {left,right,top,bottom,outline,shadow,radius,dx,dy,ex,ey}=effectInsets(w);
+    // Match the player's minimum readable grid when margins are automatic.
+    const fixed=w.textSizing==='height'?w.fontSize:0,protectedHeight=Math.max(5,fixed>0&&fixed<=c.height?fixed:0);
+    if(!w.effectFit&&c.height-top-bottom<protectedHeight)left=right=top=bottom=0;
     if(w._metrics)w._metrics.insets=top+bottom;
     if(c.width<=left+right||c.height<=top+bottom){draw(c);return;}
     const body=surface(c.width-left-right,c.height-top-bottom);draw(body);
@@ -1323,7 +1326,7 @@
   function plainTicker(c,w,t,elapsed){
     if(styledSpacing(w)){paintSpaced(c,t,w,elapsed);return;}
     const chosen=textHeight(w,c.height,512);w={...w,font:textFont(w),fontSize:chosen};
-    if(w._metrics)w._metrics.height=chosen;
+    if(w._metrics){w._metrics.height=chosen;if(chosen>c.height)w._metrics.clipped=true;}
     const layout=tickerLayout(t,w,chosen),period=layout.total+(w.gap??24),offset=Math.floor(Math.max(0,elapsed)*(w.speed||10))%period;
     if(w._metrics)w._metrics.stripWidth=layout.total;
     let x=w.direction==='right'?offset-period:-offset;

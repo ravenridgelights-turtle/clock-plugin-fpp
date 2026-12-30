@@ -22,7 +22,12 @@ w, h, n = 128, 64, 128 * 64 * 3
 # physical framebuffer backend, so do not claim that HDMI scanout is tested.
 (config / 'model-overlays.json').write_text(json.dumps({
     'autoCreate': True,
-    'models': [{'Name': 'CI Matrix', 'Type': 'Channel', 'StartChannel': 1,
+    # These independent RGB overlays reuse channels one at a time while the sequence is idle.
+    'models': [{'Name': f'CI {a}x{b}', 'Type': 'Channel', 'StartChannel': 1,
+                'ChannelCount': a*b*3, 'ChannelCountPerNode': 3, 'StringCount': b,
+                'StrandsPerString': 1, 'Orientation': 'H', 'StartCorner': 'TL'}
+               for a,b in [(64,32),(96,48),(128,32),(256,32)]] +
+              [{'Name': 'CI Matrix', 'Type': 'Channel', 'StartChannel': 1,
                 'ChannelCount': n, 'ChannelCountPerNode': 3,
                 'StringCount': h, 'StrandsPerString': 1,
                 'Orientation': 'H', 'StartCorner': 'TL'},

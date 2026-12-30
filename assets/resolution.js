@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const dimensions={
-    clockAmPmX:['x',0,2048],clockAmPmY:['y',0,2048],partWidth:['x',1,2048],partHeight:['y',1,2048],fontSize:['y',1,2048],minFont:['y',1,512],maxFont:['y',1,2048],lineGap:['y',0,128],
+    partWidth:['x',1,2048],partHeight:['y',1,2048],fontSize:['y',1,2048],minFont:['y',1,512],maxFont:['y',1,2048],lineGap:['y',0,128],
     letterSpacing:['x',-8,64],wordSpacing:['x',0,128],
     textOffsetX:['x',-2048,2048],textOffsetY:['y',-2048,2048],textPadding:['min',0,256],
     outlineSize:['min',1,4],shadowX:['x',-8,8],shadowY:['y',-8,8],textDepth:['min',0,8],
@@ -36,12 +36,19 @@
           [current-(offset?from[offset]:0),fixed?1:from[axis]];
         if(!basis&&min>0)return; // zero means auto-fit
         const target=fixed?1:to[axis],pad=offset?to[offset]:0;
+        // A 3x5 character needs five rows. Preserve smaller intentional designs,
+        // manual height edits and the original coordinates on the return trip.
+        if(!fixed&&field==='fontSize'&&basis>=5&&w.h>=5&&target<units)min=5;
         const scaled=Math.max(min,Math.min(max,pad+Math.round(basis*target/units)));
         section[field]=scaled;
         if(basis*target!==(scaled-pad)*units)next[path]=[scaled,basis,units];
       }
       value(w,'x','x',0,width-1,'x','left');value(w,'y','y',0,height-1,'y','top');
       value(w,'w','x',1,width-w.x);value(w,'h','y',1,height-w.y);
+      if(w.type==='clock'&&w.clockAmPmPosition==='free'){
+        value(w,'clockAmPmX','x',0,width-1,'clockAmPmX','left');
+        value(w,'clockAmPmY','y',0,height-1,'clockAmPmY','top');
+      }
       if(fixed&&Object.keys(next).length)next.fixed=[1,1,1];
       function styles(section,prefix=''){
         for(const [field,[axis,min,max]] of Object.entries(dimensions)){

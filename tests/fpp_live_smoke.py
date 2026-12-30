@@ -88,6 +88,49 @@ def rpc(sockpath, action, **params):
         return res['data']
 
 
+def verify_saved_clock(sock):
+    """Exercise real geometry discovery, daemon saves, animation and release per model."""
+    from clock.config import widget
+    from clock.fpp import geometry
+
+    for width,height in [(64,32),(96,48),(128,32),(256,32),(128,64)]:
+        target=MODEL if (width,height)==(W,H) else f'CI {width}x{height}'
+        assert geometry(fpp.model(target))==(width,height),target
+        top=height*14//64
+        line=height*31//64
+        band=height*18//64
+        options=dict(font='serif',color='#ffff00',textEffect='both',textDepth=2,
+                     shadowX=5,shadowY=1,clockShowAmPm=True,
+                     textStyles={'ampm':dict(font='pixel',color='#00ff00')})
+        face=widget('clock',4,top,width-4,line,**options)
+        ticker=widget('ticker',2,height-band,width-4,band,text='TEST 12345   WELCOME  89.3 FM   ',
+                      font='sans',textMotion='scrollLeft',motionGap=24,motionSpeed=42,
+                      color='#ff0000',textEffect='both',outlineSize=2,shadowX=3)
+        c=dict(default_config(),model=target,width=width,height=height,brightness=100,
+               animationFPS=10,widgets=[face,ticker])
+        rpc(sock,'save',config=c)
+        rpc(sock,'start')
+        def read():
+            picture=pixels.copy()
+            colors=set(picture.values())
+            if {(63,63,0),(0,63,0),(63,0,0)}<=colors:
+                return {k for k,v in picture.items() if v==(63,0,0)}
+        first=wait_for(target+' saved clock, period and ticker',read)
+        wait_for(target+' scrolling ticker changes pixels',lambda: read() not in (None,first))
+        face.update(clockAmPmPosition='free',clockAmPmX=1,clockAmPmY=0)
+        face['textStyles']['ampm'].update(color='#00ffff',partWidth=15,partHeight=7)
+        c['enabled']=True
+        rpc(sock,'save',config=c)
+        wait_for(target+' moved and restyled period',lambda: (0,63,63) in pixels.copy().values()
+                 and (0,63,0) not in pixels.copy().values())
+        face['clockShowAmPm']=False
+        rpc(sock,'save',config=c)
+        wait_for(target+' disabled period leaves time visible',
+                 lambda: (0,63,63) not in pixels.copy().values() and (63,63,0) in pixels.copy().values())
+        rpc(sock,'stop')
+        wait_for(target+' release',lambda: not fpp.model(target).get('isActive'))
+
+
 def verify_clock_output():
     """Sample real RGB666 updates after FPP has consumed each independent RGB frame."""
     from collections import Counter
@@ -183,6 +226,7 @@ def main():
             wait_for('ShellGlow releases its model when stopped',
                      lambda: not fpp.model(MODEL).get('isActive'))
             verify_clock_output()
+            verify_saved_clock(sock)
             print('PASS: real FPP virtual output, saved layout update, sequence priority and return',flush=True)
         finally:
             proc.terminate()

@@ -22,6 +22,7 @@ const assert=require('node:assert/strict');
   async function save(){
     await $('save').click();await $('unsaved').waitFor({state:'hidden'});return (await call('get')).config.widgets[0];
   }
+  const original=(await call('get')).config;
   try{
     await call('stop');await call('save',{config});
     await page.goto('http://127.0.0.1:9801/plugin.php?page=editor.php');
@@ -61,7 +62,11 @@ const assert=require('node:assert/strict');
     assert.equal(saved.textStyles.ampm.fontSize,8);
     assert.deepEqual([saved.x,saved.y,saved.w,saved.h],[4,14,124,31]);
     assert(saved.clockAmPmY>44&&saved.clockAmPmY+saved.textStyles.ampm.partHeight<=64);
-    await page.reload();await period.waitFor();await period.click();
+    // The editor suspends preview rendering when Save scrolls the canvas offscreen.
+    await page.reload();
+    await page.waitForFunction(()=>document.querySelector('#tc-dimensions').textContent.includes('128 × 64'));
+    await $('canvas').scrollIntoViewIfNeeded();
+    await period.waitFor();await period.click();
     await $('studio-open').click();
     await page.waitForFunction(()=>document.querySelector('.tc-studio-readout')?.textContent.includes('16 × 10'));
     await $('studio').getByText('Cancel',{exact:true}).click();
@@ -71,5 +76,10 @@ const assert=require('node:assert/strict');
     assert.equal((await save()).clockAmPmPosition,'inline');
     assert.deepEqual(errors,[]);
     console.log('PASS clock parts, date codes, caption positions, drag, independent type, persistence and studio cancel/apply');
-  }finally{await browser.close();}
+  }catch(error){
+    console.error('Clock preview',await $('message').textContent(),await $('preview-caption').textContent(),errors);
+    throw error;
+  }finally{
+    try{await call('save',{config:original});}finally{await browser.close();}
+  }
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -94,7 +94,11 @@ def paint(im,w,draw):
     left=max(radius,-dx,-ex*depth);right=max(radius,dx,ex*depth)
     top=max(radius,-dy,-ey*depth);bottom=max(radius,dy,ey*depth)
     if w.get('textMotion')=='float':top+=w.get('motionAmount',3);bottom+=w.get('motionAmount',3)
-    if w.get('effectFit')=='clip':
+    # On very short rows a one-pixel outline can erase half of a 3x5 letter.
+    # Keep user-selected effect margins when there is room for readable ink.
+    fixed=w.get('fontSize',0) if w.get('textSizing')=='height' else 0
+    protected=max(5,fixed if 0<fixed<=im.height else 0)
+    if w.get('effectFit')=='clip' or ('effectFit' not in w and im.height-top-bottom<protected):
         left=right=top=bottom=0
     if im.width<=left+right or im.height<=top+bottom:
         draw(im);return

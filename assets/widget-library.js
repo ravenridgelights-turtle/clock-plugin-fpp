@@ -13,6 +13,7 @@
   const knownFields=()=>Object.assign({},schema.shared,...Object.values(schema.widgets));
   function bounds(key,w,canvas){
     const edge={x:canvas.width-w.w,y:canvas.height-w.h,w:canvas.width-w.x,h:canvas.height-w.y};
+    if(w.type==='ticker'&&key==='fontSize')edge.fontSize=512;
     const [low,high]=schema.limits[key]||[1,2048];
     const limit=Object.hasOwn(edge,key)&&Number.isFinite(edge[key])?edge[key]:high;
     return {low,high:limit,decimal:schema.decimal.includes(key)};

@@ -1483,7 +1483,7 @@
     field(grid,w,'outlineSize','Outline width (px)','number');
     field(grid,w,'outlineShape','Outline corners','text',{square:'Square · classic',cross:'Beveled · thin corners',open:'Beveled · keep letter holes clear'},true).value=w.outlineShape||'square';
   }
-  function sectionEffects(grid,w,style){
+  function sectionEffects(grid,w,style,clockCaption=false){
     field(grid,style,'fontRendering','Section font rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true).value=style.fontRendering||w.fontRendering||'crisp';
     const detail=element('details','tc-wide border rounded p-2'),body=element('div','tc-prop-grid mt-2');
     detail.append(element('summary','fw-semibold','Section sizing and effects'),body);grid.append(detail);
@@ -1492,9 +1492,10 @@
       menu.addEventListener('input',()=>{if(!menu.value)delete style[key];});
       return menu;
     };
-    inherit('textSizing','Section sizing',{fit:'Fit inside box',height:'Exact pixel height',native:'Native font size'});
+    if(!clockCaption)inherit('textSizing','Section sizing',{fit:'Fit inside box',height:'Exact pixel height',native:'Native font size'});
     inherit('textMetrics','Section proportions',{legacy:'Stretch ink',natural:'Natural baseline'});
-    inherit('effectFit','Effect space',{inside:'Include effects in fit',clip:'Clip effects'});
+    const space=inherit('effectFit','Effect space',{inside:'Include effects in fit',clip:'Clip effects'});
+    if(clockCaption)space.options[0].text='Auto · clip effects at cell edges';
     const mode=inherit('textEffect','Section outline and shadow',{none:'None',outline:'Outline',shadow:'Shadow',both:'Outline + shadow'});
     const group=element('div','tc-prop-grid tc-wide');
     body.append(group);
@@ -1631,17 +1632,20 @@
       }
     };
     for(const type of ['input','change','click'])body.addEventListener(type,activate,true);
-    field(body,style,'fontSize','Text height (0 = fit)','number');
+    const size=field(body,style,'fontSize','Text height (0 = fit)','number');
+    size.addEventListener('input',()=>{if(size.value!==''&&!style.fontSize){style.textSizing='fit';sizing.value='fit';changed();}});
     field(body,style,'color','Color','color');
     if(key==='ampm'){
       field(body,style,'partWidth','Width (0 = auto)','number').placeholder='0';
       field(body,style,'partHeight','Height (0 = auto)','number').placeholder='0';
     }
     fontControls(body,style,'font','Font family');
-    field(body,style,'textSizing','Sizing','text',{fit:'Fit inside box',height:'Fixed height',native:'Native grid'},true).value=style.textSizing||'fit';
+    const sizing=field(body,style,'textSizing','Sizing','text',{fit:'Fit inside box',height:'Fixed height',native:'Native grid'},true);
+    sizing.value=style.textSizing||'fit';
+    sizing.addEventListener('change',properties);
     field(body,style,'align','Alignment','text',{left:'Left',center:'Center',right:'Right'},true);
     field(body,style,'text','Custom text · {value} keeps live data','text',null,true);
-    typographyControls(body,style);sectionEffects(body,w,style);partMotion(body,style,key==='ampm');
+    typographyControls(body,style);sectionEffects(body,w,style,true);partMotion(body,style,key==='ampm');
   }
   function sectionNames(w){
     if(w.type==='clock'){
@@ -1676,7 +1680,12 @@
     const box=element('details','mt-2 border rounded p-2');box.id='tc-text-sections';box.open=propertyPanels.get(w.id)?.has(box.id)||false;box.append(element('summary','fw-semibold','Individual text sections'));wrap.append(box);const grid=element('div','tc-prop-grid mt-2');box.append(grid);
     if(w.type==='clock'&&!Object.hasOwn(clockLabels,focusPart?.part))grid.append(element('small','tc-wide','Enable captions in Content. A custom template takes priority over separate digits.'));
     if(w.type!=='clock')grid.append(element('small','tc-wide','Combine {value} with {time}, {date}, {weekday}, {temp}, {location} or {weather}. Station text also supports {label}, {station} and {band}.'));
-    const choice=textSectionChoice.get(w.id),selectedPart=Object.hasOwn(sections,choice)?choice:Object.keys(sections)[0];const view={part:selectedPart};field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{textSectionChoice.set(w.id,view.part);focusPart={widget:w,part:view.part};properties();});if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};
+    const choice=textSectionChoice.get(w.id),selectedPart=Object.hasOwn(sections,choice)?choice:Object.keys(sections)[0];
+    const view={part:selectedPart};
+    field(grid,view,'part','Text section','text',sections,true).addEventListener('change',()=>{
+      textSectionChoice.set(w.id,view.part);focusPart={widget:w,part:view.part};properties();bounds();
+    });
+    if(!w.textStyles||Array.isArray(w.textStyles))w.textStyles={};
     if(w.type==='clock'&&Object.hasOwn(clockLabels,selectedPart)){
       clockSectionControls(grid,w,selectedPart);return;
     }
@@ -1904,7 +1913,8 @@
       if(isOSFont(w.font))field(grid,w,'fontRendering','Font rendering','text',{crisp:'Crisp pixels',smooth:'Smooth edges'},true);
       field(grid,w,'textSizing',w.type==='scoreboard'?'Score / VS sizing':'Text sizing','text',{fit:'Fit inside box',height:'Exact pixel height · clip overflow',native:'Native font size · clip overflow'},true).addEventListener('change',properties);
       field(grid,w,'textMetrics','Letter proportions','text',{legacy:'Legacy · stretch ink to height',natural:'Natural · fixed baseline'},true).value=w.textMetrics||'legacy';
-      field(grid,w,'effectFit','Space for outline, shadow and depth','text',{inside:'Fit letters and effects inside',clip:'Keep letter size · clip effects'},true).value=w.effectFit||'inside';
+      const margins=field(grid,w,'effectFit','Space for outline, shadow and depth','text',{'':'Auto · protect small text',inside:'Fit letters and effects inside',clip:'Keep letter size · clip effects'},true);
+      margins.addEventListener('input',()=>{if(!margins.value){delete w.effectFit;changed();}});
       const fontNote=element('p','small text-body-secondary tc-wide','Natural keeps the same baseline for capitals, lowercase and punctuation. Fit can shrink wide lines. Native uses the pixel grid or an OS font line height.');fontNote.id='tc-font-sizing-help';grid.append(fontNote);
       if(w.type==='text'||w.type==='ticker'||w.type==='clock'){
         const measurement=element('div','small tc-wide fw-semibold');measurement.id='tc-text-measurement';grid.append(measurement);
