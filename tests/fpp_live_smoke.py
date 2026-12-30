@@ -181,17 +181,37 @@ def verify_football_output():
     c=validate(dict(default_config(),brightness=100,widgets=[w]))
     stamp=1797188400
     try:
-        for state in ('fieldGoal','kickoff','kickReturn','rush','half'):
-            scores=sample_scores(c,dict(state=state),stamp)
-            for age in ([1] if state=='half' else [1,2.9,5,7]):
+        for state in ('fieldGoal','kickoff','kickReturn','rush','half','likely','unknown','upcoming'):
+            if state=='upcoming':
+                from clock.scoreboard import geometry
+                scores=sample_scores(c,dict(state=state),stamp)
+                game=scores['ncaaf'][0]
+                game['info']['broadcast']='ESPN'
+                cells=geometry(c['widgets'][0],W,H,game)['footer']
+                assert cells['start'][1]==cells['meta'][1]<cells['matchup'][1]
+            else:
+                options=dict(state='half',receiver=state) if state in ('likely','unknown') else dict(state=state)
+                scores=sample_scores(c,dict(options,board=w['id']),stamp)
+            replay=state in ('fieldGoal','kickoff','kickReturn','rush')
+            for age in ([1,2.9,5,7] if replay else [1]):
                 frame=render(c,stamp,scores=scores,animation_time=age)
                 expected=Counter(tuple(v>>2 for v in pixel) for pixel in frame.getdata())
-                assert bool(expected[(63,31,11)])==(state!='half' and age<6),(state,age)
+                assert bool(expected[(63,31,11)])==(replay and age<6),(state,age)
                 wait_for('matrix accepts '+state,lambda: fpp.frame_ready() and fpp.frame(MODEL,frame))
                 wait_for(f'{state} at {age}s virtual output',lambda:Counter(pixels.copy().values())==expected,8)
+        for angle in (90,-45,180):
+            strip=widget('line',48,30,32,4,widgetAngle=angle,color='#00ff00')
+            label=widget('text',2,3,28,12,layerFlipX=True,widgetAngle=15,color='#ff0000',text='FPP')
+            layout=validate(dict(default_config(),brightness=100,widgets=[strip,label]))
+            frame=render(layout,stamp)
+            if angle==90:assert frame.getchannel('G').getbbox()==(62,16,66,48)
+            expected=Counter(tuple(v>>2 for v in pixel) for pixel in frame.getdata())
+            assert expected[(63,0,0)] and expected[(0,63,0)]
+            wait_for('matrix accepts rotated widget',lambda: fpp.frame_ready() and fpp.frame(MODEL,frame))
+            wait_for(f'rotation {angle} and mirrored text',lambda:Counter(pixels.copy().values())==expected,8)
     finally:
         fpp.release(MODEL)
-    print('PASS: real FPP field goal, touchback, return, rush, normal footer and halftime',flush=True)
+    print('PASS: real FPP field goal, touchback, return, rush, halftime, upcoming, mirrors and whole-widget rotation',flush=True)
 
 
 def main():

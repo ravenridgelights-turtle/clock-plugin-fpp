@@ -109,7 +109,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.1')
+                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.3')
 
     def current_weather(self):
         settings=self.config['weather']
@@ -857,11 +857,23 @@ class Clock:
             duration=c['sceneDuration'] if request.get('finite',True) else None
             timestamp=number(request.get('timestamp',self.now()),0,4102444800,'Preview timestamp')
             weather=preview_data.sample_weather(c,request.get('sampleWeather'))
-            scores=preview_data.sample_scores(c,request.get('sampleSports'),timestamp)
+            sample=request.get('sampleSports')
+            scores=preview_data.sample_scores(c,sample,timestamp)
             if request.get('samplesOnly'):
                 return dict(weather=weather,sports=scores,timestamp=timestamp)
             if weather is None:weather=self.current_weather()
-            if scores is None:
+            if scores is not None and sample.get('board'):
+                others=dict(c,widgets=[w for w in c['widgets'] if w['id']!=sample['board']])
+                if any(w['type']=='scoreboard' or w.get('source')=='espn' for w in others['widgets']):
+                    # Read the existing cache without advancing a streaming delay or fetching scores.
+                    with self.lock:
+                        buffer=copy.deepcopy(self.preview_sports_delay)
+                        for ident,state in self.sports_delay.states.items():
+                            if ident not in buffer.states:buffer.states[ident]=copy.deepcopy(state)
+                    snapshot,_=buffer.view(others,*self.sports.playback_data(others),self.now())
+                    cached=self.venues.view(others,preview_data.frame_scores(others,snapshot,timestamp))
+                    scores=preview_data.board_sample(cached,scores,sample['board'])
+            elif scores is None:
                 scores=self.venues.view(c,preview_data.frame_scores(c,self.delayed_sports(c)[0],timestamp))
             scores=preview_data.with_demos(c,scores,request.get('demos'),timestamp)
             if self.background_blocked:raise ValueError('Preview is paused during playback.')

@@ -19,13 +19,17 @@ def text_style(w,part):
     return style | styles.get(part,{})
 
 
+def custom_footer(w):
+    styles=w.get('scoreboardText',{})
+    return any(styles.get(k,{}).get('text') or styles.get(k,{}).get('visible') is False for k in ('start','matchup','meta'))
+
+
 def game_strip(w,game,width,height):
     if not game or w.get('scoreboardLayout')!='adaptive' or w.get('scoreboardInfo','auto')!='auto':
         return ''
     if width<96 or height<48 or not w.get('scoreboardDetails',True):return ''
     # An explicitly customized legacy footer keeps its original cells.
-    styles=w.get('scoreboardText',{})
-    if any(styles.get(k,{}).get('text') or styles.get(k,{}).get('visible') is False for k in ('start','matchup','meta')):return ''
+    if custom_footer(w):return ''
     live=game['state']=='in'
     if live and w['scoreboardLeague'] in ('nfl','ncaaf') and not w.get('scoreboardLivePeriods'):
         return 'drive'
@@ -34,15 +38,37 @@ def game_strip(w,game,width,height):
     return 'result' if game['state']=='post' else ''
 
 
+def kickoff_cells(w,game,styles,width,pad,base):
+    """Keep the start and channel together. A long network gets its own line."""
+    from .render import run_width,text_font
+    network=game.get('info',{}).get('broadcast','')
+    if not network or w.get('scoreboardStartZone','panel')!='panel':return None
+    gap=4*pad
+    # Use wide digits so the cells stay put across different dates and times.
+    for size in dict.fromkeys((base,max(7,base*3//4),max(7,base//2),7,6,5)):
+        a,b=(run_width(text,s,text_font(s),s['fontSize'] or size)
+             for s,text in ((styles['start'],'08/28 10:58P'),(styles['meta'],network)))
+        left=(width-a-b-gap)//2
+        if left>=pad:
+            return {'start':(left,a),'meta':(left+a+gap,b)}
+    return None
+
+
 def geometry(w,width,height,game=None):
     pad=max(1,height//64);base=max(7,height*7//64)
     styles={k:text_style(w,k) for k in PARTS}
     wanted=lambda key:styles[key]['fontSize'] or base
-    footer_rows=[]
+    footer_rows=[];kickoff=None
     if w.get('scoreboardDetails',True) and w.get('scoreboardLayout')!='compact' and height>=40:
-        top=[k for k in ('start','matchup') if styles[k]['visible']]
-        if top:footer_rows.append((top,max(wanted(k) for k in top)))
-        if styles['meta']['visible']:footer_rows.append((['meta'],wanted('meta')))
+        if (game and game['state']=='pre' and w.get('scoreboardLayout')=='adaptive'
+                and w.get('scoreboardInfo','auto') in ('auto','broadcast') and not custom_footer(w)):
+            kickoff=kickoff_cells(w,game,styles,width,pad,base)
+            groups=[['start','meta'],['matchup']] if kickoff else [['start'],['meta'],['matchup']]
+        else:
+            groups=[['start','matchup'],['meta']]
+        for group in groups:
+            keys=[k for k in group if styles[k]['visible']]
+            if keys:footer_rows.append((keys,max(wanted(k) for k in keys)))
     footer={};foot=0
     if footer_rows:
         available=max(len(footer_rows),height//2-1-pad*(len(footer_rows)+1));total=sum(h for _,h in footer_rows)
@@ -51,7 +77,9 @@ def geometry(w,width,height,game=None):
         for (keys,_),hh in zip(footer_rows,heights):
             for i,key in enumerate(keys):
                 x=width*i//len(keys)+pad;right=width*(i+1)//len(keys)-pad
-                footer[key]=(x,y,max(1,right-x),hh)
+                if kickoff and key in kickoff:x,span=kickoff[key]
+                else:span=right-x
+                footer[key]=(x,y,max(1,span),hh)
             y+=hh+pad
     ribbon=w.get('scoreboardLayout')=='broadcast' and w.get('scoreboardDetails',True) and height>=54 and width>=104
     strip=game_strip(w,game,width,height)
@@ -153,7 +181,8 @@ def paint(tile,w,scores,now,timezone,logos=None):
         template=text_style(w,part).get('text','')
         text=section_text(w,game,template,text)
         if template:fallback=''
-        planned=label_plan(text,w,part,ww,hh,fallback,5 if not game or part=='start' or g['ribbon'] or g['strip'] else 7);target=Image.new('RGBA',(ww,hh))
+        small=not game or part=='start' or g['ribbon'] or g['strip'] or (game['state']=='pre' and part in ('meta','matchup'))
+        planned=label_plan(text,w,part,ww,hh,fallback,5 if small else 7);target=Image.new('RGBA',(ww,hh))
         paint_text(target,planned['text'],planned['style']);tile.alpha_composite(target,(x,y))
     if not game:
         cached=scores.get('_teams',{}).get(w.get('scoreboardLeague'),{}).get(w.get('scoreboardTeam')) or {}

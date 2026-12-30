@@ -4,6 +4,14 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.3
+
+- **Arrange widgets** below the canvas. Shift-click or Ctrl-click additional widgets, or check them in Layers. The target centers the whole selection. Align centers puts selected items in a row or column. Distribute keeps the outside items fixed and equalizes the gaps between three or more items. Choose **Space across panel** to include both edges with two or more items. Groups move as one.
+- **Mirror** reflects the artwork and positions within the selection. **Ctrl+C** and **Ctrl+V** (Cmd on Mac) copy layers between scenes in the same editor. Repeated pastes in one scene offset the copies when space permits. Each copy gets new IDs with playback commands disabled. Text fields keep their usual shortcuts.
+- **Rotate** a single widget with any curved corner arrow. Hold Shift for 15° steps, enter degrees beside the toolbar or use the reset arrow. The square handles resize. The whole widget can turn beyond its original box. The panel edges still crop the picture. Existing animation settings rotate within the original box.
+- **Preview a play** sits below an NFL or college Game day scoreboard. Select one if there are several. Use automatic stats with the play strip enabled and a box at least 96 × 48. Try a touchback, kick return, field goal, run or halftime receiver without a live game. Use **Back to live data** to exit. These samples stay in the editor and never launch a sequence.
+- **Upcoming games** put date, time and channel together above the matchup. Longer network names and extra time zones can use another line. Custom footer text stays in its original cells.
+
 ## Version 3.0.2
 
 - **Game day → Game stats → Animate new plays** uses the lower strip of NFL and college football scoreboards for six seconds, then restores down, field position and timeouts. On a board at least 96 × 48, choose automatic information, enable details and leave the live quarters table off. The option starts on for qualifying boards. Custom footers and existing score celebrations remain independent.

@@ -90,3 +90,38 @@ class PreviewSamples(unittest.TestCase):
         self.clock.background_blocked=True
         with patch('clock.service.render',side_effect=AssertionError):
             with self.assertRaisesRegex(ValueError,'paused'):self.preview(c)
+
+    def test_play_on_one_board_leaves_other_delay_and_ticker_intact(self):
+        from test_sports import game
+        c=validate(dict(default_config(),widgets=[
+            widget('scoreboard',0,0,128,48,id='board',scoreboardLayout='adaptive',scoreboardLeague='nfl',startDelay=1),
+            widget('scoreboard',0,48,64,16,id='other',scoreboardLeague='nfl',scoreboardStreaming=True,scoreboardDelay=50),
+            widget('ticker',64,48,64,16,id='feed',source='espn',leagues=['nfl'],includeLive=True)]))
+        matchup=dict(home=dict(id='8',abbreviation='AUB',score='999'),away=dict(id='12',abbreviation='LOU'))
+        sample=dict(board='board',state='kickReturn',matchup=matchup)
+        original=dict(nfl=[game(home='13')])
+        self.clock.preview_sports_delay.view(c,original,{},self.clock.now()-1)
+        before=copy.deepcopy(self.clock.preview_sports_delay.states)
+        with patch.object(self.clock.sports,'playback_data',return_value=(dict(nfl=[game(home='20')]),{})), \
+             patch.object(self.clock,'play_score_action',side_effect=AssertionError):
+            data=self.preview(c,sampleSports=sample,samplesOnly=True)['sports']
+            self.assertEqual(set(data),{'_delayed','_replays'})
+            self.assertEqual(set(data['_delayed']),{'board'})
+            self.assertEqual(data['_replays']['board']['sceneStart'],1)
+            scores=self.preview(c,sampleSports=sample)['sports']
+        self.assertEqual(scores['nfl'][0]['home']['score'],'20')
+        self.assertEqual(scores['_delayed']['other']['nfl'][0]['home']['score'],'13')
+        board=scores['_delayed']['board']['nfl'][0]
+        self.assertEqual((board['home']['abbreviation'],board['away']['abbreviation'],board['home']['score']),('AUB','LOU','7'))
+        self.assertEqual(self.clock.preview_sports_delay.states,before)
+        self.assertFalse(self.clock.sports_delay.states)
+        self.assertFalse(self.clock.fpp.frames)
+        self.assertFalse(self.clock.celebrations.queue)
+        for receiver in ('confirmed','likely','unknown'):
+            scores=self.preview(c,sampleSports=dict(sample,state='half',receiver=receiver),samplesOnly=True)['sports']
+            g=scores['_delayed']['board']['nfl'][0]
+            self.assertEqual(g.get('receiver'),None if receiver=='unknown' else 'AUB')
+            self.assertEqual(bool(g.get('projected')),receiver=='likely')
+            self.assertNotIn('_replays',scores)
+        for bad in (dict(board='other'),dict(board='feed'),dict(board='missing'),dict(state='live')):
+            with self.assertRaises(ValueError):self.preview(c,sampleSports=dict(sample,**bad))

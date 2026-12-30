@@ -57,3 +57,28 @@ class GameStrip(unittest.TestCase):
         for changes in [dict(scoreboardInfo='rotate'),dict(scoreboardLayout='classic'),
                         dict(scoreboardDetails=False),dict(scoreboardText={'meta':{'text':'custom'}})]:
             self.assertFalse(game_strip(dict(self.w,**changes),self.g,128,64))
+
+    def test_upcoming_start_and_channel_above_matchup(self):
+        from clock.scoreboard import geometry
+        self.g=game(state='pre',date='2026-12-30T11:30:00Z')
+        self.g.update(info=dict(broadcast='ESPN'),detail='UPCOMING')
+        self.g['away']['abbreviation']='LOU'
+        self.g['home']['abbreviation']='AUB'
+        labels,_=self.labels()
+        for text in ('12/30 11:30A','ESPN','LOU VS AUB'):self.assertIn(text,labels)
+        for width,height in ((96,48),(128,64),(192,96),(256,128)):
+            f=geometry(self.w,width,height,self.g)['footer']
+            a,b,c=f['start'],f['meta'],f['matchup']
+            self.assertEqual(a[1],b[1])
+            self.assertLess(a[0]+a[2],b[0])
+            self.assertLessEqual(b[0]+b[2],width)
+            self.assertGreater(c[1],b[1]+b[3]-1)
+            self.assertGreaterEqual(c[2],width-2*max(1,height//64))
+        self.g['info']['broadcast']='NATIONAL NETWORK'
+        f=geometry(self.w,96,48,self.g)['footer']
+        self.assertLess(f['start'][1],f['meta'][1])
+        self.assertLess(f['meta'][1],f['matchup'][1])
+        custom=dict(self.w,scoreboardText={'matchup':{'text':'{awayTeam}'}})
+        f=geometry(custom,128,64,self.g)['footer']
+        self.assertEqual(f['start'][1],f['matchup'][1])
+        self.assertGreater(f['meta'][1],f['matchup'][1])

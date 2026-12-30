@@ -1,5 +1,12 @@
 # Changes
 
+## 3.0.3
+
+- Center, align, mirror and evenly space selections with a toolbar below the canvas. Copy and paste widgets with Ctrl or Cmd shortcuts.
+- Turn complete widgets with four corner arrows, a live angle, Shift snapping and numeric entry. Preserve existing in-box animation and independent AM/PM placement.
+- Try football plays and halftime receiver states directly under a scoreboard. Keep the rest of the scene on its own data and preserve streaming delays.
+- Place a scheduled game’s network beside the date and time with a separate matchup row. Keep custom footers intact.
+
 ## 3.0.2
 
 - Animate new football plays in the Game day footer, including kick distance, touchbacks, returns and available field position. Show the second-half receiver with explicit uncertainty. Add four football samples to the simulator.

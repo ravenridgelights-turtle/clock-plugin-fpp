@@ -37,8 +37,86 @@
     return nextDate(mode);
   }
 
-  window.TurtlePreview=({getConfig,current,now,tz,api,action,visible,start,redraw,timing,assets})=>{
-    let frozen=null,revision=0,pending=null,requestTimer=null;
+  window.TurtlePreview=({getConfig,current,now,tz,api,action,visible,start,redraw,timing,assets,paused})=>{
+    let frozen=null,revision=0,pending=null,requestTimer=null,loadingPlay=null,playError='',lastStatus='';
+    const playButtons=Array.from($('play-choices').querySelectorAll('[data-play]'));
+    const playNames=Object.fromEntries(playButtons.map(b=>[b.dataset.play,b.textContent]));
+    const quick=()=>frozen?.sampleSports?.board?frozen.sampleSports:null;
+    function footballBoard(){
+      const w=current();
+      const football=item=>item?.type==='scoreboard'&&['nfl','ncaaf'].includes(item.scoreboardLeague);
+      if(w)return football(w)?w:null;
+      const boards=getConfig()?.widgets.filter(item=>football(item)&&!item.hidden);
+      return boards?.length===1?boards[0]:null;
+    }
+    function clearPlay(){
+      if(quick()||loadingPlay)reset();
+    }
+    function updatePlays(){
+      const w=footballBoard(),active=quick(),issue=w?TurtleRenderer.footballPreviewIssue(w):'';
+      if((active||loadingPlay)&&(issue||(active||loadingPlay).board!==w?.id||paused())){
+        reset();
+        queueMicrotask(redraw);
+      }
+      const reason=paused()?'Play previews pause during a show.':issue;
+      const state=quick()?.state;
+      const key=[w?.id,reason,state,loadingPlay?.state,playError,$('show-preview').checked].join('|');
+      if($('try-return'))$('try-return').disabled=!!reason;
+      if(key===lastStatus)return;
+      lastStatus=key;
+      $('plays').hidden=!w;
+      if(!w){playError='';return;}
+      $('play-choices').hidden=!!reason;
+      $('play-clear').hidden=!state&&!loadingPlay;
+      $('play-receiver').hidden=state!=='half';
+      for(const b of playButtons)b.setAttribute('aria-pressed',String(state===b.dataset.play));
+      const help=state==='half'?'Change the receiver below.':state?'Click again to replay.':'Choose a play to see the lower strip for 6 seconds.';
+      $('play-status').textContent=reason||playError||(loadingPlay?'Loading '+playNames[loadingPlay.state]+'…':
+        (state?'Sample · '+playNames[state]:'Editor only')+' · '+help);
+    }
+    function previewPlay(state){
+      const w=footballBoard();
+      if(!w||TurtleRenderer.footballPreviewIssue(w)||paused())return;
+      if($('play-receiver').hidden&&state==='half')$('play-receiver').value='confirmed';
+      if(!$('show-preview').checked)$('show-preview').click();
+      $('preview-wrap').scrollIntoView({block:'nearest'});
+      cancel(true);
+      const token=revision,timestamp=now(),sampleSports={state,board:w.id};
+      const game=TurtleRenderer.scoreboardGame(w,assets().sports||{},timestamp/1000);
+      if(game){
+        const identity=({id,name,shortName,abbreviation,color})=>({id,name,shortName,abbreviation,color});
+        sampleSports.matchup={away:identity(game.away),home:identity(game.home)};
+      }
+      if(state==='half')sampleSports.receiver=$('play-receiver').value;
+      loadingPlay=sampleSports;playError='';updatePlays();
+      requestTimer=setTimeout(async()=>{
+        try{
+          if(!visible()||token!==revision)return;
+          const data=await api('preview',{samplesOnly:true,config:snapshot(),timestamp:timestamp/1000,sampleSports});
+          if(!visible()||token!==revision||footballBoard()?.id!==w.id)return;
+          if(!data.sports?._delayed?.[w.id]||(state!=='half'&&!data.sports._replays?.[w.id]))throw Error('Play unavailable. Check the Game day settings.');
+          frozen={timestamp,sports:data.sports,sampleSports,key:sampleKey()};
+          TurtleCelebrations.clear();
+          field('status').textContent='Football sample · '+playNames[state];
+          start();
+        }catch(e){
+          if(token===revision)playError=e.message;
+        }finally{
+          if(token===revision){loadingPlay=null;updatePlays();}
+        }
+      },100);
+    }
+    function boardSample(live,sample,ident){
+      const result={...live};
+      for(const key of ['_delayed','_replays','_celebrations','_venue']){
+        const items={...live?.[key]};
+        delete items[ident];
+        Object.assign(items,sample[key]);
+        if(Object.keys(items).length)result[key]=items;
+        else delete result[key];
+      }
+      return result;
+    }
     function conditions(){
       const value=field('weather').value;
       if(!value)return null;
@@ -69,6 +147,7 @@
     }
     function cancel(hide=false){
       revision++;clearTimeout(requestTimer);
+      loadingPlay=null;playError='';
       if(hide)hideComparison();
     }
     function snapshot(){
@@ -85,14 +164,18 @@
     function reset(){
       cancel(true);
       if(frozen){frozen=null;TurtleCelebrations.clear();}
+      playError='';$('play-receiver').value='confirmed';
       field('status').textContent='';
     }
     function edited(){
       cancel(true);
       if(frozen&&frozen.key!==sampleKey())reset();
+      if(quick()&&frozen.sports._replays?.[quick().board]?.sceneStart!==undefined&&
+         frozen.sports._replays[quick().board].sceneStart!==(footballBoard()?.startDelay||0))reset();
     }
     function inputs(live){
       const weather=$('sample').checked?{temp:72,humidity:61,wind:4,code:2,isDay:true,units:getConfig().weather.units}:live.weather||{};
+      if(quick())return {timestamp:now(),sports:boardSample(live.sports,frozen.sports,quick().board),weather};
       return {timestamp:frozen?.timestamp??now(),sports:frozen?.sports??live.sports??{},weather:frozen?.weather??weather};
     }
     function ready(){
@@ -110,7 +193,7 @@
     }
     async function compare(){
       ready();
-      const token=revision,scene=timing(),timestamp=frozen?.timestamp??now(),zone=tz();
+      const token=revision,scene=timing(),timestamp=quick()?now():frozen?.timestamp??now(),zone=tz();
       const config=snapshot(),sampleWeather=frozen?.sampleWeather??($('sample').checked?{temp:72,humidity:61,wind:4,code:2,isDay:true}:null);
       const sampleSports=frozen?.sampleSports,demos=TurtleCelebrations.demos(config,scene.elapsed);
       const data=await api('preview',{config,timestamp:timestamp/1000,sceneTime:scene.elapsed,finite:scene.duration!=null,
@@ -144,12 +227,17 @@
       },140);
     }
     $('sim').addEventListener('toggle',()=>{if($('sim').open)controls();});
+    for(const b of playButtons)b.onclick=()=>previewPlay(b.dataset.play);
+    $('play-receiver').onchange=()=>previewPlay('half');
+    $('play-clear').onclick=()=>{reset();updatePlays();start();};
     $('sim').addEventListener('input',()=>{cancel();controls();});
     field('apply').onclick=()=>request(apply);
     field('clear').onclick=()=>{reset();$('sample').checked=false;start();};
     $('output-preview').onclick=()=>request(compare);
     $('actual-close').onclick=()=>{cancel(true);$('workspace').scrollIntoView({block:'start'});};
     $('sample').onchange=()=>{cancel(true);if(frozen){frozen.weather=null;frozen.sampleWeather=null;}redraw();};
-    return {inputs,reset,cancel,edited,active:()=>!!frozen,replay:()=>!!frozen?.sports?._replays};
+    return {inputs,reset,cancel,edited,updatePlays,previewPlay,clearPlay,playing:()=>!!quick(),
+      playOffset:()=>quick()?footballBoard()?.startDelay||0:0,
+      active:()=>!!frozen,replay:()=>!!frozen?.sports?._replays};
   };
 })();

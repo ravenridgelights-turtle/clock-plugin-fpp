@@ -815,19 +815,65 @@
     return {font:'pixel',fontSize:0,color:part==='down'&&w.scoreboardLayout==='adaptive'?'#ff525c':'#dce3ec',align:'center',visible:true,fontRendering:'crisp',
       ...(!styles[part]||!['away','home'].includes(part)?styles[parent]:{}),...styles[part]};
   }
+  function customFooter(w){
+    return ['start','matchup','meta'].some(k=>w.scoreboardText?.[k]?.text||w.scoreboardText?.[k]?.visible===false);
+  }
   function gameStrip(w,g,width,height){
     if(!g||w.scoreboardLayout!=='adaptive'||(w.scoreboardInfo||'auto')!=='auto'||width<96||height<48||w.scoreboardDetails===false)return '';
-    if(['start','matchup','meta'].some(k=>w.scoreboardText?.[k]?.text||w.scoreboardText?.[k]?.visible===false))return '';
+    if(customFooter(w))return '';
     const live=g.state==='in';
     if(live&&['nfl','ncaaf'].includes(w.scoreboardLeague)&&!w.scoreboardLivePeriods)return 'drive';
     if((g.state==='post'?w.scoreboardPeriods!==false:live&&w.scoreboardLivePeriods)&&(g.away.lines?.length||g.home.lines?.length))return 'table';
     return g.state==='post'?'result':'';
   }
+  function footballPreviewIssue(w){
+    if(!w||w.type!=='scoreboard'||!['nfl','ncaaf'].includes(w.scoreboardLeague))return 'Select an NFL or college football scoreboard.';
+    if(w.hidden)return 'Show this scoreboard layer to preview plays.';
+    if(w.w<96||w.h<48)return 'Enlarge this scoreboard to at least 96 × 48 pixels.';
+    if(w.scoreboardLayout!=='adaptive'||(w.scoreboardInfo||'auto')!=='auto'||w.scoreboardDetails===false)return 'Choose Use automatic game stats in Layout.';
+    if(customFooter(w))return 'Choose Restore automatic stats in Layout to use the play strip.';
+    if(w.scoreboardLivePeriods)return 'Turn off Table of quarters in Layout to make room for plays.';
+    if(w.scoreboardReplay===false)return 'Turn on Animate new plays in Layout to preview the field.';
+    return '';
+  }
+  function kickoffCells(w,g,styles,width,pad,base){
+    const network=g.info?.broadcast,gap=4*pad;
+    if(!network||(w.scoreboardStartZone||'panel')!=='panel')return null;
+    for(const size of new Set([base,Math.max(7,Math.floor(base*3/4)),Math.max(7,Math.floor(base/2)),7,6,5])){
+      const [a,b]=[[styles.start,'08/28 10:58P'],[styles.meta,network]].map(([s,text])=>runWidth(text,s,textFont(s),s.fontSize||size));
+      const left=Math.floor((width-a-b-gap)/2);
+      if(left>=pad)return {start:[left,a],meta:[left+a+gap,b]};
+    }
+    return null;
+  }
   function scoreboardGeometry(w,width,height,g=null){
     const pad=Math.max(1,Math.floor(height/64)),base=Math.max(7,Math.floor(height*7/64)),styles=Object.fromEntries(scoreboardParts.map(k=>[k,scoreTextStyle(w,k)])),wanted=k=>styles[k].fontSize||base,rows=[];
-    if(w.scoreboardDetails!==false&&w.scoreboardLayout!=='compact'&&height>=40){const top=['start','matchup'].filter(k=>styles[k].visible);if(top.length)rows.push([top,Math.max(...top.map(wanted))]);if(styles.meta.visible)rows.push([['meta'],wanted('meta')]);}
-    const footer={};let foot=0;
-    if(rows.length){const available=Math.max(rows.length,Math.floor(height/2)-1-pad*(rows.length+1)),total=rows.reduce((n,row)=>n+row[1],0),heights=rows.map(([,h])=>Math.min(h,Math.max(1,Math.floor(h*available/total))));foot=1+pad*(rows.length+1)+heights.reduce((n,h)=>n+h,0);let y=height-foot+1+pad;rows.forEach(([keys],r)=>{keys.forEach((key,i)=>{const x=Math.floor(width*i/keys.length)+pad,right=Math.floor(width*(i+1)/keys.length)-pad;footer[key]=[x,y,Math.max(1,right-x),heights[r]];});y+=heights[r]+pad;});}
+    const footer={};let foot=0,kickoff=null;
+    if(w.scoreboardDetails!==false&&w.scoreboardLayout!=='compact'&&height>=40){
+      let groups=[['start','matchup'],['meta']];
+      if(g?.state==='pre'&&w.scoreboardLayout==='adaptive'&&['auto','broadcast'].includes(w.scoreboardInfo||'auto')&&!customFooter(w)){
+        kickoff=kickoffCells(w,g,styles,width,pad,base);
+        groups=kickoff?[['start','meta'],['matchup']]:[['start'],['meta'],['matchup']];
+      }
+      for(const group of groups){
+        const keys=group.filter(k=>styles[k].visible);
+        if(keys.length)rows.push([keys,Math.max(...keys.map(wanted))]);
+      }
+    }
+    if(rows.length){
+      const available=Math.max(rows.length,Math.floor(height/2)-1-pad*(rows.length+1)),total=rows.reduce((n,row)=>n+row[1],0);
+      const heights=rows.map(([,h])=>Math.min(h,Math.max(1,Math.floor(h*available/total))));
+      foot=1+pad*(rows.length+1)+heights.reduce((n,h)=>n+h,0);
+      let y=height-foot+1+pad;
+      rows.forEach(([keys],r)=>{
+        keys.forEach((key,i)=>{
+          const left=Math.floor(width*i/keys.length)+pad,right=Math.floor(width*(i+1)/keys.length)-pad;
+          const [x,span]=kickoff?.[key]||[left,right-left];
+          footer[key]=[x,y,Math.max(1,span),heights[r]];
+        });
+        y+=heights[r]+pad;
+      });
+    }
     const ribbon=w.scoreboardLayout==='broadcast'&&w.scoreboardDetails!==false&&height>=54&&width>=104;
     const strip=gameStrip(w,g,width,height);
     if(ribbon||strip==='table')foot=1+4*pad+3*base;
@@ -1214,7 +1260,8 @@
         icon(badge,w,{code:g.info.weatherCode,isDay:g.info.weatherDay!==false});
         b.drawImage(badge,x,y);x+=hh+1;ww-=hh+1;
       }
-      const planned=scoreLabelPlan(sectionText(w,g,style.text,text),w,part,ww,hh,style.text?'':fallback,g&&!layout.ribbon&&!layout.strip&&part!=='start'?7:5),target=surface(ww,hh);
+      const small=!g||part==='start'||layout.ribbon||layout.strip||(g.state==='pre'&&['meta','matchup'].includes(part));
+      const planned=scoreLabelPlan(sectionText(w,g,style.text,text),w,part,ww,hh,style.text?'':fallback,small?5:7),target=surface(ww,hh);
       if(w._cells){
         const cell={part,rect,text:planned.text};
         w._cells.push(cell);
@@ -1507,9 +1554,9 @@
       else if(w.type==='rectangle'){b.strokeStyle=w.color;b.strokeRect(.5,.5,c.width-1,c.height-1);}
       else if(w.type==='text'&&w.textMotion==='path')drawTravel(c,w,shownText(w,p,weather,timestamp,timezone),elapsed);
       else paintText(c,shownText(w,p,weather,timestamp,timezone),TurtleClockWidgets.part(w,'value'));
-      TurtleLayers.blend(d,window.TurtleEffects.apply(TurtleLayers.apply(c,w,elapsed),w,elapsed,sceneDuration),w.x,w.y,w.blendMode||'normal');
+      TurtleLayers.place(d,window.TurtleEffects.apply(TurtleLayers.apply(c,w,elapsed),w,elapsed,sceneDuration),w);
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,effectInsets,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,sizeReference,templateText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
+  window.TurtleRenderer={load,effectInsets,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,footballPreviewIssue,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,sizeReference,templateText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
 })();

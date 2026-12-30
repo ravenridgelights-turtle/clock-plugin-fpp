@@ -43,7 +43,7 @@ def display_layers(config):
         yield dict(w,id=w['id']+':ampm',_period=True,background='',w=a,h=b,
                    x=min(w.get('clockAmPmX',0),config['width']-a),
                    y=min(w.get('clockAmPmY',0),config['height']-b),
-                   layerRotate=0,layerScale=100,layerFlipX=False,layerFlipY=False,
+                   widgetAngle=0,layerRotate=0,layerScale=100,layerFlipX=False,layerFlipY=False,
                    layerAnimate=False,layerX=0,layerY=0)
 
 

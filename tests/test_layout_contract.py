@@ -11,7 +11,7 @@ from PIL import Image
 
 from clock import pictures, render, widget_effects
 from clock.layout import image_box
-from clock.scoreboard import section_text
+from clock.scoreboard import section_text,geometry
 from test_sports import game
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,7 +40,7 @@ require('./assets/renderer.js');
 const r=TurtleRenderer;
 r.load().then(()=>{
   const functions={measure:r.plainMeasure,box:r.imageBox,position:TurtlePictures.position,
-    timing:TurtleEffects.timing,section:r.sectionText,
+    timing:TurtleEffects.timing,section:r.sectionText,footer:(w,x,y,g)=>r.scoreboardGeometry(w,x,y,g).footer,
     spaced:(text,w,h)=>r.runWidth(text,w,r.textFont(w),h),
     template:(w,at,weather,tz)=>r.shownText(w,r.parts(at,tz),weather,at,tz)};
   const data=JSON.parse(fs.readFileSync(0,'utf8'));
@@ -72,6 +72,11 @@ r.load().then(()=>{
             for at in (0,.5,.75,1.75,2,2.99,3,5):
                 args=(dict(startDelay=.5,inTransition=transition,outTransition='fade',inSeconds=2,outSeconds=2),at,3)
                 add('timing',args,widget_effects.timing(*args))
+        for network in ('','ESPN','ESPN2','SEC NETWORK','NATIONAL SPORTS NETWORK'):
+            for x,y in ((64,40),(96,48),(128,64),(192,96),(256,128),(90,256)):
+                w=dict(scoreboardLeague='ncaaf',scoreboardLayout='adaptive',scoreboardDetails=True)
+                args=(w,x,y,dict(game(state='pre'),info=dict(broadcast=network)))
+                add('footer',args,json.loads(json.dumps(geometry(*args)['footer'])))
         for state in ('pre','in','post'):
             args=(dict(scoreboardLeague='nfl'),game(state=state,home=7),'{HOMEteam} {homeScore} {clock} {value}','$&{value}')
             add('section',args,section_text(*args))

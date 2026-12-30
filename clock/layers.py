@@ -74,6 +74,24 @@ def apply(im,w,elapsed):
  return im
 
 
+def place(frame,tile,w):
+ """Turn the finished widget about its center. Allocate only the visible panel area."""
+ x,y=w['x'],w['y']
+ angle=w.get('widgetAngle',0)%360
+ if angle:
+  radians=angle*math.pi/180
+  co=abs(math.floor(256*math.cos(radians)+.5)/256)
+  si=abs(math.floor(256*math.sin(radians)+.5)/256)
+  cx,cy=x+tile.width/2,y+tile.height/2
+  rx,ry=(co*tile.width+si*tile.height)/2,(si*tile.width+co*tile.height)/2
+  x,y=max(0,math.floor(cx-rx)),max(0,math.floor(cy-ry))
+  width=min(frame.width,math.ceil(cx+rx))-x
+  height=min(frame.height,math.ceil(cy+ry))-y
+  if width<=0 or height<=0:return
+  tile=transform(tile,angle=angle,output=((width,height),cx-x,cy-y))
+ blend(frame,tile,(x,y),w.get('blendMode','normal'))
+
+
 def blend(frame,tile,position,mode='normal'):
  if mode=='normal':frame.alpha_composite(tile,position);return
  x,y=position;back=frame.crop((x,y,x+tile.width,y+tile.height)).convert('RGB');front=tile.convert('RGB')

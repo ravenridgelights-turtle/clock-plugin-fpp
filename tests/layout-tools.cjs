@@ -59,3 +59,37 @@ distribute(items,'x');
 assert.equal(items[1].x,18);
 assert.throws(()=>distribute([{x:0,w:20},{x:0,w:20},{x:0,w:5}],'x'));
 console.log('PASS 800 selection transforms, snap, order and distribution');
+
+const {arrange,offsetPaste,units,resizeTurned}=window.TurtleLayoutTools;
+const line=[
+ {x:4,y:3,w:8,h:5,groupId:'pair',layerFlipX:false,layerX:15,layerRotate:30,widgetAngle:27,layerKeys:[{x:-12,y:4,rotate:45}],inTransition:'slideLeft'},
+ {x:14,y:3,w:6,h:6,groupId:'pair',layerFlipX:true},
+ {x:32,y:22,w:8,h:8,layerFlipX:false},
+ {x:84,y:42,w:12,h:10,layerFlipX:false}
+];
+const arranged=structuredClone(line);
+assert.equal(units(arranged).length,3);
+arrange(arranged,frame,'space','x');
+assert.deepEqual(arranged.map(w=>w.x),[4,14,48,84]);
+arrange(arranged,frame,'center');
+assert.deepEqual(box(arranged),{x:18,y:8,w:92,h:49});
+arrange(arranged,frame,'align','y');
+assert.deepEqual(arranged.map(w=>w.y),[30,30,29,28]);
+arrange(arranged,frame,'space','x',true);
+assert.deepEqual(arranged.map(w=>w.x),[23,33,62,93]);
+const reflection=structuredClone(line);
+arrange(reflection,frame,'mirror','x');
+assert.deepEqual(reflection.map(w=>w.x),[88,80,60,4]);
+assert.deepEqual(reflection[0].layerKeys,[{x:12,y:4,rotate:-45}]);
+assert.equal(reflection[0].widgetAngle,-27);
+assert.equal(reflection[0].inTransition,'slideRight');
+arrange(reflection,frame,'mirror','x');
+assert.deepEqual(reflection,line);
+assert.throws(()=>arrange(reflection,{width:30},'space','x',true));
+assert.deepEqual(reflection,line);
+const copy=[{x:110,y:5,w:18,h:11,locked:true}];
+arrange(copy,frame,'center');assert.equal(copy[0].x,110);
+offsetPaste(copy,frame,2);assert.deepEqual(copy.map(w=>[w.x,w.y]),[[106,9]]);
+const turned=resizeTurned({x:44,y:20,w:20,h:10},frame,'e',0,8,{},90);
+assert.deepEqual(turned,{x:40,y:24,w:28,h:10});
+console.log('PASS center, align, group spacing, mirroring, motion, locked widgets and rotated resize');

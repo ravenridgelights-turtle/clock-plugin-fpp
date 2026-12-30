@@ -1208,7 +1208,8 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
         else:
             if group is None:
                 group = Image.new('RGBA', size)
-            group.alpha_composite(paint_widget(config, w, now, weather, scores, images,scene_time,scene_time,scene_duration,logos), (w['x'], w['y']))
+            tile=paint_widget(config,w,now,weather,scores,images,scene_time,scene_time,scene_duration,logos)
+            layer_effects.place(group,tile,w)
     if group is not None:
         layers.append(group)
     return dict(config=config, now=now, weather=weather, scores=scores, images=images, logos=logos, layers=layers,baseTiles=base_tiles)
@@ -1224,7 +1225,7 @@ def compose(plan, elapsed=0,scene_time=None,scene_duration=None):
     for layer in plan['layers']:
         if isinstance(layer, dict):
             tile = paint_widget(config, layer, plan['now'], plan['weather'], plan['scores'], plan['images'], elapsed,scene_time,scene_duration,plan.get('logos'))
-            layer_effects.blend(frame,tile,(layer['x'],layer['y']),layer.get('blendMode','normal'))
+            layer_effects.place(frame,tile,layer)
         else:
             frame.alpha_composite(layer)
     im = frame.convert('RGB')

@@ -43,7 +43,7 @@ function* displayLayers(config){
   const [a,b]=periodSize(w,config.width,config.height);
   yield {...w,_period:true,background:'',w:a,h:b,
    x:Math.min(w.clockAmPmX||0,config.width-a),y:Math.min(w.clockAmPmY||0,config.height-b),
-   layerRotate:0,layerScale:100,layerFlipX:false,layerFlipY:false,layerAnimate:false,layerX:0,layerY:0};
+   widgetAngle:0,layerRotate:0,layerScale:100,layerFlipX:false,layerFlipY:false,layerAnimate:false,layerX:0,layerY:0};
  }
 }
 function inlineWidth(w,value,height){

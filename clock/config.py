@@ -297,6 +297,8 @@ def _validate_layout(raw, nested=False):
         for key in ('layerBrightness','layerContrast','layerHue','layerSaturation','layerScale','layerScaleEnd',
                     'layerRotate','layerRotateEnd','layerX','layerY','layerXEnd','layerYEnd'):
             w[key]=field_number(key,v.get(key,WIDGET_SCHEMA['shared'][key]))
+        if v.get('widgetAngle'):
+            w['widgetAngle']=field_number('widgetAngle',v['widgetAngle'],'Widget angle')
         w['layerAnimate']=bool(v.get('layerAnimate',False));w['layerLoop']=bool(v.get('layerLoop',True));w['layerSeconds']=field_number('layerSeconds',v.get('layerSeconds', 5),'Layer animation seconds')
         frames=v.get('layerKeys',[])
         if not isinstance(frames,list) or len(frames)>16 or len(frames)==1:

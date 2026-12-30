@@ -254,6 +254,7 @@
       1,
       400
     ],
+    "widgetAngle": [-360, 360],
     "layerRotate": [
       -360,
       360
@@ -380,6 +381,7 @@
     "layerSaturation": 100,
     "layerScale": 100,
     "layerScaleEnd": 100,
+    "widgetAngle": 0,
     "layerRotate": 0,
     "layerRotateEnd": 0,
     "layerX": 0,

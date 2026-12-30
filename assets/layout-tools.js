@@ -71,6 +71,17 @@
     }
     return rect;
   }
+  function resizeTurned(original,frame,edge,dx,dy,options,angle){
+    if(!angle)return resize(original,frame,edge,dx,dy,options);
+    // Project pointer travel onto the local axes, then rotate the center shift
+    // back to the panel so the opposite handle stays in place.
+    const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const next=resize(original,frame,edge,Math.round(c*dx+s*dy),Math.round(c*dy-s*dx),options);
+    const mx=next.x-original.x+(next.w-original.w)/2,my=next.y-original.y+(next.h-original.h)/2;
+    next.x=clamp(Math.round(next.x-mx+c*mx-s*my),0,frame.width-next.w);
+    next.y=clamp(Math.round(next.y-my+s*mx+c*my),0,frame.height-next.h);
+    return next;
+  }
   function fit(targets,source,rect){
     const origin=box(source);
     targets.forEach((w,i)=>{
@@ -84,6 +95,7 @@
     });
   }
   function distribute(items,axis){
+    if(items.length<3)return;
     const span=axis==='x'?'w':'h',ordered=items.slice().sort((a,b)=>a[axis]-b[axis]);
     const start=ordered[0][axis],end=ordered.at(-1)[axis]+ordered.at(-1)[span];
     const gap=(end-start-ordered.reduce((sum,w)=>sum+w[span],0))/(items.length-1);
@@ -91,5 +103,72 @@
     let pos=start;
     for(const widget of ordered){widget[axis]=Math.round(pos);pos+=widget[span]+gap;}
   }
-  window.TurtleLayoutTools={box,members,reorder,move,resize,fit,distribute};
+  function units(items){
+    const groups=new Map();
+    for(const item of items){
+      const key=item.groupId||item;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(item);
+    }
+    return Array.from(groups.values(),members=>({...box(members),members}));
+  }
+  function shift(items,axis,delta){
+    for(const item of items)item[axis]+=delta;
+  }
+  function mirror(items,axis){
+    const frame=box(items),span=axis==='x'?'w':'h',flip=axis==='x'?'layerFlipX':'layerFlipY';
+    const offset=axis==='x'?'layerX':'layerY';
+    const swap=axis==='x'?{Left:'Right',Right:'Left'}:{Up:'Down',Down:'Up'};
+    for(const w of items){
+      w[axis]=2*frame[axis]+frame[span]-w[axis]-w[span];
+      w[flip]=!w[flip];
+      // Reflection reverses the rotation and the matching motion axis.
+      for(const key of [offset,offset+'End','widgetAngle','layerRotate','layerRotateEnd'])if(w[key])w[key]=-w[key];
+      for(const point of w.layerKeys||[]){
+        if(point[axis])point[axis]=-point[axis];
+        if(point.rotate)point.rotate=-point.rotate;
+      }
+      for(const key of ['inTransition','outTransition'])if(w[key])
+        w[key]=w[key].replace(/^(slide|wipe)(Left|Right|Up|Down)$/,(_,effect,dir)=>effect+(swap[dir]||dir));
+    }
+  }
+  function arrange(items,frame,operation,axis,across=false){
+    if(!items.length||items.some(w=>w.locked))return;
+    if(operation==='mirror')return mirror(items,axis);
+    const rect=box(items),blocks=units(items);
+    for(const [key,span,limit] of axes){
+      if(axis&&axis!==key)continue;
+      if(operation==='center'){
+        shift(items,key,Math.round((frame[limit]-rect[span])/2)-rect[key]);
+      }else if(operation==='align'){
+        for(const block of blocks)shift(block.members,key,rect[key]+Math.round((rect[span]-block[span])/2)-block[key]);
+      }else if(operation==='space'){
+        if(blocks.length<(across?2:3))throw Error(across?'Select at least two widgets or groups.':'Select at least three widgets or groups.');
+        const ordered=blocks.slice().sort((a,b)=>a[key]-b[key]);
+        if(across){
+          const room=frame[limit]-ordered.reduce((sum,b)=>sum+b[span],0);
+          if(room<0)throw Error('The selected widgets are too large to fit side by side on this axis.');
+          let used=0;
+          ordered.forEach((b,i)=>{
+            b[key]=used+Math.round(room*(i+1)/(ordered.length+1));
+            used+=b[span];
+          });
+        }else{
+          distribute(ordered,key);
+        }
+        for(const b of ordered)shift(b.members,key,b[key]-box(b.members)[key]);
+      }
+    }
+  }
+  function offsetPaste(items,frame,count){
+    const rect=box(items);
+    for(const [axis,span,limit] of axes){
+      const before=rect[axis],after=frame[limit]-rect[span]-before;
+      const room=Math.max(before,after);
+      if(!room)continue;
+      const step=Math.min(2*count,room);
+      shift(items,axis,after>=step?step:-step);
+    }
+  }
+  window.TurtleLayoutTools={box,members,reorder,move,resize,resizeTurned,fit,distribute,units,arrange,offsetPaste};
 })();

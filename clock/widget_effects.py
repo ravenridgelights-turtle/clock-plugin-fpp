@@ -67,7 +67,7 @@ def next_change(config,elapsed,duration=None):
     return min(candidates) if candidates else None
 
 
-def transform(layer,sx=256,sy=256,shear=0,dx=0,dy=0,angle=0):
+def transform(layer,sx=256,sy=256,shear=0,dx=0,dy=0,angle=0,output=None):
     if (sx,sy,shear,dx,dy,angle)==(256,256,0,0,0,0):return layer
     if not sx or not sy:return Image.new('RGBA',layer.size)
     co=math.floor(256*math.cos(angle*math.pi/180)+.5)/256;si=math.floor(256*math.sin(angle*math.pi/180)+.5)/256
@@ -75,7 +75,8 @@ def transform(layer,sx=256,sy=256,shear=0,dx=0,dy=0,angle=0):
     determinant=ax*by-bx*ay
     a,b,d,e=by/determinant,-bx/determinant,-ay/determinant,ax/determinant
     cx,cy=layer.width/2,layer.height/2
-    return layer.transform(layer.size,Image.Transform.AFFINE,(a,b,cx-a*(cx+dx)-b*(cy+dy)+EPSILON,d,e,cy-d*(cx+dx)-e*(cy+dy)+EPSILON),Image.Resampling.NEAREST)
+    size,tx,ty=output or (layer.size,cx,cy)
+    return layer.transform(size,Image.Transform.AFFINE,(a,b,cx-a*(tx+dx)-b*(ty+dy)+EPSILON,d,e,cy-d*(tx+dx)-e*(ty+dy)+EPSILON),Image.Resampling.NEAREST)
 
 
 @lru_cache(maxsize=3)

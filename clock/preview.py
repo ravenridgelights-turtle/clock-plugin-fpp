@@ -40,6 +40,42 @@ def sample_weather(view, options):
                 isDay=bool(options.get('isDay',True)),units=view['weather']['units'])
 
 
+def board_sample(scores,sample,ident):
+    """Replace one board without changing another board or its league ticker."""
+    result=dict(scores)
+    for key in ('_delayed','_replays','_celebrations','_venue'):
+        items=dict(scores.get(key,{}))
+        items.pop(ident,None)
+        items.update(sample.get(key,{}))
+        if items:result[key]=items
+        else:result.pop(key,None)
+    return result
+
+
+def _matchup(w, game, matchup):
+    """Reuse only the two displayed team identities, never live plays or scores."""
+    if not isinstance(matchup,dict):return
+    sides={}
+    for side in ('away','home'):
+        item=matchup.get(side)
+        if not isinstance(item,dict):return
+        ident=item.get('id')
+        if not isinstance(ident,str) or not re.fullmatch(r'[0-9]{1,8}',ident):return
+        team=dict(id=ident)
+        for key,limit in (('abbreviation',12),('name',100),('shortName',100)):
+            if isinstance(item.get(key),str) and item[key].strip():team[key]=item[key].strip()[:limit]
+        if 'abbreviation' not in team:return
+        if isinstance(item.get('color'),str) and re.fullmatch(r'#[0-9a-fA-F]{6}',item['color']):
+            team['color']=item['color']
+        team.setdefault('name',team['abbreviation'])
+        team.setdefault('shortName',team['name'])
+        sides[side]=team
+    ids={side['id'] for side in sides.values()}
+    if len(ids)!=2 or (w.get('scoreboardTeam') and w['scoreboardTeam'] not in ids):return
+    for side,identity in sides.items():
+        game[side]=dict(color=game[side]['color'],logo='') | identity
+
+
 def _game(w, options, timestamp):
     league=w['scoreboardLeague']
     mode=options['state']
@@ -65,7 +101,8 @@ def _game(w, options, timestamp):
     game['away'].update(w.get('scoreboardProfile') or {})
     if not game['away']['abbreviation']:game['away']['abbreviation']='AWY'
     game['home']=dict(id='demo2',name='Rockets',shortName='Rockets',abbreviation='ROC',color='#a13d48',logo='',record='6-3')
-    if league in ('nfl','ncaaf') and state=='in':info.update(possession=away,down='2ND & 4',yard=game['away']['abbreviation']+' 35')
+    if options.get('board'):_matchup(w,game,options.get('matchup'))
+    if league in ('nfl','ncaaf') and state=='in':info.update(possession=game['away']['id'],down='2ND & 4',yard=game['away']['abbreviation']+' 35')
     if league=='mlb':info.update(balls=2,strikes=1,outs=1)
     for side,default in (('away',14),('home',7)):
         team=game[side]
@@ -89,12 +126,18 @@ def sample_scores(view, options, timestamp):
     if sample in football.SAMPLES:options=dict(options,state='live')
     if not isinstance(options,dict) or options.get('state') not in ('opener','upcoming','live','half','final','idle','offseason','missing'):
         raise ValueError('Choose a preview game state.')
+    target=options.get('board')
+    if target is not None:
+        board=next((w for w in view['widgets'] if w['id']==target and not w.get('hidden')),None)
+        if not board or not football.enabled(board) or sample not in (*football.SAMPLES,'half'):
+            raise ValueError('Select a Game day football scoreboard with automatic stats and play animations.')
     if options['state']=='missing':return {}
     scores={}
     for w in view['widgets']:
+        if target is not None and w['id']!=target:continue
         if w['type']=='scoreboard':
             league=w['scoreboardLeague']
-            games=scores.setdefault(league,[])
+            games=scores.setdefault(league,[]) if target is None else None
             if options['state']=='offseason':
                 team=w.get('scoreboardTeam')
                 if team:
@@ -105,7 +148,8 @@ def sample_scores(view, options, timestamp):
             if options['state']=='idle':continue
             game=_game(w,options,timestamp)
             if football.enabled(w):
-                if sample=='half':game.update(receiver=game['home']['abbreviation'],projected=False)
+                if sample=='half' and options.get('receiver')!='unknown':
+                    game.update(receiver=game['home']['abbreviation'],projected=options.get('receiver')=='likely')
                 if sample in football.SAMPLES:
                     code=game['home']['abbreviation']
                     play={
@@ -117,12 +161,12 @@ def sample_scores(view, options, timestamp):
                     game['info'].update(yard=play[2],down='2ND & 12' if sample=='rush' else '1ST & 10' if sample!='fieldGoal' else '')
                     game['info'].pop('possession',None)
                     if sample!='fieldGoal':game['info']['possession']=game['home']['id']
-                    scores.setdefault('_replays',{})[w['id']]=dict(game=game['id'],duration=football.DURATION,sceneStart=0,
+                    scores.setdefault('_replays',{})[w['id']]=dict(game=game['id'],duration=football.DURATION,sceneStart=w.get('startDelay',0),
                         play=dict(zip(('title','detail','spot','start','landing','end','arc'),play)))
             # A pinned board and a followed board can have different sample
             # opponents in one league. Use the existing per-widget selection.
             scores.setdefault('_delayed',{})[w['id']]={league:[game]}
-            if not games:games.append(game)
+            if games is not None and not games:games.append(game)
         elif w['type']=='ticker' and w.get('source')=='espn':
             for league in w['leagues']:
                 games=scores.setdefault(league,[])

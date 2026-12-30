@@ -190,8 +190,31 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
           <div id="tc-multi" class="selected" hidden></div>
           <div id="tc-bounds" class="tc-bounds"></div>
           <div id="tc-periods"></div>
+          <output id="tc-angle-readout" hidden></output>
           <div id="tc-highlight" aria-hidden="true" hidden></div>
         </div></div>
+        <div id="tc-arrange" role="group" aria-label="Arrange widgets" hidden>
+          <div id="tc-arrange-icons"></div>
+          <label id="tc-space-choice" hidden><input type="checkbox" id="tc-space-panel" class="form-check-input"> Space across panel</label>
+          <small id="tc-arrange-hint" role="status"></small>
+        </div>
+        <section id="tc-plays" aria-label="Football play previews" hidden>
+          <div class="tc-play-line">
+            <strong>Preview a play</strong>
+            <span id="tc-play-status" role="status">Editor only</span>
+            <button type="button" id="tc-play-clear" class="btn btn-sm" hidden>Back to live data</button>
+          </div>
+          <div id="tc-play-choices" class="tc-play-line">
+            <button type="button" class="btn btn-sm" data-play="kickoff">Touchback</button>
+            <button type="button" class="btn btn-sm" data-play="kickReturn">Kick return</button>
+            <button type="button" class="btn btn-sm" data-play="fieldGoal">Field goal</button>
+            <button type="button" class="btn btn-sm" data-play="rush">Run</button>
+            <button type="button" class="btn btn-sm" data-play="half">Halftime</button>
+            <select id="tc-play-receiver" class="form-select form-select-sm" aria-label="Halftime receiver" hidden>
+              <option value="confirmed">Confirmed</option><option value="likely">Likely</option><option value="unknown">Unknown</option>
+            </select>
+          </div>
+        </section>
         <div id="tc-context" hidden>
           <div><small id="tc-context-layer"></small><strong id="tc-context-part"></strong></div>
           <button id="tc-box-edit" class="btn btn-sm" type="button"></button>

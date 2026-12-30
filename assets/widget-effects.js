@@ -25,14 +25,15 @@
   const stages=(config,elapsed,duration=null)=>config.widgets.filter(configured).map(w=>timing(w,elapsed,duration)[0]);
   const moving=(config,elapsed,duration=null)=>config.widgets.some(w=>configured(w)&&[1,3].includes(timing(w,elapsed,duration)[0]));
   function nextChange(config,elapsed,duration=null){let result=null;for(const w of config.widgets){if(!configured(w))continue;const {start,end,incoming,outgoing}=windowTimes(w,duration);if(end!=null&&end<=start)continue;for(const value of [start,start+incoming,end!=null?end-outgoing:null,end])if(value!=null&&value>elapsed+1e-6)result=result==null?value-elapsed:Math.min(result,value-elapsed);}return result;}
-  function transform(layer,sx=256,sy=256,shear=0,dx=0,dy=0,angle=0){
+  function transform(layer,sx=256,sy=256,shear=0,dx=0,dy=0,angle=0,output=null){
     if(sx===256&&sy===256&&shear===0&&dx===0&&dy===0&&angle===0)return layer;
-    const c=surface(layer.width,layer.height),b=ctx(c);if(!sx||!sy)return c;
+    const c=surface(output?.width??layer.width,output?.height??layer.height),b=ctx(c);if(!sx||!sy)return c;
     const co=Math.floor(256*Math.cos(angle*Math.PI/180)+.5)/256,si=Math.floor(256*Math.sin(angle*Math.PI/180)+.5)/256;
     const ax=co*sx/256,bx=(co*shear-si*sy)/256,ay=si*sx/256,by=(si*shear+co*sy)/256,det=ax*by-bx*ay;
-    const a=by/det,f=-bx/det,d=-ay/det,e=ax/det,cx=c.width/2,cy=c.height/2,tx=cx-a*(cx+dx)-f*(cy+dy)+1e-7,ty=cy-d*(cx+dx)-e*(cy+dy)+1e-7;
-    const pixels=b.createImageData(c.width,c.height),source=ctx(layer).getImageData(0,0,c.width,c.height).data;
-    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const xx=Math.floor(a*(x+.5)+f*(y+.5)+tx),yy=Math.floor(d*(x+.5)+e*(y+.5)+ty);if(xx>=0&&xx<c.width&&yy>=0&&yy<c.height){const from=(yy*c.width+xx)*4;pixels.data.set(source.subarray(from,from+4),(y*c.width+x)*4);}}
+    const a=by/det,f=-bx/det,d=-ay/det,e=ax/det,cx=layer.width/2,cy=layer.height/2;
+    const ox=(output?.cx??cx)+dx,oy=(output?.cy??cy)+dy,tx=cx-a*ox-f*oy+1e-7,ty=cy-d*ox-e*oy+1e-7;
+    const pixels=b.createImageData(c.width,c.height),source=ctx(layer).getImageData(0,0,layer.width,layer.height).data;
+    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const xx=Math.floor(a*(x+.5)+f*(y+.5)+tx),yy=Math.floor(d*(x+.5)+e*(y+.5)+ty);if(xx>=0&&xx<layer.width&&yy>=0&&yy<layer.height){const from=(yy*layer.width+xx)*4;pixels.data.set(source.subarray(from,from+4),(y*c.width+x)*4);}}
     b.putImageData(pixels,0,0);return c;
   }
   function gradient(kind){

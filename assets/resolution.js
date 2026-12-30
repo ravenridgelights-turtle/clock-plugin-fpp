@@ -20,7 +20,7 @@
     if(oldWidth===width&&oldHeight===height)return;
     // A separator next to a label can land on its last row when both coordinates round up.
     // Only correct that single row on short labels during reduction. Preserve deliberate overlaps.
-    const lines=mode==='fixed'?[]:widgets.filter(w=>w.type==='line'&&w.h===1&&w.w>1&&!w.hidden&&!w.layerRotate);
+    const lines=mode==='fixed'?[]:widgets.filter(w=>w.type==='line'&&w.h===1&&w.w>1&&!w.hidden&&!w.widgetAngle&&!w.layerRotate);
     const labels=[];
     for(const w of widgets){
       const next={},fit=mode==='fit',fixed=mode==='fixed';
@@ -47,7 +47,7 @@
         section[field]=scaled;
         if(basis*target!==(scaled-pad)*units)next[path]=[scaled,basis,units];
       }
-      if(lines.length&&to.y<from.y&&!w.layerRotate&&['date','weekday','weekdays','temperature','humidity','wind','text'].includes(w.type)){
+      if(lines.length&&to.y<from.y&&!w.widgetAngle&&!w.layerRotate&&['date','weekday','weekdays','temperature','humidity','wind','text'].includes(w.type)){
         const y=saved.y?.[0]===w.y?saved.y.slice(1):[w.y-from.top,from.y];
         labels.push({w,y});
       }

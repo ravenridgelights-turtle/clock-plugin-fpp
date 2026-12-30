@@ -113,16 +113,16 @@ def paint(tile,w,event,age,logos=None,images=None,config=None,now=None):
             for field in ('text','textTemplate','label','station'):
                 if field in item:item[field]=item[field].replace('{team}',team.get('abbreviation','')).replace('{teamName}',team.get('name','')).replace('{event}',title).replace('{points}',str(team.get('score','')))
             if item.get('celebrationTeamLogo'):
-                from .layers import apply as layer_apply,blend
+                from .layers import apply as layer_apply,place
                 from .widget_effects import apply as transition
                 logo=logos.fitted(event['league'],team['id'],item['w'],item['h']) if logos else None
                 if logo is None:
                     logo=Image.new('RGBA',(item['w'],item['h']));paint_text(logo,team.get('abbreviation',''),dict(item,font='pixel',fontSize=0,textSizing='fit'))
-                blend(area,transition(layer_apply(logo,item,age),item,age,duration),(item['x'],item['y']),item.get('blendMode','normal'))
+                place(area,transition(layer_apply(logo,item,age),item,age,duration),item)
             elif now is not None:
                 part=paint_widget(local,item,now,{}, {},images,age,age,duration,logos)
-                from .layers import blend
-                blend(area,part,(item['x'],item['y']),item.get('blendMode','normal'))
+                from .layers import place
+                place(area,part,item)
         tile.alpha_composite(area,(x,y));return
     planned=layout(w,width,height,title,kind);line,ellipse,rect,polygon=primitives(area)
     for i in range(30 if kind in ('touchdown','win','homeRun') else 12):
