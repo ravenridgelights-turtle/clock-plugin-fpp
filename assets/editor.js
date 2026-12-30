@@ -245,7 +245,7 @@
   }
   function schedulePreview(){
     if(!config||!$('show-preview').checked||!previewInView||(previewPaused()&&!draft)||document.hidden||disposed){clearInterval(timer);timer=null;timerRate=0;return;}
-    const moving=window.TurtleRenderer.isMoving(visibleLayout(),live.images||[])||config.widgets.some(w=>live.sports?._celebrations?.[w.id]),rate=moving?(config.animationFPS||2):1;
+    const moving=window.TurtleRenderer.isMoving(visibleLayout(),live.images||[])||config.widgets.some(w=>live.sports?._celebrations?.[w.id]||live.sports?._replays?.[w.id])||comparison?.replay?.(),rate=moving?(config.animationFPS||2):1;
     if(timer&&timerRate===rate)return;clearInterval(timer);timerRate=rate;timer=setInterval(draw,1000/rate);
   }
   async function previewToggle(returning=false){
@@ -1337,6 +1337,8 @@
         stats.append(element('small','','LIVE'));
         check(stats,w,'scoreboardLivePeriods','Table of '+sport,true);
         if(['nfl','ncaaf'].includes(league)&&!w.scoreboardLivePeriods){
+          check(stats,w,'scoreboardReplay','Animate new plays and show the halftime receiver').checked=w.scoreboardReplay!==false;
+          stats.append(element('small','','A new play uses the lower strip for 6 seconds. Try a kick or return in the preview. LIKELY means the opening kickoff suggests who receives.'));
           for(const [key,title] of [['Timeouts','Timeouts by team'],['Possession','Football for possession'],['Down','Down and distance'],['Yard','Field position']])
             check(stats,w,'scoreboard'+key,title).checked=w['scoreboard'+key]!==false;
         }

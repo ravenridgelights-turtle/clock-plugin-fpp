@@ -150,6 +150,6 @@
     $('output-preview').onclick=()=>request(compare);
     $('actual-close').onclick=()=>{cancel(true);$('workspace').scrollIntoView({block:'start'});};
     $('sample').onchange=()=>{cancel(true);if(frozen){frozen.weather=null;frozen.sampleWeather=null;}redraw();};
-    return {inputs,reset,cancel,edited,active:()=>!!frozen};
+    return {inputs,reset,cancel,edited,active:()=>!!frozen,replay:()=>!!frozen?.sports?._replays};
   };
 })();

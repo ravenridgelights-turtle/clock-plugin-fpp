@@ -1,5 +1,11 @@
 # Changes
 
+## 3.0.2
+
+- Animate new football plays in the Game day footer, including kick distance, touchbacks, returns and available field position. Show the second-half receiver with explicit uncertainty. Add four football samples to the simulator.
+- Respect delayed game updates, custom rows and the first snapshot. Play visuals do not launch sequences. Limit halftime detail checks to the existing bounded summary queue.
+- Keep small team codes and game clocks readable. Protect the last row of short labels when a divider lands on the same pixel during downsizing.
+
 ## 3.0.1
 
 - Give AM/PM an editable clock part with inline, side, corner and free panel positions. Preserve its own styling and placement through saving, reloading, resizing and toggling.

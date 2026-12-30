@@ -4,6 +4,13 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.2
+
+- **Game day → Game stats → Animate new plays** uses the lower strip of NFL and college football scoreboards for six seconds, then restores down, field position and timeouts. On a board at least 96 × 48, choose automatic information, enable details and leave the live quarters table off. The option starts on for qualifying boards. Custom footers and existing score celebrations remain independent.
+- Choose a football play in the preview simulator to see a field goal, touchback, return or run. New play IDs trigger the live strip after the first snapshot. A delayed scoreboard uses delayed plays. The latest available update can skip plays between polls. Paths are illustrations based on reported spots and distances.
+- At halftime a named receiver from the feed takes priority. **LIKELY** is a projection from the opening kick. **RECEIVER TBD** means there is insufficient evidence.
+- Small scoreboards preserve short team codes and game clocks. Shrinking a layout protects five-pixel labels above a divider.
+
 ## Version 3.0.1
 
 - Select a clock, open **Content** and check **Show AM / PM**. The marker follows the digits by default. Click it on the panel or under **Layers** for its own size, font and color. Drag the marker or its resize handle for free placement anywhere on the panel. Choose **Inline** to put it back. Uncheck it to hide it without losing its settings. A custom template containing `{ampm}` already supplies the marker. Remove that token to use the movable one.

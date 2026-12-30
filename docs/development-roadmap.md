@@ -73,6 +73,7 @@ Read [the verification log](development-log.md) first. Continue on the first ope
 - [x] Exercise the private layout and inspect simulated 128 × 64 live and overtime frames. See [2.9 verification](development-log.md#ar--290-designer-and-game-stats).
 - [x] Give AM/PM its own placement, size, styling and direct preview selection. Add clock caption positions and a date code guide.
 - [x] Exercise font sizes, ticker movement, clock part persistence and real FPP virtual models. See [3.0.1 verification](development-log.md#as--301-clock-and-small-text).
+- [x] Show recent plays in the football footer with halftime information and preview samples. See [3.0.2 coverage](development-log.md#at--302-football-plays).
 - [ ] Measure physical PocketBeagle playback through scene changes and show takeover.
 
 This is a phased update. The requirements below include overlapping acceptance checks and unimplemented features. Use the [resume instructions](development-log.md#resume) and compare the current revision with [automated checks](https://github.com/ravenridgelights-turtle/clock-plugin-fpp/actions/workflows/checks.yml) before continuing.

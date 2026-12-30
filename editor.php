@@ -268,6 +268,8 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
           <label>Scoreboards<select id="tc-sim-game" class="form-select form-select-sm">
             <option value="">Use actual games</option><option value="opener">Season opener</option>
             <option value="upcoming">Upcoming</option><option value="live">Live</option><option value="half">Half / intermission</option>
+            <option value="fieldGoal">Football · field goal</option><option value="kickoff">Football · touchback</option>
+            <option value="kickReturn">Football · kick return</option><option value="rush">Football · run</option>
             <option value="final">Final</option><option value="idle">No schedule</option><option value="offseason">Offseason · season card</option><option value="missing">Feed unavailable</option>
           </select></label>
         </div>

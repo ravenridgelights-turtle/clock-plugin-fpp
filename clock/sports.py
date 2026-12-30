@@ -1,5 +1,6 @@
 """Optional ESPN scoreboards, cached per league, independent of team filters."""
 from .provider_limits import limits
+from . import football
 import copy
 import json
 import logging
@@ -138,7 +139,7 @@ def needs_schedule(entry,team,games,now):
 def re_full_color(value):return len(value)==6 and all(ch in '0123456789abcdef' for ch in value)
 
 
-def games_from(data):
+def games_from(data,league=None):
     if not isinstance(data.get('events'), list):
         raise ValueError('ESPN did not return a scoreboard.')
     result = []
@@ -167,6 +168,8 @@ def games_from(data):
         result.append(dict(**({'info':extras} if extras else {}),id=str(event.get('id', ''))[:40], date=str(event.get('date') or competition.get('date',''))[:40],
                            home=side(home), away=side(away), state='post' if status.get('completed') else status.get('state', 'pre'),
                            detail=str(status.get('shortDetail', status.get('description', '')))[:80],completed=bool(status.get('completed',status.get('state')=='post')),clock=short(details.get('displayClock'),20),period=integer(details.get('period'),100) or 0))
+        if (not league or league in football.LEAGUES) and (competition.get('situation') or football.halftime(result[-1])):
+            football.add_situation(result[-1],competition)
         if withdrawn:result[-1].update(withdrawn=True,detail=withdrawn,state='pre',completed=False)
     return result
 
@@ -242,7 +245,8 @@ def event_kind(league,play):
 
 
 def summary_from(league,data):
-    games=games_from(dict(events=[data.get('header',{})]));game=games[0] if games else None
+    games=games_from(dict(events=[data.get('header',{})]),league);game=games[0] if games else None
+    if game and league in football.LEAGUES:football.add_summary(game,data)
     if game and game['state']=='post':
         stamp=iso_time(data.get('meta',{}).get('lastPlayWallClock'))
         if stamp and stamp>=game_time(game):game['finalAt']=stamp
@@ -326,6 +330,13 @@ class Sports:
                     if name in old[side]:value[side].setdefault(name,old[side][name])
             same=old.get('state')==value['state'] and all(value[k]['score']!='?' and old[k]['score']==value[k]['score'] for k in ('away','home'))
             if same:retain(('lastScore','scoringSummary'))
+            if same and football.halftime(value) and football.halftime(old) and old.get('receiver'):
+                if not value.get('receiver') or (value.get('projected') and not old.get('projected')):
+                    value.update(receiver=old['receiver'],projected=old.get('projected',False))
+            if (same and verified and value.get('period')==old.get('period') and value.get('clock')==old.get('clock')
+                    and old.get('play') and 0<=at-old['observedAt']<=8 and not football.halftime(value)):
+                # A league snapshot has the current play. The drive in the summary can lag behind it.
+                value['play']=old['play']
             if same and verified:
                 for side in ('away','home'):
                     for name in ('lines',*TEAM_STATS):
@@ -520,7 +531,7 @@ class Sports:
                 for league in due:
                     if self.blocked() or (self.suspended and not preview):break
                     try:
-                        value=games_from(self.fetch(league,'scoreboard'))
+                        value=games_from(self.fetch(league,'scoreboard'),league)
                         with self.lock:
                             entry=self._ensure(league)
                             for g in value:self._remember(league,g,self.now())
@@ -537,6 +548,10 @@ class Sports:
                     if not g or g.get('withdrawn'):continue
                     pair=(w['scoreboardLeague'],g['id']);key=':'.join(pair);known=self.cache.get(pair[0],{}).get('finalTimes',{}).get(pair[1],{})
                     old_game=self.cache.get(pair[0],{}).get('details',{}).get(pair[1],{}).get('value',{}).get('game',{});visual_changed=w.get('celebrationEnabled',True) and (not old_game or any(old_game.get(side,{}).get('score')!=g[side]['score'] for side in ('home','away')) or old_game.get('state')!=g['state'])
+                    # One bounded lookup at halftime, using the existing summary queue and retry budget.
+                    if football.enabled(w) and football.halftime(g) and not g.get('receiver') and not football.halftime(old_game or {}):
+                        if pair not in summaries and self.now()>=self.next_detail.get(key,0):
+                            summaries.append(pair);self.next_detail[key]=self.now()+15
                     needed=(g['state']=='post' and not known.get('verified')) or ((w.get('scoreboardActions') or visual_changed) and (g['state']=='in' or (g['state']=='pre' and game_time(g)<=self.now()+120)))
                     if needed and pair not in summaries and self.now()>=self.next_detail.get(key,0):summaries.append(pair);self.next_detail[key]=self.now()+15
                 for league,ident in summaries[:8]:

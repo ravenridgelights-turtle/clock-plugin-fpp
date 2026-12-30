@@ -50,6 +50,13 @@ class ScoreboardTextTests(unittest.TestCase):
         self.assertIn((255,0,255),im.getdata());self.assertIn((255,255,255),im.getdata())
         self.assertEqual(w['color'],'#ffffff')
 
+    def test_short_board_keeps_team_code_and_clock(self):
+        w=config()['widgets'][0]
+        for part,text,width in [('away','ATL',15),('home','CLE',15),('status','Q4 04:20',28)]:
+            plan=label_plan(text,w,part,width,7)
+            self.assertEqual(plan['text'],text)
+            self.assertGreaterEqual(plan['style']['fontSize'],5)
+
     def test_section_tokens_and_independent_cells(self):
         from clock.scoreboard import section_text
         c=config(scoreboardLayout='broadcast',scoreboardSeparator=':',scoreboardVs='AT',

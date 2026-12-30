@@ -18,6 +18,10 @@
   }
   function scale(widgets,oldWidth,oldHeight,width,height,mode='stretch'){
     if(oldWidth===width&&oldHeight===height)return;
+    // A separator next to a label can land on its last row when both coordinates round up.
+    // Only correct that single row on short labels during reduction. Preserve deliberate overlaps.
+    const lines=mode==='fixed'?[]:widgets.filter(w=>w.type==='line'&&w.h===1&&w.w>1&&!w.hidden&&!w.layerRotate);
+    const labels=[];
     for(const w of widgets){
       const next={},fit=mode==='fit',fixed=mode==='fixed';
       let saved=w.pixelOrigins||{};
@@ -43,6 +47,10 @@
         section[field]=scaled;
         if(basis*target!==(scaled-pad)*units)next[path]=[scaled,basis,units];
       }
+      if(lines.length&&to.y<from.y&&!w.layerRotate&&['date','weekday','weekdays','temperature','humidity','wind','text'].includes(w.type)){
+        const y=saved.y?.[0]===w.y?saved.y.slice(1):[w.y-from.top,from.y];
+        labels.push({w,y});
+      }
       value(w,'x','x',0,width-1,'x','left');value(w,'y','y',0,height-1,'y','top');
       value(w,'w','x',1,width-w.x);value(w,'h','y',1,height-w.y);
       if(w.type==='clock'&&w.clockAmPmPosition==='free'){
@@ -63,6 +71,14 @@
       }
       // Custom celebrations already have their own independent source canvas.
       if(Object.keys(next).length)w.pixelOrigins=next;else delete w.pixelOrigins;
+    }
+    for(const {w,y} of labels){
+      if(w.h!==5||w.y<=0)continue;
+      const crosses=line=>line.x<w.x+w.w&&line.x+line.w>w.x;
+      if(lines.some(line=>line.y===w.y+w.h-1&&crosses(line))&&!lines.some(line=>line.y===w.y-1&&crosses(line))){
+        w.y--;
+        (w.pixelOrigins??={}).y=[w.y,...y];
+      }
     }
   }
   window.TurtleResolution={scale};

@@ -442,7 +442,7 @@ class Clock:
         visible=dict(view,widgets=[
             dict(w,layerAnimate=False) if widget_effects.one_shot(w) and widget_effects.layer_finished(w,elapsed) else w
             for w in view['widgets'] if widget_effects.timing(w,elapsed,duration)[0] not in (0,4)])
-        return bool(self.render_plan and self.render_plan.get('scores',{}).get('_celebrations')) or self.images.moving(visible) or widget_effects.moving(view,elapsed,duration) or bool(key and key!=getattr(self,'transition_key',None))
+        return bool(self.render_plan and any(self.render_plan.get('scores',{}).get(k) for k in ('_celebrations','_replays'))) or self.images.moving(visible) or widget_effects.moving(view,elapsed,duration) or bool(key and key!=getattr(self,'transition_key',None))
 
     def visual_deadline(self,at):
         if not self.active_config or self.state['state']!='running':return None
@@ -602,6 +602,9 @@ class Clock:
         active={w['id']:copy.deepcopy(item) for w in view['widgets']
                 if (item:=self.celebrations.active.get(w['id'])) and self.now()-item['started']<item['duration']}
         if active:result['_celebrations']=active
+        replays={w['id']:copy.deepcopy(item) for w in view['widgets']
+                 if (item:=self.celebrations.replays.active.get(w['id'])) and self.now()-item['started']<item['duration']}
+        if replays:result['_replays']=replays
         return result
 
     def delayed_sports(self,preview=None):

@@ -67,6 +67,18 @@ class Resolution(unittest.TestCase):
         self.assertEqual(tall['widgets'][0]['clockAmPmY'],74)
         self.assertEqual(scene_widgets(self.resize(tall,128,64,'fit')),scene_widgets(original))
 
+    @unittest.skipUnless(shutil.which('node'),'Use Node to exercise the browser scale function')
+    def test_tiny_captions_above_a_rule_restore_their_exact_rows(self):
+        original=validate(dict(default_config(),widgets=[
+            widget('weekdays',87,3,35,10,fontSize=8),widget('line',2,12,124,1),
+            widget('temperature',16,3,29,9),widget('text',1,13,20,9)]))
+        small=self.resize(original,64,32)
+        for i in (0,2):
+            label=small['widgets'][i]
+            self.assertEqual(label['y']+label['h'],small['widgets'][1]['y'])
+        self.assertEqual(small['widgets'][3]['y'],7)
+        self.assertEqual(scene_widgets(self.resize(small,128,64)),scene_widgets(original))
+
     def test_reject_corrupt_basis(self):
         for record in [{'x':[2,4,0]},{'__proto__':[0,0,1]},{'x':[1,None,128]}]:
             with self.assertRaises(ValueError):validate(dict(default_config(),widgets=[widget('text',0,0,20,20,pixelOrigins=record)]))

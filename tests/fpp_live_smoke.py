@@ -172,6 +172,28 @@ def verify_clock_output():
     print('PASS: clock and ticker via real FPP for',len(faces),'installed faces',flush=True)
 
 
+def verify_football_output():
+    from collections import Counter
+    from clock.config import validate, widget
+    from clock.preview import sample_scores
+    from clock.render import render
+    w=widget('scoreboard',0,0,W,H,scoreboardLayout='adaptive',scoreboardLeague='ncaaf',scoreboardInfo='auto')
+    c=validate(dict(default_config(),brightness=100,widgets=[w]))
+    stamp=1797188400
+    try:
+        for state in ('fieldGoal','kickoff','kickReturn','rush','half'):
+            scores=sample_scores(c,dict(state=state),stamp)
+            for age in ([1] if state=='half' else [1,2.9,5,7]):
+                frame=render(c,stamp,scores=scores,animation_time=age)
+                expected=Counter(tuple(v>>2 for v in pixel) for pixel in frame.getdata())
+                assert bool(expected[(63,31,11)])==(state!='half' and age<6),(state,age)
+                wait_for('matrix accepts '+state,lambda: fpp.frame_ready() and fpp.frame(MODEL,frame))
+                wait_for(f'{state} at {age}s virtual output',lambda:Counter(pixels.copy().values())==expected,8)
+    finally:
+        fpp.release(MODEL)
+    print('PASS: real FPP field goal, touchback, return, rush, normal footer and halftime',flush=True)
+
+
 def main():
     wait_for('FPP idle API ready', lambda: not playback_busy(fpp.status()), 60)
     threading.Thread(target=stream_pixels, daemon=True).start()
@@ -226,6 +248,7 @@ def main():
             wait_for('ShellGlow releases its model when stopped',
                      lambda: not fpp.model(MODEL).get('isActive'))
             verify_clock_output()
+            verify_football_output()
             verify_saved_clock(sock)
             print('PASS: real FPP virtual output, saved layout update, sequence priority and return',flush=True)
         finally:

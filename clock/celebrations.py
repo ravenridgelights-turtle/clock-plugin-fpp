@@ -4,14 +4,16 @@ import math
 from PIL import Image,ImageDraw
 from .sports import scoreboard_game
 from .score_events import points
+from .football import Replays
 
 TITLES=dict(score='SCORE!',touchdown='TOUCHDOWN!',fieldGoal='FIELD GOAL',extraPoint='EXTRA POINT',safety='SAFETY',goal='GOAL!',run='RUN SCORED',homeRun='HOME RUN!',twoPointer='BASKET!',threePointer='THREE POINTS!',freeThrow='FREE THROW',win='WINNER!')
 
 
 class Celebrations:
-    def __init__(self):self.records={};self.queue={};self.active={}
-    def reset(self):self.records.clear();self.queue.clear();self.active.clear()
+    def __init__(self):self.records={};self.queue={};self.active={};self.replays=Replays()
+    def reset(self):self.records.clear();self.queue.clear();self.active.clear();self.replays.reset()
     def process(self,config,scores,details,now):
+        self.replays.observe(config,scores,now)
         wanted={w['id']:w for w in config['widgets'] if w['type']=='scoreboard' and w.get('celebrationEnabled',True)}
         for ident in list(self.records):
             if ident not in wanted:self.records.pop(ident,None);self.queue.pop(ident,None);self.active.pop(ident,None)
@@ -55,7 +57,7 @@ class Celebrations:
                 active=queue.pop(0);active.update(started=now,sceneStart=elapsed,duration=w.get('celebrationWinSeconds',10) if active['kind']=='win' else w.get('celebrationSeconds',7));self.active[ident]=active
             if active:result['_celebrations'][ident]=copy.deepcopy(active)
         if not result['_celebrations']:result.pop('_celebrations')
-        return result
+        return self.replays.visible(config,result,now,elapsed)
 
 
 def layout(w,width,height,title,kind):

@@ -73,6 +73,7 @@ def label_plan(text,w,part,width,height,fallback='',minimum_size=7):
     from .render import run_width,text_font
     style=text_style(w,part);size=min(style['fontSize'] or height,height)
     if style.get('textSizing','height')=='height' and not style['fontSize'] and style.get('textMotion') not in ('scrollOverflow','scrollLeft','scrollRight'):
+        if part in ('away','home','status') and width<32:minimum_size=5
         minimum=min(minimum_size,height)
         while size>minimum and run_width(text,style,text_font(style),size)>width:
             measured=run_width(text,style,text_font(style),size)
@@ -198,7 +199,7 @@ def paint(tile,w,scores,now,timezone,logos=None):
         logo=logos.fitted(w['scoreboardLeague'],team['id'],g['logo'],g['logo']) if logos and w.get('scoreboardLogos',True) else None
         if logo is not None:tile.alpha_composite(logo,(x+(side-g['logo'])//2,3*pad))
         else:label(team['abbreviation'],(x+pad,3*pad,max(1,side-2*pad),max(1,body-(0 if g['ribbon'] or g['strip'] else g['teamH'])-5*pad)),key)
-        if (g['ribbon'] or g['strip']) and logo is None:continue
+        if logo is None and (g['ribbon'] or g['strip'] or w.get('scoreboardNames')!='name' or width<96):continue
         label(team['name'] if w.get('scoreboardNames')=='name' else team['abbreviation'],(x+pad,body-pad-g['teamH'],max(1,side-2*pad),g['teamH']),key,team['abbreviation'])
     x,y,ww,hh=g['score'];score=Image.new('RGBA',(ww,hh))
     score_style=w.get('scoreboardText',{}).get('score',{})
@@ -211,9 +212,9 @@ def paint(tile,w,scores,now,timezone,logos=None):
         if winner and text_style(w,'status')['visible'] and text_style(w,'winner')['visible']:status=winner['abbreviation']+' WINS';key='winner'
     if game['state']=='in' and not w.get('scoreboardClock',True) and game.get('clock') and game['clock'] in status:
         status=status.replace(game['clock'],'').strip() or 'LIVE'
-    label(status,g['status'],key)
+    label(status,g['status'],key,{'UPCOMING':'NEXT','HALFTIME':'HALF','INTERMISSION':'INT'}.get(status.upper(),''))
     if g['strip']:
-        paint_strip(tile,w,game,g,label,now)
+        paint_strip(tile,w,game,g,label,now,scores.get('_replays',{}).get(w['id']))
         return
     if g['ribbon'] and game['state']!='pre':
         broadcast(tile,w,game,g,label,logos,now)
@@ -244,7 +245,7 @@ def period_window(game,league,width,unit,seconds):
     return range(start+1,min(count,start+capacity)+1)
 
 
-def paint_strip(tile,w,game,g,label,now):
+def paint_strip(tile,w,game,g,label,now,replay=None):
     width,height=tile.size;d=ImageDraw.Draw(tile)
     pad=g['pad'];body=g['body'];side=g['side'];unit=max(7,height*7//64)
     top=body+1+pad;step=unit+pad;info=game.get('info',{})
@@ -255,6 +256,8 @@ def paint_strip(tile,w,game,g,label,now):
         label(display_status(game,w['scoreboardLeague']),(pad,top,width-2*pad,unit),'meta')
         return
     if g['strip']=='drive':
+        from .football import field
+        if w.get('scoreboardReplay',True) and field(tile,game,g,replay,w.get('_elapsed',0)):return
         for key,x in (('away',0),('home',width-side)):
             team=game[key]
             d.rectangle((x,body+1,x+side-1,height-1),fill='#1c2c42')

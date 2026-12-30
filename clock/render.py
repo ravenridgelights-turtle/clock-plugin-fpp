@@ -1190,7 +1190,8 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
         if original.get('hidden'):continue
         w=original
         stage=widget_effects.timing(w,scene_time,scene_duration)[0]
-        intrinsic=animated(dict(w,layerAnimate=False)) or (w['type']=='image' and images and images.is_animated(w['image'])) or (w['type']=='scoreboard' and w['id'] in scores.get('_celebrations',{}))
+        live_overlay=w['type']=='scoreboard' and any(w['id'] in scores.get(key,{}) for key in ('_celebrations','_replays'))
+        intrinsic=animated(dict(w,layerAnimate=False)) or (w['type']=='image' and images and images.is_animated(w['image'])) or live_overlay
         pixels=w['w']*w['h']
         if stage not in (0,4) and w['type']=='text' and w.get('textMotion')=='path' and w.get('textFlow')!='words':
             value=shown_content(w,now,weather,config['timezone'])
@@ -1199,7 +1200,7 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
             base=old_bases.get(w['id'])
             if base is None:base=_paint_widget(config,w,now,weather,scores,images,scene_time,logos)
             base_tiles[w['id']]=base;base_pixels+=pixels;w=dict(w,_baseTile=base)
-        if (w['type']=='scoreboard' and w['id'] in scores.get('_celebrations',{})) or w.get('blendMode','normal')!='normal' or stage in (1,3) or (stage not in (0,4) and (animated(w) or (w['type']=='image' and images and images.is_animated(w['image'])))):
+        if live_overlay or w.get('blendMode','normal')!='normal' or stage in (1,3) or (stage not in (0,4) and (animated(w) or (w['type']=='image' and images and images.is_animated(w['image'])))):
             if group is not None:
                 layers.append(group)
                 group = None

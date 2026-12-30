@@ -29,6 +29,28 @@ print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
   const initial=structuredClone(cases[0].config);initial.width=128;initial.height=64;initial.widgets[0].w=128;initial.widgets[0].h=64;initial.widgets[0].scoreboardGame='fixture_nfl';initial.scenes[0].widgets=initial.widgets;
   await call('stop');await call('save',{config:initial});await call('sports',{league:'nfl',config:initial});await page.addInitScript(()=>localStorage.setItem('tc-stacked','true'));
     await page.goto('http://127.0.0.1:9801/plugin.php?plugin=clock-plugin-fpp&page=editor.php');await ready();
+  const samples=structuredClone(initial);
+  const board=samples.widgets[0];
+  Object.assign(board,{scoreboardInfo:'auto',scoreboardLayout:'adaptive',scoreboardLeague:'nfl',scoreboardDetails:true,scoreboardReplay:true});
+  samples.scenes[0].widgets=samples.widgets;
+  for(const state of ['fieldGoal','kickoff','kickReturn','rush','half']){
+    const data=await call('preview',{samplesOnly:true,config:samples,timestamp:1797188400,sampleSports:{state}});
+    const tracks=await page.evaluate(({c,sports})=>{
+      const canvas=document.createElement('canvas');
+      return [1,2.9,5,7].map(elapsed=>{
+        TurtleRenderer.draw(canvas,c,1797188400000,{},'UTC',sports,elapsed);
+        const {data}=canvas.getContext('2d').getImageData(0,0,128,64),ball=[];
+        for(let i=0;i<data.length;i+=4)if(data[i]===255&&data[i+1]===124&&data[i+2]===44)ball.push(i/4%128);
+        return ball.length?Math.min(...ball):-1;
+      });
+    },{c:samples,sports:data.sports});
+    if(state==='half')assert.deepEqual(tracks,[-1,-1,-1,-1]);
+    else{
+      assert(tracks.slice(0,3).every(x=>x>=0),state+' field visible '+tracks);
+      assert.equal(tracks[3],-1);
+      if(state==='kickReturn')assert(tracks[0]<tracks[1]&&tracks[1]>tracks[2]);
+    }
+  }
   const waiting=await page.evaluate(()=>{
     const w={scoreboardLeague:'ncaaf',scoreboardTeam:'59',scoreboardCard:'club',scoreboardOfflineText:'TRY LATER'};
     const team={name:'Georgia Tech',record:'7-5',recordAt:1797699600};

@@ -511,7 +511,7 @@ def _validate_layout(raw, nested=False):
             if not isinstance(text,dict):raise ValueError('Invalid scoreboard text styles.')
             w['scoreboardText']={}
             for key in ('scoreboardTicks','scoreboardField','scoreboardTopClock','scoreboardClock','scoreboardWinner',
-                        'scoreboardTimeouts','scoreboardPossession','scoreboardDown','scoreboardYard','scoreboardPeriods','scoreboardLivePeriods'):
+                        'scoreboardTimeouts','scoreboardPossession','scoreboardDown','scoreboardYard','scoreboardPeriods','scoreboardLivePeriods','scoreboardReplay'):
                 if key in v:w[key]=bool(v[key])
             for part in ('team','status','start','matchup','meta','away','home','holder','ball','timeouts','down',
                          'periods','awayPeriods','homePeriods','score','missing','yard','awayTimeouts','homeTimeouts','winner'):
