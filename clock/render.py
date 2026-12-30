@@ -70,7 +70,7 @@ def calendar_date(w,now):
             weekday=key in 'aA'
             return calendar_name(w,'weekday' if weekday else 'month',now.weekday() if weekday else now.month-1,key.islower())
         return now.strftime(m[0])
-    return re.sub('%([aAbBdmyYHIMSp%])',replace,w.get('clockDateFormat') or '%a %b %d')
+    return re.sub('%([a-zA-Z%])',replace,w.get('clockDateFormat') or '%a %b %d')
 
 
 def expand(template,tokens):
@@ -514,9 +514,9 @@ def line_plan(text,w,width,height):
         wide=max(run_width(line,w,font,size) for line in lines)
         if fit and len(lines)==1:
             reference=size_reference(lines[0],w)
-            if reference!=lines[0]:wide=max(wide,run_width(reference,w,font,size))
+            if reference!=lines[0] and size!=5:wide=max(wide,run_width(reference,w,font,size))
         if size<=minimum or used<=height and wide<=width:break
-        size=max(minimum,min(size-1,(height+gap)//len(lines)-gap,width*size//wide))
+        size=max(minimum,5 if size>5 else 1,min(size-1,(height+gap)//len(lines)-gap,width*size//wide))
     size=snap_height(w,size)
     return lines,size,len(lines)*(size+gap)-gap
 
@@ -543,9 +543,11 @@ def _paint_text(im, text, w):
     font = text_font(w)
     size=text_height(w,height)
     while size>w.get('minFont',1) and w.get('textSizing','fit')=='fit':
-        measured=max(plain_measure(value,font,size)[0] for value in {text,size_reference(text,w)})
-        if measured<=width: break
-        size=max(w.get('minFont',1),min(size-1,int(size*width/measured)))
+        # Keep room for a changing digit count unless it would erase a row of a 3x5 glyph.
+        actual=plain_measure(text,font,size)[0]
+        measured=max(actual,plain_measure(size_reference(text,w),font,size)[0])
+        if measured<=width or (size==5 and actual<=width):break
+        size=max(w.get('minFont',1),5 if size>5 else 1,min(size-1,size*width//measured))
     size=snap_height(w,size)
     # Keep the alignment origin when a fixed line extends beyond its crop.
     limit=max(width,min(16384,262144//size)) if w.get('textSizing')=='height' and w.get('fontSize') else width

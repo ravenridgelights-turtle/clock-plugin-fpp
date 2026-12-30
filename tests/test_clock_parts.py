@@ -93,6 +93,27 @@ class ClockParts(unittest.TestCase):
                           ('clockDatePosition','free'),('clockAmPmX',-1),('clockAmPmY',2049)]:
             with self.assertRaises(ValueError):scene(**{key:value})
 
+    def test_inline_pair_alignment_and_hidden_animation(self):
+        from clock.config import animated
+        for align in ('left','center','right'):
+            c=scene(x=0,y=0,w=128,h=12,align=align,font='pixel',textStyles={},
+                    textDepth=0,textEffect='none')
+            im=render(c,sample().timestamp())
+            x,_,right,_=im.getbbox()
+            if align=='center':self.assertLess(abs(x+right-128),7)
+            if align=='left':self.assertLess(x,3)
+            if align=='right':self.assertGreater(right,121)
+        w=scene(textStyles={'ampm':dict(textMotion='scrollLeft')})['widgets'][0]
+        self.assertTrue(animated(w))
+        self.assertFalse(animated(dict(w,clockShowAmPm=False)))
+
+    def test_five_pixel_value_beats_unused_placeholder(self):
+        for alignment in ('top','middle','bottom'):
+            w=widget('temperature',0,0,15,5,textMetrics='natural',verticalAlign=alignment)
+            tile=Image.new('RGBA',(15,5))
+            paint_text(tile,'43°F',w)
+            self.assertEqual(tile.getbbox()[1::2],(0,5))
+
     def test_crisp_natural_small_fonts_and_effects(self):
         for h in range(5,10):
             font='@serifItalicCrisp'

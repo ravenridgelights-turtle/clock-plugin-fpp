@@ -75,17 +75,8 @@ def border(alpha,radius,style):
     return ImageChops.multiply(result,outside(alpha)) if style=='open' else result
 
 
-def paint(im,w,draw):
-    opacity=w.get('textOpacity',100)
-    if opacity<100:
-        if opacity>0:
-            layer=Image.new('RGBA',im.size)
-            paint(layer,dict(w,textOpacity=100),draw)
-            layer.putalpha(layer.getchannel('A').point(lambda a:(a*opacity+50)//100))
-            im.alpha_composite(layer)
-        return
-    mode=w.get('textEffect','none');depth=w.get('textDepth',0);moving=w.get('textMotion','none')!='none'
-    if mode=='none' and not depth and not moving:draw(im);return
+def insets(w,height):
+    mode=w.get('textEffect','none');depth=w.get('textDepth',0)
     outline=mode in ('outline','both');shadow=mode in ('shadow','both')
     radius=w.get('outlineSize',1) if outline else 0
     dx=w.get('shadowX',1) if shadow else 0;dy=w.get('shadowY',1) if shadow else 0
@@ -97,9 +88,25 @@ def paint(im,w,draw):
     # On very short rows a one-pixel outline can erase half of a 3x5 letter.
     # Keep user-selected effect margins when there is room for readable ink.
     fixed=w.get('fontSize',0) if w.get('textSizing')=='height' else 0
-    protected=max(5,fixed if 0<fixed<=im.height else 0)
-    if w.get('effectFit')=='clip' or ('effectFit' not in w and im.height-top-bottom<protected):
+    protected=max(5,fixed if 0<fixed<=height else 0)
+    if w.get('effectFit')=='clip' or ('effectFit' not in w and height-top-bottom<protected):
         left=right=top=bottom=0
+    return left,right,top,bottom,radius,dx,dy,ex,ey
+
+
+def paint(im,w,draw):
+    opacity=w.get('textOpacity',100)
+    if opacity<100:
+        if opacity>0:
+            layer=Image.new('RGBA',im.size)
+            paint(layer,dict(w,textOpacity=100),draw)
+            layer.putalpha(layer.getchannel('A').point(lambda a:(a*opacity+50)//100))
+            im.alpha_composite(layer)
+        return
+    mode=w.get('textEffect','none');depth=w.get('textDepth',0);moving=w.get('textMotion','none')!='none'
+    if mode=='none' and not depth and not moving:draw(im);return
+    left,right,top,bottom,radius,dx,dy,ex,ey=insets(w,im.height)
+    outline=mode in ('outline','both');shadow=mode in ('shadow','both')
     if im.width<=left+right or im.height<=top+bottom:
         draw(im);return
     body=Image.new('RGBA',(im.width-left-right,im.height-top-bottom))

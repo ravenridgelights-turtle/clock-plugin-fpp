@@ -39,9 +39,10 @@
     for(let i=0;i<durations.length;i++){if(at<durations[i])return i;at-=durations[i];}return durations.length-1;
   }
   function isMoving(config,entries=null){
+    const flags={ampm:'clockShowAmPm',date:'clockShowDate',weather:'clockShowWeather'};
     const moving=id=>!!(entries?entries.find(im=>im.id===id):imageInfo.get(id))?.animation;
     return window.TurtleCelebrations?.active()||moving(config.backgroundImage)||config.widgets.some(w=>!w.hidden&&(
-      [w.textStyles,w.scoreboardText].some(group=>Object.values(group||{}).some(part=>part.visible!==false&&part.textMotion&&part.textMotion!=='none'))||
+      [w.textStyles,w.scoreboardText].some(group=>Object.entries(group||{}).some(([key,part])=>part.visible!==false&&part.textMotion&&part.textMotion!=='none'&&(w.type!=='clock'||!flags[key]||w[flags[key]])))||
       w.layerAnimate||window.TurtleEffects.configured(w)||w.type==='image'&&(w.pictureMotion&&w.pictureMotion!=='still'||moving(w.image))||
       w.textMotion&&w.textMotion!=='none'&&!['image','line','rectangle','marquee','icon'].includes(w.type)&&!(w.type==='clock'&&w.style==='analog')||
       ['ticker','video'].includes(w.type)||w.type==='marquee'&&w.marqueeStyle!=='solid'));
@@ -510,12 +511,13 @@
     for(let i=0;i<alpha.length;i++)if(!visited[i]&&alpha[i]<128)result[i]=0;
     return result;
   }
-  function effectInsets(w){
+  function effectInsets(w,height=w.h){
     const mode=w.textEffect||'none',depth=w.textDepth||0;
     const outline=['outline','both'].includes(mode),shadow=['shadow','both'].includes(mode),radius=outline?(w.outlineSize||1):0,dx=shadow?(w.shadowX??1):0,dy=shadow?(w.shadowY??1):0;
     const direction=w.depthDirection||'downright',ex=direction.endsWith('left')?-1:1,ey=direction.startsWith('up')?-1:1;
     let left=Math.max(radius,-dx,-ex*depth),right=Math.max(radius,dx,ex*depth),top=Math.max(radius,-dy,-ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0),bottom=Math.max(radius,dy,ey*depth)+(w.textMotion==='float'?(w.motionAmount||3):0);
-    if(w.effectFit==='clip')left=right=top=bottom=0;
+    const fixed=w.textSizing==='height'?w.fontSize:0,protectedHeight=Math.max(5,fixed>0&&fixed<=height?fixed:0);
+    if(w.effectFit==='clip'||(!w.effectFit&&height-top-bottom<protectedHeight))left=right=top=bottom=0;
     return {left,right,top,bottom,outline,shadow,radius,dx,dy,ex,ey};
   }
   function textEffects(c,w,draw){
@@ -528,10 +530,7 @@
       return;
     }
     const mode=w.textEffect||'none',depth=w.textDepth||0,moving=w.textMotion&&w.textMotion!=='none';if(mode==='none'&&!depth&&!moving){draw(c);return;}
-    let {left,right,top,bottom,outline,shadow,radius,dx,dy,ex,ey}=effectInsets(w);
-    // Match the player's minimum readable grid when margins are automatic.
-    const fixed=w.textSizing==='height'?w.fontSize:0,protectedHeight=Math.max(5,fixed>0&&fixed<=c.height?fixed:0);
-    if(!w.effectFit&&c.height-top-bottom<protectedHeight)left=right=top=bottom=0;
+    const {left,right,top,bottom,outline,shadow,radius,dx,dy,ex,ey}=effectInsets(w,c.height);
     if(w._metrics)w._metrics.insets=top+bottom;
     if(c.width<=left+right||c.height<=top+bottom){draw(c);return;}
     const body=surface(c.width-left-right,c.height-top-bottom);draw(body);
@@ -689,10 +688,10 @@
       let wide=Math.max(...lines.map(line=>runWidth(line,w,font,size)));
       if(lines.length===1&&(w.textSizing||'fit')==='fit'){
         const reference=sizeReference(lines[0],w);
-        if(reference!==lines[0])wide=Math.max(wide,runWidth(reference,w,font,size));
+        if(reference!==lines[0]&&size!==5)wide=Math.max(wide,runWidth(reference,w,font,size));
       }
       if(size<=minimum||used<=height&&wide<=width){size=snapHeight(w,size);return {lines,size,used:lines.length*(size+gap)-gap};}
-      size=Math.max(minimum,Math.min(size-1,Math.floor((height+gap)/lines.length)-gap,Math.floor(width*size/wide)));
+      size=Math.max(minimum,size>5?5:1,Math.min(size-1,Math.floor((height+gap)/lines.length)-gap,Math.floor(width*size/wide)));
     }
   }
   function plainText(c,t,w){
@@ -714,7 +713,11 @@
     if(styledSpacing(w)){paintSpaced(c,t,w);return;}
     if(hasEmoji(t)){paintMixed(c,t,w);return;}t=normalizeEmoji(t);
     const font=textFont(w);let size=textHeight(w,c.height);
-    while(size>(w.minFont||1)&&(w.textSizing||'fit')==='fit'){const measured=Math.max(plainMeasure(t,font,size)[0],plainMeasure(sizeReference(t,w),font,size)[0]);if(measured<=c.width)break;size=Math.max(w.minFont||1,Math.min(size-1,Math.floor(size*c.width/measured)));}
+    while(size>(w.minFont||1)&&(w.textSizing||'fit')==='fit'){
+      const actual=plainMeasure(t,font,size)[0],measured=Math.max(actual,plainMeasure(sizeReference(t,w),font,size)[0]);
+      if(measured<=c.width||(size===5&&actual<=c.width))break;
+      size=Math.max(w.minFont||1,size>5?5:1,Math.min(size-1,Math.floor(size*c.width/measured)));
+    }
     size=snapHeight(w,size);
     if(w._metrics){
       w._metrics.height=size;
@@ -1441,5 +1444,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,effectInsets,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,templateText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
+  window.TurtleRenderer={load,effectInsets,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,sizeReference,templateText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,fontForHeight,plainMeasure,textFont,isMoving};
 })();

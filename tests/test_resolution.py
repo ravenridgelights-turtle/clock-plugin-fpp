@@ -50,6 +50,23 @@ class Resolution(unittest.TestCase):
         self.assertEqual([fixed['widgets'][1][k] for k in ['x','y','w','h','fontSize']],[27,5,37,57,9])
         self.assertEqual(scene_widgets(self.resize(fixed,128,64,'fixed')),scene_widgets(original))
 
+    @unittest.skipUnless(shutil.which('node'),'Use Node to exercise the browser scale function')
+    def test_free_period_tracks_resize_and_recovers_after_save(self):
+        original=validate(dict(default_config(),widgets=[
+            widget('clock',4,14,124,31,clockShowAmPm=True,clockAmPmPosition='free',
+                   clockAmPmX=103,clockAmPmY=51,textStyles={'ampm':dict(partWidth=23,partHeight=10,fontSize=7)}),
+            widget('weekdays',87,3,35,10,fontSize=8)]))
+        for mode,target in [('stretch',(52,26)),('fit',(52,26))]:
+            small=self.resize(original,64,32,mode)
+            face,day=small['widgets']
+            self.assertEqual((face['clockAmPmX'],face['clockAmPmY']),target)
+            self.assertEqual(face['textStyles']['ampm']['fontSize'],5)
+            self.assertEqual(day['fontSize'],5)
+            self.assertEqual(scene_widgets(self.resize(small,128,64,mode)),scene_widgets(original))
+        tall=self.resize(original,64,128,'fit')
+        self.assertEqual(tall['widgets'][0]['clockAmPmY'],74)
+        self.assertEqual(scene_widgets(self.resize(tall,128,64,'fit')),scene_widgets(original))
+
     def test_reject_corrupt_basis(self):
         for record in [{'x':[2,4,0]},{'__proto__':[0,0,1]},{'x':[1,None,128]}]:
             with self.assertRaises(ValueError):validate(dict(default_config(),widgets=[widget('text',0,0,20,20,pixelOrigins=record)]))

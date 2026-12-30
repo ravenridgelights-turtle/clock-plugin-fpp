@@ -80,6 +80,12 @@ cases=[]
 cases.append(('lines',validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('text',0,0,128,64,text='Time {hour}:{minute}'+chr(10)+'Hello world',textMetrics='natural',textPadding=3,textOffsetX=2,verticalAlign='top',wrapText=True,lineGap=2,maxFont=11)]))))
 for face in ('digital','flip','stacked','dots','ring'):
  cases.append(('sections '+face,validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('clock',0,0,128,64,style=face,clockShowDate=True,clockShowAmPm=True,seconds=True,textStyles={'hour':dict(color='#74ffa3',text='{VALUE}'),'separator':dict(text='.'),'date':dict(text='{month2}/{day2}')})]))))
+for width,height in ((64,32),(128,64)):
+ for i,position in enumerate(('inline','topRight','bottomRight','right','topLeft','bottomLeft','left','free')):
+  face=widget('clock',2,4,width-4,height//2-1,clockShowAmPm=True,clockAmPmPosition=position,clockAmPmX=width-17,clockAmPmY=height-10,
+              clockShowDate=bool(i%2),clockDatePosition='top',clockDateFormat='%b %d %%',clockShowWeather=bool(i%2),clockWeatherPosition='left',
+              textStyles={'ampm':dict(font='pixel',color='#55ff88',partWidth=14,partHeight=8)},font='pixel',textEffect='both')
+  cases.append(('period '+position+' '+str(width),validate(dict(default_config(),width=width,height=height,brightness=100,timezone='UTC',widgets=[face]))))
 cases.append(('band',validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('tune',0,0,128,64,tuneLayout='stacked',textStyles={'band':dict(text='{BAND}',color='#3456fa')})]))))
 cases.append(('parts',validate(dict(default_config(),brightness=100,timezone='UTC',widgets=[widget('clock',0,0,128,64,style='flip',clockLeadingZero=True,seconds=True,textStyles={'hour':dict(font='pixel',text='MM',color='#ff0000'),'second':dict(visible=False)})]))))
 for kind in ('text','ticker'):

@@ -46,7 +46,14 @@ function* displayLayers(config){
    layerRotate:0,layerScale:100,layerFlipX:false,layerFlipY:false,layerAnimate:false,layerX:0,layerY:0};
  }
 }
-function layout(w,date,weather,period,seconds){
+function inlineWidth(w,value,height){
+ const s=part(w,'value'),r=TurtleRenderer;
+ if(w.style==='dots'&&!w.textStyles?.value)s.font='dots';
+ const {left,right,top,bottom}=r.effectInsets(s,height),pad=2*(s.textPadding||0);
+ const h=r.textHeight(s,Math.max(1,height-top-bottom-pad)),font=r.textFont(s);
+ return left+right+pad+Math.max(...Array.from(new Set([value,r.sizeReference(value,s)]),t=>r.runWidth(t,s,font,h)));
+}
+function layout(w,date,weather,period,seconds,value=''){
  let width=w.w,height=w.h,x=0,y=0;
  const sides={top:[],bottom:[],left:[],right:[]},cells=[],styles=w.textStyles||{},floor=Math.floor;
  for(const [key,text,edge] of [['date',date,w.clockDatePosition||'bottom'],
@@ -86,13 +93,15 @@ function layout(w,date,weather,period,seconds){
   if(pos==='inline'){
    h=Math.min(height,style.partHeight||height);
    const digits=w.seconds?8:5,simple=['digital','dots'].includes(w.style)&&!w.textTemplate&&!styles.value?.text;
-   const size=Math.min(height,w.fontSize||height),natural=digits*size;
-   const want=style.partWidth||Math.max(10,Math.min(h,style.fontSize||size)*2);
-   if(simple&&width>natural+want+2){
-     const spare=width-natural-want-2;
+   const size=Math.min(height,w.fontSize||height),separate=['hour','minute','separator','second'].some(key=>styles[key]);
+   const natural=simple&&value&&!separate?inlineWidth(w,value,height):digits*size;
+   const want=simple&&!styles.ampm&&value?TurtleRenderer.runWidth(period,w,TurtleRenderer.textFont(w),size):
+     style.partWidth||Math.max(10,Math.min(h,style.fontSize||size)*2);
+   a=Math.min(width-1,style.partWidth||Math.min(want,Math.max(9,floor(width*2/(digits+1)))));
+   if(simple&&width>natural+a+1){
+     const spare=width-natural-a-1;
      x+=w.align==='left'?0:w.align==='right'?spare:floor(spare/2);width-=spare;
    }
-   a=Math.min(width-1,style.partWidth||Math.min(want,Math.max(9,floor(width*2/(digits+1)))));
    top=floor((height-h)/2);
   }else{
    [a,h]=periodSize(w,width-1,height);
@@ -122,7 +131,8 @@ function clock(canvas,w,p,config,weather,timestamp,timezone,paintText,content){
  const temp=w.clockShowWeather?content({...w,_metrics:null,type:'temperature',textTemplate:''},p,weather,timestamp,timezone):'';
  const date=w.clockShowDate?dateText(w.clockDateFormat||'%a %b %d',p,w):'';
  const seconds=w.seconds&&['stacked','diagonal','words'].includes(w.style)?String(p.second).padStart(2,'0'):'';
- const {face:[ox,oy,width,body],cells}=layout(w,date,temp,period,seconds);
+ const value=['digital','dots','ring'].includes(w.style)?content({...w,_metrics:null},p,weather,timestamp,timezone):'';
+ const {face:[ox,oy,width,body],cells}=layout(w,date,temp,period,seconds,value);
  const inline=cells.some(([k])=>k==='ampm')&&(w.clockAmPmPosition||'inline')==='inline';
  const c=width===canvas.width&&body===canvas.height?canvas:surface(width,body),height=body,b=c.getContext('2d');
  const hour=w.hour24?p.hour:p.hour%12||12,hh=w.hour24||w.clockLeadingZero?String(hour).padStart(2,'0'):String(hour),minute=String(p.minute).padStart(2,'0');
@@ -148,7 +158,7 @@ function clock(canvas,w,p,config,weather,timestamp,timezone,paintText,content){
  function digits(rect){
   const draw=(value,box,key)=>row(value,box,key,w.style==='dots'&&!w.textStyles?.[key]?{font:'dots'}:{});
   if(w.textTemplate||!['hour','minute','separator','second'].some(key=>w.textStyles?.[key])){
-   draw(content({...w,_metrics:null},p,weather,timestamp,timezone),rect,'value');return;
+   draw(value,rect,'value');return;
   }
   const [x,y,ww,h]=rect,sep=['separator',w.timeSeparator??':',1];
   const items=[['hour',hh,2],sep,['minute',minute,2]];

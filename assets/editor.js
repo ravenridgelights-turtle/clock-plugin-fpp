@@ -10,6 +10,7 @@
   let designer=null,draft=false,timeline=null,workspace=null,viewportTools=null,outputMonitor=null,liveScenesBusy=false,leagueSearchRunning=false;const leagueSearches=new Set();
   let config,selected='',catalog={models:[],sequences:[],playlists:[]},live={},offset=0,systemZone='UTC',dirty=false,undo=[],redo=[],timer=null,pollTimer=null,disposed=false,pollBusy=false,previewGeneration=0,fontKey='',imageKey='',emojiKey='',timerRate=0,animationOffset=0,teamCatalog={};
   function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+  let importNoticeUntil=0;
   function message(text,error=false){$('message').textContent=text;$('message').className='alert py-2 '+(error?'alert-danger':'alert-secondary');}
   async function api(action,data={}){
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),22000);
@@ -498,11 +499,12 @@
       box.addEventListener('dblclick',e=>editContent(w.id,e));box.addEventListener('pointerdown',pointerDown);box.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(w.id);}});wrap.append(box);});wrap.dataset.ids=ids;}
     for(const box of wrap.children){const w=config.widgets.find(a=>a.id===box.dataset.id),frame=['marquee','rectangle'].includes(w.type);box.hidden=!!w.hidden;
       const spin=box.querySelector('.tc-rotate');
+      spin.style.left=w.type==='clock'&&w.clockShowAmPm?'33%':'';
       spin.hidden=selected!==w.id||!!w.locked||all.length!==1||!!(w.layerAnimate&&w.layerKeys?.length)||w.w/config.width<.12||w.h/config.height<.12;
       box.className='tc-widget'+(selected===w.id?' selected':all.includes(w)?' tc-member':'')+(w.locked?' locked':'')+(frame?' tc-frame':'');if(frame&&!box.querySelector('.tc-edge'))for(const side of ['top','bottom','left','right'])box.append(element('span','tc-edge '+side));if(!frame)box.querySelectorAll('.tc-edge').forEach(e=>e.remove());box.style.left=100*w.x/config.width+'%';box.style.top=100*w.y/config.height+'%';box.style.width=100*w.w/config.width+'%';box.style.height=100*w.h/config.height+'%';box.title=w.name+' · '+w.w+' × '+w.h;box.setAttribute('aria-label',box.title);}
     periodHandles();contextBar();selectionBounds();wrap.classList.toggle('tc-grid',$('grid').checked);wrap.style.backgroundSize=(100/config.width)+'% '+(100/config.height)+'%';
   }
-  function select(id,retain=false){if(!retain)extraLayers.clear();const changedWidget=selected!==id;if(changedWidget)focusPart=null;selected=id;bounds();layers();properties();if(changedWidget)$('inspector').scrollTop=0;const row=$('layers').querySelector('[data-sort-id="'+id+'"]');if(row){const pane=$('layers').scrollHeight>$('layers').clientHeight+1?$('layers'):$('library'),r=row.getBoundingClientRect(),p=pane.getBoundingClientRect();if(r.bottom>p.bottom-8)pane.scrollTop+=r.bottom-p.bottom+8;else if(r.top<p.top+8)pane.scrollTop-=p.top+8-r.top;}}
+  function select(id,retain=false){if(!retain)extraLayers.clear();const changedWidget=selected!==id;if(changedWidget&&focusPart?.widget.id!==id)focusPart=null;selected=id;bounds();layers();properties();if(changedWidget)$('inspector').scrollTop=0;const row=$('layers').querySelector('[data-sort-id="'+id+'"]');if(row){const pane=$('layers').scrollHeight>$('layers').clientHeight+1?$('layers'):$('library'),r=row.getBoundingClientRect(),p=pane.getBoundingClientRect();if(r.bottom>p.bottom-8)pane.scrollTop+=r.bottom-p.bottom+8;else if(r.top<p.top+8)pane.scrollTop-=p.top+8-r.top;}}
   function pointerDown(e){
     if(e.button!==0)return;
     e.preventDefault();stopFollowing();
@@ -1060,6 +1062,8 @@
           for(const id of ids.filter(k=>!old.includes(k)).slice(0,Math.max(0,24-old.length)).reverse())TurtleTeams.remember(league,'favorites',id);
         }
       }
+      // An overlapping status poll must not erase the confirmation before it can be read.
+      importNoticeUntil=performance.now()+3500;
       message('Layout imported · '+incoming.scenes.length+' scenes '+(first?'merged':'loaded')+' and '+map.size+' images. Review the result and save to apply it.');
     }finally{input.disabled=false;}
   }
@@ -1662,6 +1666,7 @@
   }
   const expandedParts=new Set();
   function choosePart(w,part,hit=null){
+    // Selecting a part can also select a new layer on the first click.
     focusPart={widget:w,part,hit};
     if(w.type==='clock')expandedParts.add(w.id);
     (w.type==='scoreboard'?scoreTextSelection:textSectionChoice).set(w.id,part);
@@ -2101,7 +2106,8 @@
     $('events').replaceChildren();const events=Object.entries({...data.events,...data.sportsActions});
     if(!events.length)$('events').append(element('p','small text-body-secondary','No sequence triggers are armed.'));
     for(const [id,event] of events){const scene=config.scenes.find(s=>s.widgets.some(w=>w.id===id)),w=scene?.widgets.find(w=>w.id===id);$('events').append(element('div','tc-event',(scene?scene.name+' / ':'')+(w?.name||id)+' · '+event.state+(scene&&!scene.enabled?' (scene disabled)':'')+' · '+event.message));}
-    const s=data.status;message((dirty?'Unsaved changes. ':'')+(s.error||s.message)+(s.weatherError?' '+s.weatherError:'')+(s.sportsError?' '+s.sportsError:''),s.state==='error');
+    const s=data.status;
+    if(!dirty||s.state==='error'||s.error||performance.now()>=importNoticeUntil)message((dirty?'Unsaved changes. ':'')+(s.error||s.message)+(s.weatherError?' '+s.weatherError:'')+(s.sportsError?' '+s.sportsError:''),s.state==='error');
     if(previewPaused()&&!wasPaused){comparison?.cancel(true);stopVideoPreview();}
     showNotice();
     sceneStatus();solarStatus();refreshSportsPanels();performanceStatus();if(wasPaused&&!previewPaused()&&previewInView)void action(previewToggle);else schedulePreview();
@@ -2255,6 +2261,14 @@
       if(!items.length||items.some(w=>w.locked)||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
       e.preventDefault();checkpoint();
       const n=e.shiftKey?10:1,dx=e.key==='ArrowRight'?n:e.key==='ArrowLeft'?-n:0,dy=e.key==='ArrowDown'?n:e.key==='ArrowUp'?-n:0;
+      const face=current();
+      if(items.length===1&&selectedPart(face)==='ampm'&&face.clockAmPmPosition==='free'){
+        const [a,b]=TurtleClockWidgets.periodSize(face,config.width,config.height);
+        const move=(n,d,max)=>Math.max(0,Math.min(max,Math.min(n||0,max)+d));
+        face.clockAmPmX=move(face.clockAmPmX,dx,config.width-a);
+        face.clockAmPmY=move(face.clockAmPmY,dy,config.height-b);
+        changed();properties();bounds();return;
+      }
       const from=layout.box(items),{rect}=layout.move(items,config,dx,dy);
       for(const w of items){w.x+=rect.x-from.x;w.y+=rect.y-from.y;}
       changed();properties();bounds();

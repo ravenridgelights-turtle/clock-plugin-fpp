@@ -200,8 +200,9 @@ def section_motion(raw,style):
 
 def animated(w):
     if w.get("hidden"):return False
-    if any(s.get('visible',True) and s.get('textMotion','none')!='none'
-           for k in ('textStyles','scoreboardText') for s in w.get(k,{}).values()):return True
+    flags={'ampm':'clockShowAmPm','date':'clockShowDate','weather':'clockShowWeather'} if w['type']=='clock' else {}
+    if any(s.get('visible',True) and s.get('textMotion','none')!='none' and (key not in flags or w.get(flags[key]))
+           for k in ('textStyles','scoreboardText') for key,s in w.get(k,{}).items()):return True
     return (w['type']=='image' and w.get('pictureMotion','still')!='still') or bool(w.get('layerAnimate')) or w['type'] in ('ticker','video') or (w['type'] == 'marquee' and w.get('marqueeStyle', 'chase') != 'solid') or (w.get('textMotion','none')!='none' and w['type'] not in ('image','line','rectangle','marquee','icon') and not (w['type']=='clock' and w.get('style')=='analog'))
 
 

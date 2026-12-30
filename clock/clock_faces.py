@@ -47,7 +47,18 @@ def display_layers(config):
                    layerAnimate=False,layerX=0,layerY=0)
 
 
-def layout(w,date,weather,period,seconds):
+def inline_width(w,value,height):
+    from .render import part_style,run_width,text_height,text_font,size_reference
+    from .text_effects import insets
+    s=part_style(w,'value')
+    if w['style']=='dots' and 'value' not in w.get('textStyles',{}):s['font']='dots'
+    left,right,top,bottom,*_=insets(s,height)
+    pad=2*s.get('textPadding',0)
+    h=text_height(s,max(1,height-top-bottom-pad))
+    return left+right+pad+max(run_width(t,s,text_font(s),h) for t in {value,size_reference(value,s)})
+
+
+def layout(w,date,weather,period,seconds,value=''):
     width,height=w['w'],w['h']
     sides={k:[] for k in ('top','bottom','left','right')}
     styles=w.get('textStyles',{})
@@ -94,13 +105,17 @@ def layout(w,date,weather,period,seconds):
             digits=8 if w.get('seconds') else 5
             simple=w['style'] in ('digital','dots') and not w.get('textTemplate') and not styles.get('value',{}).get('text')
             size=min(height,w.get('fontSize') or height)
-            natural=digits*size
+            separate=any(key in styles for key in ('hour','minute','separator','second'))
+            natural=inline_width(w,value,height) if simple and value and not separate else digits*size
             want=style.get('partWidth') or max(10,min(h,style.get('fontSize') or size)*2)
-            if simple and width>natural+want+2:
-                spare=width-natural-want-2
+            if simple and not style and value:
+                from .render import run_width,text_font
+                want=run_width(period,w,text_font(w),size)
+            a=style.get('partWidth') or min(want,max(9,width*2//(digits+1)))
+            if simple and width>natural+a+1:
+                spare=width-natural-a-1
                 x+=dict(left=0,right=spare).get(w.get('align'),spare//2)
                 width-=spare
-            a=style.get('partWidth') or min(want,max(9,width*2//(digits+1)))
             a=min(width-1,a)
             top=(height-h)//2
         else:
@@ -124,7 +139,8 @@ def paint(canvas,w,now,config,weather):
     date=calendar_date(w,now) if w.get('clockShowDate') else ''
     temp=content(dict(w,type='temperature'),now,weather,config['timezone']) if w.get('clockShowWeather') else ''
     seconds=f'{now.second:02}' if w.get('seconds') and style in ('stacked','diagonal','words') else ''
-    (ox,oy,width,body),cells=layout(w,date,temp,period,seconds)
+    value=shown_content(w,now,weather,config['timezone']) if style in ('digital','dots','ring') else ''
+    (ox,oy,width,body),cells=layout(w,date,temp,period,seconds,value)
     inline=any(k=='ampm' for k,*_ in cells) and w.get('clockAmPmPosition','inline')=='inline'
     tile=canvas if (width,body)==canvas.size else Image.new('RGBA',(width,body))
     d=ImageDraw.Draw(tile)
@@ -142,7 +158,7 @@ def paint(canvas,w,now,config,weather):
     def digits(rect):
         x,y,ww,h=rect
         if w.get('textTemplate') or not any(key in w.get('textStyles',{}) for key in ('hour','minute','separator','second')):
-            text(shown_content(w,now,weather,config['timezone']),rect,'value',dict(font='dots') if style=='dots' and 'value' not in w.get('textStyles',{}) else None)
+            text(value,rect,'value',dict(font='dots') if style=='dots' and 'value' not in w.get('textStyles',{}) else None)
             return
         sep=('separator',w.get('timeSeparator',':'))
         items=[('hour',hh),sep,('minute',minute)]
@@ -187,10 +203,10 @@ def paint(canvas,w,now,config,weather):
     else:digits((0,0,width,body))
 
     if tile is not canvas:canvas.alpha_composite(tile,(ox,oy))
-    for key,value,(x,y,bw,bh),side in cells:
+    for key,label,(x,y,bw,bh),side in cells:
         if bw<1 or bh<1:continue
         setting=caption_style(w,key,side)
         if inline and key=='ampm' and key not in w.get('textStyles',{}):setting['align']='left'
         area=Image.new('RGBA',(bw,bh))
-        paint_text(area,value,setting)
+        paint_text(area,label,setting)
         canvas.alpha_composite(area,(x,y))

@@ -35,18 +35,52 @@ def check(face):
     return face,empty
 
 
+
+def check_ticker(face):
+    """Rasterize strips and exercise moving viewports separately from text fit."""
+    w=widget('ticker',0,0,124,18,font=face,fontRendering='crisp',textMetrics='natural',
+             textSizing='height',direction='left',gap=24,speed=42,color='#ffffff',dimColor='#000000')
+    font=r.text_font(w)
+    failures=[]
+    for h in range(1,513):
+        sample='4:32 PM' if h<=64 else '8'
+        chunks,width,used=r.ticker_layout(sample,font,h,h)
+        assert used==h and width and chunks,(face,h)
+        strip=r.ticker_strip(sample,font,h,h,w['color'],w['dimColor'],sample)
+        assert strip.height==h and strip.width*strip.height<=262144
+        if h>=5 and not strip.getbbox():failures.append(('empty',h))
+        if 5<=h<=64:
+            am,pm=[r.ticker_strip(value,font,h,h,w['color'],w['dimColor']) for value in ('AM','PM')]
+            if not am.getbbox() or not pm.getbbox() or (am.size==pm.size and am.tobytes()==pm.tobytes()):
+                failures.append(('AM/PM',h))
+    for width,h in ((32,5),(60,9),(90,13),(124,18),(248,36)):
+        for mode in ('none','scrollLeft','scrollRight'):
+            w.update(w=width,h=h,fontSize=h,textMotion=mode,textEffect='both',outlineSize=2,shadowX=3)
+            frames=[]
+            for elapsed in (0,.25,.5,1.25,2.5,4.0):
+                tile=r.Image.new('RGBA',(width,h))
+                r.paint_ticker(tile,w,'JOIN US 4:32 PM  89.3 FM 🎄  HELLO  10:08 AM',elapsed)
+                if tile.getchannel('R').getbbox():frames.append(tile.tobytes())
+            if len(set(frames))<2:failures.append(('motion',width,h,mode))
+    return face,failures
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--workers',type=int,default=2)
+    parser.add_argument('--ticker',action='store_true',help='Check ticker strips, AM/PM and scrolling viewports')
     args=parser.parse_args()
     faces=sorted({key for family in catalog() for key in family['styles'].values()})
     start=time.monotonic()
     failures=[]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        for i,(name,empty) in enumerate(pool.map(check,faces),1):
+        for i,(name,empty) in enumerate(pool.map(check_ticker if args.ticker else check,faces),1):
             if empty:failures.append((name,empty))
-            print(f'{i}/{len(faces)} {name} {len(empty)} empty heights, {time.monotonic()-start:.1f}s',flush=True)
-    print(f'{len(faces)*2048} raster checks, {len(faces)*512} ticker size checks, {len(failures)} faces with missing ink.')
+            print(f'{i}/{len(faces)} {name} {len(empty)} failures, {time.monotonic()-start:.1f}s',flush=True)
+    if args.ticker:
+        print(f'{len(faces)*512} strip sizes, {len(faces)*60} AM/PM pairs and {len(faces)*90} moving frames')
+    else:
+        print(f'{len(faces)*2048} raster checks and {len(faces)*512} ticker size checks')
     if failures:raise SystemExit(str(failures))
 
 

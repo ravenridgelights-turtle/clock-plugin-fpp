@@ -60,6 +60,7 @@ const assert=require('node:assert/strict');
     assert.equal(saved.clockAmPmPosition,'free');
     assert.equal(saved.clockDatePosition,'top');assert.equal(saved.clockWeatherPosition,'left');
     assert.equal(saved.textStyles.ampm.fontSize,8);
+    assert.deepEqual([saved.textStyles.ampm.partWidth,saved.textStyles.ampm.partHeight],[16,10]);
     assert.deepEqual([saved.x,saved.y,saved.w,saved.h],[4,14,124,31]);
     assert(saved.clockAmPmY>44&&saved.clockAmPmY+saved.textStyles.ampm.partHeight<=64);
     // The editor suspends preview rendering when Save scrolls the canvas offscreen.
@@ -67,9 +68,15 @@ const assert=require('node:assert/strict');
     await page.waitForFunction(()=>document.querySelector('#tc-dimensions').textContent.includes('128 × 64'));
     await $('canvas').scrollIntoViewIfNeeded();
     await period.waitFor();await period.click();
+    assert.equal(await $('context-part').textContent(),'AM / PM');
+    assert.equal(await prop('partWidth','text-sections').inputValue(),'16');
     await $('studio-open').click();
     await page.waitForFunction(()=>document.querySelector('.tc-studio-readout')?.textContent.includes('16 × 10'));
     await $('studio').getByText('Cancel',{exact:true}).click();
+    await $('layers').locator('.tc-layer-select').first().click();
+    await $('layers').getByRole('button',{name:'Edit AM / PM',exact:true}).click();
+    assert.equal(await $('context-part').textContent(),'AM / PM');
+    assert.equal(await prop('fontSize','text-sections').inputValue(),'8');
     await tab('content');await prop('clockShowAmPm').uncheck();assert.equal(await period.count(),0);
     await prop('clockShowAmPm').check();await period.waitFor();assert.equal(await period.count(),1);
     await prop('clockAmPmPosition').selectOption('inline');
@@ -77,6 +84,7 @@ const assert=require('node:assert/strict');
     assert.deepEqual(errors,[]);
     console.log('PASS clock parts, date codes, caption positions, drag, independent type, persistence and studio cancel/apply');
   }catch(error){
+    console.error('Selection',await $('context-part').textContent(),await page.locator('.tc-studio-readout').allTextContents(),await page.locator('.tc-studio-error').allTextContents());
     console.error('Clock preview',await $('message').textContent(),await $('preview-caption').textContent(),errors);
     throw error;
   }finally{
