@@ -405,7 +405,7 @@
     $('space-panel').onchange=selectionPanel;
   }
   function arrangeHint(){
-    const items=selection(),w=items[0],count=layout.units(items).length;
+    const items=selection(),w=items[0],count=layout.unitCount(items);
     const hint=!items.length?'Select a widget to arrange it. Shift-click to add more.':
       items.some(w=>w.locked)?'Unlock the selected layers to arrange them.':
       count>1?($('space-panel').checked?'Equal gaps include the panel edges.':count===2?'Add a third item or choose Space across panel.':'Equal gaps keep the outer items in place.'):
@@ -416,7 +416,7 @@
   }
   function refreshArrange(){
     if(!$('angle'))return;
-    const items=selection(),blocks=layout.units(items).length,locked=!items.length||items.some(w=>w.locked);
+    const items=selection(),blocks=layout.unitCount(items),locked=!items.length||items.some(w=>w.locked);
     const turn=items.length===1&&canTurn(items[0]);
     $('arrange').hidden=false;
     $('space-choice').hidden=blocks<2;
@@ -469,7 +469,7 @@
     tool(bar,'Paste copied layers','Paste',pasteSelection,!layerClipboard||!!customSession||pasting);
     for(const [axis,label] of [['x','Horizontal'],['y','Vertical']]){
       tool(bar,'Equal '+label.toLowerCase()+' gaps',label+' gaps',()=>arrange('space',axis),
-        layout.units(items).length<($('space-panel').checked?2:3)||locked);
+        layout.unitCount(items)<($('space-panel').checked?2:3)||locked);
     }
     refreshArrange();
   }
@@ -2373,10 +2373,10 @@
     $('stage').addEventListener('dragover',e=>e.preventDefault());$('stage').addEventListener('drop',e=>{e.preventDefault();const type=e.dataTransfer.getData('text/plain');if(!labels[type])return;const r=$('stage').getBoundingClientRect();addWidget(type,Math.max(0,Math.min(config.width-1,Math.floor((e.clientX-r.left)*config.width/r.width))),Math.max(0,Math.min(config.height-1,Math.floor((e.clientY-r.top)*config.height/r.height))));});
     $('stage').addEventListener('contextmenu',e=>{
       const r=$('stage').getBoundingClientRect(),x=(e.clientX-r.left)*config.width/r.width,y=(e.clientY-r.top)*config.height/r.height;
-      const items=config.widgets.filter(w=>!w.hidden&&x>=w.x&&x<w.x+w.w&&y>=w.y&&y<w.y+w.h);
+      const items=config.widgets.filter(w=>layout.contains(w,x,y));
       if(items.length){e.preventDefault();layerMenu(items.reverse());}
     });
-    $('stage').addEventListener('pointerdown',e=>{if(!e.altKey)return;const r=$('stage').getBoundingClientRect(),x=(e.clientX-r.left)*config.width/r.width,y=(e.clientY-r.top)*config.height/r.height,hits=config.widgets.filter(w=>!w.hidden&&x>=w.x&&x<w.x+w.w&&y>=w.y&&y<w.y+w.h).reverse();if(!hits.length)return;e.preventDefault();e.stopPropagation();stopFollowing();const i=hits.findIndex(w=>w.id===selected);select(hits[(i+1)%hits.length].id);},true);
+    $('stage').addEventListener('pointerdown',e=>{if(!e.altKey)return;const r=$('stage').getBoundingClientRect(),x=(e.clientX-r.left)*config.width/r.width,y=(e.clientY-r.top)*config.height/r.height,hits=config.widgets.filter(w=>layout.contains(w,x,y)).reverse();if(!hits.length)return;e.preventDefault();e.stopPropagation();stopFollowing();const i=hits.findIndex(w=>w.id===selected);select(hits[(i+1)%hits.length].id);},true);
     document.addEventListener('keydown',e=>{
       if(!config||e.defaultPrevented||e.target.closest?.('dialog')||document.activeElement.matches('input:not([type=checkbox]):not([type=radio]),select,textarea')||document.activeElement.isContentEditable)return;
       const items=selection();

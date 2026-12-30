@@ -199,8 +199,9 @@ def verify_football_output():
                 assert bool(expected[(63,31,11)])==(replay and age<6),(state,age)
                 wait_for('matrix accepts '+state,lambda: fpp.frame_ready() and fpp.frame(MODEL,frame))
                 wait_for(f'{state} at {age}s virtual output',lambda:Counter(pixels.copy().values())==expected,8)
-        for angle in (90,-45,180):
-            strip=widget('line',48,30,32,4,widgetAngle=angle,color='#00ff00')
+        for angle in (90,-45,37,-158,180):
+            x,y,width,height=(13,27,100,9) if angle in (37,-158) else (48,30,32,4)
+            strip=widget('line',x,y,width,height,widgetAngle=angle,color='#00ff00')
             label=widget('text',2,3,28,12,layerFlipX=True,widgetAngle=15,color='#ff0000',text='FPP')
             layout=validate(dict(default_config(),brightness=100,widgets=[strip,label]))
             frame=render(layout,stamp)

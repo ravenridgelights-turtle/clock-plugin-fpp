@@ -68,6 +68,7 @@ const line=[
  {x:84,y:42,w:12,h:10,layerFlipX:false}
 ];
 const arranged=structuredClone(line);
+arranged[0].widgetAngle=0;
 assert.equal(units(arranged).length,3);
 arrange(arranged,frame,'space','x');
 assert.deepEqual(arranged.map(w=>w.x),[4,14,48,84]);
@@ -93,3 +94,16 @@ offsetPaste(copy,frame,2);assert.deepEqual(copy.map(w=>[w.x,w.y]),[[106,9]]);
 const turned=resizeTurned({x:44,y:20,w:20,h:10},frame,'e',0,8,{},90);
 assert.deepEqual(turned,{x:40,y:24,w:28,h:10});
 console.log('PASS center, align, group spacing, mirroring, motion, locked widgets and rotated resize');
+
+const pole={x:4,y:12,w:24,h:4,widgetAngle:90};
+assert(window.TurtleLayoutTools.contains(pole,16,5));
+assert(!window.TurtleLayoutTools.contains(pole,8,13));
+assert(!window.TurtleLayoutTools.contains({...pole,hidden:true},16,5));
+
+const row=[{x:2,y:12,w:10,h:10},{x:27,y:15,w:34,h:6,widgetAngle:90},{x:102,y:12,w:10,h:10}];
+arrange(row,frame,'space','x');
+assert.equal(row[1].x,40);
+const narrow=[{x:0,y:0,w:60,h:4,widgetAngle:90},{x:51,y:0,w:10,h:8}];
+const before=structuredClone(narrow);
+assert.throws(()=>arrange(narrow,{width:64,height:32},'space','x',true),/rotated/);
+assert.deepEqual(narrow,before);

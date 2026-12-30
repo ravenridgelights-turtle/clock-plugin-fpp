@@ -32,8 +32,19 @@
     const ax=co*sx/256,bx=(co*shear-si*sy)/256,ay=si*sx/256,by=(si*shear+co*sy)/256,det=ax*by-bx*ay;
     const a=by/det,f=-bx/det,d=-ay/det,e=ax/det,cx=layer.width/2,cy=layer.height/2;
     const ox=(output?.cx??cx)+dx,oy=(output?.cy??cy)+dy,tx=cx-a*ox-f*oy+1e-7,ty=cy-d*ox-e*oy+1e-7;
+    // Pillow uses a 16.16 step and a separately rounded first pixel center
+    // for nearest-neighbor affine transforms. Match its rotated raster at ties.
+    const fixed=v=>Math.floor(v*65536+.5);
+    const axStep=fixed(a),ayStep=fixed(d),bxStep=fixed(f),byStep=fixed(e);
+    const x0=fixed(tx+(a+f)*.5),y0=fixed(ty+(d+e)*.5);
     const pixels=b.createImageData(c.width,c.height),source=ctx(layer).getImageData(0,0,layer.width,layer.height).data;
-    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const xx=Math.floor(a*(x+.5)+f*(y+.5)+tx),yy=Math.floor(d*(x+.5)+e*(y+.5)+ty);if(xx>=0&&xx<layer.width&&yy>=0&&yy<layer.height){const from=(yy*layer.width+xx)*4;pixels.data.set(source.subarray(from,from+4),(y*c.width+x)*4);}}
+    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+      const xx=output?Math.floor((x0+axStep*x+bxStep*y)/65536):Math.floor(a*(x+.5)+f*(y+.5)+tx);
+      const yy=output?Math.floor((y0+ayStep*x+byStep*y)/65536):Math.floor(d*(x+.5)+e*(y+.5)+ty);
+      if(xx<0||xx>=layer.width||yy<0||yy>=layer.height)continue;
+      const from=(yy*layer.width+xx)*4;
+      pixels.data.set(source.subarray(from,from+4),(y*c.width+x)*4);
+    }
     b.putImageData(pixels,0,0);return c;
   }
   function gradient(kind){

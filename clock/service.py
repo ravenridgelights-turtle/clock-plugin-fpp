@@ -866,10 +866,16 @@ class Clock:
                 others=dict(c,widgets=[w for w in c['widgets'] if w['id']!=sample['board']])
                 if any(w['type']=='scoreboard' or w.get('source')=='espn' for w in others['widgets']):
                     # Read the existing cache without advancing a streaming delay or fetching scores.
+                    buffer=SportsDelay()
                     with self.lock:
-                        buffer=copy.deepcopy(self.preview_sports_delay)
-                        for ident,state in self.sports_delay.states.items():
-                            if ident not in buffer.states:buffer.states[ident]=copy.deepcopy(state)
+                        for other in others['widgets']:
+                            ident=other['id']
+                            if not other.get('scoreboardStreaming'):continue
+                            state=self.preview_sports_delay.states.get(ident) or self.sports_delay.states.get(ident)
+                            if state:
+                                # view updates queue membership and timestamps, never the stored payloads.
+                                buffer.states[ident]=dict(state,queue=[dict(e) for e in state['queue']],
+                                                          shown=state['shown'] and dict(state['shown']))
                     snapshot,_=buffer.view(others,*self.sports.playback_data(others),self.now())
                     cached=self.venues.view(others,preview_data.frame_scores(others,snapshot,timestamp))
                     scores=preview_data.board_sample(cached,scores,sample['board'])

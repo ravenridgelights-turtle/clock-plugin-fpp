@@ -42,6 +42,56 @@ print(json.dumps([layout(w),layout([b])]))
       return false;
     });
   }
+  async function rotationPixels(){
+    // Compare every degree against the service, using opaque unique source
+    // pixels so sampling a neighboring pixel is visible even within a letter.
+    const layouts=[[128,64,13,27,100,9],[64,32,1,0,60,6],[128,64,0,0,128,64],[96,48,4,42,89,1],
+      [64,32,30,17,4,3],[57,31,32,6,25,23],[128,64,55,21,32,24],[256,128,109,60,143,57]];
+    const expected=JSON.parse(execFileSync(process.env.PYTHON||'python3',['-c',`
+from PIL import Image
+from clock.layers import place
+import json,sys,zlib
+results=[]
+for width,height,x,y,w,h in json.load(sys.stdin):
+    tile=Image.frombytes('RGBA',(w,h),bytes(255 if i%4==3 else (i*29+93)%256 for i in range(w*h*4)))
+    for angle in range(-180,181):
+        image=Image.new('RGBA',(width,height))
+        place(image,tile,dict(x=x,y=y,widgetAngle=angle))
+        results.append(zlib.crc32(image.tobytes()))
+print(json.dumps(results))
+`],{input:JSON.stringify(layouts),encoding:'utf8'}));
+    const actual=await page.evaluate(layouts=>{
+      const crc=new Uint32Array(256);
+      for(let i=0;i<256;i++){
+        let v=i;
+        for(let b=0;b<8;b++)v=(v>>>1)^((v&1)?0xedb88320:0);
+        crc[i]=v;
+      }
+      const surface=(width,height)=>{
+        const canvas=document.createElement('canvas');
+        canvas.width=width;canvas.height=height;
+        return canvas.getContext('2d',{willReadFrequently:true});
+      };
+      const results=[];
+      for(const [width,height,x,y,w,h] of layouts){
+        const tile=surface(w,h),frame=surface(width,height),pixels=tile.createImageData(w,h);
+        for(let i=0;i<pixels.data.length;i++)pixels.data[i]=i%4===3?255:(i*29+93)%256;
+        tile.putImageData(pixels,0,0);
+        for(let angle=-180;angle<=180;angle++){
+          frame.clearRect(0,0,width,height);
+          TurtleLayers.place(frame,tile.canvas,{x,y,widgetAngle:angle});
+          const data=frame.getImageData(0,0,width,height).data;
+          let v=-1;
+          for(let i=0;i<data.length;i++)v=crc[(v^data[i])&255]^(v>>>8);
+          results.push((v^-1)>>>0);
+        }
+      }
+      return results;
+    },layouts);
+    assert.equal(actual.length,expected.length);
+    actual.forEach((v,i)=>assert.equal(v,expected[i],'Rotation '+(i%361-180)+'° on '+layouts[Math.floor(i/361)].join(',')));
+    console.log('PASS '+actual.length+' whole-widget rotations at every degree, including narrow boxes and panel edges');
+  }
   const original=(await call('get')).config;
   try{
     await load(config);
@@ -115,6 +165,7 @@ print(json.dumps([layout(w),layout([b])]))
     await $('play-clear').click();
     assert(await $('play-clear').isHidden());assert(await $('unsaved').isHidden());
     assert(!requests.some(k=>['save','start','play','stop','command'].includes(k)));
+    await rotationPixels();
     assert.deepEqual(errors,[]);
     console.log('PASS editor-only play previews, receiver states and live-data reset');
   }catch(e){

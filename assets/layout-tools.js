@@ -12,6 +12,23 @@
     }
     return result;
   }
+  function visibleBox(items){
+    // Match the axis-aligned pixel bounds of the turned widget in both renderers.
+    return box(items.map(item=>{
+      if(!item.widgetAngle)return item;
+      const {x,y,w,h}=item,radians=((item.widgetAngle%360+360)%360)*Math.PI/180;
+      const c=Math.abs(Math.round(Math.cos(radians)*256)/256),s=Math.abs(Math.round(Math.sin(radians)*256)/256);
+      const left=Math.floor(x+(w-c*w-s*h)/2),top=Math.floor(y+(h-s*w-c*h)/2);
+      return {x:left,y:top,w:2*x+w-2*left,h:2*y+h-2*top};
+    }));
+  }
+  function contains(w,x,y){
+    if(w.hidden)return false;
+    const angle=(w.widgetAngle||0)*Math.PI/180,dx=x-w.x-w.w/2,dy=y-w.y-w.h/2;
+    const localX=dx*Math.cos(angle)+dy*Math.sin(angle)+w.w/2;
+    const localY=dy*Math.cos(angle)-dx*Math.sin(angle)+w.h/2;
+    return localX>=0&&localX<w.w&&localY>=0&&localY<w.h;
+  }
   function members(items,ids){
     const groups=new Set(items.filter(w=>ids.has(w.id)&&w.groupId).map(w=>w.groupId));
     return items.filter(w=>ids.has(w.id)||groups.has(w.groupId));
@@ -103,6 +120,7 @@
     let pos=start;
     for(const widget of ordered){widget[axis]=Math.round(pos);pos+=widget[span]+gap;}
   }
+  const unitCount=items=>new Set(items.map(w=>w.groupId||w)).size;
   function units(items){
     const groups=new Map();
     for(const item of items){
@@ -110,7 +128,7 @@
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(item);
     }
-    return Array.from(groups.values(),members=>({...box(members),members}));
+    return Array.from(groups.values(),members=>({...visibleBox(members),members}));
   }
   function shift(items,axis,delta){
     for(const item of items)item[axis]+=delta;
@@ -135,13 +153,13 @@
   function arrange(items,frame,operation,axis,across=false){
     if(!items.length||items.some(w=>w.locked))return;
     if(operation==='mirror')return mirror(items,axis);
-    const rect=box(items),blocks=units(items);
+    const rect=visibleBox(items),blocks=units(items),moves=[];
     for(const [key,span,limit] of axes){
       if(axis&&axis!==key)continue;
       if(operation==='center'){
-        shift(items,key,Math.round((frame[limit]-rect[span])/2)-rect[key]);
+        moves.push([items,key,Math.round((frame[limit]-rect[span])/2)-rect[key]]);
       }else if(operation==='align'){
-        for(const block of blocks)shift(block.members,key,rect[key]+Math.round((rect[span]-block[span])/2)-block[key]);
+        for(const block of blocks)moves.push([block.members,key,rect[key]+Math.round((rect[span]-block[span])/2)-block[key]]);
       }else if(operation==='space'){
         if(blocks.length<(across?2:3))throw Error(across?'Select at least two widgets or groups.':'Select at least three widgets or groups.');
         const ordered=blocks.slice().sort((a,b)=>a[key]-b[key]);
@@ -156,9 +174,16 @@
         }else{
           distribute(ordered,key);
         }
-        for(const b of ordered)shift(b.members,key,b[key]-box(b.members)[key]);
+        for(const b of ordered)moves.push([b.members,key,b[key]-visibleBox(b.members)[key]]);
       }
     }
+    // The saved, unrotated source must still be inside the panel.
+    for(const [members,key,delta] of moves){
+      const span=key==='x'?'w':'h',max=key==='x'?frame.width:frame.height;
+      if(members.some(w=>w[key]+delta<0||w[key]+delta+w[span]>max))
+        throw Error('A rotated widget needs more room. Reduce its size or change the spacing.');
+    }
+    for(const move of moves)shift(...move);
   }
   function offsetPaste(items,frame,count){
     const rect=box(items);
@@ -170,5 +195,5 @@
       shift(items,axis,after>=step?step:-step);
     }
   }
-  window.TurtleLayoutTools={box,members,reorder,move,resize,resizeTurned,fit,distribute,units,arrange,offsetPaste};
+  window.TurtleLayoutTools={box,contains,members,reorder,move,resize,resizeTurned,fit,distribute,units,unitCount,arrange,offsetPaste};
 })();
