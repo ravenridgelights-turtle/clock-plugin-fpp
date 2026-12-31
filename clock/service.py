@@ -109,7 +109,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.6')
+                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.7')
 
     def current_weather(self):
         settings=self.config['weather']
@@ -461,7 +461,7 @@ class Clock:
     def render_key(self,view,ident,now,weather,scores,timing=(0,None)):
         local_now=datetime.fromtimestamp(now,timezone.utc).astimezone(zone(view['timezone']))
         goals=[(w,countdown_api.target(w,local_now,view['timezone'])) for w in view['widgets'] if w['type']=='countdown']
-        fast=any(goal and (goal.timestamp()>now and countdown_api.display_format(w,math.ceil(goal.timestamp()-now))!='days' or countdown_api.newyear_phase(w,local_now,view['timezone'])) for w,goal in goals) or any(w['type']=='clock' and (w.get('seconds') or w.get('style')=='ring' or w.get('clockShowDate') and '%S' in w.get('clockDateFormat','')) or
+        fast=any(goal and (goal.timestamp()>now and countdown_api.display_format(w,math.ceil(goal.timestamp()-now)) not in ('days','newyear-unit') or countdown_api.newyear_phase(w,local_now,view['timezone'])) for w,goal in goals) or any(w['type']=='clock' and (w.get('seconds') or w.get('style')=='ring' or w.get('clockShowDate') and '%S' in w.get('clockDateFormat','')) or
                   '{second}' in w.get('textTemplate','').lower() or
                   any(s.get('visible',True) and '{second}' in s.get('text','').lower()
                       for s in w.get('textStyles',{}).values()) or
@@ -479,7 +479,8 @@ class Clock:
                     if -1<=now-game.get('observedAt',0)-offset<17:
                         fast=True
                         break
-        arrivals=tuple((w['id'],bool(goal and goal.timestamp()<=now),countdown_api.newyear_phase(w,local_now,view['timezone'])) for w,goal in goals)
+        arrivals=tuple((w['id'],bool(goal and goal.timestamp()<=now),countdown_api.newyear_phase(w,local_now,view['timezone']),
+                        countdown_api.newyear_value(goal.timestamp()-now) if goal and countdown_api.display_format(w,math.ceil(goal.timestamp()-now))=='newyear-unit' else None) for w,goal in goals)
         # Rotate only visible footer pages, without a new sports fetch or per-frame rebuild.
         pages=tuple(int(now//w.get('scoreboardPageSeconds',4)) for w in view['widgets']
                     if w['type']=='scoreboard' and w.get('scoreboardInfo') in ('rotate','scoringSummary') and not w.get('hidden')

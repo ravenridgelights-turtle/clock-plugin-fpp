@@ -1,5 +1,10 @@
 # Changes
 
+## 3.0.7
+
+- On New Year's Eve, replace the card's emoji with a static crystal ball and tower, without fireworks. Use only the largest remaining unit (H, M, S).
+- Preserve the 60-second ball-drop and midnight-fireworks frames unchanged. Keep all other holiday icons, settings and dates intact.
+
 ## 3.0.6
 
 - Show hours, minutes and seconds on all New Year countdown presets during the final 24 hours.

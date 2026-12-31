@@ -1,6 +1,7 @@
 """New Year timer and native-resolution, clock-driven celebration."""
 import unittest
 from datetime import datetime, timedelta
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 from clock.config import default_config, validate, widget
 from clock.countdown import describe, newyear_phase, preset_values
@@ -21,10 +22,25 @@ def build(width=128,height=64,**overrides):
 class NewYear(unittest.TestCase):
     def test_existing_days_preset_switches_to_hours(self):
         w=build()['widgets'][0]
-        for offset,value in ((86400,'24:00:00'),(43200,'12:00:00'),(3661,'01:01:01'),(61,'00:01:01')):
+        for offset,value in ((86400,'24H'),(43200,'12H'),(3661,'1H'),(3600,'1H'),(3599.9,'59M'),(1500,'25M'),(61,'1M'),(59,'59S'),(1,'1S'),(.1,'1S')):
             now=GOAL-timedelta(seconds=offset)
             self.assertEqual(describe(w,now,TZ)['value'],value)
         self.assertEqual(describe(w,GOAL-timedelta(days=2),TZ)['format'],'days')
+
+    def test_daytime_icon_is_static_and_has_no_fireworks(self):
+        for width,height in ((32,16),(64,32),(96,48),(128,64),(256,128),(32,64)):
+            c=build(width,height,countdownIconMode='event')
+            w=c['widgets'][0]
+            data=describe(w,GOAL-timedelta(hours=5),TZ)
+            self.assertTrue(data['tower'])
+            self.assertEqual(data['icon'],'')
+            self.assertFalse(describe(dict(w,countdownIconMode='none'),GOAL-timedelta(hours=5),TZ)['tower'])
+            with patch('clock.newyear.bursts',side_effect=AssertionError('no fireworks during daytime')):
+                a=render(c,(GOAL-timedelta(hours=5)).timestamp())
+                b=render(c,(GOAL-timedelta(minutes=25)).timestamp())
+            region=min(height-2,(width-2)//3)+1
+            self.assertEqual(a.crop((0,0,region,height)).tobytes(),b.crop((0,0,region,height)).tobytes())
+            self.assertNotEqual(a.tobytes(),b.tobytes())
 
     def test_exact_local_midnight_boundaries_and_opt_out(self):
         w=build()['widgets'][0]

@@ -976,10 +976,14 @@ def paint_countdown(tile, w, now, tz):
         return
     pad, gap = 1, 2 if tile.height >= 24 else 1
     x, width = pad, max(1,tile.width-2*pad)
-    if data['icon'] and width >= 24 and w.get('textStyles',{}).get('icon',{}).get('visible',True):
+    if (data['icon'] or data.get('tower')) and width >= 24 and w.get('textStyles',{}).get('icon',{}).get('visible',True):
         size = max(1,min(tile.height-2*pad,width//3))
         picture = Image.new('RGBA',(size,max(1,tile.height-2*pad)))
-        paint_text(picture,data['icon'],part_style(dict(w,font='pixel',fontSize=0,align='center'),'icon'))
+        if data.get('tower'):
+            from .newyear import tower_icon
+            picture=tower_icon(*picture.size)
+        else:
+            paint_text(picture,data['icon'],part_style(dict(w,font='pixel',fontSize=0,align='center'),'icon'))
         tile.alpha_composite(picture,(pad,pad))
         x += size+gap
         width = max(1,width-size-gap)

@@ -2180,7 +2180,7 @@
       if(w.countdownPreset==='newyear'){
         if(w.newYearAnimation==null)w.newYearAnimation=true;
         check(wrap,w,'newYearAnimation','Final minute ball drop + midnight fireworks',true);
-        wrap.append(element('p','small text-body-secondary','Automatically switches to hours, minutes and seconds in the last 24 hours. Fireworks run for 90 seconds after midnight. Use a full-panel widget for the largest animation.'));
+        wrap.append(element('p','small text-body-secondary','On New Year’s Eve, the emoji becomes a still ball and tower. Shows only hours (H), then minutes (M), then seconds in the last minute. Fireworks run for 90 seconds after midnight. Use a full-panel widget for the largest animation.'));
         const buttons=element('div','tc-actions');wrap.append(buttons);
         for(const [title,offset] of [['Preview ball drop',-60],['Preview fireworks',0]]){
           const b=element('button','btn btn-outline-secondary btn-sm',title);b.type='button';buttons.append(b);

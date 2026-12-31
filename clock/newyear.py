@@ -100,6 +100,28 @@ def ball(d,cx,cy,r,age):
     d.line((cx-q,cy-r//2,cx+q,cy-r//2),fill=(255,255,244),width=1)
     d.line((cx,cy-r//2-q,cx,cy-r//2+q),fill=(255,255,244),width=1)
 
+def tower(d,aw,ah,age,icon=False):
+    r=max(1,min(aw//3,ah//5)) if icon else max(2,min(aw//5,ah//6))
+    cx=aw//2;top=r+max(1,ah//12);bottom=max(top,ah-r-max(2,ah//10))
+    cy=pixel(top+(bottom-top)*min(1,max(0,age/60)))
+    base=max(1,aw//7);mast=max(1,r//4)
+    d.polygon([(cx-mast,top-1),(cx+mast,top-1),(cx+base,ah-2),(cx-base,ah-2)],fill=(30,42,79))
+    d.line((cx-mast,top-1,cx-base,ah-2),fill=(86,127,195))
+    d.line((cx+mast,top-1,cx+base,ah-2),fill=(189,161,102))
+    for y in range(top,ah-1,max(2,ah//9)):
+        span=max(1,pixel(mast+(base-mast)*max(0,y-top)/max(1,ah-top)))
+        d.line((cx-span,y,cx+span,y),fill=(60,86,133))
+    d.rectangle((max(0,cx-base-2),ah-2,min(aw-1,cx+base+2),ah-1),fill=(193,139,62))
+    ball(d,cx,cy,r,age)
+
+@lru_cache(maxsize=24)
+def tower_icon(width,height):
+    # Emoji replacement is transparent, static and contains no pyrotechnics.
+    im=Image.new('RGBA',(width,height))
+    tower(ImageDraw.Draw(im),width,height,0,icon=True)
+    return im
+
+
 def paint(tile,w,now,tz):
     phase=newyear_phase(w,now,tz)
     if not phase:return False
@@ -115,18 +137,7 @@ def paint(tile,w,now,tz):
         ah=height if wide else max(7,height*58//100)
         # A lit mast with subtle fireworks behind the descending ball.
         bursts(d,aw,ah,age,True)
-        r=max(2,min(aw//5,ah//6))
-        cx=aw//2;top=r+max(1,ah//12);bottom=max(top,ah-r-max(2,ah//10))
-        cy=pixel(top+(bottom-top)*min(1,max(0,age/60)))
-        base=max(1,aw//7);mast=max(1,r//4)
-        d.polygon([(cx-mast,top-1),(cx+mast,top-1),(cx+base,ah-2),(cx-base,ah-2)],fill=(30,42,79))
-        d.line((cx-mast,top-1,cx-base,ah-2),fill=(86,127,195))
-        d.line((cx+mast,top-1,cx+base,ah-2),fill=(189,161,102))
-        for y in range(top,ah-1,max(2,ah//9)):
-            span=max(1,pixel(mast+(base-mast)*max(0,y-top)/max(1,ah-top)))
-            d.line((cx-span,y,cx+span,y),fill=(60,86,133))
-        d.rectangle((max(0,cx-base-2),ah-2,min(aw-1,cx+base+2),ah-1),fill=(193,139,62))
-        ball(d,cx,cy,r,age)
+        tower(d,aw,ah,age)
         x=aw+1 if wide else 0;y=0 if wide else ah
         ww=width-x;hh=height-y
         if ww<2 or hh<2:return True

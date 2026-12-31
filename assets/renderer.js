@@ -348,13 +348,14 @@
   function countdownData(w,p,timestamp,timezone){
     const target=countdownTarget(w,timestamp,timezone),result={title:w.countdownTitle??holidays[w.countdownPreset]?.title??'COUNTDOWN',icon:countdownIcon(w,p),target,done:false,value:w.missingTarget||'SET DATE',unit:w.missingCaption||'CHOOSE A TARGET',days:null};
     if(!Number.isFinite(target))return result;
-    let seconds=Math.max(0,Math.ceil((target-timestamp)/1000));const durationDays=Math.floor(seconds/86400),left=seconds%86400,h=Math.floor(left/3600),m=Math.floor(left%3600/60),s=left%60;
+    const delta=(target-timestamp)/1000;let seconds=Math.max(0,Math.ceil(delta));const durationDays=Math.floor(seconds/86400),left=seconds%86400,h=Math.floor(left/3600),m=Math.floor(left%3600/60),s=left%60;
     let days=durationDays;
     if(w.countdownDays==='calendar'){const q=parts(target,timezone);days=Math.max(0,Math.round((Date.UTC(q.year,q.month-1,q.day)-Date.UTC(p.year,p.month-1,p.day))/86400000));}
-    const format=w.countdownPreset==='newyear'&&seconds>0&&seconds<=86400?'hms':w.format;
+    const format=w.countdownPreset==='newyear'&&seconds>0&&seconds<=86400?'newyear-unit':w.format;
     result.days=days;result.done=seconds===0;result.format=format;result.seconds=seconds;
     const sep=w.timeSeparator??':',timer=[h,m,s].map(pad).join(sep),dayLabel=durationDays+(w.daySuffix||'D');
     if(!seconds){result.value=w.doneText??'00:00:00';result.unit='';}
+    else if(format==='newyear-unit'){result.value=delta>=3600?Math.floor(delta/3600)+'H':delta>=60?Math.floor(delta/60)+'M':Math.max(1,Math.ceil(delta))+'S';result.unit='';result.tower=!!result.icon;result.icon='';}
     else if(format==='days'){result.value=String(days);result.unit=days===1?(w.singleCaption||'DAY TO GO'):(w.manyCaption||'DAYS TO GO');}
     else if(format==='hms'){result.value=[durationDays*24+h,m,s].map(pad).join(sep);result.unit=w.hmsCaption||'HRS : MIN : SEC';}
     else if(format==='compact'){result.value=durationDays?dayLabel+' '+pad(h)+(w.hourSuffix||'H'):timer;result.unit=w.compactCaption||'TIME TO GO';}
@@ -370,8 +371,8 @@
   function newYearMoving(config,timestamp,timezone){return config.widgets.some(w=>!w.hidden&&newyearPhase(w,w._newYearPreviewTimestamp??timestamp,timezone));}
   const nyBlend=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*Math.max(0,Math.min(1,t))));
   const nyColor=c=>Array.isArray(c)?'rgb('+c.join(',')+')':c;
-  function newYearArt(c,w,timestamp,timezone){
-    const phase=newyearPhase(w,timestamp,timezone);if(!phase)return false;
+  function newYearArt(c,w,timestamp,timezone,iconOnly=false){
+    const phase=iconOnly?'icon':newyearPhase(w,timestamp,timezone);if(!phase)return false;
     const target=countdownTarget(w,timestamp,timezone),delta=(target-timestamp)/1000;
     const {width,height}=c,b=ctx(c),pal=newYearPalette,round=Math.round;
     const rect=(x,y,ww,hh,col)=>{if(ww>0&&hh>0){b.fillStyle=nyColor(col);b.fillRect(x,y,ww,hh);}};
@@ -390,9 +391,11 @@
         dimColor:'#000000',align:'center',textEffect:'none',textMotion:'none',textPadding:0,textOffsetX:0,textOffsetY:0,letterSpacing:0,wordSpacing:0,textOpacity:100,scale:100});
       b.drawImage(art,x,y);
     }
+    if(!iconOnly){
     for(let y=0;y<height;y++)rect(0,y,width,1,nyBlend([4,7,26],[36,12,60],y/Math.max(1,height-1)));
     for(let i=0;i<Math.min(55,Math.max(5,Math.floor(width*height/150)));i++)
       rect((i*73+11)%width,(i*37+3)%Math.max(1,Math.floor(height*3/4)),1,1,[66+i%3*30,77+i%3*29,121+i%3*29]);
+    }
     function bursts(aw,ah,age,drop=false){
       const scale=Math.max(2,Math.min(aw,ah));
       for(let i=0;i<(drop?3:6);i++){
@@ -423,12 +426,12 @@
       }
       const q=Math.max(1,Math.floor(r/4));line(cx-q,cy-Math.floor(r/2),cx+q,cy-Math.floor(r/2),[255,255,244]);line(cx,cy-Math.floor(r/2)-q,cx,cy-Math.floor(r/2)+q,[255,255,244]);
     }
-    if(phase==='drop'){
-      const sec=Math.max(1,Math.ceil(delta)),age=60-delta;
-      if(width<16||height<10){label(String(sec),0,0,width,height,'#ffffff',true);return true;}
-      const wide=width>=height*1.25,aw=wide?Math.max(9,Math.floor(width*42/100)):width,ah=wide?height:Math.max(7,Math.floor(height*58/100));
-      bursts(aw,ah,age,true);
-      const r=Math.max(2,Math.min(Math.floor(aw/5),Math.floor(ah/6))),cx=Math.floor(aw/2),top=r+Math.max(1,Math.floor(ah/12)),bottom=Math.max(top,ah-r-Math.max(2,Math.floor(ah/10))),cy=round(top+(bottom-top)*Math.min(1,Math.max(0,age/60))),base=Math.max(1,Math.floor(aw/7)),mast=Math.max(1,Math.floor(r/4));
+    if(phase==='drop'||iconOnly){
+      const sec=Math.max(1,Math.ceil(delta)),age=iconOnly?0:60-delta;
+      if(!iconOnly&&(width<16||height<10)){label(String(sec),0,0,width,height,'#ffffff',true);return true;}
+      const wide=width>=height*1.25,aw=iconOnly?width:wide?Math.max(9,Math.floor(width*42/100)):width,ah=iconOnly?height:wide?height:Math.max(7,Math.floor(height*58/100));
+      if(!iconOnly)bursts(aw,ah,age,true);
+      const r=iconOnly?Math.max(1,Math.min(Math.floor(aw/3),Math.floor(ah/5))):Math.max(2,Math.min(Math.floor(aw/5),Math.floor(ah/6))),cx=Math.floor(aw/2),top=r+Math.max(1,Math.floor(ah/12)),bottom=Math.max(top,ah-r-Math.max(2,Math.floor(ah/10))),cy=round(top+(bottom-top)*Math.min(1,Math.max(0,age/60))),base=Math.max(1,Math.floor(aw/7)),mast=Math.max(1,Math.floor(r/4));
       polygon([[cx-mast,top-1],[cx+mast,top-1],[cx+base,ah-2],[cx-base,ah-2]],[30,42,79]);
       line(cx-mast,top-1,cx-base,ah-2,[86,127,195]);line(cx+mast,top-1,cx+base,ah-2,[189,161,102]);
       for(let y=top;y<ah-1;y+=Math.max(2,Math.floor(ah/9))){
@@ -436,6 +439,7 @@
       }
       rect(Math.max(0,cx-base-2),ah-2,Math.min(aw-1,cx+base+2)-Math.max(0,cx-base-2)+1,2,[193,139,62]);
       ball(cx,cy,r,age);
+      if(iconOnly)return true;
       const x=wide?aw+1:0,y=wide?0:ah,ww=width-x,hh=height-y;
       if(ww<2||hh<2)return true;rect(x,y,ww,hh,[7,13,32]);
       if(hh>=20&&ww>=27){
@@ -461,7 +465,7 @@
     const record=(part,rect,text)=>w._cells?.push({part,rect,text});
     if(c.width<10||c.height<10){record(data.done?'completed':'value',[0,0,c.width,c.height],data.value);paintText(c,data.value,TurtleClockWidgets.part(w,data.done?'completed':'value'));return;}
     const b=ctx(c),padSize=1,gap=c.height>=24?2:1;let x=padSize,width=Math.max(1,c.width-2*padSize);
-    if(data.icon&&width>=24&&w.textStyles?.icon?.visible!==false){const size=Math.max(1,Math.min(c.height-2*padSize,Math.floor(width/3))),picture=surface(size,Math.max(1,c.height-2*padSize));paintText(picture,data.icon,TurtleClockWidgets.part({...w,font:'pixel',fontSize:0,align:'center'},'icon'));record('icon',[padSize,padSize,size,picture.height],data.icon);b.drawImage(picture,padSize,padSize);x+=size+gap;width=Math.max(1,width-size-gap);}
+    if((data.icon||data.tower)&&width>=24&&w.textStyles?.icon?.visible!==false){const size=Math.max(1,Math.min(c.height-2*padSize,Math.floor(width/3))),picture=surface(size,Math.max(1,c.height-2*padSize));if(data.tower)newYearArt(picture,w,timestamp,timezone,true);else paintText(picture,data.icon,TurtleClockWidgets.part({...w,font:'pixel',fontSize:0,align:'center'},'icon'));record('icon',[padSize,padSize,size,picture.height],data.tower?'New Year ball and tower':data.icon);b.drawImage(picture,padSize,padSize);x+=size+gap;width=Math.max(1,width-size-gap);}
     const height=Math.max(1,c.height-2*padSize),label={...w,font:w.countdownLabelFont||'pixel',fontSize:0,color:w.accent||w.color,align:'center'};
     const row=(t,y,h,settings)=>{record(settings._section||'completed',[x,y,width,h],t);const tile=surface(width,Math.max(1,h));paintText(tile,t,settings);b.drawImage(tile,x,y);};
     let titleHeight=w.countdownStyle==='card'?Math.max(1,Math.floor(height/5)):Math.max(1,Math.floor((height-1)/2));if(!data.title||w.textStyles?.title?.visible===false)titleHeight=0;

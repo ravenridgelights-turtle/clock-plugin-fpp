@@ -4,6 +4,12 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.7
+
+- On New Year's Eve, the New Year card replaces the emoji with a stationary illuminated crystal ball and tower. No fireworks are drawn before the final-minute animation. Hidden icons remain hidden, and other holiday cards are unchanged.
+- The countdown uses a single unit: complete hours (e.g. **5H**), then complete minutes (**25M**), then the unchanged final 60-second ball drop and midnight fireworks. The animation remains exactly as in 3.0.6. With the animation disabled, the timer shows seconds (e.g. **45S**).
+- The editor preview and physical panel use the same countdown logic and artwork, automatically for existing New Year widgets.
+
 ## Version 3.0.6
 
 - New Year countdowns automatically show total hours, minutes and seconds during the final 24 hours, including existing holiday cards saved in Days mode.

@@ -67,8 +67,16 @@ def newyear_phase(w, now, tz):
 
 def display_format(w, seconds):
     # Existing New Year widgets saved as Days or Compact automatically
-    # become a real timer during the last 24 hours.
-    return 'hms' if w.get('countdownPreset')=='newyear' and 0<seconds<=86400 else w.get('format')
+    # show just the largest remaining unit during the last 24 hours.
+    return 'newyear-unit' if w.get('countdownPreset')=='newyear' and 0<seconds<=86400 else w.get('format')
+
+
+def newyear_value(delta):
+    # Count complete hours/minutes, then round seconds up so zero never
+    # appears before midnight; no mixed units or spurious 60M.
+    if delta>=3600:return f'{int(delta//3600)}H'
+    if delta>=60:return f'{int(delta//60)}M'
+    return f'{max(1,math.ceil(delta))}S'
 
 
 def describe(w, now, tz):
@@ -77,7 +85,8 @@ def describe(w, now, tz):
                   icon=icon(w,now), target=goal, done=False, value=w.get('missingTarget','SET DATE'), unit=w.get('missingCaption','CHOOSE A TARGET'), days=None)
     if goal is None:
         return result
-    seconds = max(0, math.ceil(goal.timestamp()-now.timestamp()))
+    delta=goal.timestamp()-now.timestamp()
+    seconds = max(0, math.ceil(delta))
     duration_days, leftover = divmod(seconds,86400)
     hours,leftover = divmod(leftover,3600)
     minutes,seconds_part = divmod(leftover,60)
@@ -89,6 +98,8 @@ def describe(w, now, tz):
     days_label=str(duration_days)+w.get('daySuffix','D')
     if not seconds:
         result.update(value=w.get('doneText','00:00:00'),unit='')
+    elif fmt=='newyear-unit':
+        result.update(value=newyear_value(delta),unit='',tower=bool(result['icon']),icon='')
     elif fmt=='days':
         result.update(value=str(days),unit=w.get('singleCaption','DAY TO GO') if days==1 else w.get('manyCaption','DAYS TO GO'))
     elif fmt=='hms':
