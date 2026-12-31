@@ -19,6 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - image: '10.5'
+            source: ''
           - image: '10.6'
             source: ''
           - image: 'latest'

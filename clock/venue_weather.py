@@ -1,5 +1,8 @@
 """Optional outdoor readings. Keep venue lookups off the score and playback threads."""
 import math
+import re
+import unicodedata
+from .game_info import coordinates, short, strings, obj
 import threading
 from urllib.parse import urlencode
 from . import weather
@@ -33,21 +36,77 @@ def fetch(key):
     return out
 
 
+# Open-Meteo reports full admin names. ESPN often sends postal abbreviations.
+REGIONS={
+    'US':dict(zip('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR'.split(),
+        'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|District of Columbia|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming|Puerto Rico'.split('|'))),
+    'CA':dict(zip('AB BC MB NB NL NS NT NU ON PE QC SK YT'.split(),
+        'Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Northwest Territories|Nunavut|Ontario|Prince Edward Island|Quebec|Saskatchewan|Yukon'.split('|')))
+}
+
+
+def normalized(value):
+    words=unicodedata.normalize('NFKD',short(value,80)).casefold()
+    return re.sub('[^a-z0-9]','',re.sub(r'\bst\.? ', 'saint ',words))
+
+
+def location(info):
+    if 'venueLat' in info and 'venueLon' in info:
+        point=coordinates(dict(latitude=info['venueLat'],longitude=info['venueLon']))
+        if point:return point['venueLat'],point['venueLon']
+    city=short(info.get('city'))
+    region=short(info.get('venueRegion')).upper()
+    country=short(info.get('venueCountry')).upper()
+    country={'USA':'US','UNITED STATES':'US','UNITED STATES OF AMERICA':'US',
+             'CAN':'CA','CANADA':'CA','UK':'GB','UNITED KINGDOM':'GB','MEX':'MX'}.get(country,country)
+    if not country:
+        matches=[code for code,names in REGIONS.items() if region in names]
+        if len(matches)==1:country=matches[0]
+    if not (len(city)>=2 and re.fullmatch('[A-Z]{2}',country)):return
+    region=REGIONS.get(country,{}).get(region,region)
+    postal=short(info.get('venueZip'),12)
+    if not region and not postal:return
+    # A text key is resolved only by the worker, never by a frame or API reader.
+    return (city,region,country,postal),None
+
+
+def resolve(address):
+    city,region,country,postal=address
+    query=urlencode(dict(name=city,count=10,language='en',format='json',countryCode=country))
+    data=weather.get_json('https://geocoding-api.open-meteo.com/v1/search?'+query)
+    matches=set()
+    exact=set()
+    for raw in strings(obj(data).get('results'))[:10]:
+        row=obj(raw)
+        if (row.get('country_code')!=country or normalized(row.get('name'))!=normalized(city)
+                or (region and normalized(row.get('admin1'))!=normalized(region))
+                or not short(row.get('feature_code','PPL')).startswith('PPL')):continue
+        point=coordinates(row)
+        if not point:continue
+        xy=(point['venueLat'],point['venueLon'])
+        if postal and postal in strings(row.get('postcodes')):exact.add(xy)
+        if region:matches.add(xy)
+    choices=exact or matches
+    if len(choices)!=1:raise ValueError('No unambiguous venue city.')
+    return choices.pop()
+
+
 def targets(view,scores,now):
     for w in view['widgets']:
-        if (w['type']!='scoreboard' or not w.get('scoreboardOutdoor') or w.get('hidden') or
+        if (w['type']!='scoreboard' or not w.get('scoreboardOutdoor',True) or w.get('hidden') or
             w.get('scoreboardHideWeather') or not w.get('scoreboardDetails',True) or w.get('scoreboardLayout') in ('classic','compact')):
             continue
         game=scoreboard_game(w,scores,now)
-        if not game or game['state']=='post' or game.get('withdrawn'):continue
+        if not game or game['state']=='post' or game.get('withdrawn') or game.get('stale'):continue
         info=game.get('info',{})
-        if 'venueLat' not in info or 'venueLon' not in info:continue
+        point=location(info)
+        if not point:continue
         hour=0
         if game['state']=='pre':
             start=game_time(game)
             if not now<=start<now+7*86400:continue
             hour=int((start+1800)//3600)*3600
-        yield w,game,(info['venueLat'],info['venueLon'],hour)
+        yield w,game,(*point,hour)
 
 
 class VenueWeather:
@@ -56,6 +115,7 @@ class VenueWeather:
         self.blocked=blocked
         self.cache={}
         self.retry={}
+        self.places={}
         self.busy=False
         self.next_request=0
         self.fetch=fetch
@@ -72,7 +132,15 @@ class VenueWeather:
             def work():
                 try:
                     if self.blocked():return
-                    result=self.fetch(key)
+                    lat,lon,hour=key
+                    by_city=lon is None
+                    if by_city:
+                        if lat not in self.places:
+                            self.places[lat]=resolve(lat)
+                            if len(self.places)>96:self.places.pop(next(iter(self.places)))
+                        lat,lon=self.places[lat]
+                        if self.blocked():return
+                    result=dict(self.fetch((lat,lon,hour)),weatherSource='city' if by_city else 'stadium')
                     if self.blocked():return
                     self.cache[key]=(self.now(),result)
                     if len(self.cache)>64:self.cache.pop(min(self.cache,key=lambda k:self.cache[k][0]))
@@ -94,5 +162,5 @@ class VenueWeather:
             ttl=3600 if key[2] else 600
             if 0<=now-stamp<ttl*3:
                 readings[w['id']]=dict(id=game['id'],state=game['state'],date=game.get('date'),
-                    info=dict(info,weatherStale=now-stamp>=ttl))
+                    info=dict(info,weatherAt=int(stamp),weatherStale=now-stamp>=ttl))
         return dict(scores,_venue=readings) if readings else scores

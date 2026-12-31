@@ -123,13 +123,13 @@ def _game(w, options, timestamp):
 def sample_scores(view, options, timestamp):
     if options is None:return None
     sample=options.get('state') if isinstance(options,dict) else None
-    if sample in football.SAMPLES:options=dict(options,state='live')
+    if sample in (*football.SAMPLES,'timeout','gameWeather'):options=dict(options,state='live')
     if not isinstance(options,dict) or options.get('state') not in ('opener','upcoming','live','half','final','idle','offseason','missing'):
         raise ValueError('Choose a preview game state.')
     target=options.get('board')
     if target is not None:
         board=next((w for w in view['widgets'] if w['id']==target and not w.get('hidden')),None)
-        if not board or not football.enabled(board) or sample not in (*football.SAMPLES,'half'):
+        if not board or not football.enabled(board) or sample not in (*football.SAMPLES,'half','timeout','gameWeather'):
             raise ValueError('Select a Game day football scoreboard with automatic stats and play animations.')
     if options['state']=='missing':return {}
     scores={}
@@ -150,19 +150,34 @@ def sample_scores(view, options, timestamp):
             if football.enabled(w):
                 if sample=='half' and options.get('receiver')!='unknown':
                     game.update(receiver=game['home']['abbreviation'],projected=options.get('receiver')=='likely')
+                if sample=='timeout':
+                    game['timeout']=game['home']['abbreviation']+' TIMEOUT'
+                if sample=='gameWeather':
+                    game['info'].update(city='Nashville',weatherSource='sample',tempF=40,weather='CLEAR',windMph=2,humidity=56,weatherCode=0)
                 if sample in football.SAMPLES:
                     code=game['home']['abbreviation']
+                    other=game['away']['abbreviation']
                     play={
                         'kickoff':('TOUCHBACK','REED 65 YD',code+' 25',35,100,100,True),
                         'kickReturn':('RETURN 24 YD','REED 61 YD TO '+code+' 4',code+' 28',35,96,72,True),
                         'fieldGoal':('FG GOOD','LEE 43 YD','',74,100,100,True),
-                        'rush':('RUN -2 YD','2ND & 12',code+' 23',75,None,77,False)
+                        'rush':('RUN -2 YD','2ND & 12',code+' 23',75,None,77,False),
+                        'pass':('PASS 22 YD','BALL '+code+' 47',code+' 47',31,None,53,True),
+                        'puntReturn':('PUNT 40 YD','TO '+code+' 34',code+' 48',26,66,52,True),
+                        'penalty':('PENALTY 5 YD',other+' FALSE START',other+' 26',31,None,26,False),
+                        'interception':('INTERCEPTION','PICK AT '+other+' 40',code+' 45',48,40,55,True),
+                        'touchdown':('TOUCHDOWN','PASS 46 YD','',54,None,100,True)
                     }[sample]
                     game['info'].update(yard=play[2],down='2ND & 12' if sample=='rush' else '1ST & 10' if sample!='fieldGoal' else '')
                     game['info'].pop('possession',None)
-                    if sample!='fieldGoal':game['info']['possession']=game['home']['id']
+                    if sample not in ('fieldGoal','touchdown'):
+                        game['info']['possession']=game['home' if sample in ('kickoff','kickReturn','rush','puntReturn') else 'away']['id']
+                    if sample=='penalty':game['info']['down']='3RD & 18'
+                    if sample=='touchdown':game['info']['down']='TOUCHDOWN'
+                    flags={'interception':dict(badge=other,finish='RETURN 15 YD'),'puntReturn':dict(finish='RETURN 14 YD'),
+                           'penalty':dict(penalty=True),'touchdown':dict(badge=other)}.get(sample,{})
                     scores.setdefault('_replays',{})[w['id']]=dict(game=game['id'],duration=football.DURATION,sceneStart=w.get('startDelay',0),
-                        play=dict(zip(('title','detail','spot','start','landing','end','arc'),play)))
+                        play=dict(zip(('title','detail','spot','start','landing','end','arc'),play),**flags))
             # A pinned board and a followed board can have different sample
             # opponents in one league. Use the existing per-widget selection.
             scores.setdefault('_delayed',{})[w['id']]={league:[game]}

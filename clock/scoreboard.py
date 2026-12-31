@@ -155,7 +155,7 @@ def paint(tile,w,scores,now,timezone,logos=None):
     game=ticking_game(w,scoreboard_game(w,scores,now.timestamp()),now.timestamp())
     g=geometry(w,width,height,game)
     weather=scores.get('_venue',{}).get(w.get('id'))
-    if (game and w.get('scoreboardOutdoor') and weather and
+    if (game and w.get('scoreboardOutdoor',True) and not w.get('scoreboardHideWeather') and weather and
         all(game.get(k)==weather.get(k) for k in ('id','state','date'))):
         game=dict(game,info={**game.get('info',{}),**weather['info']})
     info=(game or {}).get('info',{})
@@ -242,8 +242,22 @@ def paint(tile,w,scores,now,timezone,logos=None):
     if game['state']=='in' and not w.get('scoreboardClock',True) and game.get('clock') and game['clock'] in status:
         status=status.replace(game['clock'],'').strip() or 'LIVE'
     label(status,g['status'],key,{'UPCOMING':'NEXT','HALFTIME':'HALF','INTERMISSION':'INT'}.get(status.upper(),''))
+    replay=scores.get('_replays',{}).get(w['id'])
+    if g['strip']=='drive' and w.get('scoreboardReplay',True):
+        from .football import field
+        d.rectangle((0,body,width-1,height-1),fill='#101c31')
+        d.line((0,body,width-1,body),fill='#53667d')
+        if field(tile,game,g,replay,w.get('_elapsed',0),w,logos):return
+    if weather_page(w,game,now.timestamp()) and (g['strip'] or g['footer']):
+        unit=max(7,height*7//64)
+        d.rectangle((0,body,width-1,height-1),fill='#102d40')
+        d.line((0,body,width-1,body),fill='#54afcc')
+        place=info.get('city') or info.get('venue') or 'GAME WEATHER'
+        label(place.upper(),(pad,body+1+pad,width-2*pad,unit),'matchup')
+        label(venue_weather(w,info,game['state']),(pad,height-unit-pad,width-2*pad,unit),'meta')
+        return
     if g['strip']:
-        paint_strip(tile,w,game,g,label,now,scores.get('_replays',{}).get(w['id']))
+        paint_strip(tile,w,game,g,label,now)
         return
     if g['ribbon'] and game['state']!='pre':
         broadcast(tile,w,game,g,label,logos,now)
@@ -274,7 +288,16 @@ def period_window(game,league,width,unit,seconds):
     return range(start+1,min(count,start+capacity)+1)
 
 
-def paint_strip(tile,w,game,g,label,now,replay=None):
+def weather_page(w,game,timestamp):
+    from .game_info import venue_weather
+    info=game.get('info',{})
+    return (w.get('scoreboardLayout')=='adaptive' and w.get('scoreboardInfo','auto')=='auto'
+            and w.get('scoreboardOutdoor',True) and info.get('weatherSource') and not game.get('stale')
+            and game['state'] in ('pre','in') and w['h']>=40 and not custom_footer(w)
+            and (info['weatherSource']=='sample' or int(timestamp//4)%5==4) and bool(venue_weather(w,info,game['state'])))
+
+
+def paint_strip(tile,w,game,g,label,now):
     width,height=tile.size;d=ImageDraw.Draw(tile)
     pad=g['pad'];body=g['body'];side=g['side'];unit=max(7,height*7//64)
     top=body+1+pad;step=unit+pad;info=game.get('info',{})
@@ -285,8 +308,6 @@ def paint_strip(tile,w,game,g,label,now,replay=None):
         label(display_status(game,w['scoreboardLeague']),(pad,top,width-2*pad,unit),'meta')
         return
     if g['strip']=='drive':
-        from .football import field
-        if w.get('scoreboardReplay',True) and field(tile,game,g,replay,w.get('_elapsed',0)):return
         for key,x in (('away',0),('home',width-side)):
             team=game[key]
             d.rectangle((x,body+1,x+side-1,height-1),fill='#1c2c42')

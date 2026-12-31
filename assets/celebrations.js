@@ -39,6 +39,7 @@
    ink=c;d=c.getContext('2d');d.drawImage(art,ax,ay);clear(planned.team);text(team.abbreviation||'',planned.team);
   }
   for(const caption of planned.captions){clear(caption.box);const zoom=kick&&!graphic?Math.min(1,.25+Math.max(0,age-duration*.58)*1.5):1;text(caption.text,caption.box,caption.scroll,zoom,planned.minimum);}
+  if(height>=18){d.fillStyle='#539bbd';d.fillRect(0,height-1,Math.max(0,Math.floor(width*(1-age/duration))),1);}
   tile.getContext('2d').drawImage(c,x,y);
  }
  function currentDemos(config,elapsed){

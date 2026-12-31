@@ -82,9 +82,15 @@ def coordinates(venue):
 
 def game_info(event,competition):
     info={}
-    venue=obj(competition.get('venue'))
+    venue=obj(competition.get('venue')) or obj(event.get('venue'))
     address=obj(venue.get('address'))
     info.update(coordinates(venue))
+    venue_id=str(venue.get('id',''))
+    if venue_id.isascii() and venue_id.isdigit() and len(venue_id)<=16:info['venueId']=venue_id
+    for name,value in (('venueRegion',address.get('state') or address.get('province')),
+                       ('venueCountry',address.get('countryCode') or address.get('country')),
+                       ('venueZip',address.get('zipCode') or address.get('postalCode'))):
+        if short(value):info[name]=short(value)
     situation=obj(competition.get('situation'))
     weather=obj(competition.get('weather') or event.get('weather'))
     tz=venue.get('timeZone') or venue.get('timezone')
@@ -241,7 +247,7 @@ def venue_weather(w,info,state):
         temp=str(math.floor((f-32)*5/9+.5))+'C' if w.get('scoreboardCelsius') else str(f)+'F'
     condition=info.get('weather','')
     template=w.get('scoreboardWeatherFormat') or '{temp} {condition}'
-    values=dict(temp=temp,condition=condition,wind='',humidity='',rain='',chance='')
+    values=dict(temp=temp,condition=condition,city=info.get('city',''),wind='',humidity='',rain='',chance='')
     for field,key,unit in (('windMph','wind','MPH'),('humidity','humidity','%'),('rainMm','rain','MM'),('chance','chance','%')):
         if field in info:values[key]=f'{info[field]:g}'+unit
     text=expand(template,values).strip()[:100]
@@ -263,7 +269,7 @@ def ticking_game(w,g,at):
     """Interpolate only the displayed clock. Never mutate event or action data."""
     if (not g or g.get('state')!='in' or w['scoreboardLeague']=='mlb' or
         not w.get('scoreboardTicks',w.get('scoreboardLayout')=='broadcast') or
-        not g.get('observedAt') or g.get('clockHeld') or g.get('info',{}).get('clockRunning') is False or
+        not g.get('observedAt') or g.get('timeout') or g.get('clockHeld') or g.get('info',{}).get('clockRunning') is False or
         re.search(r'HALFTIME|INTERMISSION|END|DELAY|SUSPEND|POSTPON|CANCEL|TIME\s*OUT|BREAK|SHOOTOUT|STOPPED|FINAL',g.get('detail',''),re.I)):
         return g
     parts=re.fullmatch(r'([0-9]{1,2}):([0-5][0-9])',g.get('clock',''))

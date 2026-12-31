@@ -181,7 +181,7 @@ def verify_football_output():
     c=validate(dict(default_config(),brightness=100,widgets=[w]))
     stamp=1797188400
     try:
-        for state in ('fieldGoal','kickoff','kickReturn','rush','half','likely','unknown','upcoming'):
+        for state in ('fieldGoal','kickoff','kickReturn','rush','pass','puntReturn','penalty','interception','touchdown','timeout','gameWeather','half','likely','unknown','upcoming'):
             if state=='upcoming':
                 from clock.scoreboard import geometry
                 scores=sample_scores(c,dict(state=state),stamp)
@@ -192,7 +192,7 @@ def verify_football_output():
             else:
                 options=dict(state='half',receiver=state) if state in ('likely','unknown') else dict(state=state)
                 scores=sample_scores(c,dict(options,board=w['id']),stamp)
-            replay=state in ('fieldGoal','kickoff','kickReturn','rush')
+            replay=state in ('fieldGoal','kickoff','kickReturn','rush','pass','puntReturn','penalty','interception','touchdown')
             for age in ([1,2.9,5,7] if replay else [1]):
                 frame=render(c,stamp,scores=scores,animation_time=age)
                 expected=Counter(tuple(v>>2 for v in pixel) for pixel in frame.getdata())
@@ -212,7 +212,7 @@ def verify_football_output():
             wait_for(f'rotation {angle} and mirrored text',lambda:Counter(pixels.copy().values())==expected,8)
     finally:
         fpp.release(MODEL)
-    print('PASS: real FPP field goal, touchback, return, rush, halftime, upcoming, mirrors and whole-widget rotation',flush=True)
+    print('PASS: real FPP field goal, touchback, return, rush, pass, punt, penalty, interception, touchdown, timeout, weather, halftime, upcoming, mirrors and whole-widget rotation',flush=True)
 
 
 def main():

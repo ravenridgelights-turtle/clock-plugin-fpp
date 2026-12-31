@@ -1,5 +1,12 @@
 # Changes
 
+## 3.0.4
+
+- Look up game weather from the actual event venue, including a verified city fallback, and display it in the automatic Game day footer.
+- Animate passes, punts, interceptions, returns, enforced penalties and touchdowns. Keep the timeout caller on screen while the feed reports a pause and recognize the opening kick after the clock has started.
+- Restore the scoreboard at the end of a score animation even between frame deadlines. Retry transient live connection timeouts sooner.
+- Exercise the new samples in the editor and through FPP's virtual display.
+
 ## 3.0.3
 
 - Center, align, mirror and evenly space selections with a toolbar below the canvas. Copy and paste widgets with Ctrl or Cmd shortcuts.

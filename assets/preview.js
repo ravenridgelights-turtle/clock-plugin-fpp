@@ -70,7 +70,7 @@
       $('play-clear').hidden=!state&&!loadingPlay;
       $('play-receiver').hidden=state!=='half';
       for(const b of playButtons)b.setAttribute('aria-pressed',String(state===b.dataset.play));
-      const help=state==='half'?'Change the receiver below.':state?'Click again to replay.':'Choose a play to see the lower strip for 6 seconds.';
+      const help=state==='half'?'Change the receiver below.':state==='timeout'?'Shown until play resumes.':state==='gameWeather'?'Sample outdoor conditions.':state?'Click again to replay.':'Choose a play to see the lower strip for 6 seconds.';
       $('play-status').textContent=reason||playError||(loadingPlay?'Loading '+playNames[loadingPlay.state]+'…':
         (state?'Sample · '+playNames[state]:'Editor only')+' · '+help);
     }
@@ -94,7 +94,7 @@
           if(!visible()||token!==revision)return;
           const data=await api('preview',{samplesOnly:true,config:snapshot(),timestamp:timestamp/1000,sampleSports});
           if(!visible()||token!==revision||footballBoard()?.id!==w.id)return;
-          if(!data.sports?._delayed?.[w.id]||(state!=='half'&&!data.sports._replays?.[w.id]))throw Error('Play unavailable. Check the Game day settings.');
+          if(!data.sports?._delayed?.[w.id]||(!['half','timeout','gameWeather'].includes(state)&&!data.sports._replays?.[w.id]))throw Error('Play unavailable. Check the Game day settings.');
           frozen={timestamp,sports:data.sports,sampleSports,key:sampleKey()};
           TurtleCelebrations.clear();
           field('status').textContent='Football sample · '+playNames[state];

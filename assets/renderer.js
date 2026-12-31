@@ -958,7 +958,7 @@
   function venueWeather(w,info,state){
     if(w.scoreboardHideWeather||(!info.weather&&info.tempF==null))return '';
     const temp=info.tempF==null?'':w.scoreboardCelsius?Math.round((info.tempF-32)*5/9)+'C':info.tempF+'F';
-    const values={temp,condition:info.weather||''};
+    const values={temp,condition:info.weather||'',city:info.city||''};
     for(const [field,key,unit] of [['windMph','wind','MPH'],['humidity','humidity','%'],['rainMm','rain','MM'],['chance','chance','%']]){
       values[key]=info[field]==null?'':info[field]+unit;
     }
@@ -991,7 +991,7 @@
   }
   function tickingGame(w,g,at){
     if(!g||g.state!=='in'||w.scoreboardLeague==='mlb'||!(w.scoreboardTicks??(w.scoreboardLayout==='broadcast'))||
-       !g.observedAt||g.clockHeld||g.info?.clockRunning===false||
+       !g.observedAt||g.timeout||g.clockHeld||g.info?.clockRunning===false||
        /HALFTIME|INTERMISSION|END|DELAY|SUSPEND|POSTPON|CANCEL|TIME\s*OUT|BREAK|SHOOTOUT|STOPPED|FINAL/i.test(g.detail))return g;
     const m=/^([0-9]{1,2}):([0-5][0-9])$/.exec(g.clock);
     const age=Math.floor(at)-Math.floor(g.observedAt)-(w.scoreboardStreaming?w.scoreboardDelay||0:0);
@@ -1134,16 +1134,34 @@
   // Port of football.field. All coordinates stay inside the two-row drive footer.
   function footballStrip(c,w,g,layout,replay){
     const half=g.state==='in'&&!g.stale&&/\b(?:HALF[ -]?TIME|HT)\b/i.test(g.detail||'');
-    if(!half&&(!replay||replay.game!==g.id||g.stale))return false;
+    const timeout=!g.stale&&w.scoreboardTimeouts!==false&&g.timeout;
+    if(!half&&!timeout&&(!replay||replay.game!==g.id||g.stale))return false;
     const age=w._elapsed-(replay?.sceneStart??0);
-    if(!half&&!(age>=0&&age<replay.duration))return false;
+    if(!half&&!timeout&&!(age>=0&&age<replay.duration))return false;
     const {width,height}=c,b=ctx(c),top=layout.body+1,unit=Math.max(7,Math.floor(height*7/64));
     const bottom=height-unit-2,pad=Math.max(1,Math.floor(height/64)),zone=Math.max(4,Math.floor(width/14));
     function rect(x,y,a,h,color){if(a>0&&h>0){b.fillStyle=color;b.fillRect(x,y,a,h);}}
-    function label(value,y,color){
-      const box=surface(width-2*pad,unit);
+    function label(value,y,color,badge){
+      let left=pad;
+      if(badge){
+        const team=[g.away,g.home].find(t=>t.abbreviation.toUpperCase()===badge);
+        const entry=team&&w.scoreboardLogos!==false&&teamLogo(w.scoreboardLeague,team.id);
+        if(entry){
+          left=Math.max(pad,Math.floor((width-unit-2*pad-value.length*6*Math.max(1,Math.floor(unit/7)))/2));
+          b.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,unit,unit,'contain'),left,y);
+          left+=unit+2*pad;
+        }else value=badge+' '+value;
+      }
+      const box=surface(width-left-pad,unit);
       paintText(box,value,{font:'pixel',fontSize:0,textSizing:'fit',textEffect:'none',color,dimColor:'#000000',align:'center',type:'text',fontRendering:'crisp'});
-      b.drawImage(box,pad,y);
+      b.drawImage(box,left,y);
+    }
+    if(timeout&&!half){
+      rect(0,top,width,bottom-top+1,'#543410');
+      label(timeout,top+pad,'#ffe17c');
+      const counts=['away','home'].filter(k=>g.info?.[k+'Timeouts']!=null).map(k=>g[k].abbreviation+' '+g.info[k+'Timeouts']);
+      label(counts.length?'TO   '+counts.join('   '):'CLOCK STOPPED',height-unit-1,'#ffffff');
+      return true;
     }
     if(half){
       rect(0,top,width,bottom-top+1,'#123849');
@@ -1169,25 +1187,34 @@
       rect(post,top+3*pad,pad,bottom-top-3*pad+1,'#ffdb4c');
     }
     if(dest!=null){
-      function track(a,z,progress,lift){
+      function track(a,z,progress,lift,color){
         const steps=Math.max(1,Math.abs(xAt(z)-xAt(a)));let x,row;
         for(let j=0;j<=Math.floor(progress*steps);j++){
           const f=j/steps;
           x=xAt(a+(z-a)*f);row=y-Math.round(4*f*(1-f)*lift);
-          if(j%(2*pad)===0)rect(x,row,pad,pad,'#d8f995');
+          if(j%(2*pad)===0)rect(x,row,pad,pad,color);
         }
         return [x,row];
       }
-      let [x,row]=track(start??dest,dest,Math.min(1,age/2.2),arc&&start!=null&&start!==dest?Math.max(0,y-top-pad):0);
-      if(end!=null&&end!==dest&&age>=2.2)[x,row]=track(dest,end,Math.min(1,(age-2.2)/1.5),0);
+      if(replay.play.penalty){
+        rect(xAt(start??dest),top+pad,pad,y-top,'#ffdc42');
+        rect(xAt(start??dest),top+pad,4*pad,2*pad,'#ffdc42');
+      }
+      let [x,row]=track(start??dest,dest,Math.min(1,age/2.2),arc&&start!=null&&start!==dest?Math.max(0,y-top-pad):0,replay.play.penalty?'#ffdc42':'#d8f995');
+      if(end!=null&&end!==dest&&age>=2.2){
+        rect(xAt(dest),top+pad,pad,y-top,'#ffffff');
+        [x,row]=track(dest,end,Math.min(1,(age-2.2)/1.6),0,'#7adfff');
+      }
       rect(x-pad,row-pad,3*pad,3*pad,'#ff7c2c');
       rect(x-2*pad,row,5*pad,pad,'#ff7c2c');
       rect(x-pad,row,3*pad,pad,'#ffffff');
     }
-    label(age<1.8?title:age>=4&&spot?title+'  '+spot:detail||title,height-unit-1,age<1.8?'#ffdc65':'#ffffff');
+    const caption=age<1.8?title:age>=3.8&&replay.play.finish?(replay.play.finish+' '+spot).trim():age>=4&&spot?title+'  '+spot:detail||title;
+    label(caption,height-unit-1,age<1.8?'#ffdc65':'#ffffff',age<1.8&&replay.play.badge);
+    rect(0,height-1,Math.floor(width*(1-age/replay.duration)),1,'#539bbd');
     return true;
   }
-  function paintStrip(c,w,g,layout,label,timestamp,replay){
+  function paintStrip(c,w,g,layout,label,timestamp){
     const {pad,body,side,strip}=layout;
     if(body>=c.height)return;
     const {width,height}=c,b=ctx(c),unit=Math.max(7,Math.floor(height*7/64)),top=body+1+pad,step=unit+pad,info=g.info||{};
@@ -1195,7 +1222,6 @@
     rect(0,body,width,height-body,'#101c31');rect(0,body,width,1,'#53667d');
     if(strip==='result'){label(scoreboardStatus(g,w.scoreboardLeague),[pad,top,width-2*pad,unit],'meta');return;}
     if(strip==='drive'){
-      if(w.scoreboardReplay!==false&&footballStrip(c,w,g,layout,replay))return;
       for(const [key,x] of [['away',0],['home',width-side]]){
         const team=g[key];
         rect(x,body+1,side,height-body-1,'#1c2c42');rect(x,height-pad,side,pad,team.color||'#607080');
@@ -1236,7 +1262,7 @@
     let g=tickingGame(w,scoreboardGame(w,scores,timestamp/1000),timestamp/1000);
     const layout=scoreboardGeometry(w,width,height,g);
     if(w._cells)w._cells.layout=layout;
-    if(g&&w.scoreboardOutdoor&&outdoor&&['id','state','date'].every(k=>outdoor[k]===g[k])){
+    if(g&&w.scoreboardOutdoor!==false&&!w.scoreboardHideWeather&&outdoor&&['id','state','date'].every(k=>outdoor[k]===g[k])){
       g={...g,info:{...g.info,...outdoor.info}};
     }
     function label(text,rect,part,fallback=''){
@@ -1319,7 +1345,21 @@
     }
     if(g.state==='in'&&w.scoreboardClock===false&&g.clock&&status.includes(g.clock))status=status.replace(g.clock,'').trim()||'LIVE';
     label(status,layout.status,key,({UPCOMING:'NEXT',HALFTIME:'HALF',INTERMISSION:'INT'})[status.toUpperCase()]||'');
-    if(layout.strip){paintStrip(c,w,g,layout,label,timestamp,scores._replays?.[w.id]);return;}
+    if(layout.strip==='drive'&&w.scoreboardReplay!==false){
+      b.fillStyle='#101c31';b.fillRect(0,body,width,height-body);b.fillStyle='#53667d';b.fillRect(0,body,width,1);
+      if(footballStrip(c,w,g,layout,scores._replays?.[w.id]))return;
+    }
+    const info=g.info||{};
+    if(w.scoreboardLayout==='adaptive'&&(w.scoreboardInfo||'auto')==='auto'&&w.scoreboardOutdoor!==false&&info.weatherSource&&
+      !g.stale&&['pre','in'].includes(g.state)&&height>=40&&!customFooter(w)&&(info.weatherSource==='sample'||Math.floor(timestamp/4000)%5===4)&&
+      (layout.strip||Object.keys(layout.footer).length)&&venueWeather(w,info,g.state)){
+      const unit=Math.max(7,Math.floor(height*7/64));
+      b.fillStyle='#102d40';b.fillRect(0,body,width,height-body);b.fillStyle='#54afcc';b.fillRect(0,body,width,1);
+      label((info.city||info.venue||'GAME WEATHER').toUpperCase(),[padding,body+1+padding,width-2*padding,unit],'matchup');
+      label(venueWeather(w,info,g.state),[padding,height-unit-padding,width-2*padding,unit],'meta');
+      return;
+    }
+    if(layout.strip){paintStrip(c,w,g,layout,label,timestamp);return;}
     if(layout.ribbon&&g.state!=='pre'){broadcast(c,w,g,layout,label,timestamp,timezone);return;}
     if(Object.keys(layout.footer).length){b.fillStyle='#38404b';b.fillRect(0,body,width,1);let start='START TBD';try{const p=parts(Date.parse(g.date),timezone);start=pad(p.month)+'/'+pad(p.day)+' '+(p.hour%12||12)+':'+pad(p.minute)+(p.hour<12?'A':'P');}catch(_){}const values=scoreFooter(w,g,timestamp,start,timezone);for(const [part,rect] of Object.entries(layout.footer)){
         let key=part;
@@ -1526,7 +1566,7 @@
       else if(w.type==='ticker')ticker(c,w,w.source==='espn'?sportsText(w,scores,timezone):text({...w,type:'text'},p,weather,timestamp,timezone),elapsed);
       else if(w.type==='scoreboard'){
         scoreboard(c,w,scores,timestamp,timezone);const event=TurtleCelebrations.event(w,scores,elapsed);
-        if(event)TurtleCelebrations.paint(c,w,event,Math.max(0,elapsed-(event.sceneStart||0)),{paintText,geometry:(item,width,height)=>scoreboardGeometry(item,width,height,scoreboardGame(item,scores,timestamp/1000)),logo:(target,league,id,x,y,width,height)=>{const entry=teamLogo(league,id);if(!entry)return false;target.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,width,height,'contain'),x,y);return true;},drawWidget:(target,item,width,height,age,duration)=>{const cc=surface(width,height);draw(cc,{...config,_transparent:true,width,height,background:'#000000',backgroundImage:'',brightness:100,widgets:[item]},timestamp,weather,timezone,{},age,duration);target.drawImage(cc,0,0);}});
+        if(event&&elapsed>=(event.sceneStart||0)&&elapsed-(event.sceneStart||0)<(event.duration||7))TurtleCelebrations.paint(c,w,event,Math.max(0,elapsed-(event.sceneStart||0)),{paintText,geometry:(item,width,height)=>scoreboardGeometry(item,width,height,scoreboardGame(item,scores,timestamp/1000)),logo:(target,league,id,x,y,width,height)=>{const entry=teamLogo(league,id);if(!entry)return false;target.drawImage(imageRaster('team:'+entry[0],0,entry[1],0,0,entry[1].width,entry[1].height,width,height,'contain'),x,y);return true;},drawWidget:(target,item,width,height,age,duration)=>{const cc=surface(width,height);draw(cc,{...config,_transparent:true,width,height,background:'#000000',backgroundImage:'',brightness:100,widgets:[item]},timestamp,weather,timezone,{},age,duration);target.drawImage(cc,0,0);}});
       }
       else if(w.type==='video'){const frame=window.TurtleVideo?.frame(w.id);if(frame)b.drawImage(frame,0,0,w.w,w.h);else missingContent(c,w);}
       else if(w.type==='image'){if(w.celebrationTeamLogo)paintText(c,'TEAM',{...w,font:'pixel',fontSize:0});else if(images.has(w.image))image(c,w.image,w.fit,w.opacity,elapsed,config.animationFPS||2,w);else missingContent(c,w);}

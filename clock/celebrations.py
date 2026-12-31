@@ -37,7 +37,14 @@ class Celebrations:
                     if cumulative and cumulative<=claims.get(e['team'],0):continue
                     changes.append((e['kind'],e['team']));claims[e['team']]=max(claims.get(e['team'],0),cumulative)
             for team in selected-handled:
-                if state['scores'].get(team,0)>max(old['scores'].get(team,0),claims.get(team,0)) and not (fresh and not old['detail']):changes.append(({'nhl':'goal','mlb':'run'}.get(w['scoreboardLeague'],'score'),team));claims[team]=state['scores'].get(team,0)
+                if state['scores'].get(team,0)>max(old['scores'].get(team,0),claims.get(team,0)) and not (fresh and not old['detail']):
+                    kind={'nhl':'goal','mlb':'run'}.get(w['scoreboardLeague'],'score')
+                    play=game.get('play',{})
+                    if (w['scoreboardLeague'] in ('nfl','ncaaf') and (play.get('title')=='TOUCHDOWN' or play.get('finish')=='TOUCHDOWN')
+                            and state['scores'][team]-old['scores'].get(team,0) in (6,7,8)):
+                        kind='touchdown'
+                    changes.append((kind,team))
+                    claims[team]=state['scores'][team]
             if game['state']=='post' and old['phase']!='post':
                 winners=[t for t in selected if state['scores'].get(t,0)>max((v for k,v in state['scores'].items() if k!=t),default=0)]
                 if winners and w.get('celebrationWin',True):changes.append(('win',winners[0]))
@@ -160,4 +167,6 @@ def paint(tile,w,event,age,logos=None,images=None,config=None,now=None):
         cx,cy,cw,ch=caption['box'];area.paste('#081425',(cx,cy,cx+cw,cy+ch))
         zoom=min(1,.25+max(0,age-duration*.58)*1.5) if kick and not graphic else 1
         text(caption['text'],caption['box'],caption['scroll'],zoom,planned['minimum'])
+    if height>=18:
+        area.paste('#539bbd',(0,height-1,max(0,int(width*(1-age/duration))),height))
     tile.alpha_composite(area,(x,y))

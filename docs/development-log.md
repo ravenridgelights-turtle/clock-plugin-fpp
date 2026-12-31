@@ -472,3 +472,9 @@ Five new tests check all leagues at six sizes in three game states, field direct
 - The preview endpoint accepts a single football board and copies the team names and colors when available. Check the native sample tests for delayed scores, independent tickers and isolation from commands.
 - Real FPP checks send a scheduled game, each play, the three halftime states, mirrored text and rotated layers to the virtual output. Physical panel brightness, controller performance and live provider timing still require separate observation.
 - A full rotation sweep caught pixel differences at angles between quarter turns. The browser now follows the native renderer’s 16.16 sampling for the new rotation tool. Chromium compares 2,888 rasters against Pillow across eight sizes and positions at every integer degree from −180 to 180.
+
+## AV • 3.0.4 game location and football plays
+
+- The compact scoreboard, full drive and summary header can supply different fields. Offline tests use both formats and cover a neutral site, postal match, ambiguous locations, revised venue, delayed kickoff, overturned pass, timeout and a dropped connection.
+- The kick, catch and return use separate spots. A five-yard enforced penalty still moves the ball when a flag cancels the snap. Animated paths are visual aids only.
+- A frame-deadline test checks that a static scoreboard replaces the final celebration frame even if the last animated image was just sent. FPP tests use isolated containers and virtual output. Physical panel quality, network availability and PocketBeagle throughput require separate observation.

@@ -1211,6 +1211,22 @@
     const leagues=sportsLeagues(w),status=box.querySelector('[data-sports-status]'),at=Date.now()/1000;
     teamBadges.refresh();
     teamHistory(w,box.querySelector('[data-team-history]'));
+    const location=box.querySelector('[data-game-weather]');
+    if(location){
+      const game=TurtleRenderer.scoreboardGame(w,live.sports||{},at);
+      const info=game?.info||{},row=live.sports?._venue?.[w.id];
+      const weather=row&&game&&['id','state','date'].every(k=>row[k]===game[k])&&row.info;
+      const parts=[info.venue,info.city,info.venueRegion].filter(Boolean);
+      if(w.scoreboardOutdoor===false)parts.push('ESPN weather only');
+      else if(game?.state==='post')parts.push('Game over');
+      else if(weather){
+        parts.push(weather.weatherSource==='city'?'City estimate':'Venue coordinates');
+        parts.push((weather.weatherStale?'Stale · ':'')+(game.state==='pre'?'Forecast ':'')+
+          (w.scoreboardCelsius?Math.round((weather.tempF-32)*5/9)+'°C':weather.tempF+'°F')+' '+(weather.weather||''));
+        if(weather.weatherAt)parts.push('Checked '+new Date(weather.weatherAt*1000).toLocaleTimeString());
+      }else parts.push(game?'No outdoor reading yet':'Waiting for game location');
+      location.textContent=parts.join(' · ');
+    }
     if(status)status.textContent=leagues.map(l=>{const stamp=live.sportsUpdated?.[l],next=live.sportsPolling?.leagues?.[l],error=live.sportsPolling?.errors?.[l];return leagueNames[l]+': '+(error||(!stamp?(sportsBusy||live.sportsBusy?'Loading scores…':'Waiting for score data.'):('updated '+new Date(stamp*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})+(next>at?' · next check '+new Date(next*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''))));}).join(' | ')+(live.sportsFetchError?' · '+live.sportsFetchError:'');
     if(w.type==='ticker')for(const list of box.querySelectorAll('[data-live-games]')){
       const league=list.dataset.liveGames,games=(live.sports?.[league]||[]).filter(g=>g.state==='in'||(w.selectedGames?.[league]||[]).includes(g.id)),picks=w.selectedGames?.[league]||[],key=JSON.stringify([games,picks,w.teams?.[league],w.includeLive]);if(list.dataset.key===key)continue;list.dataset.key=key;list.replaceChildren();
@@ -1497,11 +1513,13 @@
       check(grid,w,'scoreboardHideWeather','Hide venue weather',true);
       if(!w.scoreboardHideWeather){
         check(grid,w,'scoreboardCelsius','Game temperature in Celsius');
-        check(grid,w,'scoreboardOutdoor','Check outdoor weather at venue coordinates');
+        check(grid,w,'scoreboardOutdoor','Automatic game weather',true).checked=w.scoreboardOutdoor!==false;
+        const location=element('small','tc-wide text-body-secondary');
+        location.dataset.gameWeather=w.id;grid.append(location);
         check(grid,w,'scoreboardWeatherIcon','Show weather icon if available');
         const format=field(grid,w,'scoreboardWeatherFormat','Venue weather template','text',null,true);
         format.placeholder='{temp} {condition}';format.maxLength=80;
-        grid.append(element('small','tc-wide text-body-secondary','Use {temp}, {condition}, {wind}, {humidity}, {rain} or forecast {chance}. Optional Open-Meteo readings use ESPN venue coordinates on the playing board. Indoor venues show OUTSIDE.'));
+        grid.append(element('small','tc-wide text-body-secondary','Use {city}, {temp}, {condition}, {wind}, {humidity}, {rain} or forecast {chance}. Open-Meteo uses the game venue or its city. Indoor venues show OUTSIDE. Game day rotates weather in for 4 seconds every 20 seconds between plays.'));
       }
       grid.append(element('small','tc-wide text-body-secondary','ESPN fields vary by game. Missing data uses league and status. Period scores read away–home. FCST means forecast.'));
     }

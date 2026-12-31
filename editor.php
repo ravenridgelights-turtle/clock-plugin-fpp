@@ -209,6 +209,13 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
             <button type="button" class="btn btn-sm" data-play="kickReturn">Kick return</button>
             <button type="button" class="btn btn-sm" data-play="fieldGoal">Field goal</button>
             <button type="button" class="btn btn-sm" data-play="rush">Run</button>
+            <button type="button" class="btn btn-sm" data-play="pass">Pass</button>
+            <button type="button" class="btn btn-sm" data-play="puntReturn">Punt return</button>
+            <button type="button" class="btn btn-sm" data-play="penalty">Penalty</button>
+            <button type="button" class="btn btn-sm" data-play="interception">Interception</button>
+            <button type="button" class="btn btn-sm" data-play="touchdown">Touchdown</button>
+            <button type="button" class="btn btn-sm" data-play="timeout">Timeout</button>
+            <button type="button" class="btn btn-sm" data-play="gameWeather">Game weather</button>
             <button type="button" class="btn btn-sm" data-play="half">Halftime</button>
             <select id="tc-play-receiver" class="form-select form-select-sm" aria-label="Halftime receiver" hidden>
               <option value="confirmed">Confirmed</option><option value="likely">Likely</option><option value="unknown">Unknown</option>
@@ -292,6 +299,13 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
             <option value="">Use actual games</option><option value="opener">Season opener</option>
             <option value="upcoming">Upcoming</option><option value="live">Live</option><option value="half">Half / intermission</option>
             <option value="fieldGoal">Football · field goal</option><option value="kickoff">Football · touchback</option>
+            <option value="pass">Football · Pass</option>
+            <option value="puntReturn">Football · Punt return</option>
+            <option value="penalty">Football · Penalty</option>
+            <option value="interception">Football · Interception</option>
+            <option value="touchdown">Football · Touchdown</option>
+            <option value="timeout">Football · Timeout</option>
+            <option value="gameWeather">Football · Game weather</option>
             <option value="kickReturn">Football · kick return</option><option value="rush">Football · run</option>
             <option value="final">Final</option><option value="idle">No schedule</option><option value="offseason">Offseason · season card</option><option value="missing">Feed unavailable</option>
           </select></label>

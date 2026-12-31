@@ -1116,7 +1116,7 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
         from .scoreboard import paint
         paint(tile,w,scores,now,config['timezone'],logos)
         event=scores.get('_celebrations',{}).get(w['id'])
-        if event:
+        if event and 0<=elapsed-event.get('sceneStart',0)<event.get('duration',7):
             from .celebrations import paint as celebrate
             from .sports import scoreboard_game
             celebrate(tile,dict(w,_game=scoreboard_game(w,scores,now.timestamp())),event,max(0,elapsed-event.get('sceneStart',0)),logos,images,config,now)

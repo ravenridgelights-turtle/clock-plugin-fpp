@@ -109,7 +109,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.3')
+                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.4')
 
     def current_weather(self):
         settings=self.config['weather']
@@ -488,6 +488,7 @@ class Clock:
                     or not w.get('scoreboardDetails') or w.get('scoreboardInfo')!='auto'):continue
             game=scoreboard_game(w,scores,now)
             from .scoreboard import game_strip,period_window
+            if w['id'] in scores.get('_venue',{}):pages+=(int(now//4)%5==4,)
             if game_strip(w,game,w['w'],w['h'])=='table':
                 unit=max(7,w['h']*7//64)
                 left=max(w['w']*27//100*3//4,3*unit+max(1,w['h']//64))
@@ -512,7 +513,8 @@ class Clock:
                 self.pacer.preparation(time.monotonic()-begin,time.thread_time()-cpu);self.frame_key=key
         at=self.monotonic()
         retry=self.frame_retry is not None
-        if moving and not force and (at<(self.frame_retry if retry else self.next_frame_at)-.001):return
+        # A new static plan must replace the last animation frame even between FPS deadlines.
+        if moving and not force and (not stale or retry or self.animation_needed()) and (at<(self.frame_retry if retry else self.next_frame_at)-.001):return
         if not stale and not moving and not force and not retry:return
         ready=getattr(self.fpp,'frame_ready',None)
         if ready and not ready(activate=force and not (self.model_cache or {}).get('isActive')):
@@ -797,7 +799,9 @@ class Clock:
                 source=dict(c,widgets=[],scenes=[],liveScenes=dict(c['liveScenes'],enabled=True,leagues=[league]))
             requested = self.sports.refresh(source,bool(request.get('force',True)),preview=True)
             self.logos.refresh(c,self.sports.current(c),True)
-            return dict(requested=requested,scores=self.venues.view(c,self.delayed_sports(c)[0]),updated=self.sports.updated(),busy=self.sports.busy,polling=self.sports.polling(),logos=self.logos.available(),error=self.sports.error())
+            scores=self.delayed_sports(c)[0]
+            self.venues.refresh(c,scores)
+            return dict(requested=requested,scores=self.venues.view(c,scores),updated=self.sports.updated(),busy=self.sports.busy,polling=self.sports.polling(),logos=self.logos.available(),error=self.sports.error())
         if action=='video_files':return self.video.files()
         if action=='begin_video':return self.video.begin(request.get('name',''),request.get('size'))
         if action=='video_part':return self.video.part(request.get('token'),request.get('offset'),request.get('data'))

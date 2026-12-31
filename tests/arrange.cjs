@@ -144,11 +144,15 @@ print(json.dumps(results))
     const sample=state=>$('play-choices').locator('[data-play="'+state+'"]');
     const wait=state=>page.waitForFunction(s=>document.querySelector('[data-play="'+s+'"]').getAttribute('aria-pressed')==='true',state);
     requests.length=0;
-    for(const state of ['kickReturn','fieldGoal','rush','kickoff']){
+    for(const state of ['kickReturn','fieldGoal','rush','kickoff','pass','puntReturn','penalty','interception','touchdown']){
       await sample(state).click();await wait(state);
       assert(await scrub(1),state+' field');
       if(state==='kickReturn')await $('preview-wrap').screenshot({path:'docs/panel-designer-plays.png'});
       assert.equal(await scrub(7),false,state+' restores stats');
+    }
+    for(const state of ['timeout','gameWeather']){
+      await sample(state).click();await wait(state);
+      assert.equal(await scrub(1),false,state+' has no moving ball');
     }
     await sample('half').click();await wait('half');
     assert(await $('play-receiver').isVisible());

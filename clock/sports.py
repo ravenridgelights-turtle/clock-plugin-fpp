@@ -158,7 +158,7 @@ def games_from(data,league=None):
             raw=item.get('score')
             if isinstance(raw,dict):raw=raw.get('displayValue',raw.get('value'))
             score=integer(raw)
-            return dict(**side_info(item),id=str(team.get('id', ''))[:8], name=str(team.get('displayName',team.get('shortDisplayName',team.get('abbreviation','?'))))[:100], abbreviation=str(team.get('abbreviation', '?'))[:12],
+            return dict(**side_info(item),id=str(team.get('id', ''))[:8], name=str(team.get('displayName',team.get('shortDisplayName') or team.get('name') or team.get('abbreviation','?')))[:100], abbreviation=str(team.get('abbreviation', '?'))[:12],
                         score=str(score) if score is not None else '?', color=('#'+str(team.get('color','')).lower()) if len(str(team.get('color','')))==6 and all(ch in '0123456789abcdefABCDEF' for ch in str(team.get('color',''))) else '#303947', logo=str(team.get('logo') or next((x.get('href') for x in team.get('logos',[]) if x.get('href')),''))[:300],winner=bool(item.get('winner',False)))
         details=obj(competition.get('status') or event.get('status'))
         status=obj(details.get('type'))
@@ -168,8 +168,8 @@ def games_from(data,league=None):
         result.append(dict(**({'info':extras} if extras else {}),id=str(event.get('id', ''))[:40], date=str(event.get('date') or competition.get('date',''))[:40],
                            home=side(home), away=side(away), state='post' if status.get('completed') else status.get('state', 'pre'),
                            detail=str(status.get('shortDetail', status.get('description', '')))[:80],completed=bool(status.get('completed',status.get('state')=='post')),clock=short(details.get('displayClock'),20),period=integer(details.get('period'),100) or 0))
-        if (not league or league in football.LEAGUES) and (competition.get('situation') or football.halftime(result[-1])):
-            football.add_situation(result[-1],competition)
+        if (not league or league in football.LEAGUES) and result[-1]['state']=='in':
+            football.add_situation(result[-1],dict(competition,status=details))
         if withdrawn:result[-1].update(withdrawn=True,detail=withdrawn,state='pre',completed=False)
     return result
 
@@ -245,7 +245,15 @@ def event_kind(league,play):
 
 
 def summary_from(league,data):
-    games=games_from(dict(events=[data.get('header',{})]),league);game=games[0] if games else None
+    header=obj(data.get('header'))
+    competitions=strings(header.get('competitions'))
+    if competitions:
+        comp=obj(competitions[0])
+        # Summary headers often omit the actual venue, especially at neutral sites.
+        venue=obj(obj(data.get('gameInfo')).get('venue')) or obj(comp.get('venue'))
+        situation=obj(data.get('situation')) or obj(comp.get('situation'))
+        header=dict(header,competitions=[dict(comp,venue=venue,situation=situation)])
+    games=games_from(dict(events=[header]),league);game=games[0] if games else None
     if game and league in football.LEAGUES:football.add_summary(game,data)
     if game and game['state']=='post':
         stamp=iso_time(data.get('meta',{}).get('lastPlayWallClock'))
@@ -283,7 +291,7 @@ class Sports:
         self.catalog_locks={k:threading.Lock() for k in LEAGUES};self.catalog_retry={}
         self.cache=read_json(path,{});self.lock=threading.RLock();self.busy=False
         self.blocked=lambda:False
-        self.next_check={};self.next_detail={};self.next_team={};self.errors={};self.interests={};self.preview_interests={};self.persisted=0;self.pinned={};self.preview_pinned={};self.retry_after={};self.last_attempt={};self.suspended=False
+        self.next_check={};self.next_detail={};self.next_team={};self.errors={};self.interests={};self.preview_interests={};self.persisted=0;self.pinned={};self.preview_pinned={};self.retry_after={};self.live_timeouts={};self.last_attempt={};self.suspended=False
 
     def _ensure(self,league):
         entry=self.cache.setdefault(league,{})
@@ -322,8 +330,10 @@ class Sports:
             def retain(keys):
                 for name in keys:
                     if name in previous:value.setdefault('info',{}).setdefault(name,previous[name])
-            if not value.get('info',{}).get('venue') or value['info']['venue']==previous.get('venue'):
-                retain(('city','venue','zone','indoor','venueLat','venueLon'))
+            info=value.get('info',{})
+            identity=('venueId','venue','city','venueRegion','venueCountry','venueZip')
+            if not any(info.get(k) and previous.get(k) and info[k]!=previous[k] for k in identity):
+                retain((*identity,'zone','indoor','venueLat','venueLon'))
             retain(('broadcast','regulation','attendance','season','seasonType','opener','actualStart'))
             for side in ('away','home'):
                 for name in ('alternateColor','rank','record'):
@@ -333,10 +343,9 @@ class Sports:
             if same and football.halftime(value) and football.halftime(old) and old.get('receiver'):
                 if not value.get('receiver') or (value.get('projected') and not old.get('projected')):
                     value.update(receiver=old['receiver'],projected=old.get('projected',False))
-            if (same and verified and value.get('period')==old.get('period') and value.get('clock')==old.get('clock')
-                    and old.get('play') and 0<=at-old['observedAt']<=8 and not football.halftime(value)):
-                # A league snapshot has the current play. The drive in the summary can lag behind it.
-                value['play']=old['play']
+            if (same and value['state']=='in' and value.get('period')==old.get('period')
+                    and value.get('clock')==old.get('clock') and not football.halftime(value)):
+                football.reconcile(value,old,verified,at)
             if same and verified:
                 for side in ('away','home'):
                     for name in ('lines',*TEAM_STATS):
@@ -535,10 +544,22 @@ class Sports:
                         with self.lock:
                             entry=self._ensure(league)
                             for g in value:self._remember(league,g,self.now())
-                            entry['scores']=dict(at=self.now(),day=day,ids=[g['id'] for g in value],value=value);self.errors.pop(league,None);self.retry_after.pop(league,None)
+                            entry['scores']=dict(at=self.now(),day=day,ids=[g['id'] for g in value],value=value);self.errors.pop(league,None);self.retry_after.pop(league,None);self.live_timeouts.pop(league,None)
                     except Exception as exc:
                         failed.add(league)
-                        with self.lock:self.errors[league]=league.upper()+' scores unavailable: '+str(exc)[:180];self.retry_after[league]=self.now()+120
+                        with self.lock:
+                            # Retry transient live connection timeouts at the normal polling
+                            # interval first. HTTP failures keep the provider's backoff.
+                            transient=isinstance(getattr(exc,'reason',exc),TimeoutError)
+                            active=any(g.get('state')=='in' for g in scores.get(league,[]))
+                            retry=120
+                            if transient and active:
+                                count=min(3,self.live_timeouts.get(league,0))
+                                self.live_timeouts[league]=count+1
+                                retry=15*(2**count)
+                                self.errors[league]=f'{league.upper()} scores unavailable. ESPN timed out. Retrying in {retry}s.'
+                            else:self.errors[league]=league.upper()+' scores unavailable: '+str(exc)[:180]
+                            self.retry_after[league]=self.now()+retry
                         logging.warning('ESPN %s: %s',league,type(exc).__name__)
                 # New live/final watched games can establish a detail baseline now.
                 fresh=self.current(shared=True)
@@ -548,9 +569,21 @@ class Sports:
                     if not g or g.get('withdrawn'):continue
                     pair=(w['scoreboardLeague'],g['id']);key=':'.join(pair);known=self.cache.get(pair[0],{}).get('finalTimes',{}).get(pair[1],{})
                     old_game=self.cache.get(pair[0],{}).get('details',{}).get(pair[1],{}).get('value',{}).get('game',{});visual_changed=w.get('celebrationEnabled',True) and (not old_game or any(old_game.get(side,{}).get('score')!=g[side]['score'] for side in ('home','away')) or old_game.get('state')!=g['state'])
-                    # One bounded lookup at halftime, using the existing summary queue and retry budget.
-                    if football.enabled(w) and football.halftime(g) and not g.get('receiver') and not football.halftime(old_game or {}):
-                        if pair not in summaries and self.now()>=self.next_detail.get(key,0):
+                    # A delayed opening drive can appear after the first halftime update.
+                    if football.enabled(w) and football.halftime(g) and (not g.get('receiver') or g.get('projected')):
+                        last=self.cache.get(pair[0],{}).get('details',{}).get(pair[1],{}).get('at',0)
+                        if (not football.halftime(old_game or {}) or self.now()-last>=60) and pair not in summaries and self.now()>=self.next_detail.get(key,0):
+                            summaries.append(pair);self.next_detail[key]=self.now()+15
+                    # If the compact feed leaves out a play or timeout, ask for
+                    # the selected game's drive. Never poll from a render frame.
+                    prior=scoreboard_game(w,scores,self.now())
+                    if (football.enabled(w) and pair[0] in due and pair[0] not in failed and g['state']=='in'
+                            and prior and prior['id']==g['id'] and not g.get('timeout') and not football.halftime(g)):
+                        before=prior.get('info',{})
+                        current=g.get('info',{})
+                        used=any(current.get(k,10)<before.get(k,0) for k in ('homeTimeouts','awayTimeouts'))
+                        moved=any(current.get(k)!=before.get(k) for k in ('down','yard','possession','lastPlay'))
+                        if (used or (moved and not g.get('lastPlayId'))) and pair not in summaries and self.now()>=self.next_detail.get(key,0):
                             summaries.append(pair);self.next_detail[key]=self.now()+15
                     needed=(g['state']=='post' and not known.get('verified')) or ((w.get('scoreboardActions') or visual_changed) and (g['state']=='in' or (g['state']=='pre' and game_time(g)<=self.now()+120)))
                     if needed and pair not in summaries and self.now()>=self.next_detail.get(key,0):summaries.append(pair);self.next_detail[key]=self.now()+15
@@ -622,7 +655,7 @@ class Sports:
                 with self.lock:
                     # Only this league's own completed fetch may move its deadline later.
                     # Summary or other-league activity must never starve an idle league.
-                    for league in due:self.next_check[league]=self.now()+120 if league in failed else self._next(league,config)
+                    for league in due:self.next_check[league]=self.retry_after[league] if league in failed else self._next(league,config)
                     for league in team_changed-set(due):self.next_check[league]=min(self.next_check.get(league,self.now()),self._next(league,config))
                     self.save_cache(completed)
             finally:

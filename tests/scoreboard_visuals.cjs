@@ -33,7 +33,7 @@ print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
   const board=samples.widgets[0];
   Object.assign(board,{scoreboardInfo:'auto',scoreboardLayout:'adaptive',scoreboardLeague:'nfl',scoreboardDetails:true,scoreboardReplay:true});
   samples.scenes[0].widgets=samples.widgets;
-  for(const state of ['fieldGoal','kickoff','kickReturn','rush','half']){
+  for(const state of ['fieldGoal','kickoff','kickReturn','rush','pass','puntReturn','penalty','interception','touchdown','timeout','gameWeather','half']){
     const data=await call('preview',{samplesOnly:true,config:samples,timestamp:1797188400,sampleSports:{state}});
     const tracks=await page.evaluate(({c,sports})=>{
       const canvas=document.createElement('canvas');
@@ -44,11 +44,13 @@ print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
         return ball.length?Math.min(...ball):-1;
       });
     },{c:samples,sports:data.sports});
-    if(state==='half')assert.deepEqual(tracks,[-1,-1,-1,-1]);
+    if(['half','timeout','gameWeather'].includes(state))assert.deepEqual(tracks,[-1,-1,-1,-1]);
     else{
       assert(tracks.slice(0,3).every(x=>x>=0),state+' field visible '+tracks);
       assert.equal(tracks[3],-1);
-      if(state==='kickReturn')assert(tracks[0]<tracks[1]&&tracks[1]>tracks[2]);
+      if(['kickReturn','puntReturn'].includes(state))assert(tracks[0]<tracks[1]&&tracks[1]>tracks[2]);
+      if(state==='interception')assert(tracks[2]>tracks[0]);
+      if(state==='penalty')assert(tracks[0]>tracks[2]);
     }
   }
   const waiting=await page.evaluate(()=>{
