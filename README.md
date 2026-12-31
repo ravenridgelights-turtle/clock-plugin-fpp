@@ -4,6 +4,10 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.8
+
+- New Year's Eve now shows hours and minutes together, for example **5H 25M** or **1H 5M**. Under an hour it displays only minutes, and in the final minute the ball-drop animation shows unpadded seconds (for example **9**, not **09**). The stationary tower and midnight fireworks remain unchanged.
+
 ## Version 3.0.7
 
 - On New Year's Eve, the New Year card replaces the emoji with a stationary illuminated crystal ball and tower. No fireworks are drawn before the final-minute animation. Hidden icons remain hidden, and other holiday cards are unchanged.

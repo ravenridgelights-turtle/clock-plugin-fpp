@@ -147,10 +147,10 @@ def paint(tile,w,now,tz):
         if hh>=20 and ww>=27:
             title_h=max(7,hh//6);bottom_h=max(7,hh//6)
             label(tile,w,'NEW YEAR',(x,y,ww,title_h),'#ffe69a')
-            label(tile,w,f'{sec:02}',(x+1,y+title_h,ww-2,max(1,hh-title_h-bottom_h-1)),'#ffffff',True)
+            label(tile,w,str(sec),(x+1,y+title_h,ww-2,max(1,hh-title_h-bottom_h-1)),'#ffffff',True)
             label(tile,w,'SECONDS',(x,y+hh-bottom_h,ww,bottom_h-1),'#a8d8ff')
         else:
-            label(tile,w,f'{sec:02}',(x,y,ww,max(1,hh-1)),'#ffffff',True)
+            label(tile,w,str(sec),(x,y,ww,max(1,hh-1)),'#ffffff',True)
         progress=pixel((ww-1)*max(0,delta)/60)
         if progress:d.line((x,height-1,x+progress,height-1),fill=(255,204,75))
     else:

@@ -1,5 +1,9 @@
 # Changes
 
+## 3.0.8
+
+- Show both hours and minutes on New Year's Eve; omit zero hours and leading zeroes. Display unpadded seconds during the existing final-minute animation.
+
 ## 3.0.7
 
 - On New Year's Eve, replace the card's emoji with a static crystal ball and tower, without fireworks. Use only the largest remaining unit (H, M, S).

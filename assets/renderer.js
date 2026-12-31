@@ -355,7 +355,7 @@
     result.days=days;result.done=seconds===0;result.format=format;result.seconds=seconds;
     const sep=w.timeSeparator??':',timer=[h,m,s].map(pad).join(sep),dayLabel=durationDays+(w.daySuffix||'D');
     if(!seconds){result.value=w.doneText??'00:00:00';result.unit='';}
-    else if(format==='newyear-unit'){result.value=delta>=3600?Math.floor(delta/3600)+'H':delta>=60?Math.floor(delta/60)+'M':Math.max(1,Math.ceil(delta))+'S';result.unit='';result.tower=!!result.icon;result.icon='';}
+    else if(format==='newyear-unit'){result.value=delta>=3600?Math.floor(delta/3600)+'H '+(Math.floor(delta/60)%60)+'M':delta>=60?Math.floor(delta/60)+'M':Math.max(1,Math.ceil(delta))+'S';result.unit='';result.tower=!!result.icon;result.icon='';}
     else if(format==='days'){result.value=String(days);result.unit=days===1?(w.singleCaption||'DAY TO GO'):(w.manyCaption||'DAYS TO GO');}
     else if(format==='hms'){result.value=[durationDays*24+h,m,s].map(pad).join(sep);result.unit=w.hmsCaption||'HRS : MIN : SEC';}
     else if(format==='compact'){result.value=durationDays?dayLabel+' '+pad(h)+(w.hourSuffix||'H'):timer;result.unit=w.compactCaption||'TIME TO GO';}
@@ -444,9 +444,9 @@
       if(ww<2||hh<2)return true;rect(x,y,ww,hh,[7,13,32]);
       if(hh>=20&&ww>=27){
         const th=Math.max(7,Math.floor(hh/6)),bh=Math.max(7,Math.floor(hh/6));
-        label('NEW YEAR',x,y,ww,th,'#ffe69a');label(String(sec).padStart(2,'0'),x+1,y+th,ww-2,Math.max(1,hh-th-bh-1),'#ffffff',true);
+        label('NEW YEAR',x,y,ww,th,'#ffe69a');label(String(sec),x+1,y+th,ww-2,Math.max(1,hh-th-bh-1),'#ffffff',true);
         label('SECONDS',x,y+hh-bh,ww,bh-1,'#a8d8ff');
-      }else label(String(sec).padStart(2,'0'),x,y,ww,Math.max(1,hh-1),'#ffffff',true);
+      }else label(String(sec),x,y,ww,Math.max(1,hh-1),'#ffffff',true);
       const progress=round((ww-1)*Math.max(0,delta)/60);if(progress)line(x,height-1,x+progress,height-1,[255,204,75]);
     }else{
       bursts(width,height,-delta);

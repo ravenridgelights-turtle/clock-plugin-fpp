@@ -67,14 +67,14 @@ def newyear_phase(w, now, tz):
 
 def display_format(w, seconds):
     # Existing New Year widgets saved as Days or Compact automatically
-    # show just the largest remaining unit during the last 24 hours.
+    # show hours and minutes during the last 24 hours.
     return 'newyear-unit' if w.get('countdownPreset')=='newyear' and 0<seconds<=86400 else w.get('format')
 
 
 def newyear_value(delta):
-    # Count complete hours/minutes, then round seconds up so zero never
-    # appears before midnight; no mixed units or spurious 60M.
-    if delta>=3600:return f'{int(delta//3600)}H'
+    # Count complete hours/minutes; omit zero hours and do not zero-pad.
+    # Round seconds up so zero never appears before midnight.
+    if delta>=3600:return f'{int(delta//3600)}H {int(delta//60)%60}M'
     if delta>=60:return f'{int(delta//60)}M'
     return f'{max(1,math.ceil(delta))}S'
 

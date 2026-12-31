@@ -22,7 +22,7 @@ def build(width=128,height=64,**overrides):
 class NewYear(unittest.TestCase):
     def test_existing_days_preset_switches_to_hours(self):
         w=build()['widgets'][0]
-        for offset,value in ((86400,'24H'),(43200,'12H'),(3661,'1H'),(3600,'1H'),(3599.9,'59M'),(1500,'25M'),(61,'1M'),(59,'59S'),(1,'1S'),(.1,'1S')):
+        for offset,value in ((86400,'24H 0M'),(43200,'12H 0M'),(19500,'5H 25M'),(3900,'1H 5M'),(3661,'1H 1M'),(3600,'1H 0M'),(3599.9,'59M'),(1500,'25M'),(61,'1M'),(59,'59S'),(9,'9S'),(1,'1S'),(.1,'1S')):
             now=GOAL-timedelta(seconds=offset)
             self.assertEqual(describe(w,now,TZ)['value'],value)
         self.assertEqual(describe(w,GOAL-timedelta(days=2),TZ)['format'],'days')
@@ -48,6 +48,15 @@ class NewYear(unittest.TestCase):
             self.assertEqual(newyear_phase(w,GOAL-timedelta(seconds=offset),TZ),phase)
         self.assertEqual(newyear_phase(dict(w,newYearAnimation=False),GOAL,TZ),'')
         self.assertEqual(newyear_phase(dict(w,countdownPreset='christmas'),GOAL,TZ),'')
+
+    def test_final_seconds_are_not_zero_padded(self):
+        from clock.newyear import label
+        c=build()
+        with patch('clock.newyear.label',wraps=label) as draw:
+            render(c,(GOAL-timedelta(seconds=9)).timestamp())
+        labels=[call.args[2] for call in draw.call_args_list]
+        self.assertIn('9',labels)
+        self.assertNotIn('09',labels)
 
     def test_native_sizes_and_continuous_wall_clock(self):
         for width,height in ((16,8),(32,16),(64,32),(96,48),(128,64),(256,128),(32,64)):
