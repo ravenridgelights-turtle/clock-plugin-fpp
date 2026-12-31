@@ -52,6 +52,25 @@ def icon(w, now):
     return PRESETS.get(w.get('countdownPreset'),{}).get('icon',w.get('countdownIcon') or '📅')
 
 
+def remaining(w, now, tz):
+    goal=target(w,now,tz)
+    return goal.timestamp()-now.timestamp() if goal else None
+
+
+def newyear_phase(w, now, tz):
+    if w.get('type')!='countdown' or w.get('countdownPreset')!='newyear' or not w.get('newYearAnimation',True):
+        return ''
+    delta=remaining(w,now,tz)
+    if delta is None:return ''
+    return 'drop' if 0<delta<=60 else 'fireworks' if -90<delta<=0 else ''
+
+
+def display_format(w, seconds):
+    # Existing New Year widgets saved as Days or Compact automatically
+    # become a real timer during the last 24 hours.
+    return 'hms' if w.get('countdownPreset')=='newyear' and 0<seconds<=86400 else w.get('format')
+
+
 def describe(w, now, tz):
     goal = target(w,now,tz)
     result = dict(title=w.get('countdownTitle',PRESETS.get(w.get('countdownPreset'),{}).get('title','COUNTDOWN')),
@@ -63,17 +82,18 @@ def describe(w, now, tz):
     hours,leftover = divmod(leftover,3600)
     minutes,seconds_part = divmod(leftover,60)
     days = max(0,(goal.astimezone(now.tzinfo).date()-now.date()).days) if w.get('countdownDays') == 'calendar' else duration_days
-    result.update(days=days,done=seconds==0)
+    fmt=display_format(w,seconds)
+    result.update(days=days,done=seconds==0,format=fmt,seconds=seconds)
     sep=w.get('timeSeparator',':')
     timer=sep.join(f'{i:02}' for i in (hours,minutes,seconds_part))
     days_label=str(duration_days)+w.get('daySuffix','D')
     if not seconds:
         result.update(value=w.get('doneText','00:00:00'),unit='')
-    elif w.get('format')=='days':
+    elif fmt=='days':
         result.update(value=str(days),unit=w.get('singleCaption','DAY TO GO') if days==1 else w.get('manyCaption','DAYS TO GO'))
-    elif w.get('format')=='hms':
+    elif fmt=='hms':
         result.update(value=f'{duration_days*24+hours:02}'+sep+f'{minutes:02}'+sep+f'{seconds_part:02}',unit=w.get('hmsCaption','HRS : MIN : SEC'))
-    elif w.get('format')=='compact':
+    elif fmt=='compact':
         result.update(value=days_label+f' {hours:02}'+w.get('hourSuffix','H') if duration_days else timer,unit=w.get('compactCaption','TIME TO GO'))
     else:
         result.update(value=days_label+' '+timer,unit=w.get('fullCaption','DAYS · HRS : MIN : SEC'))
@@ -81,6 +101,6 @@ def describe(w, now, tz):
 
 
 def plain(w,data):
-    if data['target'] and not data['done'] and w.get('format')=='days':
+    if data['target'] and not data['done'] and data.get('format',w.get('format'))=='days':
         return str(data['days'])+w.get('daySuffix','D')
     return data['value']

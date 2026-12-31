@@ -1,5 +1,11 @@
 # Changes
 
+## 3.0.6
+
+- Show hours, minutes and seconds on all New Year countdown presets during the final 24 hours.
+- Render a synchronized final-minute crystal ball drop, lighted tower, large seconds and 90 seconds of midnight fireworks in native panel resolution; simplify for smaller widget boxes.
+- Add editor-only ball-drop and fireworks simulations. Preserve configured time zone, scene layout and FPP playback ownership.
+
 ## 3.0.5
 
 - Keep actual football plays and enforced penalties separate, including consecutive drive entries and late same-ID corrections. Show readable yellow-flag pages for team, foul, yardage, no play, declined or offsetting status and confirmed final ball spot.

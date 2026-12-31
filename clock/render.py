@@ -1006,7 +1006,7 @@ def paint_countdown(tile, w, now, tz):
             y = top+i*available//len(lines)
             row(line,y,max(1,(i+1)*available//len(lines)-i*available//len(lines)),dict(label,color=w['color']))
     elif w.get('countdownStyle') == 'badge':
-        value = data['value']+(' '+(w.get('singleDay','DAY') if data['days']==1 else w.get('manyDays','DAYS'))) if w.get('format')=='days' and data['days'] is not None else data['value']
+        value = data['value']+(' '+(w.get('singleDay','DAY') if data['days']==1 else w.get('manyDays','DAYS'))) if data.get('format',w.get('format'))=='days' and data['days'] is not None else data['value']
         row(value,top,available,part_style(w,'value'))
     else:
         footer = max(1,available//4) if data['unit'] and w.get('textStyles',{}).get('caption',{}).get('visible',True) else 0
@@ -1093,7 +1093,10 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
         from .clock_faces import paint
         paint(tile,w,now,config,weather)
     elif kind=='countdown':
-        if w.get('countdownStyle','plain')!='plain':paint_countdown(tile,w,now,config['timezone'])
+        if countdown_api.newyear_phase(w,now,config['timezone']):
+            from .newyear import paint
+            paint(tile,w,now,config['timezone'])
+        elif w.get('countdownStyle','plain')!='plain':paint_countdown(tile,w,now,config['timezone'])
         else:
             data=countdown_api.describe(w,now,config['timezone'])
             value=countdown_api.plain(w,data)
@@ -1191,7 +1194,8 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
         w=dict(original,_sceneDuration=scene_duration) if original['type']=='scoreboard' else original
         stage=widget_effects.timing(w,scene_time,scene_duration)[0]
         live_overlay=w['type']=='scoreboard' and any(w['id'] in scores.get(key,{}) for key in ('_celebrations','_replays'))
-        intrinsic=animated(dict(w,layerAnimate=False)) or (w['type']=='image' and images and images.is_animated(w['image'])) or live_overlay
+        newyear_live=bool(countdown_api.newyear_phase(w,now,config['timezone']))
+        intrinsic=newyear_live or animated(dict(w,layerAnimate=False)) or (w['type']=='image' and images and images.is_animated(w['image'])) or live_overlay
         pixels=w['w']*w['h']
         if stage not in (0,4) and w['type']=='text' and w.get('textMotion')=='path' and w.get('textFlow')!='words':
             value=shown_content(w,now,weather,config['timezone'])
@@ -1200,7 +1204,7 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
             base=old_bases.get(w['id'])
             if base is None:base=_paint_widget(config,w,now,weather,scores,images,scene_time,logos)
             base_tiles[w['id']]=base;base_pixels+=pixels;w=dict(w,_baseTile=base)
-        if live_overlay or w.get('blendMode','normal')!='normal' or stage in (1,3) or (stage not in (0,4) and (animated(w) or (w['type']=='image' and images and images.is_animated(w['image'])))):
+        if newyear_live or live_overlay or w.get('blendMode','normal')!='normal' or stage in (1,3) or (stage not in (0,4) and (animated(w) or (w['type']=='image' and images and images.is_animated(w['image'])))):
             if group is not None:
                 layers.append(group)
                 group = None
@@ -1219,12 +1223,15 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
 def brightness_lut(value):return [round(i*value/100) for i in range(256)]*3
 
 
-def compose(plan, elapsed=0,scene_time=None,scene_duration=None):
+def compose(plan, elapsed=0,scene_time=None,scene_duration=None,wall_timestamp=None):
     config = plan['config']
     frame = Image.new('RGBA', (config['width'], config['height']))
     for layer in plan['layers']:
         if isinstance(layer, dict):
-            tile = paint_widget(config, layer, plan['now'], plan['weather'], plan['scores'], plan['images'], elapsed,scene_time,scene_duration,plan.get('logos'))
+            now=plan['now']
+            if wall_timestamp is not None and layer.get('type')=='countdown' and layer.get('countdownPreset')=='newyear':
+                now=datetime.fromtimestamp(wall_timestamp,timezone.utc).astimezone(now.tzinfo)
+            tile = paint_widget(config, layer, now, plan['weather'], plan['scores'], plan['images'], elapsed,scene_time,scene_duration,plan.get('logos'))
             layer_effects.place(frame,tile,layer)
         else:
             frame.alpha_composite(layer)

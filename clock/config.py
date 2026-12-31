@@ -377,6 +377,7 @@ def _validate_layout(raw, nested=False):
         w['trigger'] = bool(v.get('trigger', False)) and w['type'] == 'countdown'
         if w['type'] == 'countdown':
             w['countdownPreset'] = choice(v.get('countdownPreset','custom'),('custom','christmas','newyear','halloween'),'holiday preset')
+            w['newYearAnimation'] = bool(v.get('newYearAnimation',True))
             w['countdownStyle'] = choice(v.get('countdownStyle','plain'),('plain','card','badge'),'countdown style')
             w['countdownDays'] = choice(v.get('countdownDays','duration'),('calendar','duration'),'countdown day counting')
             w['countdownTitle'] = str(v.get('countdownTitle',{'christmas':'CHRISTMAS','newyear':'NEW YEAR','halloween':'HALLOWEEN'}.get(w['countdownPreset'],'COUNTDOWN')))[:60]

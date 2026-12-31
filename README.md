@@ -4,6 +4,12 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.6
+
+- New Year countdowns automatically show total hours, minutes and seconds during the final 24 hours, including existing holiday cards saved in Days mode.
+- At 60 seconds remaining, a luminous faceted ball descends a lit tower alongside a large seconds counter. At local midnight, layered animated fireworks surround the greeting and year for 90 seconds. Artwork is generated at native panel resolution without downloading or decoding video.
+- Under a New Year countdown’s content settings, use **Final minute ball drop + midnight fireworks**, **Preview ball drop** or **Preview fireworks**. Use the entire panel for the most detailed animation; small boxes automatically simplify. Preview samples do not change the live countdown or start playback. Make sure the countdown scene remains active at midnight. Existing FPP playback priority and the configured time zone are unchanged.
+
 ## Version 3.0.5
 
 - Football replays show a completed pass or run before a related penalty. A yellow flag marks enforcement, with separate readable captions for the team, foul, yards, no play, declined or offsetting status, automatic first down when reported and the final confirmed ball spot. A nullified snap is not animated as a real play.

@@ -109,7 +109,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.5')
+                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.6')
 
     def current_weather(self):
         settings=self.config['weather']
@@ -442,7 +442,9 @@ class Clock:
         visible=dict(view,widgets=[
             dict(w,layerAnimate=False) if widget_effects.one_shot(w) and widget_effects.layer_finished(w,elapsed) else w
             for w in view['widgets'] if widget_effects.timing(w,elapsed,duration)[0] not in (0,4)])
-        return bool(self.render_plan and any(self.render_plan.get('scores',{}).get(k) for k in ('_celebrations','_replays'))) or self.images.moving(visible) or widget_effects.moving(view,elapsed,duration) or bool(key and key!=getattr(self,'transition_key',None))
+        local_now=datetime.fromtimestamp(self.now(),timezone.utc).astimezone(zone(view['timezone']))
+        newyear=any(countdown_api.newyear_phase(w,local_now,view['timezone']) for w in visible['widgets'] if not w.get('hidden'))
+        return newyear or bool(self.render_plan and any(self.render_plan.get('scores',{}).get(k) for k in ('_celebrations','_replays'))) or self.images.moving(visible) or widget_effects.moving(view,elapsed,duration) or bool(key and key!=getattr(self,'transition_key',None))
 
     def visual_deadline(self,at):
         if not self.active_config or self.state['state']!='running':return None
@@ -459,7 +461,7 @@ class Clock:
     def render_key(self,view,ident,now,weather,scores,timing=(0,None)):
         local_now=datetime.fromtimestamp(now,timezone.utc).astimezone(zone(view['timezone']))
         goals=[(w,countdown_api.target(w,local_now,view['timezone'])) for w in view['widgets'] if w['type']=='countdown']
-        fast=any(w.get('format')!='days' and goal and goal.timestamp()>now for w,goal in goals) or any(w['type']=='clock' and (w.get('seconds') or w.get('style')=='ring' or w.get('clockShowDate') and '%S' in w.get('clockDateFormat','')) or
+        fast=any(goal and (goal.timestamp()>now and countdown_api.display_format(w,math.ceil(goal.timestamp()-now))!='days' or countdown_api.newyear_phase(w,local_now,view['timezone'])) for w,goal in goals) or any(w['type']=='clock' and (w.get('seconds') or w.get('style')=='ring' or w.get('clockShowDate') and '%S' in w.get('clockDateFormat','')) or
                   '{second}' in w.get('textTemplate','').lower() or
                   any(s.get('visible',True) and '{second}' in s.get('text','').lower()
                       for s in w.get('textStyles',{}).values()) or
@@ -477,7 +479,7 @@ class Clock:
                     if -1<=now-game.get('observedAt',0)-offset<17:
                         fast=True
                         break
-        arrivals=tuple((w['id'],bool(goal and goal.timestamp()<=now)) for w,goal in goals)
+        arrivals=tuple((w['id'],bool(goal and goal.timestamp()<=now),countdown_api.newyear_phase(w,local_now,view['timezone'])) for w,goal in goals)
         # Rotate only visible footer pages, without a new sports fetch or per-frame rebuild.
         pages=tuple(int(now//w.get('scoreboardPageSeconds',4)) for w in view['widgets']
                     if w['type']=='scoreboard' and w.get('scoreboardInfo') in ('rotate','scoringSummary') and not w.get('hidden')
@@ -520,7 +522,7 @@ class Clock:
         if ready and not ready(activate=force and not (self.model_cache or {}).get('isActive')):
             self.frame_retry=self.monotonic()+.003;self.pacer.backpressure=True;return
         render_start=time.monotonic();render_cpu=time.thread_time()
-        frame=compose(self.render_plan,elapsed,elapsed,duration);data=frame.tobytes()
+        frame=compose(self.render_plan,elapsed,elapsed,duration,wall_timestamp=now);data=frame.tobytes()
         cpu=time.thread_time()-render_cpu;render_time=time.monotonic()-render_start
         self.transition_key=transition_key;changed=self.frame_bytes is None or data!=self.frame_bytes
         sent=changed or force;accepted=True;send_time=send_cpu=0

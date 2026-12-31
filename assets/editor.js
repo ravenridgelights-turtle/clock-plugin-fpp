@@ -160,12 +160,21 @@
     $('sim-apply').disabled=!!paused;
     comparison?.updatePlays();
   }
+  let newYearPreview=null;
   function visibleLayout(){return config.widgets.some(w=>w.hidden)?{...config,widgets:config.widgets.filter(w=>!w.hidden)}:config;}
   function draw(){
     if(!config||!$('show-preview').checked||!previewInView||(previewPaused()&&!draft)||document.hidden||disposed)return;
     try{
       if($('follow-scenes').checked&&!dirty){const playing=playingScene();if(playing?.id&&playing.id!==config.selectedScene)selectScene(playing.id,true,false);}
-      const preview=visibleLayout(),{timestamp,weather,sports}=comparison.inputs(live);
+      let preview=visibleLayout();const {timestamp,weather,sports}=comparison.inputs(live);
+      if(newYearPreview){
+        const age=(performance.now()-newYearPreview.started)/1000,stamp=newYearPreview.target+1000*(newYearPreview.offset+age);
+        if(stamp>=newYearPreview.target+90000||!preview.widgets.some(w=>w.id===newYearPreview.id)){newYearPreview=null;schedulePreview();}
+        else preview={...preview,widgets:preview.widgets.map(w=>w.id===newYearPreview.id?{...w,_newYearPreviewTimestamp:stamp}:w)};
+      }
+      // A live countdown can enter the final minute while the editor is open.
+      if(window.TurtleRenderer.newYearMoving(preview,timestamp,tz())&&timerRate!==(config.animationFPS||2))schedulePreview();
+
       if(!draft){
       updateVideoPreview();
       const nextFonts=preview.widgets.flatMap(w=>[w.font,w.countdownLabelFont,w.celebrationFont,...(w.celebrationCustom?.widgets||[]).map(a=>a.font),...Object.values(w.scoreboardText||{}).map(style=>style.font),...Object.values(w.textStyles||{}).map(style=>style.font)]).join(',');
@@ -249,7 +258,7 @@
   }
   function schedulePreview(){
     if(!config||!$('show-preview').checked||!previewInView||(previewPaused()&&!draft)||document.hidden||disposed){clearInterval(timer);timer=null;timerRate=0;return;}
-    const moving=window.TurtleRenderer.isMoving(visibleLayout(),live.images||[])||config.widgets.some(w=>live.sports?._celebrations?.[w.id]||live.sports?._replays?.[w.id])||comparison?.replay?.(),rate=moving?(config.animationFPS||2):1;
+    const moving=!!newYearPreview||window.TurtleRenderer.newYearMoving(visibleLayout(),now(),tz())||window.TurtleRenderer.isMoving(visibleLayout(),live.images||[])||config.widgets.some(w=>live.sports?._celebrations?.[w.id]||live.sports?._replays?.[w.id])||comparison?.replay?.(),rate=moving?(config.animationFPS||2):1;
     if(timer&&timerRate===rate)return;clearInterval(timer);timerRate=rate;timer=setInterval(draw,1000/rate);
   }
   async function previewToggle(returning=false){
@@ -2167,6 +2176,23 @@
         if(w.countdownIconMode==='custom')field(grid,w,'countdownIcon','Icon / emoji (Windows: Win + .)','text',null,true);
         fontControls(grid,w,'countdownLabelFont','Title / caption font');
         wrap.append(element('p','small text-body-secondary mt-2','Holiday cards work best around 100 × 32 pixels or larger. Compact badge fits a shorter box. Drag to resize everything together.'));
+      }
+      if(w.countdownPreset==='newyear'){
+        if(w.newYearAnimation==null)w.newYearAnimation=true;
+        check(wrap,w,'newYearAnimation','Final minute ball drop + midnight fireworks',true);
+        wrap.append(element('p','small text-body-secondary','Automatically switches to hours, minutes and seconds in the last 24 hours. Fireworks run for 90 seconds after midnight. Use a full-panel widget for the largest animation.'));
+        const buttons=element('div','tc-actions');wrap.append(buttons);
+        for(const [title,offset] of [['Preview ball drop',-60],['Preview fireworks',0]]){
+          const b=element('button','btn btn-outline-secondary btn-sm',title);b.type='button';buttons.append(b);
+          b.addEventListener('click',()=>{
+            const target=TurtleRenderer.countdownTarget(w,now(),tz());
+            if(!Number.isFinite(target)){message('Choose a valid New Year target first.',true);return;}
+            newYearPreview={id:w.id,target,offset,started:performance.now()};
+            if(!$('show-preview').checked)$('show-preview').click();
+            schedulePreview();draw();
+          });
+        }
+        const stop=element('button','btn btn-outline-secondary btn-sm','Back to live countdown');stop.type='button';buttons.append(stop);stop.addEventListener('click',()=>{newYearPreview=null;schedulePreview();draw();});
       }
       if(w.countdownPreset!=='custom'){
         if(w.trigger)w.repeatYearly=false;

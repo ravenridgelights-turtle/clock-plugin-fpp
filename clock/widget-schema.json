@@ -483,6 +483,7 @@
       "actionType": "sequence",
       "busyPolicy": "skip",
       "countdownPreset": "custom",
+      "newYearAnimation": true,
       "countdownStyle": "card",
       "countdownDays": "calendar",
       "countdownTitle": "COUNTDOWN",
