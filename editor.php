@@ -211,7 +211,8 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
             <button type="button" class="btn btn-sm" data-play="rush">Run</button>
             <button type="button" class="btn btn-sm" data-play="pass">Pass</button>
             <button type="button" class="btn btn-sm" data-play="puntReturn">Punt return</button>
-            <button type="button" class="btn btn-sm" data-play="penalty">Penalty</button>
+            <button type="button" class="btn btn-sm" data-play="penalty">No-play penalty</button>
+            <button type="button" class="btn btn-sm" data-play="playPenalty">Pass + penalty</button>
             <button type="button" class="btn btn-sm" data-play="interception">Interception</button>
             <button type="button" class="btn btn-sm" data-play="touchdown">Touchdown</button>
             <button type="button" class="btn btn-sm" data-play="timeout">Timeout</button>
@@ -301,7 +302,8 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
             <option value="fieldGoal">Football · field goal</option><option value="kickoff">Football · touchback</option>
             <option value="pass">Football · Pass</option>
             <option value="puntReturn">Football · Punt return</option>
-            <option value="penalty">Football · Penalty</option>
+            <option value="penalty">Football · No-play penalty</option>
+            <option value="playPenalty">Football · Pass + penalty</option>
             <option value="interception">Football · Interception</option>
             <option value="touchdown">Football · Touchdown</option>
             <option value="timeout">Football · Timeout</option>

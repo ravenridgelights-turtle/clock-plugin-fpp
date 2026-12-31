@@ -1,5 +1,11 @@
 # Changes
 
+## 3.0.5
+
+- Keep actual football plays and enforced penalties separate, including consecutive drive entries and late same-ID corrections. Show readable yellow-flag pages for team, foul, yardage, no play, declined or offsetting status and confirmed final ball spot.
+- Recover recent drive entries from the selected game summary within the existing bounded polling queue. Do not invent missing paths or replay a nullified snap.
+- Finish queued penalties before a timeout banner and add no-play and pass-plus-penalty preview samples with duration-aware controls.
+
 ## 3.0.4
 
 - Look up game weather from the actual event venue, including a verified city fallback, and display it in the automatic Game day footer.

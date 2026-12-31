@@ -60,8 +60,11 @@ class CompactFeed(unittest.TestCase):
     def test_no_play_only_animates_an_enforced_penalty(self):
         play=feed('Penalty','PENALTY PSU False Start 5 yards from PSU31 to PSU26. NO PLAY',69,74,5)['play']
         self.assertEqual((play['start'],play['end'],play['title'],play['detail']),(31,26,'PENALTY 5 YD','PSU FALSE START'))
-        self.assertNotIn('play',feed('Penalty','PENALTY PSU 5 yards declined',69,69,0))
-        self.assertNotIn('play',feed('Rush','NO PLAY. PENALTY OFFSETTING',69,69,0))
+        declined=feed('Penalty','PENALTY PSU 5 yards declined',69,69,0)['play']
+        self.assertEqual((declined['penaltyStatus'],declined['start'],declined['end']),('DECLINED',31,31))
+        offset=feed('Rush','NO PLAY. PENALTY OFFSETTING',69,69,0)['play']
+        self.assertEqual(offset['penaltyStatus'],'OFFSETTING')
+        self.assertNotIn('prior',offset)
 
     def test_punt_stops_at_catch_then_returns_the_other_way(self):
         for text in ('A punt 40 yards to the KEN34 B return 14 yards to the KEN48',

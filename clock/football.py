@@ -1,11 +1,13 @@
 """Bounded, visual-only football play data. No score or sequence actions."""
 import re
+import textwrap
 
 from .game_info import obj, short, strings, field_position
 
 LEAGUES=('nfl','ncaaf')
-SAMPLES=('kickoff','kickReturn','fieldGoal','rush','pass','puntReturn','penalty','interception','touchdown')
+SAMPLES=('kickoff','kickReturn','fieldGoal','rush','pass','puntReturn','penalty','playPenalty','interception','touchdown')
 DURATION=6
+PLAY_LEAD=4
 
 
 def enabled(w):
@@ -103,8 +105,9 @@ def parse_play(game,raw):
     text=short(play.get('text'),400).upper().split('ORIGINAL PLAY')[0]
     if not ident or not (kind or text) or game.get('state')!='in' or halftime(game):return
     desc=kind+' '+text
-    if re.search(r'NULLIFIED|END (?:OF |QUARTER)|TIME[ -]?OUT|COIN TOSS',desc):return
-    penalty='PENALTY' in desc and not re.search(r'DECLINED|OFFSETTING|OFFSET\b',desc)
+    penalty='PENALTY' in desc
+    if re.search(r'END (?:OF |QUARTER)|TIME[ -]?OUT|COIN TOSS',kind if penalty else desc):return
+    if 'NULLIFIED' in desc and not penalty:return
     if 'NO PLAY' in desc and not penalty:return
     begin,end=[obj(play.get(k)) for k in ('start','end')]
     kicker=team_code(game,begin.get('team'))
@@ -141,21 +144,95 @@ def parse_play(game,raw):
         point=position(game,spot)
         if point is not None:named.append((pre,point))
     if penalty:
-        foul=text.split('PENALTY',1)[-1]
-        yards=re.search(r'\b(\d{1,2})[ -]*(?:YDS?|YARDS?)\b',foul)
-        reason=next((s for s in ('FALSE START','OFFSIDE','HOLDING','DELAY OF GAME','PASS INTERFERENCE','FACEMASK',
-                                 'ILLEGAL SHIFT','ILLEGAL CONTACT','ILLEGAL FORMATION','UNSPORTSMANLIKE','PERSONAL FOUL','ROUGHING') if s in foul),'')
-        if not (yards or reason or named):return
-        # A flag marked NO PLAY still moves the ball if it was enforced.
-        for pre,spot in re.findall(r'\b(FROM|TO) (?:THE )?([A-Z][A-Z0-9]{0,7}?\s*\d{1,2}|50)\b',foul):
-            point=position(game,spot)
-            if point is None:continue
-            if pre=='FROM':start=point
-            if pre=='TO':stop=point
-        label='PENALTY'+(' '+yards[1]+' YD' if yards else '')
+        # ESPN may put both the snap and its enforcement in one play, or
+        # send the penalty as another drive entry. Never use the enforced
+        # end position as the catch/run position for the original snap.
+        prefix,sep,foul=text.partition('PENALTY')
+        if not sep:foul=text
+        extra_fouls=[]
+        if 'PENALTY' in foul:
+            foul,*extra_fouls=foul.split('PENALTY')
+            extra_fouls=extra_fouls[:2]  # bounded caption time, no guessed intermediate yard lines
+
+        no_play=bool(re.search(r'NO[ -]PLAY|NULLIFIED',desc))
+        declined=bool(re.search(r'\bDECLINED\b',foul))
+        offset=bool(re.search(r'\bOFFSET(?:TING)?\b',foul))
+        yards=re.search(r'\b(\d{1,2})[ -]*(?:YDS?|YARDS?)\b',foul) or re.search(r'\b(\d{1,2})[ -]*(?:YDS?|YARDS?) PENALTY',kind+' '+text)
+        reason=next((v for v in (
+            'ROUGHING THE PASSER','ROUGHING THE KICKER','DEFENSIVE PASS INTERFERENCE',
+            'OFFENSIVE PASS INTERFERENCE','PASS INTERFERENCE','FALSE START','OFFSIDE',
+            'NEUTRAL ZONE INFRACTION','ENCROACHMENT','DEFENSIVE HOLDING','OFFENSIVE HOLDING',
+            'HOLDING','DELAY OF GAME','FACEMASK','FACE MASK','ILLEGAL BLOCK',
+            'ILLEGAL SHIFT','ILLEGAL CONTACT','ILLEGAL FORMATION','ILLEGAL MOTION',
+            'ILLEGAL SUBSTITUTION','ILLEGAL USE OF HANDS','ILLEGAL PROCEDURE','ILLEGAL FORWARD PASS',
+            'CHOP BLOCK','BLOCK IN THE BACK','KICK CATCH INTERFERENCE','RUNNING INTO THE KICKER',
+            'UNSPORTSMANLIKE CONDUCT','UNSPORTSMANLIKE','PERSONAL FOUL','TARGETING',
+            'HORSE COLLAR','UNNECESSARY ROUGHNESS','INTENTIONAL GROUNDING','ROUGHING',
+            'INELIGIBLE RECEIVER','TOO MANY MEN','CLIPPING','TRIPPING','ILLEGAL')
+            if v in foul),'')
+        # The abbreviation immediately after PENALTY [ON] is preferred.
         side=team_code(game,re.split(r'[ ,.-]',foul.strip().removeprefix('ON '))[0])
+        if not side:side=named_team(game,foul.split(' FROM ')[0].split(' TO ')[0].split(' ENFORCED ')[0])
+        enforcement_start=None
+        for pre,where in re.findall(r'\b(FROM|TO|ENFORCED AT) (?:THE )?([A-Z][A-Z0-9]{0,7}?\s*\d{1,2}|50)\b',foul):
+            point=position(game,where)
+            if point is None:continue
+            if pre in ('FROM','ENFORCED AT'):enforcement_start=point
+            if pre=='TO':stop=point
+        prior=None
+        prefix=prefix.strip(' .,-;')
+        if prefix and not no_play and not offset:
+            snap_kind=kind if 'PENALTY' not in kind else next((v for pattern,v in (
+                (r'INTERCEPT','Interception'),(r'PUNT','Punt'),(r'KICKOFF|KICKS OFF','Kickoff'),
+                (r'FIELD GOAL','Field Goal'),(r'INCOMPLETE','Pass Incompletion'),
+                (r'PASS|COMPLETE','Pass Reception'),(r'SACK','Sack'),(r'RUSH|RUN|RAN','Rush'))
+                if re.search(pattern,prefix)),'')
+            # A stated gain or spot in the snap text is independent of the
+            # penalty. statYardage/end in the combined record may be net.
+            gain_match=re.search(r'\b(?:FOR|GAIN OF|LOSS OF)\s+(-?\d{1,3})[ -]+(?:YD|YARD)',prefix)
+            snap_gain=int(gain_match[1]) if gain_match else None
+            if snap_gain is None and (m:=re.search(r'\b(-?\d{1,3})[ -]+(?:YD|YARD)[S]? (?:PASS|RUN|RUSH)',prefix)):snap_gain=int(m[1])
+            if gain_match and 'LOSS OF' in gain_match[0]:snap_gain=-abs(snap_gain)
+            snap_end=None
+            points=[position(game,v) for v in re.findall(r'\b(?:TO|AT) (?:THE )?([A-Z][A-Z0-9]{0,7}?\s*\d{1,2}|50)\b',prefix)]
+            if points and points[-1] is not None:snap_end=points[-1]
+            elif enforcement_start is not None:snap_end=enforcement_start
+            elif snap_gain is not None and kicker and start is not None:snap_end=checked(start+direction*snap_gain)
+            elif declined:snap_end=stop
+            if snap_kind and re.search(r'PASS|COMPLETE|RUSH|RUN|RAN|SACK|INTERCEPT|PUNT|KICK|FIELD GOAL',prefix):
+                clean_game=dict(game,info=dict(game.get('info',{}),yard=''))
+                actual=dict(play,id=ident+':snap',type=dict(text=snap_kind),text=prefix,
+                            start=dict(begin,possessionText=spot_name(game,start)),
+                            end=dict(end,possessionText=spot_name(game,snap_end),yardLine=None),
+                            statYardage=snap_gain,scoreValue=None,scoringPlay=False)
+                prior=parse_play(clean_game,actual)
+                if prior and prior['start'] is None:prior['start']=start
+        if enforcement_start is not None:start=enforcement_start
+        elif prior:
+            # No invented flag spot if the actual snap endpoint is unknown.
+            start=prior['end']
+        elif prefix and not no_play:
+            start=None
+        if declined or offset:start=stop
+        label='PENALTY'+(' '+yards[1]+' YD' if yards else '')
         extra=' '.join(filter(None,(side,reason or 'PENALTY')))
-        flags['penalty']=True
+        flags.update(penalty=True,noPlay=no_play,penaltyTeam=side,penaltyReason=reason,penaltyStatus='DECLINED' if declined else 'OFFSETTING' if offset else 'NO PLAY' if no_play else '')
+        if re.search(r'\bHALF (?:THE )?DISTANCE\b',foul):flags['penaltyExtra']='HALF DISTANCE'
+        elif re.search(r'\bAUTOMATIC FIRST DOWN\b',foul):flags['penaltyExtra']='AUTO FIRST DOWN'
+        if extra_fouls:
+            # The final authoritative spot is all we know when multiple calls
+            # share a record. Show each reported flag; do not animate a net
+            # movement as if it was a single enforcement.
+            start=None
+            stop=position(game,last)
+            if stop is None:stop=field_position(game)
+            additional=[]
+            for i,part in enumerate(extra_fouls):
+                empty=dict(game,info=dict(game.get('info',{}),yard='',possession=''))
+                other=parse_play(empty,dict(id=ident+':flag'+str(i),type=dict(text='Penalty'),text='PENALTY '+part))
+                if other:additional.extend(penalty_pages(other))
+            if additional:flags['additionalFlags']=additional
+        if prior:flags['prior']=prior
     elif interception or kickoff or field_goal or punt:
         arc=True
         name=re.split(r'\b(?:KICKS?|KICKOFF|PUNTS?|FIELD GOAL|MISSES|MAKES|GOOD|\d+\s*(?:-|YD|YARD))',text,1)[0].strip(' .,-')
@@ -219,13 +296,15 @@ def parse_play(game,raw):
         elif label=='INCOMPLETE':
             extra='OVERTURNED' if 'OVERTURNED' in text else 'INCOMPLETE'
         elif gain is not None:label+=' '+str(gain)+' YD'
+        if start is None:start=next((point for pre,point in named if pre=='FROM'),None)
+        if stop is None:stop=next((point for pre,point in reversed(named) if pre=='TO'),None)
         if gain is not None and kicker and (kicker==fin or td) and 'FUMBLE' not in kind:
             if start is None and stop is not None:start=checked(stop-direction*gain)
             if stop is None and start is not None:stop=checked(start+direction*gain)
         arc='PASS' in kind
     spot=spot_name(game,stop) if not field_goal and stop not in (0,100) else ''
     if not extra:extra='BALL '+spot if spot else ''
-    return dict(id=ident,title=label,detail=extra[:30],spot=spot,start=start,landing=landing,end=stop,arc=arc,**flags)
+    return dict(id=ident,title=label,detail=extra[:48],spot=spot,start=start,landing=landing,end=stop,arc=arc,**flags)
 
 
 def timeout(game,raw,status=''):
@@ -267,18 +346,51 @@ def add_summary(game,data):
         receiver(game,sources,opening)
         return
     plays=strings(current.get('plays'))
-    if not plays and history:plays=strings(obj(history[-1]).get('plays'))
+    if history:
+        earlier=strings(obj(history[-1]).get('plays'))
+        if not plays:plays=earlier
+        elif earlier:
+            # Across a turnover or drive transition, ESPN may move the
+            # penalty into the previous drive. Deduplicate overlapping IDs.
+            current_ids={str(obj(p).get('id')) for p in plays}
+            plays=[p for p in earlier[-4:] if str(obj(p).get('id')) not in current_ids]+plays
+
     if game.get('timeout'):return
     raw=obj(plays[-1]) if plays else obj(obj(data.get('situation')).get('lastPlay'))
     if obj(raw.get('period')).get('number',game.get('period'))!=game.get('period'):return
     if any(str(raw.get(k+'Score',game[k]['score']))!=game[k]['score'] for k in ('home','away')):return
-    if game.get('lastPlayId') and game['lastPlayId']!=str(raw.get('id')):
-        # The timeout may have been added to the drive before situation.lastPlay changes.
-        same_clock=short(obj(raw.get('clock')).get('displayValue')).lstrip('0')==game.get('clock','').lstrip('0')
-        if not same_clock or not timeout(game,raw):return
+    current_id=game.get('lastPlayId')
+    prior_raw=obj(plays[-2]) if len(plays)>1 else {}
+    parsed=parse_play(game,raw)
+    same_clock=short(obj(raw.get('clock')).get('displayValue')).lstrip('0')==game.get('clock','').lstrip('0')
+    if current_id and current_id!=str(raw.get('id')):
+        if same_clock and timeout(game,raw):pass
+        elif not (parsed and parsed.get('penalty') and same_clock and current_id==str(prior_raw.get('id'))):return
     if raw.get('id'):game['lastPlayId']=short(str(raw['id']),64)
     if timeout(game,raw):return
-    if play:=parse_play(game,raw):game['play']=play
+    if parsed:
+        # Adjacent real play at the same stoppage, not a fabricated snap.
+        # The preceding real play remains separate from NO PLAY enforcement.
+        prev_clock=short(obj(prior_raw.get('clock')).get('displayValue')).lstrip('0')
+        raw_clock=short(obj(raw.get('clock')).get('displayValue')).lstrip('0')
+        if (parsed.get('penalty') and not parsed.get('prior') and prior_raw
+                and raw_clock and raw_clock==prev_clock
+                and obj(prior_raw.get('period')).get('number',game.get('period'))==game.get('period')):
+            previous=parse_play(dict(game,info=dict(game.get('info',{}),yard='',possession='')),prior_raw)
+            if previous and not previous.get('penalty') and previous['id']!=parsed['id']:
+                parsed['preceding']=previous
+                if parsed['start'] is None and parsed.get('penaltyStatus') not in ('DECLINED','OFFSETTING'):parsed['start']=previous['end']
+        game['play']=parsed
+        # At most four current-period drive entries, with no live end-spot
+        # fallback on historical entries. The replay queue only replays entries
+        # after a known anchor, not arbitrary old history.
+        recent=[]
+        historical=dict(game,info=dict(game.get('info',{}),yard='',possession=''))
+        for row in plays[-4:-1]:
+            row=obj(row)
+            if obj(row.get('period')).get('number',game.get('period'))!=game.get('period'):continue
+            if event:=parse_play(historical,row):recent.append(event)
+        game['recentPlays']=recent+[parsed]
 
 
 def reconcile(game,old,summary,at):
@@ -302,6 +414,16 @@ def reconcile(game,old,summary,at):
             if previous:game['lastPlayId']=previous
             game.pop('play',None)
             return
+    p=game.get('play',{});before=old.get('play',{})
+    if current==previous and p and old.get('recentPlays') and not game.get('recentPlays'):
+        game['recentPlays']=old['recentPlays'][:-1]+[p]
+    if p.get('penalty') and before.get('penalty') and p.get('id')==before.get('id') and p.get('title')==before.get('title'):
+        # Summary normally supplies the full text and adjacent play.
+        for k in ('preceding','prior'):
+            if k in before and k not in p and not (k=='prior' and p.get('noPlay')):p[k]=before[k]
+    if older and before.get('penalty') and 0<=at-old.get('observedAt',0)<=15:
+        game['play']=before;game['lastPlayId']=previous
+        return
     if summary and 0<=at-old.get('observedAt',0)<=8:
         # A summary can arrive just behind the live scoreboard.
         if old.get('play') and (older or (not current and not info.get('lastPlay'))):
@@ -335,23 +457,102 @@ class Replays:
             baseline=not old or sig!=old[0] or not 0<=now-old[1]<90
             if baseline:self.clear(ident)
             seen=[] if baseline else old[2]
-            if halftime(g) or g.get('timeout') or g['state']=='pre':
+            if halftime(g) or g['state']=='pre':
                 self.active.pop(ident,None)
                 self.pending.pop(ident,None)
                 self.state[ident]=(sig,now,seen)
                 continue
-            play=g.get('play')
-            # Replace an overturned call in place without starting another replay.
-            for pool in (self.pending,self.active):
-                event=pool.get(ident)
-                if event and event['play']['id']==g.get('lastPlayId'):
-                    if play:event['play']=play
-                    else:pool.pop(ident,None)
-            if play and play['id'] not in seen:
-                seen.append(play['id'])
-                if not baseline:
-                    self.pending[ident]=dict(play=play,game=g['id'],at=now)
+            if g.get('timeout'):
+                # A quick timeout must not erase a penalty we just received.
+                # Finish the yellow-flag pages, then show the timeout banner.
+                if not self.active.get(ident,{}).get('play',{}).get('penalty'):
                     self.active.pop(ident,None)
+                flags=[e for e in self.pending.get(ident,[]) if e['play'].get('penalty') and 0<=now-e['at']<=30]
+                if flags:self.pending[ident]=flags
+                else:self.pending.pop(ident,None)
+                self.state[ident]=(sig,now,seen)
+                continue
+            play=g.get('play')
+            active=self.active.get(ident)
+            if active and now-active['started']>=active['duration']:
+                self.active.pop(ident,None);active=None
+            queue=[e for e in self.pending.get(ident,[]) if 0<=now-e['at']<=30]
+            def put(p,enforcement_only=False):
+                # Keep the sequence in order. Bounded backlog favors flags over
+                # routine plays if the feed arrives in an unusual burst.
+                queue.append(dict(play=p,game=g['id'],at=now,enforcementOnly=enforcement_only))
+                if len(queue)>5:
+                    drop=next((i for i,e in enumerate(queue) if not e['play'].get('penalty')),0)
+                    queue.pop(drop)
+            def flag_key(p):return p['id']+':flag'
+            def known(p):return flag_key(p) in seen if p.get('penalty') else p['id'] in seen
+            def accept(raw):
+                nonlocal active
+                p=dict(raw)
+                previous=p.pop('preceding',None)
+                flag=bool(p.get('penalty'))
+                already=known(p)
+                # A prior actual snap in a recovered compound or adjacent drive
+                # event has its own ID. Never repeat a snap already on screen.
+                if previous and flag and previous['id'] not in seen and not p.get('prior') and not already:
+                    p['prior']=previous
+                    seen.append(previous['id'])
+                if p.get('prior') and p['prior']['id'] in seen and p['prior']['id']!=p['id']+':snap' and p['prior'] is not previous:
+                    p.pop('prior',None)
+                same_active=active if active and active['play']['id']==p['id'] else None
+                same_pending=next((e for e in queue if e['play']['id']==p['id']),None)
+                for event in (same_active,same_pending):
+                    if not event:continue
+                    original=event['play']
+                    if flag and not original.get('penalty'):
+                        if event is same_active:
+                            # The snap already started; let it finish (unless
+                            # explicitly nullified) and queue enforcement once.
+                            if not already:
+                                follow=dict(p);follow.pop('prior',None)
+                                put(follow,True)
+                            if p.get('noPlay') or p.get('penaltyStatus')=='OFFSETTING':
+                                self.active.pop(ident,None);active=None
+                        else:
+                            # The snap hasn't started. One combined replay
+                            # can show it and the actual penalty in order.
+                            if not p.get('prior') and not p.get('noPlay') and p.get('penaltyStatus')!='OFFSETTING':
+                                p['prior']=original
+                            event['play']=p
+                        already=True
+                        continue
+                    if original.get('penalty') and not flag:continue
+                    updated=dict(p)
+                    if event.get('enforcementOnly'):updated.pop('prior',None)
+                    elif original.get('prior') and not updated.get('prior') and not updated.get('noPlay'):
+                        updated['prior']=original['prior']
+                    event['play']=updated
+                    if event is same_active:event['duration']=duration(updated)
+                    already=True
+                if not already and not baseline:
+                    if flag and p['id'] in seen:
+                        # A late correction to a completed snap gets a fresh
+                        # flag, not a second playback of the snap itself.
+                        p.pop('prior',None)
+                    put(p,flag and p['id'] in seen)
+                if p['id'] not in seen:seen.append(p['id'])
+                if flag and flag_key(p) not in seen:seen.append(flag_key(p))
+            if play:
+                recent=g.get('recentPlays',[])
+                if not baseline and recent and recent[-1]['id']==play['id']:
+                    # If the latest normal play already arrived on the compact
+                    # feed, a newly recovered intervening flag must still play.
+                    anchor=next((i for i,p in enumerate(recent[:-1]) if p['id'] in seen),None)
+                    if anchor is not None:
+                        for historical in recent[anchor+1:-1]:
+                            if not known(historical):accept(historical)
+                accept(play)
+            elif g.get('lastPlayId'):
+                if active and active['play']['id']==g['lastPlayId'] and not active['play'].get('penalty'):
+                    self.active.pop(ident,None)
+                queue=[e for e in queue if e['play']['id']!=g['lastPlayId'] or e['play'].get('penalty')]
+            if queue:self.pending[ident]=queue
+            else:self.pending.pop(ident,None)
             self.state[ident]=(sig,now,seen[-64:])
 
     def clear(self,ident):
@@ -364,22 +565,56 @@ class Replays:
             if not enabled(w):continue
             ident=w['id']
             g=scoreboard_game(w,scores,now)
-            if not g or g['state']!='in' or g.get('stale') or halftime(g) or g.get('timeout'):continue
+            if not g or g['state']!='in' or g.get('stale') or halftime(g):continue
             current=self.active.get(ident)
-            if current and (now-current['started']>=DURATION or elapsed<current['sceneStart'] or current['game']!=g['id']):
+            if current and (now-current['started']>=current['duration'] or elapsed<current['sceneStart'] or current['game']!=g['id']):
                 self.active.pop(ident,None)
                 current=None
             if ident in scores.get('_celebrations',{}) and w.get('celebrationArea')=='full':continue
-            if not current and (event:=self.pending.pop(ident,None)):
-                if event['game']==g['id'] and 0<=now-event['at']<=30:
-                    current=dict(event,started=now,sceneStart=elapsed,duration=DURATION)
-                    self.active[ident]=current
+            if g.get('timeout') and not (current and current['play'].get('penalty')) and not any(e['play'].get('penalty') for e in self.pending.get(ident,[])):continue
+            if not current:
+                queue=self.pending.get(ident,[])
+                while queue:
+                    event=queue.pop(0)
+                    if event['game']==g['id'] and 0<=now-event['at']<=30:
+                        current=dict(event,started=now,sceneStart=elapsed,duration=duration(event['play']))
+                        self.active[ident]=current
+                        break
+                if not queue:self.pending.pop(ident,None)
             if current:result[ident]=current
         if result:scores['_replays']=result
         return scores
 
 
+def penalty_pages(play):
+    pages=[play['title']]
+    detail=play.get('detail','')
+    if detail and detail not in ('PENALTY',play['title']):
+        # 15 glyphs fit the smallest supported 96px football footer.
+        detail=detail.replace('ROUGHING THE ','ROUGHING ').replace('DEFENSIVE ','DEF ').replace('OFFENSIVE ','OFF ')
+        pages.extend(textwrap.wrap(detail,15,break_long_words=False,break_on_hyphens=False))
+    if play.get('penaltyStatus'):pages.append(play['penaltyStatus'])
+    if play.get('penaltyExtra'):pages.append(play['penaltyExtra'])
+    pages.extend(play.get('additionalFlags',[]))
+    if play.get('spot'):pages.append('BALL '+play['spot'])
+    return pages
+
+
+def duration(play):
+    return (max(DURATION,2*len(penalty_pages(play))) if play.get('penalty') else DURATION)+(PLAY_LEAD if play.get('prior') else 0)
+
+
+def stage(play,age):
+    if play.get('prior'):
+        if age<PLAY_LEAD:return play['prior'],age
+        age-=PLAY_LEAD
+    return play,age
+
+
 def caption(play,age):
+    if play.get('penalty'):
+        pages=penalty_pages(play)
+        return pages[min(int(max(0,age)//2),len(pages)-1)]
     if age<1.8:return play['title']
     if age>=3.8 and play.get('finish'):return (play['finish']+' '+play.get('spot','')).strip()
     if age>=4 and play.get('spot'):return play['title']+'  '+play['spot']
@@ -392,7 +627,8 @@ def field(tile,game,layout,replay,elapsed,w=None,logos=None):
     from .render import paint_text
     half=halftime(game)
     w=w or {}
-    timeout_title=game.get('timeout') if not game.get('stale') and w.get('scoreboardTimeouts',True) else ''
+    flag_active=bool(replay and replay['game']==game['id'] and replay['play'].get('penalty') and 0<=elapsed-replay['sceneStart']<replay['duration'])
+    timeout_title=game.get('timeout') if not flag_active and not game.get('stale') and w.get('scoreboardTimeouts',True) else ''
     if not half and not timeout_title:
         if not replay or replay['game']!=game['id'] or game.get('stale'):return False
         age=elapsed-replay['sceneStart']
@@ -441,7 +677,7 @@ def field(tile,game,layout,replay,elapsed,w=None,logos=None):
         rect(x_at(i*10+5),bottom-pad,1,pad,'#cae4cf')
     rect(x_at(100),top,1,bottom-top+1,'#a5d5bc')
     for key,x in [('away',0),('home',width-zone)]:rect(x,top,zone,bottom-top+1,game[key].get('color') or '#36496e')
-    play=replay['play']
+    play,phase=stage(replay['play'],age)
     start,land,end=[play.get(k) for k in ('start','landing','end')]
     y=bottom-2*pad
     if play['title'].startswith(('FG ','FIELD GOAL')) and land in (0,100):
@@ -450,6 +686,12 @@ def field(tile,game,layout,replay,elapsed,w=None,logos=None):
         rect(post-2*pad,top+3*pad,5*pad,pad,'#ffdb4c')
         rect(post,top+3*pad,pad,bottom-top-3*pad+1,'#ffdb4c')
     dest=land if land is not None else end
+    if play.get('penalty'):
+        # Show a yellow flag even without a reliable yard line. The ball
+        # moves only when both enforcement endpoints are known.
+        flag=min(width-zone-4*pad,x_at(start)) if start is not None else zone
+        rect(max(zone,flag),top+pad,pad,max(1,bottom-top-pad),'#ffdc42')
+        rect(max(zone,flag),top+pad,min(4*pad,width-zone-flag),2*pad,'#ffdc42')
     if dest is not None:
         if start is None:start=dest
         def track(a,b,progress,lift,color):
@@ -460,17 +702,15 @@ def field(tile,game,layout,replay,elapsed,w=None,logos=None):
                 row=y-int(4*f*(1-f)*lift+.5)
                 if j%(2*pad)==0:rect(x,row,pad,pad,color)
             return x,row
-        if play.get('penalty'):
-            rect(x_at(start),top+pad,pad,y-top,'#ffdc42')
-            rect(x_at(start),top+pad,4*pad,2*pad,'#ffdc42')
-        x,row=track(start,dest,min(1,age/2.2),max(0,y-top-pad) if play['arc'] and start!=dest else 0,
+        motion_age=max(0,phase-2) if play.get('penalty') else phase
+        x,row=track(start,dest,min(1,motion_age/2.2),max(0,y-top-pad) if play['arc'] and start!=dest else 0,
                     '#ffdc42' if play.get('penalty') else '#d8f995')
-        if end is not None and end!=dest and age>=2.2:
+        if end is not None and end!=dest and motion_age>=2.2:
             rect(x_at(dest),top+pad,pad,y-top,'#ffffff')
-            x,row=track(dest,end,min(1,(age-2.2)/1.6),0,'#7adfff')
+            x,row=track(dest,end,min(1,(motion_age-2.2)/1.6),0,'#7adfff')
         rect(x-pad,row-pad,3*pad,3*pad,'#ff7c2c')
         rect(x-2*pad,row,5*pad,pad,'#ff7c2c')
         rect(x-pad,row,3*pad,pad,'#ffffff')
-    label(caption(play,age),height-unit-1,unit,'#ffdc65' if age<1.8 else '#ffffff',play.get('badge') if age<1.8 else '')
+    label(caption(play,phase),height-unit-1,unit,'#ffdc65' if play.get('penalty') or phase<1.8 else '#ffffff',play.get('badge') if phase<1.8 else '')
     rect(0,height-1,int(width*(1-age/replay['duration'])),1,'#539bbd')
     return True

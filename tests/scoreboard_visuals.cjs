@@ -33,11 +33,12 @@ print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
   const board=samples.widgets[0];
   Object.assign(board,{scoreboardInfo:'auto',scoreboardLayout:'adaptive',scoreboardLeague:'nfl',scoreboardDetails:true,scoreboardReplay:true});
   samples.scenes[0].widgets=samples.widgets;
-  for(const state of ['fieldGoal','kickoff','kickReturn','rush','pass','puntReturn','penalty','interception','touchdown','timeout','gameWeather','half']){
+  for(const state of ['fieldGoal','kickoff','kickReturn','rush','pass','puntReturn','penalty','playPenalty','interception','touchdown','timeout','gameWeather','half']){
     const data=await call('preview',{samplesOnly:true,config:samples,timestamp:1797188400,sampleSports:{state}});
     const tracks=await page.evaluate(({c,sports})=>{
       const canvas=document.createElement('canvas');
-      return [1,2.9,5,7].map(elapsed=>{
+      const duration=sports._replays?.[c.widgets[0].id]?.duration||6;
+      return [1,2.9,5,duration+0.1].map(elapsed=>{
         TurtleRenderer.draw(canvas,c,1797188400000,{},'UTC',sports,elapsed);
         const {data}=canvas.getContext('2d').getImageData(0,0,128,64),ball=[];
         for(let i=0;i<data.length;i+=4)if(data[i]===255&&data[i+1]===124&&data[i+2]===44)ball.push(i/4%128);

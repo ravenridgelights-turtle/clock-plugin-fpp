@@ -4,6 +4,12 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.5
+
+- Football replays show a completed pass or run before a related penalty. A yellow flag marks enforcement, with separate readable captions for the team, foul, yards, no play, declined or offsetting status, automatic first down when reported and the final confirmed ball spot. A nullified snap is not animated as a real play.
+- The bounded drive-summary queue recovers adjacent plays and flags when available, including a late penalty on an already displayed play. Uncertain spots are not animated as guessed yardage. ESPN can still omit or delay events.
+- Try **No-play penalty** and **Pass + penalty** under **Preview a play**. Penalty captions use a longer duration when needed, then the usual game stats or timeout return. These editor-only samples never launch a sequence.
+
 ## Version 3.0.4
 
 - **Automatic game weather** starts on for Game day boards. Choose a game or follow a team. ShellGlow checks the event venue, including neutral sites. It uses the venue's coordinates first and can look up its city with a matching region and country. The inspector shows which location supplied the reading. No stadium entry or home weather setup is needed. A city estimate can differ from the stadium.

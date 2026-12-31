@@ -42,7 +42,7 @@
     if(playing){const elapsed=playing.elapsed??(playing.remaining!=null?playing.duration-playing.remaining:0);return {elapsed,duration:playing.remaining!=null?playing.duration:null};}
     const duration=sceneCurrent()?.duration||15,age=performance.now()/1000-previewStart;
     // A short scene should still show the entire sample once. It never changes playback.
-    if(comparison?.playing())return {elapsed:previewHold??Math.min(age,comparison.playOffset()+7),duration:null};
+    if(comparison?.playing())return {elapsed:previewHold??Math.min(age,comparison.playOffset()+comparison.playDuration()+1),duration:null};
     return {elapsed:previewHold??(age%duration),duration};
   }
   function replayPreview(){comparison?.cancel(true);stopFollowing();previewHold=null;previewStart=performance.now()/1000-(comparison?.playOffset()||0);draw();}
@@ -210,7 +210,7 @@
         if(readout.textContent!==value){readout.textContent=value;readout.classList.toggle('text-warning',!!(warning||small||clipped));}
       }
       timeline?.head();
-      $('preview-time').max=Math.max(sceneCurrent()?.duration||15,comparison.playing()?comparison.playOffset()+7:0);$('preview-time').value=Math.min(+$('preview-time').max,timing.elapsed);$('preview-seconds').textContent=timing.elapsed.toFixed(1)+' s';
+      $('preview-time').max=Math.max(sceneCurrent()?.duration||15,comparison.playing()?comparison.playOffset()+comparison.playDuration()+1:0);$('preview-time').value=Math.min(+$('preview-time').max,timing.elapsed);$('preview-seconds').textContent=timing.elapsed.toFixed(1)+' s';
       sceneStatus();
       $('preview-caption').textContent=(draft?'Browser draft · cached data · ':comparison.playing()?'Football sample · editor only · ':comparison.active()?'Frozen sample · ':$('sample').checked?'Sample weather · ':'Live preview · ')+config.width+' × '+config.height+' · Drag to move. Squares resize and arrows rotate.'+(previewHold!=null?' · Preview paused. Replay to resume.':'')+(live.performance?' · Output '+(live.performance.outputFPS??live.performance.renderFPS)+' / '+live.performance.targetFPS+' fps target':'');
     }catch(e){message('Preview: '+e.message,true);}
@@ -1465,7 +1465,7 @@
         check(stats,w,'scoreboardLivePeriods','Table of '+sport,true);
         if(['nfl','ncaaf'].includes(league)&&!w.scoreboardLivePeriods){
           check(stats,w,'scoreboardReplay','Animate new plays and show the halftime receiver').checked=w.scoreboardReplay!==false;
-          stats.append(element('small','','Use Preview a play below the panel. Each play replaces the stats for 6 seconds. Celebrate shows scoring effects separately. LIKELY means the opening kick suggests who receives.'));
+          stats.append(element('small','','Use Preview a play below the panel. Plays use the lower strip; penalty pages stay up long enough to read. Celebrate shows scoring effects separately. LIKELY means the opening kick suggests who receives.'));
           const play=tool(stats,'Preview kick return','Preview kick return',()=>comparison.previewPlay('kickReturn'));
           play.id='tc-try-return';play.disabled=!!TurtleRenderer.footballPreviewIssue(w)||!!previewPaused();
           for(const [key,title] of [['Timeouts','Timeouts by team'],['Possession','Football for possession'],['Down','Down and distance'],['Yard','Field position']])

@@ -70,7 +70,7 @@
       $('play-clear').hidden=!state&&!loadingPlay;
       $('play-receiver').hidden=state!=='half';
       for(const b of playButtons)b.setAttribute('aria-pressed',String(state===b.dataset.play));
-      const help=state==='half'?'Change the receiver below.':state==='timeout'?'Shown until play resumes.':state==='gameWeather'?'Sample outdoor conditions.':state?'Click again to replay.':'Choose a play to see the lower strip for 6 seconds.';
+      const help=state==='half'?'Change the receiver below.':state==='timeout'?'Shown until play resumes.':state==='gameWeather'?'Sample outdoor conditions.':state?'Click again to replay.':'Choose a play to see its animation and penalty details.';
       $('play-status').textContent=reason||playError||(loadingPlay?'Loading '+playNames[loadingPlay.state]+'…':
         (state?'Sample · '+playNames[state]:'Editor only')+' · '+help);
     }
@@ -238,6 +238,7 @@
     $('sample').onchange=()=>{cancel(true);if(frozen){frozen.weather=null;frozen.sampleWeather=null;}redraw();};
     return {inputs,reset,cancel,edited,updatePlays,previewPlay,clearPlay,playing:()=>!!quick(),
       playOffset:()=>quick()?footballBoard()?.startDelay||0:0,
+       playDuration:()=>quick()?frozen?.sports?._replays?.[quick().board]?.duration||6:6,
       active:()=>!!frozen,replay:()=>!!frozen?.sports?._replays};
   };
 })();

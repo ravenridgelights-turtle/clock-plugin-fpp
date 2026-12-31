@@ -165,19 +165,26 @@ def sample_scores(view, options, timestamp):
                         'pass':('PASS 22 YD','BALL '+code+' 47',code+' 47',31,None,53,True),
                         'puntReturn':('PUNT 40 YD','TO '+code+' 34',code+' 48',26,66,52,True),
                         'penalty':('PENALTY 5 YD',other+' FALSE START',other+' 26',31,None,26,False),
+                        'playPenalty':('PENALTY 15 YD',other+' ROUGHING THE PASSER',other+' 19',34,None,19,False),
                         'interception':('INTERCEPTION','PICK AT '+other+' 40',code+' 45',48,40,55,True),
                         'touchdown':('TOUCHDOWN','PASS 46 YD','',54,None,100,True)
                     }[sample]
                     game['info'].update(yard=play[2],down='2ND & 12' if sample=='rush' else '1ST & 10' if sample!='fieldGoal' else '')
                     game['info'].pop('possession',None)
                     if sample not in ('fieldGoal','touchdown'):
-                        game['info']['possession']=game['home' if sample in ('kickoff','kickReturn','rush','puntReturn') else 'away']['id']
+                        game['info']['possession']=game['home' if sample in ('kickoff','kickReturn','rush','puntReturn','playPenalty') else 'away']['id']
                     if sample=='penalty':game['info']['down']='3RD & 18'
+                    if sample=='playPenalty':game['info']['down']='1ST & 10'
                     if sample=='touchdown':game['info']['down']='TOUCHDOWN'
                     flags={'interception':dict(badge=other,finish='RETURN 15 YD'),'puntReturn':dict(finish='RETURN 14 YD'),
-                           'penalty':dict(penalty=True),'touchdown':dict(badge=other)}.get(sample,{})
-                    scores.setdefault('_replays',{})[w['id']]=dict(game=game['id'],duration=football.DURATION,sceneStart=w.get('startDelay',0),
-                        play=dict(zip(('title','detail','spot','start','landing','end','arc'),play),**flags))
+                           'penalty':dict(penalty=True,penaltyStatus='NO PLAY'),'touchdown':dict(badge=other)}.get(sample,{})
+                    replay=dict(zip(('title','detail','spot','start','landing','end','arc'),play),**flags)
+                    if sample=='playPenalty':
+                        replay.update(penalty=True,penaltyExtra='AUTO FIRST DOWN',
+                            prior=dict(title='PASS 9 YD',detail='BALL '+other+' 34',spot=other+' 34',
+                                start=43,landing=None,end=34,arc=True))
+                    # Keep the existing sample, now exercising no-play flag pages.
+                    scores.setdefault('_replays',{})[w['id']]=dict(game=game['id'],duration=football.duration(replay),sceneStart=w.get('startDelay',0),play=replay)
             # A pinned board and a followed board can have different sample
             # opponents in one league. Use the existing per-widget selection.
             scores.setdefault('_delayed',{})[w['id']]={league:[game]}

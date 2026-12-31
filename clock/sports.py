@@ -586,7 +586,14 @@ class Sports:
                         current=g.get('info',{})
                         used=any(current.get(k,10)<before.get(k,0) for k in ('homeTimeouts','awayTimeouts'))
                         moved=any(current.get(k)!=before.get(k) for k in ('down','yard','possession','lastPlay'))
-                        if (used or (moved and not g.get('lastPlayId'))) and pair not in summaries and self.now()>=self.next_detail.get(key,0):
+                        flag=g.get('play',{})
+                        penalty_changed=flag.get('penalty') and flag!=prior.get('play')
+                        # A flag can follow a snap in the full drive before the
+                        # compact scoreboard publishes the new play ID. Fetch
+                        # only for selected games, within the existing budget.
+                        new_id=g.get('lastPlayId')!=prior.get('lastPlayId')
+                        last_check=self.cache.get(pair[0],{}).get('details',{}).get(pair[1],{}).get('at',0)
+                        if (used or penalty_changed or moved or new_id or (g.get('lastPlayId') and self.now()-last_check>=30)) and pair not in summaries and self.now()>=self.next_detail.get(key,0):
                             summaries.append(pair);self.next_detail[key]=self.now()+15
                     needed=(g['state']=='post' and not known.get('verified')) or ((w.get('scoreboardActions') or visual_changed) and (g['state']=='in' or (g['state']=='pre' and game_time(g)<=self.now()+120)))
                     if needed and pair not in summaries and self.now()>=self.next_detail.get(key,0):summaries.append(pair);self.next_detail[key]=self.now()+15

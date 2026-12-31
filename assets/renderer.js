@@ -1134,7 +1134,8 @@
   // Port of football.field. All coordinates stay inside the two-row drive footer.
   function footballStrip(c,w,g,layout,replay){
     const half=g.state==='in'&&!g.stale&&/\b(?:HALF[ -]?TIME|HT)\b/i.test(g.detail||'');
-    const timeout=!g.stale&&w.scoreboardTimeouts!==false&&g.timeout;
+    const flagActive=replay?.game===g.id&&replay.play?.penalty&&w._elapsed-replay.sceneStart>=0&&w._elapsed-replay.sceneStart<replay.duration;
+    const timeout=!flagActive&&!g.stale&&w.scoreboardTimeouts!==false&&g.timeout;
     if(!half&&!timeout&&(!replay||replay.game!==g.id||g.stale))return false;
     const age=w._elapsed-(replay?.sceneStart??0);
     if(!half&&!timeout&&!(age>=0&&age<replay.duration))return false;
@@ -1179,12 +1180,19 @@
     rect(xAt(100),top,1,bottom-top+1,'#a5d5bc');
     rect(0,top,zone,bottom-top+1,g.away.color||'#36496e');
     rect(width-zone,top,zone,bottom-top+1,g.home.color||'#36496e');
-    const {start,landing,end,title,detail,spot,arc}=replay.play,y=bottom-2*pad,dest=landing??end;
+    const lead=replay.play.prior;
+    const play=lead&&age<4?lead:replay.play,phase=lead&&age>=4?age-4:age;
+    const {start,landing,end,title,detail,spot,arc}=play,y=bottom-2*pad,dest=landing??end;
     if(/^(FG |FIELD GOAL)/.test(title)&&(landing===0||landing===100)){
       const post=xAt(landing);
       for(const dx of [-2*pad,2*pad])rect(post+dx,top,pad,4*pad,'#ffdb4c');
       rect(post-2*pad,top+3*pad,5*pad,pad,'#ffdb4c');
       rect(post,top+3*pad,pad,bottom-top-3*pad+1,'#ffdb4c');
+    }
+    if(play.penalty){
+      const flag=start==null?zone:Math.min(width-zone-4*pad,xAt(start));
+      rect(Math.max(zone,flag),top+pad,pad,Math.max(1,bottom-top-pad),'#ffdc42');
+      rect(Math.max(zone,flag),top+pad,Math.min(4*pad,width-zone-flag),2*pad,'#ffdc42');
     }
     if(dest!=null){
       function track(a,z,progress,lift,color){
@@ -1196,21 +1204,32 @@
         }
         return [x,row];
       }
-      if(replay.play.penalty){
-        rect(xAt(start??dest),top+pad,pad,y-top,'#ffdc42');
-        rect(xAt(start??dest),top+pad,4*pad,2*pad,'#ffdc42');
-      }
-      let [x,row]=track(start??dest,dest,Math.min(1,age/2.2),arc&&start!=null&&start!==dest?Math.max(0,y-top-pad):0,replay.play.penalty?'#ffdc42':'#d8f995');
-      if(end!=null&&end!==dest&&age>=2.2){
+      const motionAge=play.penalty?Math.max(0,phase-2):phase;
+      let [x,row]=track(start??dest,dest,Math.min(1,motionAge/2.2),arc&&start!=null&&start!==dest?Math.max(0,y-top-pad):0,play.penalty?'#ffdc42':'#d8f995');
+      if(end!=null&&end!==dest&&motionAge>=2.2){
         rect(xAt(dest),top+pad,pad,y-top,'#ffffff');
-        [x,row]=track(dest,end,Math.min(1,(age-2.2)/1.6),0,'#7adfff');
+        [x,row]=track(dest,end,Math.min(1,(motionAge-2.2)/1.6),0,'#7adfff');
       }
       rect(x-pad,row-pad,3*pad,3*pad,'#ff7c2c');
       rect(x-2*pad,row,5*pad,pad,'#ff7c2c');
       rect(x-pad,row,3*pad,pad,'#ffffff');
     }
-    const caption=age<1.8?title:age>=3.8&&replay.play.finish?(replay.play.finish+' '+spot).trim():age>=4&&spot?title+'  '+spot:detail||title;
-    label(caption,height-unit-1,age<1.8?'#ffdc65':'#ffffff',age<1.8&&replay.play.badge);
+    let caption;
+    if(play.penalty){
+      const pages=[title];
+      if(detail&&detail!=='PENALTY'&&detail!==title){
+        const words=detail.replace('ROUGHING THE ','ROUGHING ').replace('DEFENSIVE ','DEF ').replace('OFFENSIVE ','OFF ').split(/ +/);
+        let row='';
+        for(const word of words){if(row&&row.length+1+word.length>15){pages.push(row);row='';}row+=(row?' ':'')+word;}
+        if(row)pages.push(row);
+      }
+      if(play.penaltyStatus)pages.push(play.penaltyStatus);
+      if(play.penaltyExtra)pages.push(play.penaltyExtra);
+      if(play.additionalFlags)pages.push(...play.additionalFlags);
+      if(spot)pages.push('BALL '+spot);
+      caption=pages[Math.min(Math.floor(Math.max(0,phase)/2),pages.length-1)];
+    }else caption=phase<1.8?title:phase>=3.8&&play.finish?(play.finish+' '+spot).trim():phase>=4&&spot?title+'  '+spot:detail||title;
+    label(caption,height-unit-1,play.penalty||phase<1.8?'#ffdc65':'#ffffff',phase<1.8&&play.badge);
     rect(0,height-1,Math.floor(width*(1-age/replay.duration)),1,'#539bbd');
     return true;
   }

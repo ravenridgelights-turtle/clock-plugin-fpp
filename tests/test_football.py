@@ -43,7 +43,7 @@ class FootballTests(unittest.TestCase):
         p=feed(kick(touchback=True))['play']
         self.assertEqual(p['title'],'TOUCHBACK')
         self.assertEqual((p['start'],p['end']),(35,100))
-        self.assertIsNone(football.parse_play(game(),dict(kick(),text='No play. Penalty')))
+        self.assertEqual(football.parse_play(game(),dict(kick(),text='No play. Penalty'))['penaltyStatus'],'NO PLAY')
 
     def test_field_goal_rushing_and_unsupported_data(self):
         for label,title in [('Field Goal Good','FG GOOD'),('Missed Field Goal','FG MISSED')]:
@@ -56,7 +56,9 @@ class FootballTests(unittest.TestCase):
         self.assertEqual((p['start'],p['end'],p['title']),(75,77,'RUN -2 YD'))
         for bad in ({},None,dict(id='0',type='bad',text='END QUARTER 2'),dict(kick(),id='')):
             self.assertIsNone(football.parse_play(game(),bad))
-        self.assertNotIn('play',football_game:=feed(dict(kick(),type=dict(text='Penalty'),text='Penalty')))
+        football_game=feed(dict(kick(),type=dict(text='Penalty'),text='Penalty'))
+        self.assertEqual(football_game['play']['title'],'PENALTY')
+        self.assertIsNone(football_game['play']['start'])
         self.assertEqual(football_game['state'],'in')
 
     def test_halftime_never_infers_from_possession_and_official_receiver_wins(self):
@@ -122,7 +124,8 @@ class FootballTests(unittest.TestCase):
                 scores=sample_scores(c,dict(state=mode),STAMP)
                 before=copy.deepcopy(scores)
                 plan=prepare(c,STAMP,scores=scores)
-                frames=[compose(plan,age) for age in (.3,1.5,2.9,5,6)]
+                duration=scores['_replays'][w['id']]['duration']
+                frames=[compose(plan,age) for age in (.3,1.5,2.9,5,duration-.1,duration)]
                 self.assertGreaterEqual(len({im.tobytes() for im in frames}),4,mode)
                 if mode!='rush':self.assertNotEqual(frames[0].tobytes(),frames[1].tobytes())
                 self.assertEqual(len({im.crop((0,0,size[0],size[1]//2)).tobytes() for im in frames}),1)
