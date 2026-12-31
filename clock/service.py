@@ -456,7 +456,7 @@ class Clock:
         sports=any(w['type']=='scoreboard' or w['type']=='ticker' and w.get('source')=='espn' for w in view['widgets'])
         return self.current_weather(),self.visual_scores(view,True,playing=playing) if sports else {}
 
-    def render_key(self,view,ident,now,weather,scores):
+    def render_key(self,view,ident,now,weather,scores,timing=(0,None)):
         local_now=datetime.fromtimestamp(now,timezone.utc).astimezone(zone(view['timezone']))
         goals=[(w,countdown_api.target(w,local_now,view['timezone'])) for w in view['widgets'] if w['type']=='countdown']
         fast=any(w.get('format')!='days' and goal and goal.timestamp()>now for w,goal in goals) or any(w['type']=='clock' and (w.get('seconds') or w.get('style')=='ring' or w.get('clockShowDate') and '%S' in w.get('clockDateFormat','')) or
@@ -487,8 +487,8 @@ class Clock:
             if (w['type']!='scoreboard' or w.get('hidden') or w.get('scoreboardLayout')!='adaptive'
                     or not w.get('scoreboardDetails') or w.get('scoreboardInfo')!='auto'):continue
             game=scoreboard_game(w,scores,now)
-            from .scoreboard import game_strip,period_window
-            if w['id'] in scores.get('_venue',{}):pages+=(int(now//4)%5==4,)
+            from .scoreboard import game_strip,period_window,weather_due
+            if w['id'] in scores.get('_venue',{}):pages+=(weather_due(now,*timing),)
             if game_strip(w,game,w['w'],w['h'])=='table':
                 unit=max(7,w['h']*7//64)
                 left=max(w['w']*27//100*3//4,3*unit+max(1,w['h']//64))
@@ -502,7 +502,7 @@ class Clock:
         moving=self.animation_needed();transition_key=widget_effects.stages(view,elapsed,duration)
         stale=self.render_plan is None or getattr(self,'transition_key',None)!=transition_key
         if refresh or stale:
-            weather,scores=self.frame_sources(view);key=self.render_key(view,self.scene_player.current,now,weather,scores)
+            weather,scores=self.frame_sources(view);key=self.render_key(view,self.scene_player.current,now,weather,scores,(elapsed,duration))
             stale=stale or self.frame_key!=key or self.render_plan is None
             if stale:
                 begin=time.monotonic();cpu=time.thread_time();cached=self.prefetch
@@ -552,7 +552,7 @@ class Clock:
         if state['remaining'] is None or state['remaining']>self.config['preloadSeconds'] or len(pool)<2:return
         index=next((i for i,s in enumerate(pool) if s['id']==state['id']),0);scene=pool[(index+1)%len(pool)];view=copy.deepcopy(scene_layout(self.config,scene['id']));now=self.now();generation=self.prefetch_generation
         now+=max(0,state['remaining'])
-        weather,scores=self.frame_sources(view,playing=False);key=self.render_key(view,scene['id'],now,weather,scores)
+        weather,scores=self.frame_sources(view,playing=False);key=self.render_key(view,scene['id'],now,weather,scores,(0,scene['duration']))
         if self.prefetch and self.prefetch['key']==key:return
         self.prefetch_busy=True
         def cancelled():

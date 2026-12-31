@@ -1349,9 +1349,10 @@
       b.fillStyle='#101c31';b.fillRect(0,body,width,height-body);b.fillStyle='#53667d';b.fillRect(0,body,width,1);
       if(footballStrip(c,w,g,layout,scores._replays?.[w.id]))return;
     }
-    const info=g.info||{};
+    const info=g.info||{},duration=w._sceneDuration;
+    const weatherDue=duration&&duration<20?w._elapsed>=duration-Math.min(4,duration*.3):Math.floor(timestamp/4000)%5===4;
     if(w.scoreboardLayout==='adaptive'&&(w.scoreboardInfo||'auto')==='auto'&&w.scoreboardOutdoor!==false&&info.weatherSource&&
-      !g.stale&&['pre','in'].includes(g.state)&&height>=40&&!customFooter(w)&&(info.weatherSource==='sample'||Math.floor(timestamp/4000)%5===4)&&
+      !g.stale&&['pre','in'].includes(g.state)&&height>=40&&!customFooter(w)&&(info.weatherSource==='sample'||weatherDue)&&
       (layout.strip||Object.keys(layout.footer).length)&&venueWeather(w,info,g.state)){
       const unit=Math.max(7,Math.floor(height*7/64));
       b.fillStyle='#102d40';b.fillRect(0,body,width,height-body);b.fillStyle='#54afcc';b.fillRect(0,body,width,1);
@@ -1531,7 +1532,7 @@
     if(config.backgroundImage)image(canvas,config.backgroundImage,config.backgroundFit,config.backgroundOpacity,elapsed,config.animationFPS||2);
     for(const sourceWidget of TurtleClockWidgets.displayLayers(config)){
       if(sourceWidget.hidden)continue;
-      const w={...sourceWidget,_elapsed:elapsed};
+      const w={...sourceWidget,_elapsed:elapsed,_sceneDuration:sceneDuration};
       if(w.textStyles)w._textContext=[p,weather,timestamp,timezone];
       // Collect the actual line height on the selected text layer's existing render pass.
       if(metrics&&w.id===metrics.id)w._metrics=metrics;

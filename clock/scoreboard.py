@@ -288,13 +288,19 @@ def period_window(game,league,width,unit,seconds):
     return range(start+1,min(count,start+capacity)+1)
 
 
+def weather_due(timestamp,elapsed=0,duration=None):
+    # Repeating 10-second scenes could otherwise miss a fixed wall-clock slot forever.
+    if duration and duration<20:return elapsed>=duration-min(4,duration*.3)
+    return int(timestamp//4)%5==4
+
+
 def weather_page(w,game,timestamp):
     from .game_info import venue_weather
     info=game.get('info',{})
     return (w.get('scoreboardLayout')=='adaptive' and w.get('scoreboardInfo','auto')=='auto'
             and w.get('scoreboardOutdoor',True) and info.get('weatherSource') and not game.get('stale')
             and game['state'] in ('pre','in') and w['h']>=40 and not custom_footer(w)
-            and (info['weatherSource']=='sample' or int(timestamp//4)%5==4) and bool(venue_weather(w,info,game['state'])))
+            and (info['weatherSource']=='sample' or weather_due(timestamp,w.get('_elapsed',0),w.get('_sceneDuration'))) and bool(venue_weather(w,info,game['state'])))
 
 
 def paint_strip(tile,w,game,g,label,now):

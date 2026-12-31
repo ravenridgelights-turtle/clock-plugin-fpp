@@ -144,14 +144,16 @@ def parse_play(game,raw):
         foul=text.split('PENALTY',1)[-1]
         yards=re.search(r'\b(\d{1,2})[ -]*(?:YDS?|YARDS?)\b',foul)
         reason=next((s for s in ('FALSE START','OFFSIDE','HOLDING','DELAY OF GAME','PASS INTERFERENCE','FACEMASK',
-                                 'ILLEGAL SHIFT','ILLEGAL FORMATION','UNSPORTSMANLIKE','PERSONAL FOUL','ROUGHING') if s in foul),'')
+                                 'ILLEGAL SHIFT','ILLEGAL CONTACT','ILLEGAL FORMATION','UNSPORTSMANLIKE','PERSONAL FOUL','ROUGHING') if s in foul),'')
         if not (yards or reason or named):return
         # A flag marked NO PLAY still moves the ball if it was enforced.
-        for pre,point in named:
+        for pre,spot in re.findall(r'\b(FROM|TO) (?:THE )?([A-Z][A-Z0-9]{0,7}?\s*\d{1,2}|50)\b',foul):
+            point=position(game,spot)
+            if point is None:continue
             if pre=='FROM':start=point
             if pre=='TO':stop=point
         label='PENALTY'+(' '+yards[1]+' YD' if yards else '')
-        side=team_code(game,foul.strip().split(' ')[0])
+        side=team_code(game,re.split(r'[ ,.-]',foul.strip().removeprefix('ON '))[0])
         extra=' '.join(filter(None,(side,reason or 'PENALTY')))
         flags['penalty']=True
     elif interception or kickoff or field_goal or punt:
@@ -195,7 +197,7 @@ def parse_play(game,raw):
             returned='RETURN '+str(distance)+' YD' if distance is not None else ''
             if punt or interception:
                 label='INTERCEPTION' if interception else 'PUNT'+(' '+str(yards)+' YD' if yards else '')
-                if tb:label='PUNT TOUCHBACK'
+                if tb:label='INT TOUCHBACK' if interception else 'PUNT TOUCHBACK'
                 extra=('PICK AT ' if interception else 'TO ')+spot_name(game,landing) if landing is not None else ''
                 if returned:flags['finish']=returned
                 if interception and fin:flags['badge']=fin
@@ -233,7 +235,7 @@ def timeout(game,raw,status=''):
     if not re.search(signal,status,re.I):
         if not re.search(signal,text,re.I):return False
         clock=short(obj(raw.get('clock')).get('displayValue'))
-        if not clock and (m:=re.search(r'CLOCK\s+(\d{1,2}:\d\d)',text,re.I)):clock=m[1]
+        if not clock and (m:=re.search(r'(?:CLOCK|AT)\s+(\d{1,2}:\d\d)',text,re.I)):clock=m[1]
         if clock and game.get('clock') and clock.lstrip('0')!=game['clock'].lstrip('0'):return False
     team=named_team(game,status+' '+text)
     game['timeout']=(team+' TIMEOUT').strip()
@@ -287,6 +289,14 @@ def reconcile(game,old,summary,at):
     if game.get('timeout'):return
     older=bool(previous and current and previous.isdigit() and current.isdigit() and int(previous)>int(current))
     if info.get('clockRunning') is not True and (not current or previous==current or older):
+        # A stopped clock and the same play with one fewer timeout can be
+        # reported before the timeout reaches the drive log.
+        reduced=[k for k in ('away','home') if k+'Timeouts' in info and
+                 old.get('info',{}).get(k+'Timeouts',0)==info[k+'Timeouts']+1]
+        if len(reduced)==1 and game.get('clock') and not older and 0<=at-old.get('observedAt',0)<=35:
+            game['timeout']=game[reduced[0]]['abbreviation'].upper()+' TIMEOUT'
+            game.pop('play',None)
+            return
         if old.get('timeout'):
             game['timeout']=old['timeout']
             if previous:game['lastPlayId']=previous
@@ -294,7 +304,7 @@ def reconcile(game,old,summary,at):
             return
     if summary and 0<=at-old.get('observedAt',0)<=8:
         # A summary can arrive just behind the live scoreboard.
-        if old.get('play') and (not current or older):
+        if old.get('play') and (older or (not current and not info.get('lastPlay'))):
             game['play']=old['play']
             if previous:game['lastPlayId']=previous
 

@@ -181,8 +181,14 @@ def verify_football_output():
     c=validate(dict(default_config(),brightness=100,widgets=[w]))
     stamp=1797188400
     try:
-        for state in ('fieldGoal','kickoff','kickReturn','rush','pass','puntReturn','penalty','interception','touchdown','timeout','gameWeather','half','likely','unknown','upcoming'):
-            if state=='upcoming':
+        for state in ('fieldGoal','kickoff','kickReturn','rush','pass','puntReturn','penalty','interception','touchdown','timeout','gameWeather','cycleWeather','half','likely','unknown','upcoming'):
+            if state=='cycleWeather':
+                scores=sample_scores(c,dict(state='live'),stamp)
+                game=scores['ncaaf'][0]
+                game['info'].update(city='Nashville',venue='Nissan Stadium',venueRegion='TN')
+                scores['_venue']={w['id']:dict(id=game['id'],state='in',date=game['date'],
+                    info=dict(weatherSource='city',tempF=40,weather='CLEAR'))}
+            elif state=='upcoming':
                 from clock.scoreboard import geometry
                 scores=sample_scores(c,dict(state=state),stamp)
                 game=scores['ncaaf'][0]
@@ -193,8 +199,10 @@ def verify_football_output():
                 options=dict(state='half',receiver=state) if state in ('likely','unknown') else dict(state=state)
                 scores=sample_scores(c,dict(options,board=w['id']),stamp)
             replay=state in ('fieldGoal','kickoff','kickReturn','rush','pass','puntReturn','penalty','interception','touchdown')
-            for age in ([1,2.9,5,7] if replay else [1]):
-                frame=render(c,stamp,scores=scores,animation_time=age)
+            for age in ([1,2.9,5,7] if replay else [1,8] if state=='cycleWeather' else [1]):
+                frame=render(c,stamp,scores=scores,animation_time=age,scene_duration=10 if state=='cycleWeather' else None)
+                if state=='cycleWeather':
+                    assert (frame.getpixel((0,48))==(16,45,64))==(age==8)
                 expected=Counter(tuple(v>>2 for v in pixel) for pixel in frame.getdata())
                 assert bool(expected[(63,31,11)])==(replay and age<6),(state,age)
                 wait_for('matrix accepts '+state,lambda: fpp.frame_ready() and fpp.frame(MODEL,frame))

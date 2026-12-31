@@ -1188,7 +1188,7 @@ def prepare(config, timestamp=None, weather=None, scores=None, images=None,scene
     from .clock_faces import display_layers
     for original in display_layers(config):
         if original.get('hidden'):continue
-        w=original
+        w=dict(original,_sceneDuration=scene_duration) if original['type']=='scoreboard' else original
         stage=widget_effects.timing(w,scene_time,scene_duration)[0]
         live_overlay=w['type']=='scoreboard' and any(w['id'] in scores.get(key,{}) for key in ('_celebrations','_replays'))
         intrinsic=animated(dict(w,layerAnimate=False)) or (w['type']=='image' and images and images.is_animated(w['image'])) or live_overlay

@@ -1,11 +1,11 @@
 """Optional outdoor readings. Keep venue lookups off the score and playback threads."""
 import math
 import re
-import unicodedata
-from .game_info import coordinates, short, strings, obj
 import threading
+import unicodedata
 from urllib.parse import urlencode
 from . import weather
+from .game_info import coordinates, short, strings, obj
 from .sports import scoreboard_game, game_time
 
 
@@ -40,6 +40,8 @@ def fetch(key):
 REGIONS={
     'US':dict(zip('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR'.split(),
         'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|District of Columbia|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming|Puerto Rico'.split('|'))),
+    'AU':dict(zip('ACT NSW NT QLD SA TAS VIC WA'.split(),
+        'Australian Capital Territory|New South Wales|Northern Territory|Queensland|South Australia|Tasmania|Victoria|Western Australia'.split('|'))),
     'CA':dict(zip('AB BC MB NB NL NS NT NU ON PE QC SK YT'.split(),
         'Alberta|British Columbia|Manitoba|New Brunswick|Newfoundland and Labrador|Nova Scotia|Northwest Territories|Nunavut|Ontario|Prince Edward Island|Quebec|Saskatchewan|Yukon'.split('|')))
 }
@@ -58,14 +60,16 @@ def location(info):
     region=short(info.get('venueRegion')).upper()
     country=short(info.get('venueCountry')).upper()
     country={'USA':'US','UNITED STATES':'US','UNITED STATES OF AMERICA':'US',
-             'CAN':'CA','CANADA':'CA','UK':'GB','UNITED KINGDOM':'GB','MEX':'MX'}.get(country,country)
+             'CAN':'CA','CANADA':'CA','UK':'GB','UNITED KINGDOM':'GB','MEX':'MX','MEXICO':'MX',
+             'AUSTRALIA':'AU','AUS':'AU','ENGLAND':'GB','GERMANY':'DE','GER':'DE','DEU':'DE','BRAZIL':'BR',
+             'BRA':'BR','SPAIN':'ES','ESP':'ES','FRANCE':'FR','FRA':'FR','IRELAND':'IE','IRL':'IE'}.get(country,country)
     if not country:
-        matches=[code for code,names in REGIONS.items() if region in names]
+        matches=[code for code in ('US','CA') if region in REGIONS[code]]
         if len(matches)==1:country=matches[0]
-    if not (len(city)>=2 and re.fullmatch('[A-Z]{2}',country)):return
+    if not (len(normalized(city))>=2 and re.fullmatch('[A-Z]{2}',country)):return
     region=REGIONS.get(country,{}).get(region,region)
     postal=short(info.get('venueZip'),12)
-    if not region and not postal:return
+    if not region and not postal and country in REGIONS:return
     # A text key is resolved only by the worker, never by a frame or API reader.
     return (city,region,country,postal),None
 
@@ -85,7 +89,7 @@ def resolve(address):
         if not point:continue
         xy=(point['venueLat'],point['venueLon'])
         if postal and postal in strings(row.get('postcodes')):exact.add(xy)
-        if region:matches.add(xy)
+        if region or (not postal and row.get('feature_code')=='PPLC'):matches.add(xy)
     choices=exact or matches
     if len(choices)!=1:raise ValueError('No unambiguous venue city.')
     return choices.pop()
@@ -96,8 +100,16 @@ def targets(view,scores,now):
         if (w['type']!='scoreboard' or not w.get('scoreboardOutdoor',True) or w.get('hidden') or
             w.get('scoreboardHideWeather') or not w.get('scoreboardDetails',True) or w.get('scoreboardLayout') in ('classic','compact')):
             continue
+        if w.get('h',40)<40:continue
         game=scoreboard_game(w,scores,now)
         if not game or game['state']=='post' or game.get('withdrawn') or game.get('stale'):continue
+        mode=w.get('scoreboardInfo','auto')
+        if mode=='rotate':
+            from .game_info import DEFAULT_PAGES
+            if 'weather' not in w.get('scoreboardPages',{}).get(game['state'],DEFAULT_PAGES.get(game['state'],[])):continue
+        elif mode=='auto':
+            if w.get('scoreboardLayout')!='adaptive' and game['state']=='in':continue
+        elif mode!='weather' and '{weather}' not in w.get('scoreboardMessage','').lower():continue
         info=game.get('info',{})
         point=location(info)
         if not point:continue

@@ -251,6 +251,9 @@ def summary_from(league,data):
         comp=obj(competitions[0])
         # Summary headers often omit the actual venue, especially at neutral sites.
         venue=obj(obj(data.get('gameInfo')).get('venue')) or obj(comp.get('venue'))
+        if venue and comp.get('venue') and obj(comp['venue']).get('id')==venue.get('id'):
+            saved=obj(comp['venue'])
+            venue={**saved,**venue,'address':{**obj(saved.get('address')),**obj(venue.get('address'))}}
         situation=obj(data.get('situation')) or obj(comp.get('situation'))
         header=dict(header,competitions=[dict(comp,venue=venue,situation=situation)])
     games=games_from(dict(events=[header]),league);game=games[0] if games else None
@@ -343,7 +346,7 @@ class Sports:
             if same and football.halftime(value) and football.halftime(old) and old.get('receiver'):
                 if not value.get('receiver') or (value.get('projected') and not old.get('projected')):
                     value.update(receiver=old['receiver'],projected=old.get('projected',False))
-            if (same and value['state']=='in' and value.get('period')==old.get('period')
+            if (league in football.LEAGUES and same and value['state']=='in' and value.get('period')==old.get('period')
                     and value.get('clock')==old.get('clock') and not football.halftime(value)):
                 football.reconcile(value,old,verified,at)
             if same and verified:

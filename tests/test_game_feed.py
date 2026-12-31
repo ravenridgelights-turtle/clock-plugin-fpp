@@ -131,6 +131,25 @@ class CompactFeed(unittest.TestCase):
             s._remember('ncaaf',college(info=dict(clockRunning=True)),STAMP+95)
             self.assertNotIn('timeout',s.cache['ncaaf']['history']['game'])
 
+    def test_count_only_timeout_clears_on_new_snap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s=Sports(Path(tmp)/'sports')
+            for step,n in enumerate((3,2,2)):
+                g=feed('Rush','Run',66,69,-3)
+                g['info']['homeTimeouts']=n
+                s._remember('ncaaf',g,STAMP+step*15)
+                saved=s.cache['ncaaf']['history']['game']
+                if step:
+                    self.assertEqual(saved['timeout'],'UK TIMEOUT')
+                    self.assertNotIn('play',saved)
+            s._remember('ncaaf',feed('Rush','Run',69,63,6,ident='44'),STAMP+45)
+            self.assertNotIn('timeout',s.cache['ncaaf']['history']['game'])
+
+    def test_nfl_penalty_uses_enforced_spot_instead_of_canceled_pass(self):
+        p=feed('Penalty','Pass to PSU18. PENALTY on UK-X, Illegal Contact, 5 yards, enforced at PSU31 - No Play.',69,64,5)['play']
+        self.assertEqual((p['start'],p['end'],p['detail']),(31,36,'UK ILLEGAL CONTACT'))
+        self.assertNotIn('timeout',feed('Timeout','Timeout #1 by UK at 11:44.',69,69,0))
+
     def test_receiver_projection_and_explicit_name(self):
         g=college(detail='HALFTIME',period=2,clock='0:00')
         opening=dict(type=dict(text='Kickoff'),clock=dict(displayValue='14:56'),period=dict(number=1),
@@ -160,6 +179,33 @@ class WeatherAndDelivery(unittest.TestCase):
                 with self.assertRaises(ValueError):resolve(address)
         self.assertIsNone(location(dict(city='Nashville')))
         self.assertEqual(location(dict(info,venueLat=36,venueLon=-87)),(36,-87))
+
+    def test_international_neutral_site_and_us_state_without_country(self):
+        address=location(dict(city='Melbourne',venueRegion='VIC',venueCountry='Australia'))[0]
+        self.assertEqual(address,('Melbourne','Victoria','AU',''))
+        row=dict(name='Melbourne',admin1='Victoria',country_code='AU',feature_code='PPLA',latitude=-37.81,longitude=144.96)
+        with patch('clock.weather.get_json',return_value=dict(results=[dict(row,admin1='Florida',country_code='US'),row])):
+            self.assertEqual(resolve(address),(-37.81,144.96))
+        self.assertEqual(location(dict(city='Seattle',venueRegion='WA'))[0][2],'US')
+
+    def test_short_scenes_show_weather_even_when_the_cycle_is_exactly_a_minute(self):
+        from clock.scoreboard import weather_due
+        self.assertEqual([weather_due(STAMP+i,i%10,10) for i in range(60)],([False]*7+[True]*3)*6)
+        c=board()
+        w=c['widgets'][0]
+        g=college(info=dict(city='Nashville',down='1ST & 10',yard='PSU 31'))
+        row=dict(id=g['id'],date=g['date'],state='in',info=dict(weatherSource='city',weather='CLEAR',tempF=40))
+        scores=dict(ncaaf=[g],_venue={w['id']:row})
+        def tile(t,s=scores):
+            return render(c,STAMP,scores=s,animation_time=t,scene_duration=10).tobytes()
+        self.assertEqual(tile(6),tile(6,dict(ncaaf=[g])))
+        self.assertNotEqual(tile(7),tile(6))
+        for state in ('timeout','penalty','half'):
+            s=sample_scores(c,dict(state=state),STAMP)
+            game=s['_delayed'][w['id']]['ncaaf'][0]
+            if state=='penalty':s['_replays'][w['id']]['sceneStart']=4
+            linked=dict(row,date=game['date'],id=game['id'])
+            self.assertEqual(tile(8,s),tile(8,dict(s,_venue={w['id']:linked})))
 
     def test_changed_venue_drops_old_coordinates(self):
         with tempfile.TemporaryDirectory() as tmp:

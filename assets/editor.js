@@ -1519,7 +1519,7 @@
         check(grid,w,'scoreboardWeatherIcon','Show weather icon if available');
         const format=field(grid,w,'scoreboardWeatherFormat','Venue weather template','text',null,true);
         format.placeholder='{temp} {condition}';format.maxLength=80;
-        grid.append(element('small','tc-wide text-body-secondary','Use {city}, {temp}, {condition}, {wind}, {humidity}, {rain} or forecast {chance}. Open-Meteo uses the game venue or its city. Indoor venues show OUTSIDE. Game day rotates weather in for 4 seconds every 20 seconds between plays.'));
+        grid.append(element('small','tc-wide text-body-secondary','Use {city}, {temp}, {condition}, {wind}, {humidity}, {rain} or forecast {chance}. Open-Meteo uses the game venue or its city. Indoor venues show OUTSIDE. Game day shows weather between plays every 20 seconds or near the end of shorter scenes.'));
       }
       grid.append(element('small','tc-wide text-body-secondary','ESPN fields vary by game. Missing data uses league and status. Period scores read away–home. FCST means forecast.'));
     }

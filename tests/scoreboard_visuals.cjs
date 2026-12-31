@@ -53,6 +53,18 @@ print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
       if(state==='penalty')assert(tracks[0]>tracks[2]);
     }
   }
+  const timing=await page.evaluate(c=>{
+    const w=c.widgets[0],canvas=document.createElement('canvas');
+    const g={id:w.scoreboardGame,state:'in',date:'2026-12-30',period:4,clock:'8:59',detail:'Q4',
+      away:{id:'1',abbreviation:'PSU',score:'17'},home:{id:'5',abbreviation:'UK',score:'20'},info:{city:'Nashville',down:'1ST & 10'}};
+    const weather={id:g.id,date:g.date,state:'in',info:{weatherSource:'city',tempF:40,weather:'CLEAR'}};
+    const scores={nfl:[g],_venue:{[w.id]:weather}};
+    return [1,7,8,9].map(age=>{
+      TurtleRenderer.draw(canvas,c,1797188400000,{},'UTC',scores,age,10);
+      return Array.from(canvas.getContext('2d').getImageData(0,48,1,1).data).slice(0,3);
+    });
+  },samples);
+  assert.deepEqual(timing,[[28,44,66],[16,45,64],[16,45,64],[16,45,64]]);
   const waiting=await page.evaluate(()=>{
     const w={scoreboardLeague:'ncaaf',scoreboardTeam:'59',scoreboardCard:'club',scoreboardOfflineText:'TRY LATER'};
     const team={name:'Georgia Tech',record:'7-5',recordAt:1797699600};
