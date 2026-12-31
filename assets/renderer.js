@@ -460,6 +460,15 @@
     }
     return true;
   }
+  function countdownRowHeight(style,defaultHeight,available){
+    let wanted=defaultHeight;
+    if(style.partHeight)wanted=style.partHeight;
+    else if(style.textSizing==='height'&&style.fontSize){
+      const pad=style.textPadding||0, fixed=style.fontSize,{top,bottom}=effectInsets(style,Math.max(available,fixed+2*pad));
+      wanted=Math.max(defaultHeight,fixed+2*pad+top+bottom);
+    }
+    return Math.max(1,Math.min(available,wanted));
+  }
   function countdownCard(c,w,p,timestamp,timezone){
     const data=countdownData(w,p,timestamp,timezone);
     const record=(part,rect,text)=>w._cells?.push({part,rect,text});
@@ -469,12 +478,12 @@
     const height=Math.max(1,c.height-2*padSize),label={...w,font:w.countdownLabelFont||'pixel',fontSize:0,color:w.accent||w.color,align:'center'};
     const row=(t,y,h,settings)=>{record(settings._section||'completed',[x,y,width,h],t);const tile=surface(width,Math.max(1,h));paintText(tile,t,settings);b.drawImage(tile,x,y);};
     let titleHeight=w.countdownStyle==='card'?Math.max(1,Math.floor(height/5)):Math.max(1,Math.floor((height-1)/2));if(!data.title||w.textStyles?.title?.visible===false)titleHeight=0;
-    if(titleHeight)row(data.title,padSize,titleHeight,TurtleClockWidgets.part(label,'title'));
+    if(titleHeight){const titleStyle=TurtleClockWidgets.part(label,'title');titleHeight=countdownRowHeight(titleStyle,titleHeight,Math.max(1,height-1-Math.min(5,Math.max(1,Math.floor(height/3)))));row(data.title,padSize,titleHeight,titleStyle);}
     const top=padSize+titleHeight+(titleHeight?1:0),available=Math.max(1,c.height-padSize-top);
     if(data.done){if(w.textStyles?.completed){row(data.value,top,available,TurtleClockWidgets.part({...label,color:w.color},'completed'));return;}const words=data.value.trim().split(/\s+/),mid=Math.max(1,Math.floor(words.length/2));const lines=(words.length>1&&available>=12?[words.slice(0,mid).join(' '),words.slice(mid).join(' ')]:[data.value]).filter(Boolean);
       lines.forEach((line,i)=>row(line,top+Math.floor(i*available/lines.length),Math.max(1,Math.floor((i+1)*available/lines.length)-Math.floor(i*available/lines.length)),{...label,color:w.color}));
     }else if(w.countdownStyle==='badge'){const value=data.format==='days'&&data.days!==null?data.value+' '+(data.days===1?(w.singleDay||'DAY'):(w.manyDays||'DAYS')):data.value;row(value,top,available,TurtleClockWidgets.part(w,'value'));}
-    else{const footer=data.unit&&w.textStyles?.caption?.visible!==false?Math.max(1,Math.floor(available/4)):0;row(data.value,top,Math.max(1,available-footer-(footer?1:0)),TurtleClockWidgets.part(w,'value'));if(footer)row(data.unit,c.height-padSize-footer,footer,TurtleClockWidgets.part(label,'caption'));}
+    else{let footer=data.unit&&w.textStyles?.caption?.visible!==false?Math.max(1,Math.floor(available/4)):0;const captionStyle=TurtleClockWidgets.part(label,'caption');if(footer)footer=countdownRowHeight(captionStyle,footer,Math.max(1,available-1-Math.min(5,Math.max(1,Math.floor(available/3)))));row(data.value,top,Math.max(1,available-footer-(footer?1:0)),TurtleClockWidgets.part(w,'value'));if(footer)row(data.unit,c.height-padSize-footer,footer,captionStyle);}
   }
   function value(w,key,suffix=''){return (w[key]==null?'--':(w.stale?'~':'')+Math.round(w[key]))+suffix;}
   const weatherFields={temperature:'temp',humidity:'humidity',wind:'wind',weather:'code'};
@@ -1719,5 +1728,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,effectInsets,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,footballPreviewIssue,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,sizeReference,templateText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,newyearPhase,newYearMoving,fontForHeight,plainMeasure,textFont,isMoving};
+  window.TurtleRenderer={load,effectInsets,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,footballPreviewIssue,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,sizeReference,templateText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,countdownRowHeight,newyearPhase,newYearMoving,fontForHeight,plainMeasure,textFont,isMoving};
 })();

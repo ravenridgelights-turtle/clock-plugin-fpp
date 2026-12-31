@@ -969,6 +969,24 @@ def paint_marquee(tile, w, elapsed):
             d.line((0, y, thickness-1, y), fill=color)
 
 
+def countdown_row_height(style, default, available):
+    """Allocate room to explicit countdown section heights, not just glyphs.
+
+    Keep the default layout when auto sizing is selected; explicit section
+    height may grow or shrink the allocated row. Leave room for the value,
+    and honor intentional clipping when a manual size is too large.
+    """
+    if style.get('partHeight'):
+        wanted=style['partHeight']
+    elif style.get('textSizing')=='height' and style.get('fontSize'):
+        fixed=style['fontSize'];pad=style.get('textPadding',0)
+        _,_,top,bottom,*_=text_effects.insets(style,max(available,fixed+2*pad))
+        wanted=max(default,fixed+2*pad+top+bottom)
+    else:
+        wanted=default
+    return max(1,min(available,wanted))
+
+
 def paint_countdown(tile, w, now, tz):
     data = countdown_api.describe(w,now,tz)
     if tile.width < 10 or tile.height < 10:
@@ -997,7 +1015,9 @@ def paint_countdown(tile, w, now, tz):
     if not data['title'] or not w.get('textStyles',{}).get('title',{}).get('visible',True):
         title_height = 0
     if title_height:
-        row(data['title'],pad,title_height,part_style(label,'title'))
+        title_style=part_style(label,'title')
+        title_height=countdown_row_height(title_style,title_height,max(1,height-1-min(5,max(1,height//3))))
+        row(data['title'],pad,title_height,title_style)
     top = pad+title_height+(1 if title_height else 0)
     available = max(1,tile.height-pad-top)
     if data['done']:
@@ -1014,9 +1034,12 @@ def paint_countdown(tile, w, now, tz):
         row(value,top,available,part_style(w,'value'))
     else:
         footer = max(1,available//4) if data['unit'] and w.get('textStyles',{}).get('caption',{}).get('visible',True) else 0
+        caption_style=part_style(label,'caption')
+        if footer:
+            footer=countdown_row_height(caption_style,footer,max(1,available-1-min(5,max(1,available//3))))
         row(data['value'],top,max(1,available-footer-(1 if footer else 0)),part_style(w,'value'))
         if footer:
-            row(data['unit'],tile.height-pad-footer,footer,part_style(label,'caption'))
+            row(data['unit'],tile.height-pad-footer,footer,caption_style)
 
 
 def travel_text(w,value,elapsed):

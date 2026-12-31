@@ -49,6 +49,25 @@ class NewYear(unittest.TestCase):
         self.assertEqual(newyear_phase(dict(w,newYearAnimation=False),GOAL,TZ),'')
         self.assertEqual(newyear_phase(dict(w,countdownPreset='christmas'),GOAL,TZ),'')
 
+    def test_countdown_title_row_grows_to_fixed_height(self):
+        # User's countdown occupies 128 x 53 below a separate weather line.
+        from clock.render import paint_text
+        c=build(128,53,countdownIconMode='event',
+                textStyles={'title':{'font':'pixel','fontSize':14,'textSizing':'height','color':'#ffffff','visible':True}})
+        at=(GOAL-timedelta(hours=5,minutes=29)).timestamp()
+        with patch('clock.render.paint_text',wraps=paint_text) as draw:
+            render(c,at)
+        title=next(call.args[0] for call in draw.call_args_list if call.args[1]=='NEW YEAR')
+        value=next(call.args[0] for call in draw.call_args_list if call.args[1]=='5H 29M')
+        self.assertEqual(title.size,(82,14))
+        self.assertEqual(value.size,(82,36))
+
+        c['widgets'][0]['textStyles']['title']['partHeight']=18
+        with patch('clock.render.paint_text',wraps=paint_text) as draw:
+            render(c,at)
+        title=next(call.args[0] for call in draw.call_args_list if call.args[1]=='NEW YEAR')
+        self.assertEqual(title.size,(82,18))
+
     def test_final_seconds_are_not_zero_padded(self):
         from clock.newyear import label
         c=build()

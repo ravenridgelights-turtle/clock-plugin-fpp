@@ -1,5 +1,9 @@
 # Changes
 
+## 3.0.9
+
+- Let countdown title and caption row heights respond to fixed text and explicit row sizes. Clarify inner box dimensions and allow fitting letter width at the current height in Text Studio.
+
 ## 3.0.8
 
 - Show both hours and minutes on New Year's Eve; omit zero hours and leading zeroes. Display unpadded seconds during the existing final-minute animation.

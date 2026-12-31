@@ -82,7 +82,8 @@
       for(const delta of [-1,1]){
         if(delta>0)group.append(input);
         button(group,delta>0?'+':'−',()=>{
-          input.value=(key==='fontSize'&&!obj[key]?actual:obj[key]??fallback)+delta;
+          const measured=w.type==='countdown'&&part&&crop&&!obj[key]?(key==='partWidth'?crop[2]:key==='partHeight'?crop[3]:null):null;
+          input.value=(key==='fontSize'&&!obj[key]?actual:measured??obj[key]??fallback)+delta;
           update();input.onchange();
         },(delta>0?'Increase ':'Decrease ')+title);
       }
@@ -139,7 +140,8 @@
     step(sizes,'Letter spacing',style,'letterSpacing',w.letterSpacing||0);
     const row=rows();
     if(part){
-      step(row,'Cell width',style,'partWidth');step(row,'Cell height',style,'partHeight');
+      const countdown=w.type==='countdown';
+      step(row,countdown?'Box width (0 = auto)':'Cell width',style,'partWidth');step(row,countdown?'Row height (0 = auto)':'Cell height',style,'partHeight');
       const shift=rows();step(shift,'Shift X',style,'textOffsetX');step(shift,'Shift Y',style,'textOffsetY');
     }else{
       step(row,'Box width',draft,'w');step(row,'Box height',draft,'h');
@@ -174,7 +176,21 @@
       input.oninput=()=>{style.text=input.value;refresh();};
     }
     const details=el('details');details.append(el('summary','','Spacing & rendering'));controls.append(details);
-    const grid=el('div','tc-studio-grid');details.append(grid);step(grid,'Word space',style,'wordSpacing',0);step(grid,'Letter width %',style,'textWidth',100);
+    const grid=el('div','tc-studio-grid');details.append(grid);step(grid,'Word space',style,'wordSpacing',0);const widthPercent=step(grid,'Letter width %',style,'textWidth',100);
+    if(w.type==='countdown'&&part&&part!=='icon'){
+      const fit=button(controls,'Fit width at current text height',()=>{
+        if(!selectedCell||!crop||!actual)return;
+        const [boxWidth,boxHeight]=crop.slice(2),pad=2*(style.textPadding||0);
+        const innerW=Math.min(boxWidth,style.partWidth||boxWidth),innerH=Math.min(boxHeight,style.partHeight||boxHeight);
+        const {left,right}=R.effectInsets({...draft,...style},innerH);
+        const room=Math.max(1,innerW-left-right-pad),value=style.text?style.text.replaceAll('{value}',selectedCell.text||''):selectedCell.text||'';
+        const low=+widthPercent.min||25,font=R.textFont({...draft,...style});
+        let percent=100;
+        while(percent>low&&R.runWidth(value,{...draft,...style,textWidth:percent},font,actual)>room)percent--;
+        style.textWidth=percent;widthPercent.value=percent;refresh();
+      });
+      fit.title='Keep the current text height and reduce letter width only as needed to fit this section';
+    }
     if(w.type!=='ticker'){step(grid,'Line gap',style,'lineGap');step(grid,'Padding',style,'textPadding');}
     const edges=menu(details,'Outline font edges',{crisp:'Crisp',smooth:'Smooth'},'rendering',style.fontRendering||'crisp',v=>style.fontRendering=v);
     const file=el('input');file.type='file';file.hidden=true;file.accept='.ttf,.otf';controls.append(file);
@@ -191,8 +207,10 @@
       finally{file.value='';uploading=importButton.disabled=apply.disabled=false;}
     };
     const help=el('details');help.append(el('summary','','How sizing works'),el('p','','Change text height to lock the line in pixels. A smaller box clips the edges. Fit follows the box. Native uses the original bitmap grid. A cell of 0 uses the full section. Uploaded fonts stay on this player, even if you cancel. Use fonts you have permission to install.'));
+    if(w.type==='countdown'&&part)help.append(el('p','','Countdown title and caption rows grow with fixed text height or an explicit row height. The number uses the remaining space. Box width limits the text inside its column; 0 uses the full column.'));
     left.append(help);
     let crop;
+    let selectedCell;
     const exportBtn=button(actions,'Export pixel SVG',()=>{
       try{
         const data=svg(canvas,crop),link=el('a');
@@ -272,7 +290,7 @@
           const cells=(metrics.cells.get(item.id)||[]).filter(c=>c.part===part);
           const distance=cell=>Math.abs(cell.rect[0]-hit.rect[0])+Math.abs(cell.rect[1]-hit.rect[1]);
           const cell=hit?cells.sort((a,b)=>distance(a)-distance(b))[0]:cells[0];
-          crop=cell?.rect;
+          selectedCell=cell;crop=cell?.rect;
           if(crop&&detached&&!cell.free)crop=[crop[0]+item.x,crop[1]+item.y,...crop.slice(2)];
           if(crop){
             // Outline the selected cell on a separate preview layer. Keep the SVG clean.
@@ -289,8 +307,10 @@
           exportBtn.disabled=!!part&&!cell;
           actual=cell?.height||metrics.height||style.fontSize||cell?.rect[3]||item.h;
           const mode=sizing.value==='height'?'Fixed':sizing.selectedOptions[0].text;
-          const [boxWidth,boxHeight]=crop?crop.slice(2):[item.w,item.h];
-          readout.textContent=boxWidth+' × '+boxHeight+' px  ·  '+(part&&!cell?'Section outside this frame':mode+' · '+actual+' px');
+          let [boxWidth,boxHeight]=crop?crop.slice(2):[item.w,item.h];
+          const reservedWidth=boxWidth,reservedHeight=boxHeight;
+          if(w.type==='countdown'&&part&&cell){boxWidth=Math.min(boxWidth,style.partWidth||boxWidth);boxHeight=Math.min(boxHeight,style.partHeight||boxHeight);}
+          readout.textContent=boxWidth+' × '+boxHeight+' px'+(reservedWidth!==boxWidth||reservedHeight!==boxHeight?' inside '+reservedWidth+' × '+reservedHeight+' px':'')+'  ·  '+(part&&!cell?'Section outside this frame':mode+' · '+actual+' px');
           if(metrics.clipped||actual>boxHeight)error.textContent='Text is clipped. Use Fit inside box or enlarge the box.';
           else if(actual<5)error.textContent='Below 5 px. Enlarge the box or shorten the text.';
           else if(part&&cell&&sizing.value==='height'&&style.fontSize>actual)error.textContent='This section limits text to '+actual+' px.';

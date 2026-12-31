@@ -4,6 +4,12 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.9
+
+- Countdown card title and caption rows grow to accommodate fixed text height or a manually chosen row height. The value uses the remaining area. Unmodified layouts keep their existing sizing.
+- Text Studio now labels the countdown section's inner width and row height more clearly, starts the adjustment buttons from the visible dimensions when using auto sizing, and shows both the inner and reserved sizes when they differ. **Fit width at current text height** adjusts letter width when a fixed-size line is too wide. Extremely large fixed text can still clip inside the panel.
+- The New Year ball drop, fireworks, timer format and static tower are unchanged.
+
 ## Version 3.0.8
 
 - New Year's Eve now shows hours and minutes together, for example **5H 25M** or **1H 5M**. Under an hour it displays only minutes, and in the final minute the ball-drop animation shows unpadded seconds (for example **9**, not **09**). The stationary tower and midnight fireworks remain unchanged.
