@@ -1191,6 +1191,7 @@
   const sportEvents={nfl:{score:'Any score (fallback)',touchdown:'Touchdown',fieldGoal:'Field goal',extraPoint:'Extra point',safety:'Safety',win:'Win'},ncaaf:{score:'Any score (fallback)',touchdown:'Touchdown',fieldGoal:'Field goal',extraPoint:'Extra point',safety:'Safety',win:'Win'},nba:{score:'Any score (fallback)',twoPointer:'Two-pointer',threePointer:'Three-pointer',freeThrow:'Free throw',win:'Win'},nhl:{score:'Any score (fallback)',goal:'Goal',win:'Win'},mlb:{score:'Any score (fallback)',run:'Run',homeRun:'Home run',win:'Win'}};
   let sportsBusy=false,sportsLast=0,sportsSelection='',sportsFetchTimer=null,logoKey='';const sportsActionsOpen=new Set();
   function isSports(w){return w&&(w.type==='scoreboard'||(w.type==='ticker'&&w.source==='espn'));}
+  function ballLeague(w){return w?.type==='countdown'&&w.countdownPreset==='newyear'?w.newYearLeague:'';}
   function sportsLeagues(w){return w.type==='scoreboard'?[w.scoreboardLeague]:w.leagues;}
   async function warmSports(manual=false){
     if(!document.hidden&&!previewPaused()&&!disposed)for(const el of $('properties').querySelectorAll('[data-catalog]'))if(!catalogRequests.has(el.dataset.catalog)&&Date.now()>=(catalogRetry.get(el.dataset.catalog)||0))void el.retryCatalog();
@@ -1216,7 +1217,14 @@
       p.lastGame&&'Previous result '+date(p.lastGame.date)+' · '+p.lastGame.result].filter(Boolean).join(' · ');
   }
   function refreshSportsPanels(){
-    const w=current();if(!isSports(w))return;const box=$('properties').querySelector('.tc-sports');if(!box||box.dataset.widget!==w.id)return;
+    const w=current();
+    if(ballLeague(w)){
+      teamBadges.refresh();
+      const status=$('properties').querySelector('[data-ball-status]');
+      if(status)status.textContent=live.teamLogos?.[w.newYearLeague+'_'+w.newYearTeam]?'Logo ready':'Using the crystal ball until the logo is available.';
+      return;
+    }
+    if(!isSports(w))return;const box=$('properties').querySelector('.tc-sports');if(!box||box.dataset.widget!==w.id)return;
     const leagues=sportsLeagues(w),status=box.querySelector('[data-sports-status]'),at=Date.now()/1000;
     teamBadges.refresh();
     teamHistory(w,box.querySelector('[data-team-history]'));
@@ -1252,6 +1260,12 @@
     refreshSportsPanels();queueMicrotask(()=>warmSports());
   }
   const teamBadges=TurtleTeams.badges({api,element,available:()=>live.teamLogos||{},
+    requested:(league,ids)=>{
+      const w=current();
+      if(!disposed&&!document.hidden&&ballLeague(w)===league&&ids.has(w.newYearTeam)){
+        clearTimeout(pollTimer);pollTimer=setTimeout(poll,1200);
+      }
+    },
     active:()=>!disposed&&!document.hidden&&!previewPaused()});
   const catalogRequests=new Map(),catalogRetry=new Map();
   function refreshTeams(league){
@@ -1262,7 +1276,7 @@
       catalogRequests.set(league,task);
       try{
         await task;catalogRetry.delete(league);
-        if(isSports(current())&&sportsLeagues(current()).includes(league))properties();
+        if(ballLeague(current())===league||(isSports(current())&&sportsLeagues(current()).includes(league)))properties();
       }finally{catalogRequests.delete(league);}
     });
   }
@@ -1291,6 +1305,56 @@
       }
     };
     target.retryCatalog=load;queueMicrotask(load);
+  }
+  function newYearBallPicker(w,wrap){
+    const grid=element('div','tc-prop-grid mt-2');wrap.append(grid);
+    const options={'':'Crystal ball'};
+    for(const [league,name] of Object.entries(leagueNames))options[league]=name+' team logo';
+    const source=field(grid,w,'newYearLeague','New Year ball','text',options,true);
+    // Team IDs can refer to different clubs in different leagues.
+    source.addEventListener('input',()=>{w.newYearTeam='';w.newYearTeamName='';},{capture:true});
+    source.addEventListener('change',properties);
+    const league=ballLeague(w);
+    if(!league)return;
+    if(w.newYearLogoFireworks==null)w.newYearLogoFireworks=true;
+    const sparkControl=element('div','tc-wide');grid.append(sparkControl);
+    check(sparkControl,w,'newYearLogoFireworks','Team logo fireworks').disabled=w.newYearAnimation===false;
+    const selected=w.newYearTeam||'';
+    let card;
+    if(selected){
+      card=element('div','tc-followed-team tc-wide');
+      const name=element('div'),status=element('div','small text-body-secondary');
+      status.dataset.ballStatus='';status.setAttribute('role','status');
+      name.append(element('strong','',w.newYearTeamName||'Team '+selected),status);
+      card.append(name);grid.append(card);refreshSportsPanels();
+    }
+    const details=element('details','tc-wide');
+    details.open=!selected;
+    details.append(element('summary','',selected?'Change team':'Choose a team'));
+    const holder=element('div','mt-2');details.append(holder);grid.append(details);
+    withCatalog(league,holder,teams=>{
+      if(card){
+        const badge=element('div');card.prepend(badge);
+        teamBadges.add(badge,league,teams.find(t=>t.id===selected)||{id:selected},true,true);
+      }
+      const search=element('input','form-control');
+      search.type='search';search.placeholder='Search by team, city or abbreviation';
+      search.maxLength=70;search.setAttribute('aria-label','Find a New Year team');
+      holder.append(search);
+      const select=element('select','form-select mt-1');select.dataset.prop='newYearTeam';
+      select.setAttribute('aria-label','Team logo');holder.append(select);
+      const choose=id=>{
+        if(id===selected)return;
+        checkpoint();
+        w.newYearTeam=id;w.newYearTeamName=teams.find(t=>t.id===id)?.name||'';
+        TurtleTeams.remember(league,'recent',id);
+        changed();properties();
+      };
+      select.onchange=()=>choose(select.value);
+      TurtleTeams.results({element,box:holder,teams,league,search,logos:teamBadges,select,choose,
+        location:()=>config.weather,refresh:refreshTeams(league),emptyLabel:'Choose a team',chosenLabel:'Selected',
+        selected:id=>id===undefined?selected:id===selected,selectedName:w.newYearTeamName||'Team '+selected});
+    });
   }
   function followPicker(w,grid){
     const league=w.scoreboardLeague,holder=element('div','tc-wide'),t=TurtleTeams;
@@ -2179,6 +2243,7 @@
       }
       if(w.countdownPreset==='newyear'){
         if(w.newYearAnimation==null)w.newYearAnimation=true;
+        newYearBallPicker(w,wrap);
         check(wrap,w,'newYearAnimation','Final minute ball drop + midnight fireworks',true);
         wrap.append(element('p','small text-body-secondary','On New Year’s Eve, the emoji becomes a still ball and tower. Shows hours and minutes together (5H 25M), then minutes alone, then seconds in the last minute, with no leading zeros. Fireworks run for 90 seconds after midnight. Use a full-panel widget for the largest animation.'));
         const buttons=element('div','tc-actions');wrap.append(buttons);
@@ -2278,7 +2343,7 @@
     try{
       // Keep automatic-scene and action status current without building a frame's
       // data for a sleeping canvas. A visible sports inspector still needs its list.
-      const skipVisual=previewPaused()||((!previewInView||!$('show-preview').checked)&&!isSports(current()));
+      const skipVisual=previewPaused()||((!previewInView||!$('show-preview').checked)&&!isSports(current())&&!ballLeague(current()));
       const data=await api('live',{skipVisual});
       if(disposed||document.hidden)return;
       if(config)config.enabled=data.config.enabled;

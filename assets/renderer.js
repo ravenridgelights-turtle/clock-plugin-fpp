@@ -371,6 +371,20 @@
   function newYearMoving(config,timestamp,timezone){return config.widgets.some(w=>!w.hidden&&newyearPhase(w,w._newYearPreviewTimestamp??timestamp,timezone));}
   const nyBlend=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*Math.max(0,Math.min(1,t))));
   const nyColor=c=>Array.isArray(c)?'rgb('+c.join(',')+')':c;
+  const sparkMaps=new WeakMap();
+  function sparkMap(logo){
+    if(sparkMaps.has(logo))return sparkMaps.get(logo);
+    const n=logo.width,center=(n-1)/2,rgba=ctx(logo).getImageData(0,0,n,n).data,sparks=[];
+    for(let i=0;i<n*n;i++){
+      if(rgba[4*i+3]<80)continue;
+      const x=i%n,y=Math.floor(i/n),seed=(x*37+y*71+x*y*13)%251;
+      let color=[rgba[4*i],rgba[4*i+1],rgba[4*i+2]];
+      if(Math.max(...color)<65)color=[85,117,166];
+      sparks.push([x-center,y-center,seed,nyColor(color),nyColor(nyBlend(color,[255,250,207],.58)),nyColor(nyBlend([8,10,32],color,.42))]);
+    }
+    sparkMaps.set(logo,sparks);
+    return sparks;
+  }
   function newYearArt(c,w,timestamp,timezone,iconOnly=false){
     const phase=iconOnly?'icon':newyearPhase(w,timestamp,timezone);if(!phase)return false;
     const target=countdownTarget(w,timestamp,timezone),delta=(target-timestamp)/1000;
@@ -396,21 +410,75 @@
     for(let i=0;i<Math.min(55,Math.max(5,Math.floor(width*height/150)));i++)
       rect((i*73+11)%width,(i*37+3)%Math.max(1,Math.floor(height*3/4)),1,1,[66+i%3*30,77+i%3*29,121+i%3*29]);
     }
+    function launch(aw,ah,x,y,seconds,hue){
+      const r=Math.max(1,Math.min(6,Math.floor(Math.min(aw,ah)/13))),base=ah-1;
+      let ox=Math.max(r,Math.min(aw-1-r,round(x)));
+      if(ox>.30*aw&&ox<.70*aw)ox=round(aw*(ox<aw/2?.19:.81));
+      if(seconds<.22){
+        const heat=1-(seconds/.22)**2,span=Math.max(1,round(r*heat)),gold=nyBlend([41,17,30],[255,167,42],heat);
+        line(ox-span,base,ox+span,base,gold);
+        line(ox,base-span,ox,base,gold);
+        if(span>=3)for(const k of [-1,1])line(ox,base,ox+k*(span-1),base-span+1,gold);
+        rect(ox,base,1,1,nyBlend(gold,[255,255,233],heat));
+      }
+      if(seconds<.09)return;
+      const u=Math.min(1,(seconds-.09)/.53);
+      const point=t=>{
+        t=Math.max(0,t);
+        return [round(ox+(x-ox)*t),round(base+(y-base)*t*(1.4-.4*t))];
+      };
+      for(let i=3;i>0;i--)line(...point(u-.055*i),...point(u-.055*(i-1)),nyBlend([18,12,42],hue,1.10-i*.28));
+      rect(...point(u),1,1,'#ffffe9');
+    }
     function bursts(aw,ah,age,drop=false){
       const scale=Math.max(2,Math.min(aw,ah));
       for(let i=0;i<(drop?3:6);i++){
-        const cycle=age+i*.67,run=Math.floor(cycle/3.1),t=(cycle%3.1)/3.1;if(t>.88)continue;
+        const cycle=age+i*.67,run=Math.floor(cycle/3.1),seconds=cycle%3.1;if(seconds>3.1*.88)continue;
         let x=(.12+((i*37+run*19)%77)/100)*aw,y=(.12+((i*29+run*13)%62)/100)*ah;
         if(!drop&&ah>=24){x=(.1+((i*29+run*11)%81)/100)*aw;y=i<4?(.10+.11*((i+run)%3)/2)*ah:.83*ah;if(i>=4)x=(i===4?.12:.88)*aw;}
+        const hue=pal[(i+run)%pal.length];
+        if(seconds<.62){launch(aw,ah,x,y,seconds,hue);continue;}
+        const t=.11+.77*(seconds-.62)/(3.1*.88-.62);
         let radius=scale*(.20+.14*((i+run)%3)/2)*(.11+1.15*t);if(drop)radius*=.58;
-        if(t<.11){line(x,y+Math.max(1,ah*.12),x,y,pal[i%pal.length]);continue;}
-        const hue=pal[(i+run)%pal.length],fade=Math.sqrt(Math.max(0,(.88-t)/.77))*(drop?.65:1),rays=scale<32?12:24;
+        const fade=Math.sqrt(Math.max(0,(.88-t)/.77))*(drop?.65:1),rays=scale<32?12:24;
         for(let j=0;j<rays;j++){
           const angle=2*Math.PI*j/rays+run*.23+i*.5,r=radius*(.74+.26*((j*7+i)%5)/4),dx=Math.cos(angle)*r,dy=Math.sin(angle)*r,gravity=t*t*scale*.14;
           line(x+dx*.50,y+dy*.50+gravity*.7,x+dx,y+dy+gravity,nyBlend([12,10,31],hue,fade*.75));
           rect(round(x+dx),round(y+dy+gravity),1,1,nyBlend([15,12,34],nyBlend(hue,[255,255,255],.3),fade));
         }
       }
+    }
+    const entry=w.newYearLeague&&w.newYearTeam&&teamLogo(w.newYearLeague,w.newYearTeam);
+    function teamArt(size){
+      const [id,image]=entry;
+      return imageRaster('team:'+id,0,image,0,0,image.width,image.height,size,size,'contain');
+    }
+    function teamBurst(x,y,side,age,aw,ah){
+      if(!entry||w.newYearLogoFireworks===false||side<8)return false;
+      const n=Math.min(52,side),sparks=sparkMap(teamArt(n));
+      if(!sparks.length)return false;
+      const t=age%4,cx=x+(side-1)/2,cy=y+(side-1)/2;
+      if(t<.62){launch(aw,ah,cx,cy,t,pal[0]);return true;}
+      const flight=Math.min(1,(t-.62)/1.05),spread=(1-(1-flight)**2)*(side-1)/(n-1);
+      const fall=Math.max(0,(t-2.5)/1.5),lift=side*.20*flight*(1-flight);
+      const tick=Math.floor(t*10),block=Math.max(1,Math.floor(side/n));
+      for(const [dx,dy,seed,color,hot,dim] of sparks){
+        if(fall&&seed<fall*251)continue;
+        let px=cx+dx*spread,py=cy+dy*spread-lift;
+        if(fall){
+          px+=side*fall*((seed%17)-8)*.012;
+          py+=side*fall*fall*(.23+seed*.00085);
+        }
+        const xx=round(px),yy=round(py);
+        if(xx<x||xx>=x+side||yy<y||yy>=y+side)continue;
+        const glow=(seed+tick*7)%23,ink=fall>.55||glow===1?dim:flight<.32||glow<4?hot:color;
+        rect(xx,yy,Math.min(x+side-xx,block),Math.min(y+side-yy,block),ink);
+        if(flight<.94&&seed%11===0){
+          line(round(cx+(px-cx)*.72),round(cy+(py-cy)*.72),xx,yy,dim);
+          rect(xx,yy,1,1,hot);
+        }
+      }
+      return true;
     }
     function ball(cx,cy,r,age){
       if(r<2){rect(cx,cy,1,1,[255,250,197]);return;}
@@ -431,14 +499,28 @@
       if(!iconOnly&&(width<16||height<10)){label(String(sec),0,0,width,height,'#ffffff',true);return true;}
       const wide=width>=height*1.25,aw=iconOnly?width:wide?Math.max(9,Math.floor(width*42/100)):width,ah=iconOnly?height:wide?height:Math.max(7,Math.floor(height*58/100));
       if(!iconOnly)bursts(aw,ah,age,true);
-      const r=iconOnly?Math.max(1,Math.min(Math.floor(aw/3),Math.floor(ah/5))):Math.max(2,Math.min(Math.floor(aw/5),Math.floor(ah/6))),cx=Math.floor(aw/2),top=r+Math.max(1,Math.floor(ah/12)),bottom=Math.max(top,ah-r-Math.max(2,Math.floor(ah/10))),cy=round(top+(bottom-top)*Math.min(1,Math.max(0,age/60))),base=Math.max(1,Math.floor(aw/7)),mast=Math.max(1,Math.floor(r/4));
+      const radius=Math.min(Math.floor((aw-3)/2),Math.floor(ah*(iconOnly?25:23)/100));
+      const logo=radius>=2&&entry;
+      const r=logo?radius:iconOnly?Math.max(1,Math.min(Math.floor(aw/3),Math.floor(ah/5))):Math.max(2,Math.min(Math.floor(aw/5),Math.floor(ah/6)));
+      const cx=Math.floor(aw/2),top=r+Math.max(logo?2:1,Math.floor(ah/12)),bottom=Math.max(top,ah-r-Math.max(logo?3:2,Math.floor(ah/10)));
+      const cy=round(top+(bottom-top)*Math.min(1,Math.max(0,age/60))),base=Math.max(1,Math.floor(aw/7)),mast=Math.max(1,Math.floor(r/4));
       polygon([[cx-mast,top-1],[cx+mast,top-1],[cx+base,ah-2],[cx-base,ah-2]],[30,42,79]);
       line(cx-mast,top-1,cx-base,ah-2,[86,127,195]);line(cx+mast,top-1,cx+base,ah-2,[189,161,102]);
       for(let y=top;y<ah-1;y+=Math.max(2,Math.floor(ah/9))){
         const span=Math.max(1,round(mast+(base-mast)*Math.max(0,y-top)/Math.max(1,ah-top)));line(cx-span,y,cx+span,y,[60,86,133]);
       }
       rect(Math.max(0,cx-base-2),ah-2,Math.min(aw-1,cx+base+2)-Math.max(0,cx-base-2)+1,2,[193,139,62]);
-      ball(cx,cy,r,age);
+      if(logo){
+        if(!iconOnly&&w.newYearLogoFireworks!==false){
+          const slot=Math.floor(age/4),above=slot>=7;
+          const edge=top+(bottom-top)*(above?slot:slot+1)/15;
+          const free=above?edge-r-3:ah-edge-r-4;
+          const side=Math.min(Math.floor(aw/2)-1,Math.floor(ah*2/5),Math.floor(free));
+          if(side>=8)teamBurst(slot%2?aw-side-1:1,above?1:ah-side-2,side,age,aw,ah);
+        }
+        disk(cx,cy,r+1,[255,204,75]);disk(cx,cy,r,[193,212,236]);
+        b.drawImage(teamArt(2*r+1),cx-r,cy-r);
+      }else ball(cx,cy,r,age);
       if(iconOnly)return true;
       const x=wide?aw+1:0,y=wide?0:ah,ww=width-x,hh=height-y;
       if(ww<2||hh<2)return true;rect(x,y,ww,hh,[7,13,32]);
@@ -452,11 +534,16 @@
       bursts(width,height,-delta);
       const year=String(parts(target,timezone).year);
       if(width<24||height<13){label(year,0,0,width,height,'#fff4c7');return true;}
-      const ribbon=Math.max(12,Math.min(Math.floor(height*54/100),height-2)),top=Math.floor((height-ribbon)/2),inset=Math.max(0,Math.floor(width/18)),room=ribbon-2;
-      rect(inset,top,width-2*inset,ribbon,[6,11,28]);line(inset,top,width-inset-1,top,[183,132,56]);line(inset,top+ribbon-1,width-inset-1,top+ribbon-1,[183,132,56]);
-      if(height>=32&&width>=44){const h1=Math.max(7,Math.floor(room/3));label('HAPPY',inset+1,top+1,width-2*inset-2,h1,'#ffe8a1');label('NEW YEAR',inset+1,top+1+h1,width-2*inset-2,room-h1,'#ffffff');}
-      else label('NEW YEAR',inset,top+1,width-2*inset,room,'#ffffff');
-      if(height>=42)label(year,0,top+ribbon,width,height-top-ribbon,'#ffda78',true);
+      const wide=width>=height*1.25,aw=wide?Math.min(height,Math.floor(width*42/100)):width,ah=wide?height:Math.floor(height/2);
+      const side=Math.min(aw,ah)-2;
+      const team=(wide?width-aw>=27:height-ah>=15)&&teamBurst(Math.floor((aw-side)/2),Math.floor((ah-side)/2),side,-delta,aw,height);
+      const left=team&&wide?aw:0,offset=team&&!wide?ah:0,ww=width-left,hh=height-offset;
+      const ribbon=Math.max(12,Math.min(Math.floor(hh*54/100),hh-2)),top=offset+Math.floor((hh-ribbon)/2),inset=Math.floor(ww/18),room=ribbon-2;
+      const x=left+inset,right=width-inset-1;
+      rect(x,top,ww-2*inset,ribbon,[6,11,28]);line(x,top,right,top,[183,132,56]);line(x,top+ribbon-1,right,top+ribbon-1,[183,132,56]);
+      if(hh>=32&&ww>=44){const h1=Math.max(7,Math.floor(room/3));label('HAPPY',x+1,top+1,ww-2*inset-2,h1,'#ffe8a1');label('NEW YEAR',x+1,top+1+h1,ww-2*inset-2,room-h1,'#ffffff');}
+      else label('NEW YEAR',x,top+1,ww-2*inset,room,'#ffffff');
+      if(hh>=42)label(year,left,top+ribbon,ww,height-top-ribbon,'#ffda78',true);
     }
     return true;
   }
@@ -899,7 +986,29 @@
       }
     }return parts;
   }
-  function logoTargets(config,scores){const result=new Map();for(const w of config.widgets){let games=[];if(w.type==='scoreboard'&&w.scoreboardLogos!==false){const g=scoreboardGame(w,scores);if(g)games=[[w.scoreboardLeague,g]];else{const team=scores._teams?.[w.scoreboardLeague]?.[w.scoreboardTeam]||w.scoreboardProfile;if(team)games=[[w.scoreboardLeague,{home:team,away:team}]];}}else if(w.type==='ticker'&&w.source==='espn'&&w.sportsLogos)games=(w.leagues||['nfl']).flatMap(l=>selectedSportsGames(w,l,scores).slice(0,40).map(g=>[l,g]));for(const [league,g] of games)for(const t of [g.away,g.home])if(result.size<64)result.set(league+'_'+t.id,{league,team:t.id});}return [...result.values()];}
+  function logoTargets(config,scores){
+    const result=new Map();
+    const add=(league,team)=>{if(result.size<64)result.set(league+'_'+team,{league,team});};
+    for(const w of config.widgets){
+      if(!w.hidden&&w.type==='countdown'&&w.countdownPreset==='newyear'&&w.newYearLeague&&w.newYearTeam)
+        add(w.newYearLeague,w.newYearTeam);
+    }
+    for(const w of config.widgets){
+      if(w.type==='scoreboard'&&w.scoreboardLogos!==false){
+        const game=scoreboardGame(w,scores);
+        if(game){add(w.scoreboardLeague,game.away.id);add(w.scoreboardLeague,game.home.id);}
+        else{
+          const team=scores._teams?.[w.scoreboardLeague]?.[w.scoreboardTeam]||w.scoreboardProfile;
+          if(team)add(w.scoreboardLeague,team.id);
+        }
+      }else if(w.type==='ticker'&&w.source==='espn'&&w.sportsLogos){
+        for(const league of w.leagues||['nfl'])for(const game of selectedSportsGames(w,league,scores).slice(0,40)){
+          add(league,game.away.id);add(league,game.home.id);
+        }
+      }
+    }
+    return [...result.values()];
+  }
   const sportsLogos=new Map(),logoLoads=new Map(),richLayouts=new Map();
   function sportsLogoKey(config,scores,available){return JSON.stringify(logoTargets(config,scores).map(t=>[t.league,t.team,available[t.league+'_'+t.team]||'']));}
   async function loadSportsLogos(config,scores,available){

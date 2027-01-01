@@ -987,7 +987,7 @@ def countdown_row_height(style, default, available):
     return max(1,min(available,wanted))
 
 
-def paint_countdown(tile, w, now, tz):
+def paint_countdown(tile, w, now, tz, logos=None):
     data = countdown_api.describe(w,now,tz)
     if tile.width < 10 or tile.height < 10:
         paint_text(tile,data['value'],part_style(w,'completed' if data['done'] else 'value'))
@@ -998,8 +998,11 @@ def paint_countdown(tile, w, now, tz):
         size = max(1,min(tile.height-2*pad,width//3))
         picture = Image.new('RGBA',(size,max(1,tile.height-2*pad)))
         if data.get('tower'):
-            from .newyear import tower_icon
-            picture=tower_icon(*picture.size)
+            from .newyear import tower, tower_icon
+            if logos and countdown_api.logo_team(w):
+                tower(picture,*picture.size,0,icon=True,w=w,logos=logos)
+            else:
+                picture=tower_icon(*picture.size)
         else:
             paint_text(picture,data['icon'],part_style(dict(w,font='pixel',fontSize=0,align='center'),'icon'))
         tile.alpha_composite(picture,(pad,pad))
@@ -1122,8 +1125,8 @@ def _paint_widget(config, w, now, weather, scores, images, elapsed=0,logos=None)
     elif kind=='countdown':
         if countdown_api.newyear_phase(w,now,config['timezone']):
             from .newyear import paint
-            paint(tile,w,now,config['timezone'])
-        elif w.get('countdownStyle','plain')!='plain':paint_countdown(tile,w,now,config['timezone'])
+            paint(tile,w,now,config['timezone'],logos)
+        elif w.get('countdownStyle','plain')!='plain':paint_countdown(tile,w,now,config['timezone'],logos)
         else:
             data=countdown_api.describe(w,now,config['timezone'])
             value=countdown_api.plain(w,data)

@@ -1,12 +1,12 @@
 """Native-resolution, wall-clock synchronized New Year's Eve display.
 
-No decoder, assets, network, or random state; the frame can be regenerated
-at any time, including after an FPP scene switch or player restart.
+Optional team art comes from the local logo cache. The renderer never
+waits for network access, including after a scene switch or player restart.
 """
 import math
 from functools import lru_cache
 from PIL import Image, ImageDraw
-from .countdown import remaining, newyear_phase, target
+from .countdown import remaining, newyear_phase, target, logo_team
 
 PALETTE=((255,204,75),(91,220,255),(255,91,176),(144,118,255),(102,255,185),(255,147,85))
 
@@ -27,6 +27,33 @@ def sky(width,height):
         d.point((x,y),fill=(66+i%3*30,77+i%3*29,121+i%3*29))
     return im
 
+def launch(d,width,height,x,y,seconds,hue):
+    """Small ignition at the foot of the rocket's actual flight path."""
+    r=max(1,min(6,min(width,height)//13))
+    ox=max(r,min(width-1-r,pixel(x)))
+    if .30*width<ox<.70*width:
+        ox=pixel(width*(.19 if ox<width/2 else .81))
+    base=height-1
+    if seconds<.22:
+        heat=1-(seconds/.22)**2
+        span=max(1,pixel(r*heat))
+        gold=blend((41,17,30),(255,167,42),heat)
+        d.line((ox-span,base,ox+span,base),fill=gold)
+        d.line((ox,base-span,ox,base),fill=gold)
+        if span>=3:
+            for k in (-1,1):d.line((ox,base,ox+k*(span-1),base-span+1),fill=gold)
+        d.point((ox,base),fill=blend(gold,(255,255,233),heat))
+    if seconds<.09:return
+    # Lose speed on the way up. Sample this same path for the fading tail.
+    u=min(1,(seconds-.09)/.53)
+    def point(t):
+        t=max(0,t)
+        return pixel(ox+(x-ox)*t),pixel(base+(y-base)*t*(1.4-.4*t))
+    for i in (3,2,1):
+        d.line((*point(u-.055*i),*point(u-.055*(i-1))),fill=blend((18,12,42),hue,1.10-i*.28))
+    d.point(point(u),fill=(255,255,233))
+
+
 def bursts(d,width,height,age,drop=False):
     # Staggered radial bursts with bright heads, tapered glowing trails and
     # a subtle gravity curve. Keep work bounded as panel size increases.
@@ -35,8 +62,8 @@ def bursts(d,width,height,age,drop=False):
     for i in range(count):
         cycle=age+i*.67
         run=math.floor(cycle/3.1)
-        t=(cycle%3.1)/3.1
-        if t>.88:continue
+        seconds=cycle%3.1
+        if seconds>3.1*.88:continue
         x=(.12+((i*37+run*19)%77)/100)*width
         y=(.12+((i*29+run*13)%62)/100)*height
         if not drop and height>=24:
@@ -44,13 +71,13 @@ def bursts(d,width,height,age,drop=False):
             x=(.1+((i*29+run*11)%81)/100)*width
             y=(.10+.11*((i+run)%3)/2)*height if i<4 else .83*height
             if i>=4:x=(.12 if i==4 else .88)*width
+        hue=PALETTE[(i+run)%len(PALETTE)]
+        if seconds<.62:
+            launch(d,width,height,x,y,seconds,hue)
+            continue
+        t=.11+.77*(seconds-.62)/(3.1*.88-.62)
         radius=scale*(.20+.14*((i+run)%3)/2)*(0.11+1.15*t)
         if drop:radius*=.58
-        if t<.11:
-            tail=max(1,height*.12)
-            d.line((pixel(x),pixel(y+tail),pixel(x),pixel(y)),fill=PALETTE[i%len(PALETTE)])
-            continue
-        hue=PALETTE[(i+run)%len(PALETTE)]
         fade=math.sqrt(max(0,(.88-t)/.77))*(0.65 if drop else 1)
         rays=12 if scale<32 else 24
         for j in range(rays):
@@ -100,9 +127,77 @@ def ball(d,cx,cy,r,age):
     d.line((cx-q,cy-r//2,cx+q,cy-r//2),fill=(255,255,244),width=1)
     d.line((cx,cy-r//2-q,cx,cy-r//2+q),fill=(255,255,244),width=1)
 
-def tower(d,aw,ah,age,icon=False):
+@lru_cache(maxsize=8)
+def spark_map(size,rgba):
+    # One destination per visible logo sample. Limit both CPU and cache
+    # size on the player, including for large virtual matrices.
+    center=(size-1)/2
+    sparks=[]
+    for i in range(size*size):
+        r,g,b,a=rgba[i*4:i*4+4]
+        if a<80:continue
+        x,y=i%size,i//size
+        seed=(x*37+y*71+x*y*13)%251
+        color=(r,g,b)
+        if max(color)<65:color=(85,117,166)
+        sparks.append((x-center,y-center,seed,color,blend(color,(255,250,207),.58),blend((8,10,32),color,.42)))
+    return sparks
+
+
+def team_burst(tile,w,logos,x,y,side,age,aw,ah):
+    team=logo_team(w)
+    if not team or not logos or not w.get('newYearLogoFireworks',True) or side<8:return False
+    n=min(52,side)
+    logo=logos.fitted(*team,n,n)
+    if logo is None:return False
+    sparks=spark_map(n,logo.tobytes())
+    if not sparks:return False
+    # A rising shell, then a fan of colored sparks that settles into the
+    # mark, twinkles and breaks apart under gravity. Time is wall-clock
+    # based, so a skipped frame or a scene switch cannot restart the burst.
+    t=age%4;cx=x+(side-1)/2;cy=y+(side-1)/2
+    d=ImageDraw.Draw(tile)
+    if t<.62:
+        launch(d,aw,ah,cx,cy,t,PALETTE[0])
+        return True
+    flight=min(1,(t-.62)/1.05)
+    spread=(1-(1-flight)**2)*(side-1)/(n-1)
+    fall=max(0,(t-2.5)/1.5)
+    lift=side*.20*flight*(1-flight)
+    tick=int(t*10)
+    pen=tile.load()
+    block=max(1,side//n)
+    for dx,dy,seed,color,hot,dim in sparks:
+        if fall and seed<fall*251:continue
+        px=cx+dx*spread
+        py=cy+dy*spread-lift
+        if fall:
+            px+=side*fall*((seed%17)-8)*.012
+            py+=side*fall*fall*(.23+seed*.00085)
+        xx,yy=pixel(px),pixel(py)
+        if not (x<=xx<x+side and y<=yy<y+side):continue
+        glow=(seed+tick*7)%23
+        ink=dim if fall>.55 or glow==1 else hot if flight<.32 or glow<4 else color
+        if block==1:pen[xx,yy]=(*ink,255)
+        else:d.rectangle((xx,yy,min(x+side-1,xx+block-1),min(y+side-1,yy+block-1)),fill=ink)
+        if flight<.94 and seed%11==0:
+            d.line((pixel(cx+(px-cx)*.72),pixel(cy+(py-cy)*.72),xx,yy),fill=dim)
+            pen[xx,yy]=(*hot,255)
+    return True
+
+
+def tower(tile,aw,ah,age,icon=False,w=None,logos=None):
+    d=ImageDraw.Draw(tile)
+    team=logo_team(w) if w and logos else None
+    # Give a team mark more space than the crystal. Leave room for the
+    # thin gold rim, travel down the mast and an unobstructed time display.
+    radius=min((aw-3)//2,ah*(25 if icon else 23)//100)
+    size=2*radius+1
+    logo=logos.fitted(*team,size,size) if team and radius>=2 else None
     r=max(1,min(aw//3,ah//5)) if icon else max(2,min(aw//5,ah//6))
-    cx=aw//2;top=r+max(1,ah//12);bottom=max(top,ah-r-max(2,ah//10))
+    if logo is not None:r=radius
+    cx=aw//2;top=r+max(2 if logo is not None else 1,ah//12)
+    bottom=max(top,ah-r-max(3 if logo is not None else 2,ah//10))
     cy=pixel(top+(bottom-top)*min(1,max(0,age/60)))
     base=max(1,aw//7);mast=max(1,r//4)
     d.polygon([(cx-mast,top-1),(cx+mast,top-1),(cx+base,ah-2),(cx-base,ah-2)],fill=(30,42,79))
@@ -112,17 +207,32 @@ def tower(d,aw,ah,age,icon=False):
         span=max(1,pixel(mast+(base-mast)*max(0,y-top)/max(1,ah-top)))
         d.line((cx-span,y,cx+span,y),fill=(60,86,133))
     d.rectangle((max(0,cx-base-2),ah-2,min(aw-1,cx+base+2),ah-1),fill=(193,139,62))
-    ball(d,cx,cy,r,age)
+    if logo is None:
+        ball(d,cx,cy,r,age)
+    else:
+        if not icon and w.get('newYearLogoFireworks',True):
+            # Pick one empty corner for the whole flight. Reserve the
+            # entire path of the ball over the next four seconds.
+            slot=int(age//4);above=slot>=7
+            edge=top+(bottom-top)*(slot if above else slot+1)/15
+            free=edge-r-3 if above else ah-edge-r-4
+            side=min(aw//2-1,ah*2//5,math.floor(free))
+            if side>=8:
+                team_burst(tile,w,logos,aw-side-1 if slot%2 else 1,1 if above else ah-side-2,side,age,aw,ah)
+        # Composite the badge last so a rising rocket passes behind it.
+        for q,color in ((r+1,(255,204,75)),(r,(193,212,236))):
+            d.ellipse((cx-q,cy-q,cx+q,cy+q),fill=color)
+        tile.alpha_composite(logo,(cx-r,cy-r))
 
 @lru_cache(maxsize=24)
 def tower_icon(width,height):
     # Emoji replacement is transparent, static and contains no pyrotechnics.
     im=Image.new('RGBA',(width,height))
-    tower(ImageDraw.Draw(im),width,height,0,icon=True)
+    tower(im,width,height,0,icon=True)
     return im
 
 
-def paint(tile,w,now,tz):
+def paint(tile,w,now,tz,logos=None):
     phase=newyear_phase(w,now,tz)
     if not phase:return False
     delta=remaining(w,now,tz);width,height=tile.size
@@ -137,7 +247,7 @@ def paint(tile,w,now,tz):
         ah=height if wide else max(7,height*58//100)
         # A lit mast with subtle fireworks behind the descending ball.
         bursts(d,aw,ah,age,True)
-        tower(d,aw,ah,age)
+        tower(tile,aw,ah,age,w=w,logos=logos)
         x=aw+1 if wide else 0;y=0 if wide else ah
         ww=width-x;hh=height-y
         if ww<2 or hh<2:return True
@@ -158,22 +268,33 @@ def paint(tile,w,now,tz):
         bursts(d,width,height,age)
         if width<24 or height<13:
             label(tile,w,str(target(w,now,tz).astimezone(now.tzinfo).year),(0,0,width,height),'#fff4c7');return True
-        # Center a high-contrast greeting ribbon without hiding the fireworks
-        # in the upper/lower portions of the display.
+        # Give a logo its own part of the sky. The greeting remains fully
+        # visible through launch, bloom and the falling embers.
+        wide=width>=height*1.25
+        aw=min(height,width*42//100) if wide else width
+        ah=height if wide else height//2
+        side=min(aw,ah)-2
+        left=offset=0
+        if ((wide and width-aw>=27 or not wide and height-ah>=15)
+                and team_burst(tile,w,logos,(aw-side)//2,(ah-side)//2,side,age,aw,height)):
+            if wide:left=aw
+            else:offset=ah
+        width-=left;height-=offset
         ribbon=max(12,min(height*54//100,height-2))
-        top=(height-ribbon)//2
+        top=offset+(height-ribbon)//2
         inset=max(0,width//18)
-        d.rectangle((inset,top,width-inset-1,top+ribbon-1),fill=(6,11,28))
-        d.line((inset,top,width-inset-1,top),fill=(183,132,56))
-        d.line((inset,top+ribbon-1,width-inset-1,top+ribbon-1),fill=(183,132,56))
+        x=left+inset;right=left+width-inset-1
+        d.rectangle((x,top,right,top+ribbon-1),fill=(6,11,28))
+        d.line((x,top,right,top),fill=(183,132,56))
+        d.line((x,top+ribbon-1,right,top+ribbon-1),fill=(183,132,56))
         room=ribbon-2
         if height>=32 and width>=44:
             h1=max(7,room//3)
-            label(tile,w,'HAPPY',(inset+1,top+1,width-2*inset-2,h1),'#ffe8a1')
-            label(tile,w,'NEW YEAR',(inset+1,top+1+h1,width-2*inset-2,room-h1),'#ffffff')
+            label(tile,w,'HAPPY',(x+1,top+1,width-2*inset-2,h1),'#ffe8a1')
+            label(tile,w,'NEW YEAR',(x+1,top+1+h1,width-2*inset-2,room-h1),'#ffffff')
         else:
-            label(tile,w,'NEW YEAR',(inset,top+1,width-2*inset,room),'#ffffff')
+            label(tile,w,'NEW YEAR',(x,top+1,width-2*inset,room),'#ffffff')
         if height>=42:
             yr=str(target(w,now,tz).astimezone(now.tzinfo).year)
-            label(tile,w,yr,(0,top+ribbon,width,height-top-ribbon),'#ffda78',True)
+            label(tile,w,yr,(left,top+ribbon,width,tile.height-top-ribbon),'#ffda78',True)
     return True

@@ -70,6 +70,42 @@ class PickerLogos(unittest.TestCase):
         self.assertFalse(self.logos.next_check)
         self.assertIn('nfl_5',self.logos.available())
 
+    def test_new_year_fetches_only_the_selected_logo_without_game_polling(self):
+        from test_newyear import build, GOAL
+        clock=Clock(self.root/'data',self.root/'run',now=lambda:self.now)
+        self.logos=clock.logos;self.logos.fetch=self.fetch
+        c=build(newYearLeague='nfl',newYearTeam='23',countdownIconMode='event')
+        c['enabled']=True
+        catalog=[]
+        def teams(league,path):
+            catalog.append((league,path))
+            return dict(sports=[dict(leagues=[dict(teams=[
+                dict(team=dict(id='1',logo=PREFIX+'one.png')),
+                dict(team=dict(id='23',logo=PREFIX+'selected.png'))])])])
+        clock.sports.fetch=teams
+        key=lambda:clock.render_key(c,'test',GOAL.timestamp()-7200,{},{})
+        before=key()
+        clock.background_blocked=True
+        self.assertFalse(self.logos.refresh(c,{},True))
+        clock.background_blocked=False
+        c['widgets'][0]['hidden']=True
+        self.assertFalse(self.logos.refresh(c,{}))
+        c['widgets'][0]['hidden']=False
+        self.assertFalse(catalog)
+        self.assertTrue(self.logos.refresh(c,{}));self.wait()
+        self.assertEqual(catalog,[('nfl','teams')])
+        self.assertEqual(self.calls,[PREFIX+'selected.png'])
+        self.assertNotEqual(key(),before)
+        self.assertFalse(self.logos.refresh(c,{}))
+        self.assertIsNotNone(TeamLogos(self.logos.root).fitted('nfl','23',29,29))
+
+    def test_new_year_catalog_rejects_non_logo_urls(self):
+        self.logos.team_list=lambda league:[dict(id='1',logo='https://other.invalid/team.png')]
+        self.assertTrue(self.logos.request([],picks=[('nfl','1')]))
+        self.wait()
+        self.assertFalse(self.calls)
+        self.assertIn('nfl_1',self.logos.next_check)
+
     def test_followed_side_first_and_show_interruption_does_not_defer_other_side(self):
         c=config()
         c['widgets'][0]['scoreboardTeam']='5'

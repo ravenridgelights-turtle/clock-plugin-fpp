@@ -51,7 +51,7 @@ class Clock:
         self.video.reserve=self.images.reserve=self.config['storageReserveMiB']
         self.sports = sports or Sports(self.data/'sports.json', now=now)
         if isinstance(self.sports,Sports):self.sports.blocked=lambda:self.background_blocked
-        self.logos=TeamLogos(self.data/'team-logos',now=now)
+        self.logos=TeamLogos(self.data/'team-logos',now=now,team_list=getattr(self.sports,'team_list',None))
         self.logos.blocked=lambda:self.background_blocked
         self.venues=VenueWeather(now,lambda:self.background_blocked or not self.config['enabled'])
         self.score_events=ScoreEvents(self.data/'sports-events.json')
@@ -109,7 +109,7 @@ class Clock:
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
                         autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.10')
+                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.11')
 
     def current_weather(self):
         settings=self.config['weather']
@@ -496,7 +496,8 @@ class Clock:
                 unit=max(7,w['h']*7//64)
                 left=max(w['w']*27//100*3//4,3*unit+max(1,w['h']//64))
                 pages+=(period_window(game,w['scoreboardLeague'],w['w']-left,unit,now).start,)
-        return (ident,int(now) if fast else int(now)//60,arrivals,pages,json.dumps(weather,sort_keys=True),json.dumps(scores,sort_keys=True),json.dumps(self.logos.versions(),sort_keys=True) if scores else '')
+        uses_logos=bool(scores) or any(countdown_api.logo_team(w) for w,_ in goals)
+        return (ident,int(now) if fast else int(now)//60,arrivals,pages,json.dumps(weather,sort_keys=True),json.dumps(scores,sort_keys=True),json.dumps(self.logos.versions(),sort_keys=True) if uses_logos else '')
 
     def output_frame(self, now, force=False, refresh=True):
         view=self.active_config or scene_layout(self.config);elapsed,duration=self.scene_timing()

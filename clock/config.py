@@ -378,6 +378,14 @@ def _validate_layout(raw, nested=False):
         if w['type'] == 'countdown':
             w['countdownPreset'] = choice(v.get('countdownPreset','custom'),('custom','christmas','newyear','halloween'),'holiday preset')
             w['newYearAnimation'] = bool(v.get('newYearAnimation',True))
+            w['newYearLogoFireworks']=bool(v.get('newYearLogoFireworks',True))
+            # Store a league-scoped team ID and display text only. Logo URLs
+            # are always resolved from the server's own team catalog.
+            w['newYearLeague']=choice(v.get('newYearLeague',''),('',*LEAGUES),'New Year logo league')
+            w['newYearTeam']=str(v.get('newYearTeam','')) if w['newYearLeague'] else ''
+            if w['newYearTeam'] and not re.fullmatch(r'[0-9]{1,8}',w['newYearTeam']):
+                raise ValueError('Choose a New Year logo from the team list.')
+            w['newYearTeamName']=' '.join(str(v.get('newYearTeamName','')).split())[:100] if w['newYearTeam'] else ''
             w['countdownStyle'] = choice(v.get('countdownStyle','plain'),('plain','card','badge'),'countdown style')
             w['countdownDays'] = choice(v.get('countdownDays','duration'),('calendar','duration'),'countdown day counting')
             w['countdownTitle'] = str(v.get('countdownTitle',{'christmas':'CHRISTMAS','newyear':'NEW YEAR','halloween':'HALLOWEEN'}.get(w['countdownPreset'],'COUNTDOWN')))[:60]

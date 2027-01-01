@@ -11,8 +11,11 @@ from urllib.request import Request,build_opener,HTTPRedirectHandler
 from .provider_limits import limits
 from PIL import Image,ImageOps
 from .config import LEAGUES,atomic_json,read_json
+from .countdown import logo_team
 from .sports import scoreboard_game,selected_games
 from .image_resize import fit_image
+
+LOGO_URL=re.compile(r'https://a\.espncdn\.com/i/teamlogos/[A-Za-z0-9_/-]+\.png')
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -20,8 +23,9 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class TeamLogos:
-    def __init__(self,root,now=time.time,fetch=None):
+    def __init__(self,root,now=time.time,fetch=None,team_list=None):
         self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True);self.now=now;self.fetch=fetch or self.download
+        self.team_list=team_list
         self.blocked=lambda:False
         self.failures={}
         self.index=read_json(self.root/'index.json',{});self.busy=False;self.next_check={};self.lock=threading.RLock();self.suspended=False
@@ -54,9 +58,10 @@ class TeamLogos:
 
     def refresh(self,config,scores,force=False):
         if not force and (not config.get('enabled') or self.suspended):return False
-        jobs=[];selected=[]
+        jobs=[];selected=[];picks=[]
         for w in config['widgets']:
             if w.get('hidden'):continue
+            if pick:=logo_team(w):picks.append(pick)
             games=[]
             if w['type']=='scoreboard' and w.get('scoreboardLogos',True):
                 game=scoreboard_game(w,scores,self.now())
@@ -70,18 +75,26 @@ class TeamLogos:
                 for side in (game['away'],game['home']):
                     priority=(side['id']==w.get('scoreboardTeam') or side['id'] in w.get('teams',{}).get(league,[]))
                     (selected if priority else jobs).append((league,side))
-        return self.request(selected+jobs,force)
+        return self.request(selected+jobs,force,picks)
 
-    def request(self,teams,force=False):
+    def request(self,teams,force=False,picks=()):
         # Editor selections are resolved against the server's own team list.
         # A stopped clock permits preview, but show takeover blocks every lane.
         if self.blocked() or (self.suspended and not force):return False
         jobs={}
+        # A saved countdown needs no live game. Resolve a missing/expired
+        # logo in the existing worker, never in the rendering thread.
+        if self.team_list:
+            for league,ident in picks:
+                if league in LEAGUES and isinstance(ident,str) and re.fullmatch(r'[0-9]{1,8}',ident):
+                    jobs[league+'_'+ident]=None
+                if len(jobs)>=256:break
         for league,team in teams:
             ident=team.get('id','');url=team.get('logo','')
             if (league not in LEAGUES or not isinstance(ident,str) or not re.fullmatch(r'[0-9]{1,8}',ident)
-                    or not isinstance(url,str) or not re.fullmatch(r'https://a\.espncdn\.com/i/teamlogos/[A-Za-z0-9_/-]+\.png',url)):continue
-            jobs.setdefault(league+'_'+ident,url)
+                    or not isinstance(url,str) or not LOGO_URL.fullmatch(url)):continue
+            key=league+'_'+ident
+            if not jobs.get(key):jobs[key]=url
             if len(jobs)>=256:break
         if not jobs:return False
         with self.lock:
@@ -90,10 +103,18 @@ class TeamLogos:
             if not jobs:return False
             self.busy=True
         def work():
+            catalogs={}
             try:
                 for key,url in jobs:
                     if self.blocked() or (self.suspended and not force):break
                     try:
+                        if url is None:
+                            league,ident=key.split('_')
+                            if league not in catalogs:
+                                catalogs[league]={t['id']:t.get('logo','') for t in self.team_list(league)}
+                            url=catalogs[league].get(ident,'')
+                            if not isinstance(url,str) or not LOGO_URL.fullmatch(url):raise ValueError('No team logo available.')
+                            if self.blocked() or (self.suspended and not force):break
                         raw=self.fetch(url)
                         if self.blocked() or (self.suspended and not force):break
                         if len(raw)>262144:raise ValueError('Team logo is too large.')

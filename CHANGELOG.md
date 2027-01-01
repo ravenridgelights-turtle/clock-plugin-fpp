@@ -1,5 +1,11 @@
 # Changes
 
+## 3.0.11
+
+- Choose a sports team as the New Year ball. Use the same cached logo on the daytime tower and in the final minute, with the crystal ball as the default and offline fallback.
+- Add optional team-shaped fireworks and a small launch flash with a rising trail for both regular and team bursts. Keep the daytime tower still.
+- Cover the five leagues, saved selections, standalone logo loading, badge movement, launch timing and readable countdown digits across panel sizes.
+
 ## 3.0.10
 
 - Enlarge the main editor preview, remove the desktop width cap and keep the panel size stable when controls below it change. Add a browser-local Wide preview toggle that keeps editing, zoom, pan and full screen available.

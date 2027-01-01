@@ -47,7 +47,7 @@
     return rows.sort((a,b)=>a.score-b.score||a.priority-b.priority||a.team.name.localeCompare(b.team.name)).map(r=>r.team);
   }
   // Read only the visible rows. Browser requests contain IDs, never image URLs.
-  function badges({api,available,active,element}){
+  function badges({api,available,active,element,requested}){
     const visible=new Set(),next=new Map();
     let timer,busy=false;
     const observer=new IntersectionObserver(entries=>{
@@ -66,12 +66,15 @@
       }
       list.replaceChildren();
     }
-    function add(parent,league,team,selected){
+    function add(parent,league,team,selected,pinned=false){
       const el=element('span','tc-team-badge',team.abbreviation||'–');
       el.setAttribute('aria-hidden','true');el.dataset.key=league+'_'+team.id;
       if(/^#[0-9a-f]{6}$/i.test(team.color))el.style.borderColor=team.color;
       el.selectedTeam=selected;el.hasLogo=!!team.logo;
-      parent.append(el);observer.observe(el);
+      parent.append(el);
+      // A selected countdown logo is needed by the canvas even when the
+      // inspector has scrolled past it. All search rows remain lazy.
+      if(pinned){visible.add(el);refresh();}else observer.observe(el);
     }
     function refresh(){
       if(!active()||!visible.size)return;
@@ -106,7 +109,10 @@
       if(!ids.size)return;
       busy=true;
       let retry=60;
-      try{retry=(await api('picker_logos',{league,ids:[...ids]})).retry||60;}
+      try{
+        retry=(await api('picker_logos',{league,ids:[...ids]})).retry||60;
+        requested?.(league,ids);
+      }
       catch(_){/* Leave the abbreviation visible offline. */}
       finally{
         for(const id of ids)next.set(league+'_'+id,Date.now()+1000*retry);
@@ -118,7 +124,8 @@
   }
 
   // The single and multi selectors share a small page of real buttons/checkboxes.
-  function results({element,box,teams,league,search,logos,selected,choose,select,selectedName,location,refresh}){
+  function results({element,box,teams,league,search,logos,selected,choose,select,selectedName,location,refresh,
+                    emptyLabel='Any team',chosenLabel='Following'}){
     const size=24,single=!!select;
     const list=element('div','tc-team-list tc-team-results'),nav=element('div','tc-team-nav');
     const status=element('small','text-body-secondary'),back=element('button','btn btn-outline-secondary btn-sm','Previous'),
@@ -149,7 +156,7 @@
       logos.remove(list);
       const favorites=read(league,'favorites'),recent=read(league,'recent');
       const items=matches.slice(offset,offset+size);
-      if(single)select.replaceChildren(new Option('Any team',''));
+      if(single)select.replaceChildren(new Option(emptyLabel,''));
       let previous='';
       for(const t of items){
         const chosen=selected(t.id),fav=favorites.includes(t.id);
@@ -175,7 +182,7 @@
         }
         logos.add(row,league,t,chosen);
         const words=element('span','tc-team-info',name);
-        words.append(element('small','text-body-secondary',[t.abbreviation,t.shortName!==t.name?t.shortName:'',single&&chosen?'Following':'',km<=250?km+' km':''].filter(Boolean).join(' · ')));
+        words.append(element('small','text-body-secondary',[t.abbreviation,t.shortName!==t.name?t.shortName:'',single&&chosen?chosenLabel:'',km<=250?km+' km':''].filter(Boolean).join(' · ')));
         row.append(words);list.append(row);
       }
       if(single){

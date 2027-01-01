@@ -57,6 +57,12 @@ def remaining(w, now, tz):
     return goal.timestamp()-now.timestamp() if goal else None
 
 
+def logo_team(w):
+    if (w.get('type')=='countdown' and w.get('countdownPreset')=='newyear'
+            and w.get('newYearLeague') and w.get('newYearTeam') and not w.get('hidden')):
+        return w['newYearLeague'],w['newYearTeam']
+
+
 def newyear_phase(w, now, tz):
     if w.get('type')!='countdown' or w.get('countdownPreset')!='newyear' or not w.get('newYearAnimation',True):
         return ''

@@ -4,6 +4,14 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.11
+
+In a **New Year** countdown, open **Content → New Year ball**. Choose NFL, college football, NBA, NHL or MLB, then search by team, city or abbreviation. Select a team, try **Preview ball drop**, and **Save**. Choose **Crystal ball** to switch back.
+
+The logo sits on the tower on December 31 and drops during the final 60 seconds. To see it during the day, use a holiday card or compact badge with the event icon visible. Keep **Final minute ball drop + midnight fireworks** enabled for the animation. The first logo download needs a connection. While the logo is unavailable, the crystal ball and regular fireworks appear. A team choice alone does not turn on live scores or playback actions.
+
+**Team logo fireworks** is on by default for a selected team. Each rocket starts with a small gold and white flash at its launch point. Sparks form the logo in the available space beside the tower and a larger version alongside the midnight greeting. Small boxes keep regular bursts when there is too little room. Try **Preview fireworks** or uncheck **Team logo fireworks** to keep the team ball with regular bursts.
+
 ## Version 3.0.10
 
 - **Fit panel** uses the space above the editing controls. Opening the football samples or timeline and scrolling the page no longer shrink the live preview. The panel keeps its aspect ratio.
