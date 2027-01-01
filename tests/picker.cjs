@@ -61,3 +61,25 @@ TurtleTeams.remember('test','favorites','23');
 assert.deepEqual(sorted().slice(0,3),['310','1','59']);
 assert.equal(sorted().length,1000);
 console.log('PASS local team search, favorites, recent picks and optional distance in 1000 teams');
+
+// Badge thumbnails and the canvas share the same two downloads.
+global.document={getElementById:()=>null};
+require('../assets/renderer.js');
+(async()=>{
+  const started=[];
+  global.Image=class {set src(url){this.url=url;started.push(this);}};
+  const request=(id,wanted=()=>true)=>TurtleRenderer.teamImage('nfl',id,'abc',wanted);
+  const first=request('1'),duplicate=request('1'),second=request('2');
+  let visible=true;
+  const gone=request('3',()=>visible),next=request('4');
+  visible=false;
+  assert.equal(started.length,2);
+  started[0].onload();
+  assert.equal(started.length,3);
+  assert.match(started[2].url,/team=4&/);
+  started[1].onerror();started[2].onload();
+  assert.deepEqual(await Promise.all([first,duplicate,second,gone,next]),[started[0],started[0],null,null,started[2]]);
+  assert.equal(await request('1'),started[0]);
+  assert.equal(started.length,3);
+  console.log('PASS logo requests share two slots, reuse images and skip hidden teams');
+})().catch(e=>{console.error(e);process.exitCode=1;});

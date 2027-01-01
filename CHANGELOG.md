@@ -1,5 +1,12 @@
 # Changes
 
+## 3.0.12
+
+- Turn off extra stadium lookups unless explicitly enabled. Keep ESPN conditions, local weather and saved choices. Stop before fetching a forecast when the setting is turned off during a city lookup.
+- Schedule the next league poll as soon as scores arrive. Let detail and team requests yield to live scores and include league timing and errors in the performance report.
+- Reduce FPP web traffic by sharing two logo download slots per editor, skipping cached team catalogs and sending only missing automatic scenes during live updates.
+- Batch logo index writes, keep cache writes outside reader locks and release the PHP session while waiting for the player. Keep the New Year ball and fireworks settings intact.
+
 ## 3.0.11
 
 - Choose a sports team as the New Year ball. Use the same cached logo on the daytime tower and in the final minute, with the crystal ball as the default and offline fallback.

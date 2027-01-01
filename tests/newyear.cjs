@@ -23,7 +23,10 @@ const {execFileSync}=require('node:child_process');
   const choose=async()=>{
     await page.waitForFunction(()=>document.getElementById('tc-dimensions').textContent.includes('128 × 64'));
     await page.locator('#tc-show-preview').check();
-    await page.locator('.tc-widget[data-id="tower"]').click();
+    await page.locator('#tc-canvas').scrollIntoViewIfNeeded();
+    await page.waitForFunction(()=>document.getElementById('tc-preview-caption').textContent.includes('128 × 64'));
+    await page.locator('#tc-library-tabs [data-tab="layers"]').click();
+    await page.locator('#tc-layers [data-sort-id="tower"] .tc-layer-select').click();
     await page.locator('#tc-property-tabs [data-tab="content"]').click();
   };
   const save=async()=>{
@@ -76,5 +79,12 @@ const {execFileSync}=require('node:child_process');
     assert.deepEqual([cleared.newYearLeague,cleared.newYearTeam,cleared.newYearTeamName],['','','']);
     assert.deepEqual(errors,[]);
     console.log('PASS New Year logo selection, on-canvas drop, saved team, league switch and crystal fallback');
+  }catch(e){
+    console.error('Editor errors',errors,await page.evaluate(()=>({
+      preview:document.getElementById('tc-preview-caption')?.textContent,
+      layers:[...document.querySelectorAll('#tc-layers [data-sort-id]')].map(el=>el.dataset.sortId),
+      message:document.getElementById('tc-message')?.textContent
+    })));
+    throw e;
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

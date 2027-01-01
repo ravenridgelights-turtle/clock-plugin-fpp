@@ -1,6 +1,7 @@
 """Optional, bounded ESPN team-logo cache. Never fetch a user-supplied URL."""
 import hashlib
 import io
+import logging
 import os
 import re
 import threading
@@ -29,6 +30,9 @@ class TeamLogos:
         self.blocked=lambda:False
         self.failures={}
         self.index=read_json(self.root/'index.json',{});self.busy=False;self.next_check={};self.lock=threading.RLock();self.suspended=False
+        self.revision=0
+        self.present=self._present()
+        self.rescan_at=self.now()+60
 
     @staticmethod
     def download(url):
@@ -36,8 +40,15 @@ class TeamLogos:
         if len(raw)>262144:raise ValueError('Team logo exceeds 256 KiB.')
         return raw
 
+    def _present(self):
+        with os.scandir(self.root) as entries:
+            return {item.name[:-4] for item in entries if item.name.endswith('.png') and item.is_file()}
+
     def available(self):
-        with self.lock:return {key:value['hash'] for key,value in self.index.items() if re.fullmatch(r'(nfl|nba|nhl|ncaaf|mlb)_[0-9]{1,8}',key) and (self.root/(key+'.png')).is_file()}
+        with self.lock:return {key:value['hash'] for key,value in self.index.items() if key in self.present and re.fullmatch(r'(nfl|nba|nhl|ncaaf|mlb)_[0-9]{1,8}',key)}
+
+    def version(self,league,team):
+        with self.lock:return self.index.get(league+'_'+team,{}).get('hash')
 
     @lru_cache(maxsize=4)
     def _read(self,key,version):
@@ -51,7 +62,7 @@ class TeamLogos:
 
     def fitted(self,league,team,width,height):
         key=league+'_'+team
-        with self.lock:version=self.index.get(key,{}).get('hash')
+        version=self.version(league,team)
         if not version:return None
         try:return self._fit(key,version,width,height)
         except (OSError,ValueError):return None
@@ -99,11 +110,15 @@ class TeamLogos:
         if not jobs:return False
         with self.lock:
             if self.busy:return False
-            now=self.now();jobs=[(key,url) for key,url in jobs.items() if now>=self.next_check.get(key,0) and (key not in self.index or now-self.index[key].get('at',0)>7*86400 or not (self.root/(key+'.png')).is_file())][:8]
+            now=self.now()
+            if now>=self.rescan_at:
+                self.present=self._present()
+                self.rescan_at=now+60
+            jobs=[(key,url) for key,url in jobs.items() if now>=self.next_check.get(key,0) and (key not in self.index or now-self.index[key].get('at',0)>7*86400 or key not in self.present)][:8]
             if not jobs:return False
             self.busy=True
         def work():
-            catalogs={}
+            catalogs={};changed=False
             try:
                 for key,url in jobs:
                     if self.blocked() or (self.suspended and not force):break
@@ -127,10 +142,10 @@ class TeamLogos:
                         with self.lock:
                             self.next_check.pop(key,None);self.failures.pop(key,None)
                             self.index[key]=dict(at=self.now(),hash=hashlib.sha256(data).hexdigest()[:16])
+                            self.present.add(key);self.revision+=1;changed=True
                             while len(self.index)>256:
                                 victim=min((k for k in self.index if k not in {j[0] for j in jobs}),key=lambda k:self.index[k].get('at',0))
-                                self.index.pop(victim);(self.root/(victim+'.png')).unlink(missing_ok=True)
-                            atomic_json(self.root/'index.json',self.index)
+                                self.index.pop(victim);self.present.discard(victim);(self.root/(victim+'.png')).unlink(missing_ok=True)
                     except Exception:
                         # Defer only attempted downloads. Abbreviations remain usable.
                         with self.lock:
@@ -140,6 +155,11 @@ class TeamLogos:
                             if len(self.next_check)>256:
                                 victim=min(self.next_check,key=self.next_check.get)
                                 self.next_check.pop(victim);self.failures.pop(victim,None)
+                # The sole writer publishes each image immediately. Flush the
+                # index once per batch without blocking readers on SD card I/O.
+                if changed:
+                    try:atomic_json(self.root/'index.json',self.index,compact=True)
+                    except OSError as exc:logging.warning('Team logo index: %s',exc)
             finally:
                 with self.lock:self.busy=False
         threading.Thread(target=work,name='clock-team-logos',daemon=True).start();return True

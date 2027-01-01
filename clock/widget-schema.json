@@ -590,6 +590,7 @@
       "scoreboardLogos": true,
       "scoreboardNames": "abbr",
       "scoreboardDetails": true,
+      "scoreboardOutdoor": false,
       "scoreboardCard": "next",
       "scoreboardLayout": "adaptive",
       "scoreboardInfo": "auto",

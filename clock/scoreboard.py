@@ -155,7 +155,7 @@ def paint(tile,w,scores,now,timezone,logos=None):
     game=ticking_game(w,scoreboard_game(w,scores,now.timestamp()),now.timestamp())
     g=geometry(w,width,height,game)
     weather=scores.get('_venue',{}).get(w.get('id'))
-    if (game and w.get('scoreboardOutdoor',True) and not w.get('scoreboardHideWeather') and weather and
+    if (game and w.get('scoreboardOutdoor') is True and not w.get('scoreboardHideWeather') and weather and
         all(game.get(k)==weather.get(k) for k in ('id','state','date'))):
         game=dict(game,info={**game.get('info',{}),**weather['info']})
     info=(game or {}).get('info',{})
@@ -298,7 +298,8 @@ def weather_page(w,game,timestamp):
     from .game_info import venue_weather
     info=game.get('info',{})
     return (w.get('scoreboardLayout')=='adaptive' and w.get('scoreboardInfo','auto')=='auto'
-            and w.get('scoreboardOutdoor',True) and info.get('weatherSource') and not game.get('stale')
+            and (w.get('scoreboardOutdoor') is True or info.get('weatherSource')=='sample')
+            and info.get('weatherSource') and not game.get('stale')
             and game['state'] in ('pre','in') and w['h']>=40 and not custom_footer(w)
             and (info['weatherSource']=='sample' or weather_due(timestamp,w.get('_elapsed',0),w.get('_sceneDuration'))) and bool(venue_weather(w,info,game['state'])))
 

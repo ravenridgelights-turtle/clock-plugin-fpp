@@ -95,12 +95,15 @@ def resolve(address):
     return choices.pop()
 
 
+def enabled(w):
+    return (w['type']=='scoreboard' and w.get('scoreboardOutdoor') is True and not w.get('hidden')
+            and not w.get('scoreboardHideWeather') and w.get('scoreboardDetails',True)
+            and w.get('scoreboardLayout') not in ('classic','compact') and w.get('h',40)>=40)
+
+
 def targets(view,scores,now):
     for w in view['widgets']:
-        if (w['type']!='scoreboard' or not w.get('scoreboardOutdoor',True) or w.get('hidden') or
-            w.get('scoreboardHideWeather') or not w.get('scoreboardDetails',True) or w.get('scoreboardLayout') in ('classic','compact')):
-            continue
-        if w.get('h',40)<40:continue
+        if not enabled(w):continue
         game=scoreboard_game(w,scores,now)
         if not game or game['state']=='post' or game.get('withdrawn') or game.get('stale'):continue
         mode=w.get('scoreboardInfo','auto')
@@ -129,21 +132,33 @@ class VenueWeather:
         self.retry={}
         self.places={}
         self.busy=False
+        self.pending=None
+        self.guard=threading.Lock()
         self.next_request=0
         self.fetch=fetch
+
+    def settings_changed(self,widgets):
+        # A city lookup can be in flight during Save. Stop before requesting
+        # the forecast if the user turned off or removed that scoreboard.
+        with self.guard:
+            if self.pending and not any(w['id']==self.pending and enabled(w) for w in widgets):
+                self.pending=None
 
     def refresh(self,view,scores):
         now=self.now()
         if self.busy or self.blocked() or now<self.next_request:return
-        for _,_,key in targets(view,scores,now):
+        for w,_,key in targets(view,scores,now):
             if now<self.retry.get(key,0):continue
-            self.busy=True
-            self.next_request=now+30
+            with self.guard:
+                if self.busy or self.blocked() or now<self.next_request:return
+                self.pending=w['id']
+                self.busy=True
+                self.next_request=now+30
             self.retry[key]=now+180
             if len(self.retry)>96:self.retry.pop(min(self.retry,key=self.retry.get))
             def work():
                 try:
-                    if self.blocked():return
+                    if self.blocked() or not self.pending:return
                     lat,lon,hour=key
                     by_city=lon is None
                     if by_city:
@@ -151,15 +166,18 @@ class VenueWeather:
                             self.places[lat]=resolve(lat)
                             if len(self.places)>96:self.places.pop(next(iter(self.places)))
                         lat,lon=self.places[lat]
-                        if self.blocked():return
+                        if self.blocked() or not self.pending:return
                     result=dict(self.fetch((lat,lon,hour)),weatherSource='city' if by_city else 'stadium')
-                    if self.blocked():return
+                    if self.blocked() or not self.pending:return
                     self.cache[key]=(self.now(),result)
                     if len(self.cache)>64:self.cache.pop(min(self.cache,key=lambda k:self.cache[k][0]))
                     self.retry[key]=self.now()+(3600 if key[2] else 600)
                 except (OSError,KeyError,ValueError,TypeError,IndexError,AttributeError):
                     pass  # Retain a dated reading briefly, then fall back to the game feed.
-                finally:self.busy=False
+                finally:
+                    with self.guard:
+                        self.pending=None
+                        self.busy=False
             threading.Thread(target=work,name='clock-venue-weather',daemon=True).start()
             return
 

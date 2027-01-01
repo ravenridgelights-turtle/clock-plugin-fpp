@@ -141,7 +141,7 @@
     if(liveScenesBusy||!config.liveScenes.leagues.length)return;
     const button=$('create-live-scenes');liveScenesBusy=true;button.disabled=true;try{
       storeScene();const source=clone(config);source.liveScenes.enabled=true;const request={config:source,force:true,...(league?{league}:{})};let response=await api('sports',request),requested=response.requested;
-      const deadline=Date.now()+50000;while(response.busy&&Date.now()<deadline&&!disposed){if(league&&!config.liveScenes.leagues.includes(league))return;$('live-scenes-status').textContent='Checking '+(league?leagueNames[league]:'today’s scheduled and live games')+'…';await new Promise(resolve=>setTimeout(resolve,1000));const status=await api('live');response={busy:status.sportsBusy};if(!response.busy&&!requested){response=await api('sports',request);requested=response.requested;}}
+      const deadline=Date.now()+50000;while(response.busy&&Date.now()<deadline&&!disposed){if(league&&!config.liveScenes.leagues.includes(league))return;$('live-scenes-status').textContent='Checking '+(league?leagueNames[league]:'today’s scheduled and live games')+'…';await new Promise(resolve=>setTimeout(resolve,1000));const status=await api('live',{sportsBusyOnly:true});response={busy:status.sportsBusy};if(!response.busy&&!requested){response=await api('sports',request);requested=response.requested;}}
       if(disposed||(league&&!config.liveScenes.leagues.includes(league)))return;storeScene();const dismissed=new Set(config.liveScenes.ignored);const result=await api('generate_live_scenes',{config,restoreDismissed:true,...(league?{league}:{})});
       if(result.report.changed){checkpoint();const restored=new Set(result.config.liveScenes.ignored);config.liveScenes.ignored=config.liveScenes.ignored.filter(key=>!dismissed.has(key)||restored.has(key));const finals={...live.gameFinalTimes};for(const scene of result.config.scenes)if(scene.autoGame?.finalAt)finals[scene.autoGame.league+':'+scene.autoGame.id]=scene.autoGame.finalAt;mergeLiveScenes({...live,autoScenes:result.config.scenes.filter(s=>s.autoGame),gameFinalTimes:finals,serverTime:now()/1000,fallbackScene:result.config.scenes.find(s=>s.id==='scene_live_waiting'),liveScenes:result.report});changed();settings();sceneTabs();layers();properties();bounds();draw();}
       const report=result.report,messageText='Created '+report.added.length+' scene(s) from '+report.live+' live game(s) and '+report.scheduled+' scheduled game(s) today.'+(report.limited?' '+report.limited+' could not fit within the scene/widget limits.':'')+(report.stale.length?' Fresh score data is unavailable for '+report.stale.map(k=>leagueNames[k]).join(', ')+'.':'')+(report.added.length?' Save to apply, then choose Play scenes to cycle.':' Existing or dismissed games are skipped.');$('live-scenes-status').textContent=messageText;message(messageText);
@@ -225,7 +225,7 @@
     }catch(e){message('Preview: '+e.message,true);}
   }
   function performanceReport(){
-    return {version:live.version,canvas:config?[config.width,config.height]:null,clockState:live.status?.state,scene:live.scene?.name,enabledScenes:config?.scenes.filter(s=>s.enabled).length,animationTarget:live.performance?.targetFPS??config?.animationFPS,performance:live.performance||{},measurements:outputMonitor?.history()||[]};
+    return {version:live.version,canvas:config?[config.width,config.height]:null,clockState:live.status?.state,scene:live.scene?.name,enabledScenes:config?.scenes.filter(s=>s.enabled).length,animationTarget:live.performance?.targetFPS??config?.animationFPS,sports:Object.fromEntries(Object.entries(live.sportsUpdated||{}).map(([league,at])=>[league,{ageSeconds:Math.round(live.serverTime-at),nextCheckSeconds:Math.round((live.sportsPolling?.leagues?.[league]||live.serverTime)-live.serverTime),error:live.sportsPolling?.errors?.[league]||''}])),performance:live.performance||{},measurements:outputMonitor?.history()||[]};
   }
   function performanceStatus(){
     const output=$('performance-summary'),details=$('performance-details'),p=live.performance;if(!output||!p)return;
@@ -1198,6 +1198,9 @@
     const w=current();if(!isSports(w)||sportsBusy||disposed||document.hidden||!manual&&(!previewInView||!$('show-preview').checked||previewPaused()))return;
     const leagues=sportsLeagues(w),signature=JSON.stringify([w.id,leagues,w.scoreboardTeam,w.scoreboardGame]),at=Date.now()/1000;
     const due=leagues.some(l=>!Object.hasOwn(live.sports||{},l)||at>=(live.sportsPolling?.leagues?.[l]||((live.sportsUpdated?.[l]||0)+30)));
+    // Saved, running scenes are already refreshed by the player. Poll
+    // their snapshots without posting the full layout back to FPP.
+    if(!manual&&!dirty&&config.enabled&&sceneCurrent()?.enabled&&!w.hidden&&leagues.every(l=>live.sportsPolling?.leagues?.[l]))return;
     if(!manual&&signature===sportsSelection&&(!due||at-sportsLast<10))return;
     sportsSelection=signature;sportsLast=at;sportsBusy=true;storeScene();refreshSportsPanels();
     try{
@@ -1234,7 +1237,7 @@
       const info=game?.info||{},row=live.sports?._venue?.[w.id];
       const weather=row&&game&&['id','state','date'].every(k=>row[k]===game[k])&&row.info;
       const parts=[info.venue,info.city,info.venueRegion].filter(Boolean);
-      if(w.scoreboardOutdoor===false)parts.push('ESPN weather only');
+      if(w.scoreboardOutdoor!==true)parts.push('ESPN weather only');
       else if(game?.state==='post')parts.push('Game over');
       else if(weather){
         parts.push(weather.weatherSource==='city'?'City estimate':'Venue coordinates');
@@ -1332,11 +1335,14 @@
     details.open=!selected;
     details.append(element('summary','',selected?'Change team':'Choose a team'));
     const holder=element('div','mt-2');details.append(holder);grid.append(details);
-    withCatalog(league,holder,teams=>{
-      if(card){
-        const badge=element('div');card.prepend(badge);
-        teamBadges.add(badge,league,teams.find(t=>t.id===selected)||{id:selected},true,true);
-      }
+    const cached=selected&&live.teamLogos?.[league+'_'+selected];
+    function showBadge(team){
+      const badge=element('div');card.prepend(badge);
+      teamBadges.add(badge,league,team,true,true);
+    }
+    if(cached)showBadge({id:selected});
+    const populate=()=>withCatalog(league,holder,teams=>{
+      if(card&&!cached)showBadge(teams.find(t=>t.id===selected)||{id:selected});
       const search=element('input','form-control');
       search.type='search';search.placeholder='Search by team, city or abbreviation';
       search.maxLength=70;search.setAttribute('aria-label','Find a New Year team');
@@ -1355,6 +1361,10 @@
         location:()=>config.weather,refresh:refreshTeams(league),emptyLabel:'Choose a team',chosenLabel:'Selected',
         selected:id=>id===undefined?selected:id===selected,selectedName:w.newYearTeamName||'Team '+selected});
     });
+    // No league lookup or search list for an already cached team until
+    // the editor actually opens Change team.
+    if(!cached)populate();
+    else details.ontoggle=()=>{if(details.open){details.ontoggle=null;populate();}};
   }
   function followPicker(w,grid){
     const league=w.scoreboardLeague,holder=element('div','tc-wide'),t=TurtleTeams;
@@ -1586,13 +1596,14 @@
       check(grid,w,'scoreboardHideWeather','Hide venue weather',true);
       if(!w.scoreboardHideWeather){
         check(grid,w,'scoreboardCelsius','Game temperature in Celsius');
-        check(grid,w,'scoreboardOutdoor','Automatic game weather',true).checked=w.scoreboardOutdoor!==false;
+        check(grid,w,'scoreboardOutdoor','Extra stadium weather (Open-Meteo)',true);
+        grid.append(element('small','tc-wide text-body-secondary','Leave off to use only weather supplied by ESPN. Turn on to look up the stadium or city separately. Your local weather widget is independent.'));
         const location=element('small','tc-wide text-body-secondary');
         location.dataset.gameWeather=w.id;grid.append(location);
         check(grid,w,'scoreboardWeatherIcon','Show weather icon if available');
         const format=field(grid,w,'scoreboardWeatherFormat','Venue weather template','text',null,true);
         format.placeholder='{temp} {condition}';format.maxLength=80;
-        grid.append(element('small','tc-wide text-body-secondary','Use {city}, {temp}, {condition}, {wind}, {humidity}, {rain} or forecast {chance}. Open-Meteo uses the game venue or its city. Indoor venues show OUTSIDE. Game day shows weather between plays every 20 seconds or near the end of shorter scenes.'));
+        grid.append(element('small','tc-wide text-body-secondary','Use {city}, {temp}, {condition}, {wind}, {humidity}, {rain} or forecast {chance}. Indoor venues show OUTSIDE. With extra stadium weather on, Game day shows conditions between plays every 20 seconds or near the end of shorter scenes.'));
       }
       grid.append(element('small','tc-wide text-body-secondary','ESPN fields vary by game. Missing data uses league and status. Period scores read away–home. FCST means forecast.'));
     }
@@ -2344,7 +2355,8 @@
       // Keep automatic-scene and action status current without building a frame's
       // data for a sleeping canvas. A visible sports inspector still needs its list.
       const skipVisual=previewPaused()||((!previewInView||!$('show-preview').checked)&&!isSports(current())&&!ballLeague(current()));
-      const data=await api('live',{skipVisual});
+      const knownAuto=config?.scenes.filter(s=>s.autoGame).map(s=>s.id)||[];
+      const data=await api('live',{skipVisual,knownAuto});
       if(disposed||document.hidden)return;
       if(config)config.enabled=data.config.enabled;
       updateLive(data);

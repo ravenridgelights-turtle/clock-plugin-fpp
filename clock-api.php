@@ -31,6 +31,9 @@ try {
         $request = ['action' => $readAction];
     }
     if (!is_array($request)) { throw new RuntimeException('Invalid request.'); }
+    // FPP has already authorized this request. Do not block other tabs
+    // on the PHP session while waiting for the local service.
+    if (session_status() === PHP_SESSION_ACTIVE) { session_write_close(); }
     $controlPath = getenv('TURTLE_CLOCK_SOCKET') ?: '/run/clock-plugin-fpp/control.sock';
     $socket = @stream_socket_client('unix://' . $controlPath, $errno, $errstr, 1);
     if ($socket === false) {

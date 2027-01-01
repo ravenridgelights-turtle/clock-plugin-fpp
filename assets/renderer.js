@@ -1011,10 +1011,49 @@
   }
   const sportsLogos=new Map(),logoLoads=new Map(),richLayouts=new Map();
   function sportsLogoKey(config,scores,available){return JSON.stringify(logoTargets(config,scores).map(t=>[t.league,t.team,available[t.league+'_'+t.team]||'']));}
-  async function loadSportsLogos(config,scores,available){
-    const jobs=new Set();for(const t of logoTargets(config,scores)){const key=t.league+'_'+t.team,version=available[key];if(!version)continue;const id=key+':'+version;jobs.add(id);if(!sportsLogos.has(id)&&!logoLoads.has(id))logoLoads.set(id,new Promise(resolve=>{const im=new Image();im.onload=()=>{memo(sportsLogos,id,im,64);logoLoads.delete(id);resolve();};im.onerror=()=>{logoLoads.delete(id);resolve();};im.src=API+'page=team-logo.php&league='+encodeURIComponent(t.league)+'&team='+encodeURIComponent(t.team)+'&v='+encodeURIComponent(version);}));}for(const id of logoLoads.keys())if(!jobs.has(id))logoLoads.delete(id);await Promise.all([...jobs].map(id=>logoLoads.get(id)));
+  // The FPP web UI shares PHP workers with these image requests. Let
+  // the picker and preview share a maximum of two at once per editor.
+  const logoQueue=[],badgeImages=new Map();
+  let loadingLogos=0,previewLogos=new Set();
+  function pumpLogos(){
+    while(loadingLogos<2&&logoQueue.length){
+      const job=logoQueue.shift();
+      if(!job.clients.some(wanted=>wanted())){
+        logoLoads.delete(job.id);job.resolve(null);continue;
+      }
+      loadingLogos++;
+      const image=new Image();
+      function done(value){
+        loadingLogos--;logoLoads.delete(job.id);
+        if(value)memo(badgeImages,job.id,value,32);
+        job.resolve(value);pumpLogos();
+      }
+      image.onload=()=>done(image);image.onerror=()=>done(null);
+      image.src=API+'page=team-logo.php&league='+encodeURIComponent(job.league)+'&team='+encodeURIComponent(job.team)+'&v='+encodeURIComponent(job.version);
+    }
   }
-  function teamLogo(league,team){const prefix=league+'_'+team+':';return [...sportsLogos.entries()].reverse().find(([id])=>id.startsWith(prefix));}
+  function teamImage(league,team,version,wanted){
+    const key=league+'_'+team,id=key+':'+version,existing=sportsLogos.get(key);
+    if(existing?.[0]===id)return Promise.resolve(existing[1]);
+    if(badgeImages.has(id))return Promise.resolve(badgeImages.get(id));
+    let job=logoLoads.get(id);
+    if(job){job.clients.push(wanted);return job.promise;}
+    job={id,league,team,version,clients:[wanted]};
+    job.promise=new Promise(resolve=>{job.resolve=resolve;});
+    logoLoads.set(id,job);logoQueue.push(job);pumpLogos();
+    return job.promise;
+  }
+  async function loadSportsLogos(config,scores,available){
+    const targets=logoTargets(config,scores);
+    previewLogos=new Set(targets.map(t=>t.league+'_'+t.team+':'+available[t.league+'_'+t.team]));
+    await Promise.all(targets.map(async({league,team})=>{
+      const key=league+'_'+team,version=available[key],id=key+':'+version;
+      if(!version||sportsLogos.get(key)?.[0]===id)return;
+      const wanted=()=>previewLogos.has(id),image=await teamImage(league,team,version,wanted);
+      if(image&&wanted())memo(sportsLogos,key,[id,image],64);
+    }));
+  }
+  function teamLogo(league,team){return sportsLogos.get(league+'_'+team);}
   function richSportsTicker(c,w,scores,timezone,elapsed){
     const parts=sportsParts(w,scores,timezone);let style=w;
     if(w.textMotion?.startsWith('scroll'))style={...w,textMotion:'none',speed:w.motionSpeed||10,gap:w.motionGap??24,direction:w.textMotion==='scrollRight'?'right':'left'};
@@ -1499,7 +1538,7 @@
     let g=tickingGame(w,scoreboardGame(w,scores,timestamp/1000),timestamp/1000);
     const layout=scoreboardGeometry(w,width,height,g);
     if(w._cells)w._cells.layout=layout;
-    if(g&&w.scoreboardOutdoor!==false&&!w.scoreboardHideWeather&&outdoor&&['id','state','date'].every(k=>outdoor[k]===g[k])){
+    if(g&&w.scoreboardOutdoor===true&&!w.scoreboardHideWeather&&outdoor&&['id','state','date'].every(k=>outdoor[k]===g[k])){
       g={...g,info:{...g.info,...outdoor.info}};
     }
     function label(text,rect,part,fallback=''){
@@ -1588,7 +1627,7 @@
     }
     const info=g.info||{},duration=w._sceneDuration;
     const weatherDue=duration&&duration<20?w._elapsed>=duration-Math.min(4,duration*.3):Math.floor(timestamp/4000)%5===4;
-    if(w.scoreboardLayout==='adaptive'&&(w.scoreboardInfo||'auto')==='auto'&&w.scoreboardOutdoor!==false&&info.weatherSource&&
+    if(w.scoreboardLayout==='adaptive'&&(w.scoreboardInfo||'auto')==='auto'&&(w.scoreboardOutdoor===true||info.weatherSource==='sample')&&info.weatherSource&&
       !g.stale&&['pre','in'].includes(g.state)&&height>=40&&!customFooter(w)&&(info.weatherSource==='sample'||weatherDue)&&
       (layout.strip||Object.keys(layout.footer).length)&&venueWeather(w,info,g.state)){
       const unit=Math.max(7,Math.floor(height*7/64));
@@ -1837,5 +1876,5 @@
     }
     if(config.brightness<100){d.fillStyle='rgba(0,0,0,'+(1-config.brightness/100)+')';d.fillRect(0,0,canvas.width,canvas.height);}
   }
-  window.TurtleRenderer={load,effectInsets,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,sportsLogoKey,tickingGame,fieldPosition,footballPreviewIssue,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,sizeReference,templateText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,countdownRowHeight,newyearPhase,newYearMoving,fontForHeight,plainMeasure,textFont,isMoving};
+  window.TurtleRenderer={load,effectInsets,imageBox,sectionText,runWidth,emojiFields,textHeight,loadFonts,fontVersions,safeText,substitutions,loadImages,loadEmoji,loadSportsLogos,teamImage,sportsLogoKey,tickingGame,fieldPosition,footballPreviewIssue,scoreboardGame,scoreboardGeometry,scoreTextStyle,scoreLabelPlan,scoreboardStatus,scoreFooter,teamRows,defaultPages,imageURL,draw,parts,targetMillis,text,shownText,sizeReference,templateText,expand,calendarName,sportsText,sportsParts,emojiTokens,countdownData,countdownTarget,countdownRowHeight,newyearPhase,newYearMoving,fontForHeight,plainMeasure,textFont,isMoving};
 })();

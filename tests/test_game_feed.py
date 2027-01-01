@@ -1,5 +1,6 @@
 """Short offline examples modeled on the compact and full college game feeds."""
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -194,7 +195,7 @@ class WeatherAndDelivery(unittest.TestCase):
     def test_short_scenes_show_weather_even_when_the_cycle_is_exactly_a_minute(self):
         from clock.scoreboard import weather_due
         self.assertEqual([weather_due(STAMP+i,i%10,10) for i in range(60)],([False]*7+[True]*3)*6)
-        c=board()
+        c=board(scoreboardOutdoor=True)
         w=c['widgets'][0]
         g=college(info=dict(city='Nashville',down='1ST & 10',yard='PSU 31'))
         row=dict(id=g['id'],date=g['date'],state='in',info=dict(weatherSource='city',weather='CLEAR',tempF=40))
@@ -217,8 +218,50 @@ class WeatherAndDelivery(unittest.TestCase):
             s._remember('ncaaf',college(info=dict(venueId='2',city='Nashville')),STAMP+1)
             self.assertNotIn('venueLat',s.cache['ncaaf']['history']['game']['info'])
 
-    def test_default_weather_pregame_live_and_cache(self):
-        c=board()
+    def test_default_board_uses_feed_without_city_or_forecast_requests(self):
+        service=VenueWeather(lambda:STAMP,lambda:False)
+        g=college(info=dict(city='Nashville',venueRegion='TN',tempF=45,weather='RAIN'))
+        scores=dict(ncaaf=[g])
+        with patch('clock.venue_weather.resolve') as geocode,patch.object(service,'fetch') as fetch:
+            for c in (board(),board(scoreboardOutdoor=False),board(scoreboardOutdoor='false')):
+                w=c['widgets'][0]
+                self.assertIs(w['scoreboardOutdoor'],False)
+                self.assertEqual(venue_weather(w,g['info'],'in'),'45F RAIN')
+                service.refresh(c,scores)
+                wait(service)
+                w.pop('scoreboardOutdoor')
+                service.refresh(c,scores)
+                wait(service)
+                self.assertEqual(service.next_request,0)
+                g['info'].update(venueLat=36.16,venueLon=-86.78)
+            geocode.assert_not_called()
+            fetch.assert_not_called()
+
+    def test_turning_off_weather_during_city_lookup_prevents_forecast(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            clk=Clock(root/'data',root/'run',now=lambda:STAMP)
+            clk.configure(board(scoreboardOutdoor=True))
+            g=college(info=dict(city='Nashville',venueRegion='TN',venueCountry='USA'))
+            started=threading.Event()
+            release=threading.Event()
+            def resolve_city(address):
+                started.set()
+                release.wait(3)
+                return (36.16,-86.78)
+            with patch('clock.venue_weather.resolve',side_effect=resolve_city),patch.object(clk.venues,'fetch') as fetch:
+                clk.venues.refresh(clk.config,dict(ncaaf=[g]))
+                try:
+                    self.assertTrue(started.wait(1))
+                    clk.configure(board(scoreboardOutdoor=False))
+                finally:
+                    release.set()
+                    wait(clk.venues)
+                fetch.assert_not_called()
+                self.assertFalse(clk.venues.cache)
+
+    def test_opt_in_weather_pregame_live_and_cache(self):
+        c=board(scoreboardOutdoor=True)
         w=c['widgets'][0]
         g=summary_from('ncaaf',dict(header=wire(college()),gameInfo=dict(venue=VENUE)))['game']
         scores=dict(ncaaf=[g])

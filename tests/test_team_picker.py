@@ -3,6 +3,7 @@ import io
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from PIL import Image
 from clock.service import Clock
@@ -69,6 +70,20 @@ class PickerLogos(unittest.TestCase):
         self.assertFalse(self.logos.failures)
         self.assertFalse(self.logos.next_check)
         self.assertIn('nfl_5',self.logos.available())
+
+    def test_one_index_flush_per_batch_outside_the_reader_lock(self):
+        jobs=[('nfl',dict(id=str(i),logo=PREFIX+str(i)+'.png')) for i in range(8)]
+        ready=[]
+        def write(*args,**kwargs):
+            # The index is complete and readers can acquire the lock.
+            import threading
+            t=threading.Thread(target=lambda:ready.append(len(self.logos.available())))
+            t.start();t.join(1)
+            ready.append(t.is_alive())
+        with patch('clock.team_logos.atomic_json',side_effect=write) as saving:
+            self.assertTrue(self.logos.request(jobs));self.wait()
+            self.assertEqual(saving.call_count,1)
+        self.assertEqual(ready,[8,False])
 
     def test_new_year_fetches_only_the_selected_logo_without_game_polling(self):
         from test_newyear import build, GOAL

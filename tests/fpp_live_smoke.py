@@ -177,7 +177,7 @@ def verify_football_output():
     from clock.config import validate, widget
     from clock.preview import sample_scores
     from clock.render import render
-    w=widget('scoreboard',0,0,W,H,scoreboardLayout='adaptive',scoreboardLeague='ncaaf',scoreboardInfo='auto')
+    w=widget('scoreboard',0,0,W,H,scoreboardLayout='adaptive',scoreboardLeague='ncaaf',scoreboardInfo='auto',scoreboardOutdoor=True)
     c=validate(dict(default_config(),brightness=100,widgets=[w]))
     stamp=1797188400
     try:

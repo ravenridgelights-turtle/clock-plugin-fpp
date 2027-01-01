@@ -1,5 +1,8 @@
 """Multi-day sports automation: independent deadlines, schedules and final expiry."""
 import copy
+import json
+import threading
+from unittest.mock import patch
 import tempfile
 import time
 import unittest
@@ -27,6 +30,54 @@ class LifecycleTests(unittest.TestCase):
         end=time.monotonic()+3
         while sports.busy and time.monotonic()<end:time.sleep(.002)
         self.assertFalse(sports.busy)
+    def test_slow_details_yield_to_scores_and_all_games_still_get_details(self):
+        boards=[widget('scoreboard',0,0,128,64,id='board'+str(i),scoreboardLeague='nfl',scoreboardGame=str(i)) for i in range(8)]
+        c=setup_config(boards)
+        start=self.now[0];polls=[];details=[]
+        def fetch(league,resource):
+            if resource=='scoreboard':
+                polls.append(self.now[0]-start)
+                return dict(events=[wire(game(str(i))) for i in range(8)])
+            ident=resource.split('=')[1]
+            details.append(ident);self.now[0]+=8
+            return dict(header=wire(game(ident)))
+        s=self.service(fetch)
+        for _ in range(85):
+            s.refresh(c);self.wait(s)
+            self.now[0]+=1
+            if self.now[0]-start>=85:break
+        self.assertGreaterEqual(len(polls),5)
+        self.assertTrue(all(15<=b-a<=18 for a,b in zip(polls,polls[1:])),polls)
+        self.assertEqual(set(details),set(map(str,range(8))))
+        self.now[0]+=95
+        self.assertTrue(all(g['stale'] for g in s.current()['nfl']))
+
+    def test_slow_sd_write_does_not_block_live_score_reads(self):
+        s=self.service(lambda *args:None);s._remember('nfl',game(),self.now[0])
+        started=threading.Event();release=threading.Event();read=threading.Event()
+        def write(*args,**kw):started.set();release.wait(3)
+        with patch('clock.sports.atomic_json',side_effect=write):
+            thread=threading.Thread(target=s.save_cache,args=(True,));thread.start()
+            try:
+                self.assertTrue(started.wait(1))
+                reader=threading.Thread(target=lambda:(s.current(),read.set()));reader.start()
+                self.assertTrue(read.wait(1))
+            finally:release.set();thread.join()
+
+    def test_live_poll_returns_only_missing_automatic_scenes(self):
+        root=Path(self.tmp.name);clk=Clock(root/'data',root/'run',now=lambda:self.now[0])
+        games=[game(str(i)) for i in range(24)]
+        clk.config,_=create(setup_config(),{'nfl':games},{'nfl':self.now[0]},self.now[0])
+        for g in games:clk.sports._remember('nfl',g,self.now[0])
+        full=clk.dispatch(dict(action='live'))
+        ids=[s['id'] for s in full['autoScenes']]
+        self.assertEqual(len(ids),24)
+        self.assertTrue(all(w['scoreboardOutdoor'] is False for scene in full['autoScenes'] for w in scene['widgets'] if w['type']=='scoreboard'))
+        diff=clk.dispatch(dict(action='live',knownAuto=ids[:-1]))
+        self.assertEqual(diff['autoScenes'],full['autoScenes'][-1:])
+        self.assertEqual(diff['sports'],full['sports'])
+        self.assertLess(len(json.dumps(diff)),len(json.dumps(full))//3)
+        self.assertEqual(clk.dispatch(dict(action='live',sportsBusyOnly=True)),{'sportsBusy':False})
     def test_busy_nfl_does_not_postpone_nhl_discovery_and_new_game_appears_without_refresh(self):
         values={'nfl':[game('football')],'nhl':[]}
         def fetch(league,resource):self.calls.append((league,resource));return dict(events=[wire(g) for g in values[league]])

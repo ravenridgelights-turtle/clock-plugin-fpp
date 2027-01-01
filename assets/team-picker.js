@@ -88,10 +88,17 @@
         }
         if(el.dataset.version===version)continue;
         el.dataset.version=version;
-        const [league,team]=key.split('_'),img=element('img');
-        img.alt='';img.width=28;img.height=28;
-        img.onload=()=>{if(el.isConnected&&el.dataset.version===version)el.replaceChildren(img);};
-        img.src='plugin.php?plugin=clock-plugin-fpp&page=team-logo.php&nopage=1&league='+league+'&team='+team+'&v='+encodeURIComponent(version);
+        const [league,team]=key.split('_');
+        const wanted=()=>active()&&visible.has(el)&&el.isConnected&&el.dataset.version===version;
+        TurtleRenderer.teamImage(league,team,version,wanted).then(image=>{
+          if(!wanted()||!image){
+            if(el.dataset.version===version)delete el.dataset.version;
+            return;
+          }
+          const badge=element('canvas');badge.width=badge.height=28;
+          badge.getContext('2d').drawImage(image,0,0,28,28);
+          el.replaceChildren(badge);
+        });
       }
       if(pending&&!busy&&!timer)timer=setTimeout(request,550);
     }

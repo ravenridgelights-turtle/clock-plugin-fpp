@@ -511,8 +511,9 @@ def _validate_layout(raw, nested=False):
                 w['scoreboardVenueClock']=choice(v['scoreboardVenueClock'],('short','ampm','24'),'venue clock format')
             for key in ('scoreboardVenueFormat','scoreboardWeatherFormat'):
                 if key in v:w[key]=str(v[key])[:80]
-            for key in ('scoreboardVenueDate','scoreboardHideZone','scoreboardHideWeather','scoreboardOutdoor','scoreboardWeatherIcon'):
+            for key in ('scoreboardVenueDate','scoreboardHideZone','scoreboardHideWeather','scoreboardWeatherIcon'):
                 if key in v:w[key]=bool(v[key])
+            w['scoreboardOutdoor']=v.get('scoreboardOutdoor') is True
             w['scoreboardCelsius']=bool(v.get('scoreboardCelsius',False))
             w['scoreboardDetails']=bool(v.get('scoreboardDetails',True))
             for key,default in (('scoreboardWaitingTitle','NEXT GAME'),('scoreboardWaitingText','Schedule not announced'),('scoreboardTeamLabel','')):
@@ -707,13 +708,16 @@ def event_signature(w):
     return hashlib.sha256(json.dumps([w['target'], w['sequence'], w['actionType'], w['busyPolicy']]).encode()).hexdigest()[:24]
 
 
-def atomic_json(path, value):
+def atomic_json(path, value, *, compact=False):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix='.' + path.name, dir=path.parent)
     try:
         with os.fdopen(fd, 'w') as f:
-            json.dump(value, f, ensure_ascii=False, indent=2)
+            if compact:
+                f.write(json.dumps(value,ensure_ascii=False,separators=(',',':')))
+            else:
+                json.dump(value, f, ensure_ascii=False, indent=2)
             f.write('\n')
             f.flush()
             os.fsync(f.fileno())

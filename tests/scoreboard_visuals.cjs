@@ -56,6 +56,7 @@ print(json.dumps(out))`],{encoding:'utf8',maxBuffer:8*1024*1024}));
   }
   const timing=await page.evaluate(c=>{
     const w=c.widgets[0],canvas=document.createElement('canvas');
+    w.scoreboardOutdoor=true;
     const g={id:w.scoreboardGame,state:'in',date:'2026-12-30',period:4,clock:'8:59',detail:'Q4',
       away:{id:'1',abbreviation:'PSU',score:'17'},home:{id:'5',abbreviation:'UK',score:'20'},info:{city:'Nashville',down:'1ST & 10'}};
     const weather={id:g.id,date:g.date,state:'in',info:{weatherSource:'city',tempF:40,weather:'CLEAR'}};

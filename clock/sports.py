@@ -293,6 +293,7 @@ class Sports:
         self.path,self.now=path,now;self.fetch=fetch or (lambda league,resource:get_json(base,league,resource))
         self.catalog_locks={k:threading.Lock() for k in LEAGUES};self.catalog_retry={}
         self.cache=read_json(path,{});self.lock=threading.RLock();self.busy=False
+        self.cache_writer=threading.Lock()
         self.blocked=lambda:False
         self.next_check={};self.next_detail={};self.next_team={};self.errors={};self.interests={};self.preview_interests={};self.persisted=0;self.pinned={};self.preview_pinned={};self.retry_after={};self.live_timeouts={};self.last_attempt={};self.suspended=False
 
@@ -324,7 +325,7 @@ class Sports:
             if official and (not final.get('verified') or not final.get('official')):
                 final=dict(at=official,verified=True,official=True)
             elif not final:final=dict(at=value.get('finalAt') or at,verified=verified,official=bool(official))
-            elif verified:final['verified']=True
+            elif verified:final=dict(final,verified=True)
             entry['finalTimes'][ident]=final;value['finalAt']=final['at']
         # A summary can arrive just after a richer league response. Keep only
         # fields compatible with this matchup, score and play clock.
@@ -371,12 +372,18 @@ class Sports:
             entry['finalTimes'].pop(min(keys,key=lambda k:entry['finalTimes'][k]['at']))
 
     def save_cache(self,force=False):
-        if force or self.now()-self.persisted>=120:
-            saved={}
-            for league,entry in self.cache.items():
-                self._prune(league);saved[league]={k:v for k,v in entry.items() if k!='details'}
-                if 'scores' in saved[league]:saved[league]['scores']={k:v for k,v in entry['scores'].items() if k!='value'}
-            atomic_json(self.path,saved);self.persisted=self.now()
+        # Serialize writers, but never hold up the FPP editor or panel while
+        # flushing to the SD card. Published game/profile rows are replaced.
+        with self.cache_writer:
+            with self.lock:
+                if not force and self.now()-self.persisted<120:return
+                saved={}
+                for league,entry in self.cache.items():
+                    self._prune(league)
+                    saved[league]={k:copy.copy(v) for k,v in entry.items() if k!='details'}
+                    if 'scores' in saved[league]:saved[league]['scores'].pop('value',None)
+            atomic_json(self.path,saved,compact=True)
+            self.persisted=self.now()
 
     def cached_picker_teams(self,league,ids):
         if not isinstance(league,str) or league not in LEAGUES:raise ValueError('Choose a supported league.')
@@ -402,7 +409,8 @@ class Sports:
             raise ValueError('ESPN team list is unavailable. Retrying shortly.')
         try:
             value=teams_from(self.fetch(league,'teams'))
-            with self.lock:self.cache.setdefault(league,{})['teams']=dict(at=self.now(),value=value);self.save_cache(True)
+            with self.lock:self.cache.setdefault(league,{})['teams']=dict(at=self.now(),value=value)
+            self.save_cache(True)
             return value
         except Exception:
             self.catalog_retry[league]=self.now()+60
@@ -534,20 +542,21 @@ class Sports:
             summaries=sorted(set(summaries),key=lambda pair:self.next_detail.get(':'.join(pair),0))[:8]
             if not due and not teams and not summaries:return False
             self.busy=True
-            for k in due:self.next_check[k]=now+120;self.last_attempt[k]=now
-            for k,ident in teams:self.next_team[k+':'+ident]=now+120
-            for k,ident in summaries:self.next_detail[k+':'+ident]=now+15
+            due.sort(key=lambda league:self.next_check.get(league,now))
         def work():
             try:
-                failed=set();team_changed=set();completed=False
+                failed=set();team_changed=set();completed=False;checked=set()
                 for league in due:
                     if self.blocked() or (self.suspended and not preview):break
+                    with self.lock:self.last_attempt[league]=self.now()
                     try:
                         value=games_from(self.fetch(league,'scoreboard'),league)
                         with self.lock:
                             entry=self._ensure(league)
                             for g in value:self._remember(league,g,self.now())
                             entry['scores']=dict(at=self.now(),day=day,ids=[g['id'] for g in value],value=value);self.errors.pop(league,None);self.retry_after.pop(league,None);self.live_timeouts.pop(league,None)
+                            checked.add(league)
+                            self.next_check[league]=self._next(league,config)
                     except Exception as exc:
                         failed.add(league)
                         with self.lock:
@@ -563,7 +572,13 @@ class Sports:
                                 self.errors[league]=f'{league.upper()} scores unavailable. ESPN timed out. Retrying in {retry}s.'
                             else:self.errors[league]=league.upper()+' scores unavailable: '+str(exc)[:180]
                             self.retry_after[league]=self.now()+retry
+                            self.next_check[league]=self.retry_after[league]
                         logging.warning('ESPN %s: %s',league,type(exc).__name__)
+                # One bounded worker. Yield between optional lookups when a
+                # league poll is due. Never count unstarted requests as sent.
+                deadline=min((self.next_check.get(k,float('inf')) for k in leagues),default=float('inf'))
+                def yield_to_scores():
+                    return self.blocked() or (self.suspended and not preview) or self.now()+1>=deadline
                 # New live/final watched games can establish a detail baseline now.
                 fresh=self.current(shared=True)
                 for w in widgets:
@@ -576,11 +591,11 @@ class Sports:
                     if football.enabled(w) and football.halftime(g) and (not g.get('receiver') or g.get('projected')):
                         last=self.cache.get(pair[0],{}).get('details',{}).get(pair[1],{}).get('at',0)
                         if (not football.halftime(old_game or {}) or self.now()-last>=60) and pair not in summaries and self.now()>=self.next_detail.get(key,0):
-                            summaries.append(pair);self.next_detail[key]=self.now()+15
+                            summaries.append(pair)
                     # If the compact feed leaves out a play or timeout, ask for
                     # the selected game's drive. Never poll from a render frame.
                     prior=scoreboard_game(w,scores,self.now())
-                    if (football.enabled(w) and pair[0] in due and pair[0] not in failed and g['state']=='in'
+                    if (football.enabled(w) and pair[0] in checked and g['state']=='in'
                             and prior and prior['id']==g['id'] and not g.get('timeout') and not football.halftime(g)):
                         before=prior.get('info',{})
                         current=g.get('info',{})
@@ -594,11 +609,11 @@ class Sports:
                         new_id=g.get('lastPlayId')!=prior.get('lastPlayId')
                         last_check=self.cache.get(pair[0],{}).get('details',{}).get(pair[1],{}).get('at',0)
                         if (used or penalty_changed or moved or new_id or (g.get('lastPlayId') and self.now()-last_check>=30)) and pair not in summaries and self.now()>=self.next_detail.get(key,0):
-                            summaries.append(pair);self.next_detail[key]=self.now()+15
+                            summaries.append(pair)
                     needed=(g['state']=='post' and not known.get('verified')) or ((w.get('scoreboardActions') or visual_changed) and (g['state']=='in' or (g['state']=='pre' and game_time(g)<=self.now()+120)))
-                    if needed and pair not in summaries and self.now()>=self.next_detail.get(key,0):summaries.append(pair);self.next_detail[key]=self.now()+15
+                    if needed and pair not in summaries and self.now()>=self.next_detail.get(key,0):summaries.append(pair)
                 for league,ident in summaries[:8]:
-                    if self.blocked() or (self.suspended and not preview):break
+                    if yield_to_scores():break
                     try:
                         value=summary_from(league,self.fetch(league,'summary?event='+ident))
                         if not value.get('game') or value['game']['id']!=ident:raise ValueError('ESPN did not return the selected game.')
@@ -614,7 +629,7 @@ class Sports:
                         with self.lock:self.errors[league+':'+ident]='Game details: '+str(exc)[:180];self.next_detail[league+':'+ident]=self.now()+120
                         logging.warning('ESPN game detail %s: %s',ident,type(exc).__name__)
                 for league,ident in teams:
-                    if self.blocked() or (self.suspended and not preview):break
+                    if yield_to_scores():break
                     current=self.current(shared=True).get(league,[])
                     if not needs_schedule(self.cache.get(league,{}),ident,current,self.now()):
                         self.next_team.pop(league+':'+ident,None);continue
@@ -663,11 +678,11 @@ class Sports:
                     except Exception as exc:
                         with self.lock:self.errors[league+':team:'+ident]='Team schedule: '+str(exc)[:180];self.next_team[league+':'+ident]=self.now()+120
                 with self.lock:
-                    # Only this league's own completed fetch may move its deadline later.
-                    # Summary or other-league activity must never starve an idle league.
-                    for league in due:self.next_check[league]=self.retry_after[league] if league in failed else self._next(league,config)
-                    for league in team_changed-set(due):self.next_check[league]=min(self.next_check.get(league,self.now()),self._next(league,config))
-                    self.save_cache(completed)
+                    # A summary can reveal an earlier kickoff, but time spent
+                    # fetching it must not postpone the next score request.
+                    for league in (team_changed|checked)-failed:
+                        self.next_check[league]=min(self.next_check.get(league,self.now()),self._next(league,config))
+                self.save_cache(completed)
             finally:
                 with self.lock:self.busy=False
         threading.Thread(target=work,name='clock-espn',daemon=True).start();return True

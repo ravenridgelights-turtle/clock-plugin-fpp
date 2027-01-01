@@ -96,7 +96,7 @@ class Clock:
         return dict(self.pacer.snapshot(self.config['animationFPS']),
                     **(self.fpp.output_status() if isinstance(self.fpp,FPP) else {}),**self.prefetch_timing,**self.diagnostics.summary)
 
-    def snapshot(self, include_config=True, *, skip_visual=False):
+    def snapshot(self, include_config=True, *, skip_visual=False, known_auto=()):
         with self.lock:
             weather = {} if skip_visual else self.current_weather()
             catalogs={}
@@ -107,9 +107,9 @@ class Clock:
                         weather=copy.deepcopy(weather), events=copy.deepcopy(self.events),
                         video=self.video.snapshot(), skipVisual=skip_visual, sports={} if skip_visual else self.visual_scores(self.active_config or scene_layout(self.config)),sportsUpdated=self.sports.updated(),sportsBusy=self.sports.busy,sportsPolling=self.sports.polling(),sportsActions=self.score_events.snapshot(),teamLogos={} if skip_visual else self.logos.available(),
                         animationTime=self.scene_player.snapshot(self.monotonic())['elapsed'],
-                        autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame')]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
+                        autoScenes=copy.deepcopy([s for s in self.config['scenes'] if s.get('autoGame') and s['id'] not in known_auto]),liveScenes=copy.deepcopy(self.live_scene_status),gameFinalTimes=self.sports.final_times(),fallbackScene=copy.deepcopy(next((s for s in self.config['scenes'] if s['id']=='scene_live_waiting'),None)),
                         scene=self.scene_player.snapshot(self.monotonic()),solar=self.solar.snapshot(self.config['dayNight']),
-                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.11')
+                        performance=self.output_metrics(),serverTime=self.now(), systemTimezone=system_zone(), version='3.0.12')
 
     def current_weather(self):
         settings=self.config['weather']
@@ -157,6 +157,7 @@ class Clock:
                 self.resume_pending, self.idle_since = False, None
             if candidate['enabled'] and not self.config['enabled']:self.start_pending=True
             self.events, self.config = events, candidate
+            self.venues.settings_changed(scene_widgets(candidate,True) if candidate['enabled'] else ())
             self.video.reserve=self.images.reserve=candidate['storageReserveMiB']
             self.frame_key = None
             self.render_plan = None
@@ -496,8 +497,11 @@ class Clock:
                 unit=max(7,w['h']*7//64)
                 left=max(w['w']*27//100*3//4,3*unit+max(1,w['h']//64))
                 pages+=(period_window(game,w['scoreboardLeague'],w['w']-left,unit,now).start,)
-        uses_logos=bool(scores) or any(countdown_api.logo_team(w) for w,_ in goals)
-        return (ident,int(now) if fast else int(now)//60,arrivals,pages,json.dumps(weather,sort_keys=True),json.dumps(scores,sort_keys=True),json.dumps(self.logos.versions(),sort_keys=True) if uses_logos else '')
+        # A badge arriving in the editor must not rebuild an unrelated
+        # countdown. No need to sort/encode the full logo index every tick.
+        logo_key=self.logos.revision if scores else tuple(
+            self.logos.version(*team) for w,_ in goals if (team:=countdown_api.logo_team(w)))
+        return (ident,int(now) if fast else int(now)//60,arrivals,pages,json.dumps(weather,sort_keys=True),json.dumps(scores,sort_keys=True),logo_key)
 
     def output_frame(self, now, force=False, refresh=True):
         view=self.active_config or scene_layout(self.config);elapsed,duration=self.scene_timing()
@@ -723,7 +727,10 @@ class Clock:
                 return dict(clockState=self.state['state'],scene=scene.get('name',''),sampleTime=self.now(),
                             performance=self.output_metrics() if self.state['state']=='running' else {})
         if action == 'live':
-            return self.snapshot(False,skip_visual=bool(request.get('skipVisual')))
+            if request.get('sportsBusyOnly') is True:return dict(sportsBusy=self.sports.busy)
+            known=request.get('knownAuto',[])
+            known={s for s in known[:80] if isinstance(s,str)} if isinstance(known,list) else set()
+            return self.snapshot(False,skip_visual=bool(request.get('skipVisual')),known_auto=known)
         if action == 'status':
             with self.lock:
                 upcoming = [w for w in scene_widgets(self.config,True) if not w.get('hidden') and w['trigger'] and self.events.get(w['id'], {}).get('state') == 'armed']
@@ -915,7 +922,7 @@ class Handler(socketserver.StreamRequestHandler):
         except Exception as e:
             result = dict(ok=False, error=str(e)[:400])
         try:
-            self.wfile.write(json.dumps(result,ensure_ascii=False).encode()+b'\n')
+            self.wfile.write(json.dumps(result,ensure_ascii=False,separators=(',',':')).encode()+b'\n')
         except (BrokenPipeError, ConnectionResetError):
             pass
 
