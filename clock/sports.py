@@ -294,6 +294,7 @@ class Sports:
         self.catalog_locks={k:threading.Lock() for k in LEAGUES};self.catalog_retry={}
         self.cache=read_json(path,{});self.lock=threading.RLock();self.busy=False
         self.cache_writer=threading.Lock()
+        self.last_extra=float('-inf')
         self.blocked=lambda:False
         self.next_check={};self.next_detail={};self.next_team={};self.errors={};self.interests={};self.preview_interests={};self.persisted=0;self.pinned={};self.preview_pinned={};self.retry_after={};self.live_timeouts={};self.last_attempt={};self.suspended=False
 
@@ -577,8 +578,16 @@ class Sports:
                 # One bounded worker. Yield between optional lookups when a
                 # league poll is due. Never count unstarted requests as sent.
                 deadline=min((self.next_check.get(k,float('inf')) for k in leagues),default=float('inf'))
-                def yield_to_scores():
-                    return self.blocked() or (self.suspended and not preview) or self.now()+1>=deadline
+                def take_extra_slot():
+                    if self.blocked() or (self.suspended and not preview):return False
+                    at=self.now()
+                    # Several slow leagues can fill an entire polling interval.
+                    # After checking scores, allow one detail or schedule to
+                    # make progress per interval even under sustained load.
+                    if at+1>=deadline and (not checked or at-self.last_extra<15 or at-deadline>45):
+                        return False
+                    self.last_extra=at
+                    return True
                 # New live/final watched games can establish a detail baseline now.
                 fresh=self.current(shared=True)
                 for w in widgets:
@@ -613,7 +622,7 @@ class Sports:
                     needed=(g['state']=='post' and not known.get('verified')) or ((w.get('scoreboardActions') or visual_changed) and (g['state']=='in' or (g['state']=='pre' and game_time(g)<=self.now()+120)))
                     if needed and pair not in summaries and self.now()>=self.next_detail.get(key,0):summaries.append(pair)
                 for league,ident in summaries[:8]:
-                    if yield_to_scores():break
+                    if not take_extra_slot():break
                     try:
                         value=summary_from(league,self.fetch(league,'summary?event='+ident))
                         if not value.get('game') or value['game']['id']!=ident:raise ValueError('ESPN did not return the selected game.')
@@ -629,10 +638,10 @@ class Sports:
                         with self.lock:self.errors[league+':'+ident]='Game details: '+str(exc)[:180];self.next_detail[league+':'+ident]=self.now()+120
                         logging.warning('ESPN game detail %s: %s',ident,type(exc).__name__)
                 for league,ident in teams:
-                    if yield_to_scores():break
                     current=self.current(shared=True).get(league,[])
                     if not needs_schedule(self.cache.get(league,{}),ident,current,self.now()):
                         self.next_team.pop(league+':'+ident,None);continue
+                    if not take_extra_slot():break
                     try:
                         data=self.fetch(league,'teams/'+ident)
                         events=obj(data.get('team')).get('nextEvent',[])

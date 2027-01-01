@@ -4,6 +4,10 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.13
+
+ShellGlow checks league scores first. When several slow leagues use up a whole polling interval, game details still get a turn. This keeps play-by-play updates moving without making the player download every game summary at once.
+
 ## Version 3.0.12
 
 **Extra stadium weather (Open-Meteo)** is off by default, including on automatic game scenes and older layouts with no saved choice. A scoreboard keeps an explicit on or off setting. Leave it off to use the conditions included in the ESPN feed. Select **Game weather** to show them when available. Local weather widgets use their own settings.

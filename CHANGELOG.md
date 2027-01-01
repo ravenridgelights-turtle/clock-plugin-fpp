@@ -1,5 +1,10 @@
 # Changes
 
+## 3.0.13
+
+- Keep game details moving even when several slow leagues fill the polling interval. Check five leagues and eight games together in a repeatable offline test.
+- Verify that the team picker draws the cached image on its thumbnail and that new scoreboards save extra stadium weather as off.
+
 ## 3.0.12
 
 - Turn off extra stadium lookups unless explicitly enabled. Keep ESPN conditions, local weather and saved choices. Stop before fetching a forecast when the setting is turned off during a city lookup.

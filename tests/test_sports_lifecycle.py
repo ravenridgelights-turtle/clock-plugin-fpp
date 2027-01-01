@@ -52,6 +52,31 @@ class LifecycleTests(unittest.TestCase):
         self.now[0]+=95
         self.assertTrue(all(g['stale'] for g in s.current()['nfl']))
 
+    def test_five_slow_leagues_leave_room_for_play_details(self):
+        leagues=('nfl','ncaaf','nba','nhl','mlb')
+        games=[(leagues[i%5],str(i)) for i in range(8)]
+        boards=[widget('scoreboard',0,0,128,64,id='board'+ident,scoreboardLeague=k,scoreboardGame=ident) for k,ident in games]
+        c=setup_config(boards,leagues=leagues)
+        start=self.now[0];details=set();polls={league:[] for league in leagues}
+        def fetch(league,resource):
+            if resource=='scoreboard':
+                polls[league].append(self.now[0]-start)
+                self.now[0]+=4
+                return dict(events=[wire(game(ident)) for k,ident in games if k==league])
+            ident=resource.split('=')[1]
+            details.add((league,ident));self.now[0]+=8
+            return dict(header=wire(game(ident)))
+        s=self.service(fetch)
+        while self.now[0]-start<240:
+            s.refresh(c);self.wait(s)
+            self.now[0]+=1
+            scores=s.current()
+            self.assertFalse(any(g.get('stale') for k in leagues for g in scores[k]))
+        self.assertEqual(details,set(games))
+        for times in polls.values():
+            self.assertGreaterEqual(len(times),6)
+            self.assertLess(max(b-a for a,b in zip(times,times[1:])),60)
+
     def test_slow_sd_write_does_not_block_live_score_reads(self):
         s=self.service(lambda *args:None);s._remember('nfl',game(),self.now[0])
         started=threading.Event();release=threading.Event();read=threading.Event()
