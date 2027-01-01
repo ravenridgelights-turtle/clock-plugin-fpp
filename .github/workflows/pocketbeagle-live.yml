@@ -1,0 +1,49 @@
+name: PocketBeagle 2 live FPP check
+on:
+  workflow_dispatch:
+  push:
+    branches: ['work/pocketbeagle2-live']
+permissions:
+  contents: read
+jobs:
+  football:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare disposable FPP 10.5
+        run: |
+          cat > "$RUNNER_TEMP/Dockerfile" <<'EOF'
+          FROM falconchristmas/fpp:10.5
+          RUN apt-get update && apt-get install -y --no-install-recommends python3-pil fonts-dejavu-core fonts-dejavu-extra fonts-liberation2 libatomic1 ca-certificates && rm -rf /var/lib/apt/lists/*
+          EOF
+          docker build -t shellglow-fpp-ci -f "$RUNNER_TEMP/Dockerfile" "$RUNNER_TEMP"
+      - name: Start real FPP with private software matrix
+        run: |
+          cores=$(nproc)
+          if [ "$cores" -gt 4 ]; then cores=4; fi
+          echo "Capping virtual FPP at $cores CPUs and 512 MiB, swap disabled"
+          docker run --memory=512m --memory-swap=512m --cpus="$cores" --cpuset-cpus="0-$((cores-1))" -d --name shellglow-fpp --network bridge \
+            -e SHELLGLOW_TEST_CONTAINER=1 \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/shellglow,readonly" \
+            --entrypoint /bin/bash shellglow-fpp-ci -ec '
+              test -e /.dockerenv
+              cd /opt/fpp
+              git rev-parse HEAD
+              git describe --tags --always
+              /usr/bin/python3 /shellglow/tests/fpp_live_setup.py
+              chown -R fpp:fpp /home/fpp/media
+              exec /opt/fpp/Docker/runDocker.sh
+            '
+      - name: Watch both football leagues and FPP virtual output for 190 seconds
+        run: |
+          docker exec -u fpp -w /shellglow -e PYTHONPATH=/shellglow -e PYTHONDONTWRITEBYTECODE=1 -e MALLOC_ARENA_MAX=2 shellglow-fpp /usr/bin/python3 -u tests/fpp_live_watch.py
+      - name: Report CPU and memory limits
+        if: always()
+        run: |
+          docker stats --no-stream shellglow-fpp || true
+          docker exec shellglow-fpp bash -c 'cat /sys/fs/cgroup/{cpu.max,memory.max,memory.peak,memory.events} 2>/dev/null || cat /sys/fs/cgroup/memory.events' || true
+          docker logs --tail 24 shellglow-fpp || true
+          docker rm -f -v shellglow-fpp || true
