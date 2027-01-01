@@ -177,6 +177,7 @@ $tcAsset = 'plugin.php?plugin=clock-plugin-fpp&amp;nopage=1&amp;v=' . rawurlenco
         <label class="tc-check fw-semibold"><input id="tc-show-preview" type="checkbox" class="form-check-input" checked> Show preview</label>
         <select id="tc-zoom" class="form-select form-select-sm" aria-label="Preview zoom"><option value="1">Fit panel</option><option value="1.5">150%</option><option value="2">200%</option><option value="4">400%</option><option value="px1">1:1 pixels</option><option value="px2">2× pixels</option><option value="px4">4× pixels</option><option value="px8">8× pixels</option><option value="px16">16× pixels</option></select>
         <label class="tc-check"><input id="tc-pan" type="checkbox" disabled class="form-check-input"> Pan</label>
+        <button type="button" id="tc-wide-preview" class="btn btn-sm btn-outline-secondary" aria-pressed="false" aria-controls="tc-workspace" title="Use the full editor width and move the side panels below">Wide preview</button>
         <button type="button" id="tc-focus" class="btn btn-sm btn-outline-secondary">Full screen</button>
         <label class="tc-check"><input id="tc-grid" type="checkbox" class="form-check-input"> Pixel grid</label>
         <label class="tc-check"><input id="tc-sample" type="checkbox" class="form-check-input"> Sample weather</label>

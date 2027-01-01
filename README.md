@@ -4,6 +4,12 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.10
+
+- **Fit panel** uses the space above the editing controls. Opening the football samples or timeline and scrolling the page no longer shrink the live preview. The panel keeps its aspect ratio.
+- Choose **Wide preview** beside the zoom control to move the side panels below the canvas and keep editing at a larger size. Click it again to restore the side panels. ShellGlow remembers this choice in the browser. Phones already use the full width.
+- Preview size does not affect the LED resolution, widget coordinates or playback.
+
 ## Version 3.0.9
 
 - Countdown card title and caption rows grow to accommodate fixed text height or a manually chosen row height. The value uses the remaining area. Unmodified layouts keep their existing sizing.

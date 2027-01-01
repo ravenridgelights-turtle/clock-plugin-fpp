@@ -2457,8 +2457,9 @@
     const resize=$('resize-mode'),savedMode=localStorage.getItem('tc-resize-mode');
     if(['stretch','fixed','fit'].includes(savedMode))resize.value=savedMode;
     resize.onchange=()=>localStorage.setItem('tc-resize-mode',resize.value);
-    $('add-widgets').open=localStorage.getItem('tc-add-widgets-open')==='true';workspace=window.TurtleWorkspace(document.getElementById('turtle-clock'));
-    $('show-preview').checked=localStorage.getItem('tc-show-preview')!=='false';observePreview();
+    $('add-widgets').open=localStorage.getItem('tc-add-widgets-open')==='true';
+    $('show-preview').checked=localStorage.getItem('tc-show-preview')!=='false';
+    workspace=window.TurtleWorkspace(document.getElementById('turtle-clock'));observePreview();
     try{const [initial,installedFonts]=await Promise.all([api('get'),api('font_catalog')]);TurtleWidgetLibrary.configure(initial.widgetSchema);fontCatalog=installedFonts;TurtleRenderer.fontVersions(fontCatalog);useConfig(initial.config);updateLive(initial);palette();wire();settings();sceneTabs();imageLibrary();layers();properties();await previewToggle();await detect();pollTimer=setTimeout(poll,8000);}
     catch(e){message(e.message,true);for(const id of ['save','start','stop'])$(id).disabled=true;}
   }

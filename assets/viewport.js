@@ -39,7 +39,8 @@
         view.scrollLeft=view.scrollWidth*x-view.clientWidth/2;
         view.scrollTop=view.scrollHeight*y-view.clientHeight/2;
       }
-      const movable=view.scrollWidth>view.clientWidth||view.scrollHeight>view.clientHeight;
+      // Selection handles can extend beyond a fitted panel without any panning.
+      const movable=view.classList.contains('tc-zoomed')&&(view.scrollWidth>view.clientWidth||view.scrollHeight>view.clientHeight);
       pan.disabled=!movable;
       if(!movable)pan.checked=false;
       view.classList.toggle('tc-hand',pan.checked);
@@ -55,13 +56,14 @@
       if(lastWidth!==wrap.clientWidth){lastWidth=wrap.clientWidth;schedule();}
     }):null;
     observer?.observe(wrap);
+    stage.addEventListener('tc-fit-change',()=>{if(!focused&&zoom.value!=='1')schedule();});
     window.addEventListener('resize',schedule);
     zoom.onchange=()=>fit(true);
     pan.onchange=()=>view.classList.toggle('tc-hand',pan.checked);
     $('outlines').onchange=()=>stage.classList.toggle('tc-no-outlines',!$('outlines').checked);
     $('guides').onchange=()=>stage.classList.toggle('tc-no-guides',!$('guides').checked);
     view.addEventListener('pointerdown',event=>{
-      if(focused||drag||!event.isPrimary||!(event.button===1||(pan.checked&&event.button===0)))return;
+      if(focused||pan.disabled||drag||!event.isPrimary||!(event.button===1||(pan.checked&&event.button===0)))return;
       if(view.scrollWidth<=view.clientWidth&&view.scrollHeight<=view.clientHeight)return;
       event.stopPropagation();event.preventDefault();
       drag={id:event.pointerId,x:event.clientX,y:event.clientY,left:view.scrollLeft,top:view.scrollTop};

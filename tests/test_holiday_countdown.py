@@ -66,7 +66,8 @@ class HolidayDates(unittest.TestCase):
         ):
             w = card(name, eve+'T20:00:00')
             data = countdown.describe(w, local(eve+'T23:59:59'), TZ)
-            self.assertEqual((data['value'], data['unit']), ('1', 'DAY TO GO'))
+            expected = ('1S', '') if name == 'newyear' else ('1', 'DAY TO GO')
+            self.assertEqual((data['value'], data['unit']), expected)
             for hour in ('00:00:00', '23:59:59'):
                 data = countdown.describe(w, local(today+'T'+hour), TZ)
                 self.assertTrue(data['done'])

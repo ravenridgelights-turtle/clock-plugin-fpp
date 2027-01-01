@@ -1,5 +1,10 @@
 # Changes
 
+## 3.0.10
+
+- Enlarge the main editor preview, remove the desktop width cap and keep the panel size stable when controls below it change. Add a browser-local Wide preview toggle that keeps editing, zoom, pan and full screen available.
+- Update the holiday rollover test to expect seconds in the final New Year minute.
+
 ## 3.0.9
 
 - Let countdown title and caption row heights respond to fixed text and explicit row sizes. Clarify inner box dimensions and allow fitting letter width at the current height in Text Studio.

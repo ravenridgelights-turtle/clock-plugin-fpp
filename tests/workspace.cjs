@@ -37,6 +37,9 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
       await page.setViewportSize(size);await align();
       const before=await page.locator('#tc-canvas').boundingBox(),body=await page.evaluate(()=>scrollY);
       assert.ok(before.y>=80,'Preview stays below FPP header');assert.ok(before.y+before.height<=size.height-48,'Preview fits above footer');
+      const viewportWidth=await page.locator('#tc-viewport').evaluate(el=>el.clientWidth);
+      assert.ok(before.width>=viewportWidth*.95,'Fit fills the available center column on a 2:1 display');
+      assert.ok(Math.abs(before.width-2*before.height)<2,'Fit preserves the panel proportions');
       assert.equal(await page.locator('#tc-inspector').evaluate(el=>el.scrollHeight>el.clientHeight),true,'Long settings scroll inside their panel');
       await page.locator('#tc-inspector').evaluate(el=>{el.scrollTop=el.scrollHeight;});await page.waitForTimeout(60);
       const inspector=await page.locator('#tc-inspector').boundingBox(),last=await page.locator('#tc-inspector .tc-actions button').last().boundingBox();
@@ -49,8 +52,17 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
     // stay distinct while its toolbars occupy the visible area.
     await page.locator('#tc-workspace').evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-innerHeight+260));
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-    assert((await page.locator('#tc-canvas').boundingBox()).width>=180,'Partial viewport keeps usable editing area');
+    const partial=await page.locator('#tc-canvas').boundingBox();
+    assert(partial.width>=180,'Partial viewport keeps usable editing area');
     await align();
+    const aligned=await page.locator('#tc-canvas').boundingBox();
+    assert.ok(Math.abs(partial.width-aligned.width)<2,'Scrolling through the scene tabs does not shrink the preview');
+    await page.locator('#tc-preview-wrap').evaluate(el=>{
+      const extra=document.createElement('div');extra.id='fixture-below-panel';extra.style.height='325px';el.append(extra);
+    });
+    await page.waitForTimeout(100);
+    assert.ok(Math.abs((await page.locator('#tc-canvas').boundingBox()).width-aligned.width)<2,'Controls below the preview do not shrink it');
+    await page.locator('#fixture-below-panel').evaluate(el=>el.remove());
     // Selecting another layer starts its settings at the top, with names intact.
     await page.locator('#tc-library').evaluate(el=>{el.scrollTop=el.scrollHeight;});
     await page.locator('#tc-layers [data-sort-id="layer_39"] .tc-layer-select').click();
@@ -93,6 +105,27 @@ print(json.dumps(validate(dict(default_config(),enabled=False,model='LED Panels'
     small.scenes[0].widgets=small.widgets;
     await call('save',{config:small});await page.reload();await ready();await align();
     const view=page.locator('#tc-viewport'),zoom=page.locator('#tc-zoom');
+    const wide=page.locator('#tc-wide-preview'),panel=page.locator('#tc-canvas');
+    const normal=await panel.boundingBox();
+    await wide.click();await align();
+    const enlarged=await panel.boundingBox();
+    assert.ok(enlarged.width>normal.width+100,'Wide preview provides extra editing room');
+    assert.ok(Math.abs(enlarged.width-2*enlarged.height)<2,'Wide preview preserves aspect ratio');
+    assert.deepEqual(await panel.evaluate(el=>[el.width,el.height]),[128,64]);
+    assert.ok(await page.locator('.tc-widget[data-id="holiday"]').isVisible(),'The panel is still editable in wide view');
+    for(const id of ['tc-library','tc-inspector']){
+      const sidebar=await page.locator('#'+id).boundingBox();
+      assert.ok(sidebar.y>=enlarged.y+enlarged.height,'Wide view moves the side panels below');
+    }
+    await page.reload();await ready();await align();
+    assert.equal(await wide.getAttribute('aria-pressed'),'true','Wide preview preference survives reload');
+    await page.locator('#tc-show-preview').uncheck();
+    assert.ok(await wide.isDisabled());
+    await page.locator('#tc-show-preview').check();
+    assert.equal(await wide.getAttribute('aria-pressed'),'true');
+    await wide.click();await align();
+    assert.ok(Math.abs((await panel.boundingBox()).width-normal.width)<2,'Restore the original columns');
+    assert.equal(await page.locator('#tc-unsaved').isVisible(),false,'Changing preview size does not change the scene');
     for(const factor of [1,2,4,16]){
       await zoom.selectOption('px'+factor);
       const pixels=await page.locator('#tc-canvas').evaluate(el=>el.getBoundingClientRect().width*devicePixelRatio);
