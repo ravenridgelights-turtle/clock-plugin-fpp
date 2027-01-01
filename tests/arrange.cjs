@@ -144,11 +144,19 @@ print(json.dumps(results))
     const sample=state=>$('play-choices').locator('[data-play="'+state+'"]');
     const wait=state=>page.waitForFunction(s=>document.querySelector('[data-play="'+s+'"]').getAttribute('aria-pressed')==='true',state);
     requests.length=0;
-    for(const state of ['kickReturn','fieldGoal','rush','kickoff','pass','puntReturn','penalty','interception','touchdown']){
+    for(const state of ['kickReturn','fieldGoal','rush','kickoff','pass','puntReturn','penalty','playPenalty','interception','touchdown']){
+      const response=page.waitForResponse(r=>payload(r.request()).sampleSports?.state===state);
       await sample(state).click();await wait(state);
+      const {sceneStart,duration}=(await (await response).json()).data.sports._replays.football;
+      const end=sceneStart+duration;
       assert(await scrub(1),state+' field');
       if(state==='kickReturn')await $('preview-wrap').screenshot({path:'docs/panel-designer-plays.png'});
-      assert.equal(await scrub(7),false,state+' restores stats');
+      // Flags stay on the field through the last caption, after any preceding play.
+      if(state==='penalty'||state==='playPenalty'){
+        assert(duration>=(state==='playPenalty'?12:8),state+' leaves time for flag details');
+        assert(await scrub(end-0.1),state+' stays visible through the last caption');
+      }
+      assert.equal(await scrub(end),false,state+' restores stats at the end of its replay');
     }
     for(const state of ['timeout','gameWeather']){
       await sample(state).click();await wait(state);
