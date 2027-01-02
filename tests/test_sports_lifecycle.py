@@ -89,6 +89,33 @@ class LifecycleTests(unittest.TestCase):
                 self.assertTrue(read.wait(1))
             finally:release.set();thread.join()
 
+    def test_football_progress_measures_matching_responses_not_time_since_request(self):
+        data=wire(game('match'))
+        detail=data['competitions'][0]['situation']=dict(lastPlay=dict(id='1'))
+        def fetch(league,path):
+            if path!='scoreboard':return dict(header=data)
+            if failure[0]:raise TimeoutError('test')
+            return dict(events=[data])
+        failure=[False]
+        s=self.service(fetch);c=setup_config()
+        def poll(seconds):
+            self.now[0]+=seconds
+            self.assertTrue(s.refresh(c));self.wait(s)
+            return s.polling()['unchangedSeconds'].get('nfl',{}).get('match')
+        self.assertEqual(poll(0),0)
+        self.assertEqual(poll(16),16)
+        self.assertEqual(poll(16),32)
+        failure[0]=True
+        self.assertEqual(poll(16),32)
+        failure[0]=False
+        detail['lastPlay']['id']='2'
+        self.assertEqual(poll(16),0)
+        self.assertEqual(poll(16),16)
+        data['status']['displayClock']='04:19'
+        self.assertEqual(poll(16),0)
+        data['status']['type'].update(state='post',completed=True)
+        self.assertIsNone(poll(16))
+
     def test_live_poll_returns_only_missing_automatic_scenes(self):
         root=Path(self.tmp.name);clk=Clock(root/'data',root/'run',now=lambda:self.now[0])
         games=[game(str(i)) for i in range(24)]

@@ -4,6 +4,12 @@
 
 A scene-based LED signage designer for **Falcon Player 10.5 and later**, formerly Turtle Clock. Design clocks, live scoreboards, show announcements, animations and digital signs on physical LED panels, virtual matrices and compatible RGB pixel overlays. Built with PocketBeagle v2 in mind.
 
+## Version 3.0.14
+
+On a live NFL or college football scoreboard, the editor shows when ESPN was checked. If the same game information comes back for 30 seconds or more, the editor also shows how long it has been unchanged. A clock can legitimately stop during a timeout or quarter break. A failed request still reports an error.
+
+**Copy performance details** lists each league's last successful check and how long its live football games stayed unchanged across successful checks. The player remembers a recent play ID when a partial game summary omits it at the same score, period and clock.
+
 ## Version 3.0.13
 
 ShellGlow checks league scores first. When several slow leagues use up a whole polling interval, game details still get a turn. This keeps play-by-play updates moving without making the player download every game summary at once.
@@ -676,6 +682,8 @@ node --check assets/editor.js
 ```
 
 The GitHub workflow also checks PHP/shell syntax and runs browser integration against the **real PHP bridge, Unix socket daemon and a mock of FPP's documented APIs**. It exercises detection, movement/resizing, fonts/colors, preview off, native frame submission, Status controls, playback pause/return delay across song gaps, one-shot commands and mobile layouts. Additional checks cover image upload/export/import, Tune To, weekday options, ESPN team filters/cache/outages, animation pacing, exact native/browser pixel font masks, holiday cards/badges, monthly icons, calendar/DST dates and annual display without recurring playback. These simulated integration tests do not establish physical-panel compatibility or PocketBeagle resource usage.
+
+The manual **PocketBeagle 2 live FPP check** in GitHub Actions runs FPP 10.5 in disposable containers, each capped at four host CPUs and 512 MiB with swap disabled. Each run watches a 128 × 64 virtual display for 190 seconds. One uses current ESPN football data. A second replays the score, clock and play ID transitions recorded for BAL–CIN and BAY–MIZ with deliberately sparse summaries. It checks every virtual pixel against recent frames. It does not reproduce ARM instruction speed, SD card latency or physical panel scanout. Nothing runs on a controller.
 
 For local browser development, `python3 tests/server.py` serves a test shell on loopback port 9801 and the FPP mock on port 9800. `--php` uses a local PHP interpreter and the actual socket bridge. Run `npm install`, install Playwright Chromium, and `npm test` in another terminal. Development fixtures are never launched by the installed plugin.
 

@@ -1,5 +1,10 @@
 # Changes
 
+## 3.0.14
+
+- Keep a recent football play ID through a sparse summary at the same score, period and clock, including quarter breaks without a replay animation.
+- Show the last successful ESPN check and the time a live football scoreboard has stayed unchanged. Keep failed requests separate and include game timing in performance details.
+
 ## 3.0.13
 
 - Keep game details moving even when several slow leagues fill the polling interval. Check five leagues and eight games together in a repeatable offline test.

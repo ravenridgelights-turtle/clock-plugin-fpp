@@ -22,6 +22,9 @@ print(json.dumps(validate(c)))`],{cwd:root,encoding:'utf8'}));
     await page.locator('[data-type="ticker"]').click();await page.locator('[data-prop="source"]').selectOption('espn');
     // Selecting ESPN loads scoreboard data without Start or Refresh.
     await page.locator('[data-game="fixture_nfl"]').waitFor();assert.equal((await call('get')).config.enabled,false);
+    assert.match(await page.locator('[data-sports-status]').first().textContent(),/ESPN checked/);
+    const progress=(await call('live')).sportsPolling.unchangedSeconds;
+    assert(Number.isInteger(progress.nfl.fixture_nfl));
     await page.locator('[data-team-league="nfl"]').first().waitFor();await page.locator('[data-team="1"][data-team-league="nfl"]').check();
     await page.locator('[data-prop="sportsLogos"]').check();await page.locator('[data-prop="sportsNames"]').selectOption('name');await page.locator('[data-prop="includeLive"]').check();await page.locator('[data-game="other_nfl"]').check();
     for(const league of ['ncaaf','mlb']){await page.locator('[data-league="'+league+'"]').check();await page.locator('[data-team-league="'+league+'"]').first().waitFor();}

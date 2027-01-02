@@ -225,7 +225,22 @@
     }catch(e){message('Preview: '+e.message,true);}
   }
   function performanceReport(){
-    return {version:live.version,canvas:config?[config.width,config.height]:null,clockState:live.status?.state,scene:live.scene?.name,enabledScenes:config?.scenes.filter(s=>s.enabled).length,animationTarget:live.performance?.targetFPS??config?.animationFPS,sports:Object.fromEntries(Object.entries(live.sportsUpdated||{}).map(([league,at])=>[league,{ageSeconds:Math.round(live.serverTime-at),nextCheckSeconds:Math.round((live.sportsPolling?.leagues?.[league]||live.serverTime)-live.serverTime),error:live.sportsPolling?.errors?.[league]||''}])),performance:live.performance||{},measurements:outputMonitor?.history()||[]};
+    const sports={},polling=live.sportsPolling||{};
+    for(const [league,at] of Object.entries(live.sportsUpdated||{})){
+      const games=[],byId=new Map((live.sports?.[league]||[]).map(g=>[g.id,g]));
+      for(const [id,seconds] of Object.entries(polling.unchangedSeconds?.[league]||{})){
+        const game=byId.get(id);
+        const matchup=game?game.away.abbreviation+' @ '+game.home.abbreviation:id;
+        games.push({matchup,unchangedSeconds:seconds});
+      }
+      sports[league]={ageSeconds:Math.round(live.serverTime-at),
+        nextCheckSeconds:Math.round((polling.leagues?.[league]||live.serverTime)-live.serverTime),
+        error:polling.errors?.[league]||'',games};
+    }
+    return {version:live.version,canvas:config?[config.width,config.height]:null,clockState:live.status?.state,
+      scene:live.scene?.name,enabledScenes:config?.scenes.filter(s=>s.enabled).length,
+      animationTarget:live.performance?.targetFPS??config?.animationFPS,sports,
+      performance:live.performance||{},measurements:outputMonitor?.history()||[]};
   }
   function performanceStatus(){
     const output=$('performance-summary'),details=$('performance-details'),p=live.performance;if(!output||!p)return;
@@ -1247,7 +1262,22 @@
       }else parts.push(game?'No outdoor reading yet':'Waiting for game location');
       location.textContent=parts.join(' · ');
     }
-    if(status)status.textContent=leagues.map(l=>{const stamp=live.sportsUpdated?.[l],next=live.sportsPolling?.leagues?.[l],error=live.sportsPolling?.errors?.[l];return leagueNames[l]+': '+(error||(!stamp?(sportsBusy||live.sportsBusy?'Loading scores…':'Waiting for score data.'):('updated '+new Date(stamp*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})+(next>at?' · next check '+new Date(next*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''))));}).join(' | ')+(live.sportsFetchError?' · '+live.sportsFetchError:'');
+    if(status){
+      const time=value=>new Date(value*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
+      const game=w.type==='scoreboard'?TurtleRenderer.scoreboardGame(w,live.sports||{},at):null;
+      status.textContent=leagues.map(l=>{
+        const stamp=live.sportsUpdated?.[l],next=live.sportsPolling?.leagues?.[l],error=live.sportsPolling?.errors?.[l];
+        if(error)return error;
+        const label=leagueNames[l]+' · ';
+        if(!stamp)return label+(sportsBusy||live.sportsBusy?'Loading scores…':'Waiting for score data.');
+        const parts=['ESPN checked '+time(stamp)];
+        const held=game&&live.sportsPolling?.unchangedSeconds?.[l]?.[game.id];
+        if(game?.stale)parts.push('Stale game data');
+        else if(held>=30&&game.state==='in'&&!(w.scoreboardStreaming&&w.scoreboardDelay))parts.push('Scoreboard unchanged for '+held+'s');
+        if(next>at)parts.push('Next check '+time(next));
+        return label+parts.join(' · ');
+      }).join(' | ')+(live.sportsFetchError?' · '+live.sportsFetchError:'');
+    }
     if(w.type==='ticker')for(const list of box.querySelectorAll('[data-live-games]')){
       const league=list.dataset.liveGames,games=(live.sports?.[league]||[]).filter(g=>g.state==='in'||(w.selectedGames?.[league]||[]).includes(g.id)),picks=w.selectedGames?.[league]||[],key=JSON.stringify([games,picks,w.teams?.[league],w.includeLive]);if(list.dataset.key===key)continue;list.dataset.key=key;list.replaceChildren();
       if(!games.some(g=>g.state==='in'))list.append(element('p','small text-body-secondary','No live games in the latest scoreboard.'));

@@ -295,6 +295,7 @@ class Sports:
         self.cache=read_json(path,{});self.lock=threading.RLock();self.busy=False
         self.cache_writer=threading.Lock()
         self.last_extra=float('-inf')
+        self.football_progress={}
         self.blocked=lambda:False
         self.next_check={};self.next_detail={};self.next_team={};self.errors={};self.interests={};self.preview_interests={};self.persisted=0;self.pinned={};self.preview_pinned={};self.retry_after={};self.live_timeouts={};self.last_attempt={};self.suspended=False
 
@@ -472,8 +473,29 @@ class Sports:
         with self.lock:
             return self.current(config,shared=True),self.details(shared=True)
 
+    def _track_football(self,league,games,stamp):
+        # Compare successful scoreboard observations only. A failed poll,
+        # delayed scene or supplementary drive request is not a new play.
+        if league not in football.LEAGUES:return
+        previous=self.football_progress.get(league,{})
+        active={}
+        for game in games:
+            if game['state']!='in':continue
+            info=game.get('info',{})
+            signal=(game['away']['score'],game['home']['score'],game['period'],game['clock'],
+                    game.get('lastPlayId'),game.get('timeout'),info.get('down'),info.get('yard'),
+                    info.get('possession'),info.get('homeTimeouts'),info.get('awayTimeouts'))
+            old,changed=previous.get(game['id'],(None,stamp))
+            active[game['id']]=(signal,changed if signal==old and stamp>=changed else stamp)
+        self.football_progress[league]=active
+
     def polling(self):
-        with self.lock:return dict(leagues=dict(self.next_check),games=dict(self.next_detail),busy=self.busy,errors=dict(self.errors))
+        with self.lock:
+            held={league:{ident:int(self.cache[league]['scores']['at']-since)
+                          for ident,(_,since) in games.items()}
+                  for league,games in self.football_progress.items() if games}
+            return dict(leagues=dict(self.next_check),games=dict(self.next_detail),busy=self.busy,
+                        errors=dict(self.errors),unchangedSeconds=held)
 
     def _wanted(self,league,config,scores):
         result=[]
@@ -556,6 +578,7 @@ class Sports:
                             entry=self._ensure(league)
                             for g in value:self._remember(league,g,self.now())
                             entry['scores']=dict(at=self.now(),day=day,ids=[g['id'] for g in value],value=value);self.errors.pop(league,None);self.retry_after.pop(league,None);self.live_timeouts.pop(league,None)
+                            self._track_football(league,value,entry['scores']['at'])
                             checked.add(league)
                             self.next_check[league]=self._next(league,config)
                     except Exception as exc:
