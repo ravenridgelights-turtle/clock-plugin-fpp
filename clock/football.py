@@ -429,6 +429,15 @@ def reconcile(game,old,summary,at):
         if old.get('play') and (older or (not current and not info.get('lastPlay'))):
             game['play']=old['play']
             if previous:game['lastPlayId']=previous
+    # A quarter boundary or administrative event can have an ID without
+    # an animatable play. A sparse drive header must not erase that anchor
+    # and make the same play look new on the next league poll.
+    if summary and previous and not current and not game.get('play') and not game.get('timeout'):
+        observed=old.get('situationAt',old.get('observedAt',0))
+        same_text=not info.get('lastPlay') or info['lastPlay']==old.get('info',{}).get('lastPlay')
+        if same_text and 0<=at-observed<=35:
+            game['lastPlayId']=previous
+            game['situationAt']=observed
 
 
 class Replays:

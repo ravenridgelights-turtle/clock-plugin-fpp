@@ -58,6 +58,28 @@ def wait(worker):
 
 
 class CompactFeed(unittest.TestCase):
+    def test_sparse_quarter_summary_keeps_non_animated_play_id_without_replaying(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s=Sports(Path(tmp)/'cache')
+            g=game('401873156',away=24,home=23)
+            g.update(period=4,clock='15:00',detail='15:00 - 4th')
+            ident='4018731563069'
+            s._remember('nfl',dict(g,lastPlayId=ident),STAMP)
+            for seconds in (1,16,32):
+                s._remember('nfl',g,STAMP+seconds,True)
+                row=s.cache['nfl']['history'][g['id']]
+                self.assertEqual(row['lastPlayId'],ident)
+                self.assertNotIn('play',row)
+            s._remember('nfl',g,STAMP+36,True)
+            self.assertNotIn('lastPlayId',s.cache['nfl']['history'][g['id']])
+            for change in (dict(clock='14:16'),dict(period=5),dict(info=dict(lastPlay='New play'))):
+                s._remember('nfl',dict(g,lastPlayId=ident),STAMP+45)
+                s._remember('nfl',dict(g,**change),STAMP+46,True)
+                self.assertNotIn('lastPlayId',s.cache['nfl']['history'][g['id']])
+            s._remember('nfl',dict(g,lastPlayId=ident),STAMP+60)
+            s._remember('nfl',dict(g,lastPlayId='4018731563089'),STAMP+61,True)
+            self.assertEqual(s.cache['nfl']['history'][g['id']]['lastPlayId'],'4018731563089')
+
     def test_no_play_only_animates_an_enforced_penalty(self):
         play=feed('Penalty','PENALTY PSU False Start 5 yards from PSU31 to PSU26. NO PLAY',69,74,5)['play']
         self.assertEqual((play['start'],play['end'],play['title'],play['detail']),(31,26,'PENALTY 5 YD','PSU FALSE START'))

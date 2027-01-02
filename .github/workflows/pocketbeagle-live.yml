@@ -7,6 +7,10 @@ permissions:
   contents: read
 jobs:
   football:
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [live, replay]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -39,7 +43,7 @@ jobs:
             '
       - name: Watch both football leagues and FPP virtual output for 190 seconds
         run: |
-          docker exec -u fpp -w /shellglow -e PYTHONPATH=/shellglow -e PYTHONDONTWRITEBYTECODE=1 -e MALLOC_ARENA_MAX=2 shellglow-fpp /usr/bin/python3 -u tests/fpp_live_watch.py
+          docker exec -u fpp -w /shellglow -e FOOTBALL_SOURCE=${{ matrix.source }} -e PYTHONPATH=/shellglow -e PYTHONDONTWRITEBYTECODE=1 -e MALLOC_ARENA_MAX=2 shellglow-fpp /usr/bin/python3 -u tests/fpp_live_watch.py
       - name: Report CPU and memory limits
         if: always()
         run: |
